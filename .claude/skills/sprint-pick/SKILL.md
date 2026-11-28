@@ -178,4 +178,4 @@ gh api "repos/{owner}/{repo}/issues?labels=sprint:<番号>&state=all&per_page=10
 
 ## 止まる条件
 
-- `gh api` が失敗し、MCP ツールでも代えられない（`issue_dependency_read` が出ないときを含む）。開いている Issue の一覧と開いた PR の一覧（手順 1 の2つのコマンド）は MCP で代えないので、これらが失敗したときも止まる。失敗したコマンドと応答を出す
+- `gh api` が失敗した（`gh` が無いか認証で失敗するときを含む）。MCP ツールでは代えない（`issue_dependency_read` が出ているときも同じ。「GitHub の操作」と手順 1 の MCP の段落）。失敗したコマンドと応答を出す
