@@ -114,9 +114,66 @@ describe('CLI', () => {
     assert.match(result, /重ならない/);
   });
 
-  test('存在しない ref では、重なりと区別できる終了コード 2 で止まる', () => {
-    const result = run(process.cwd(), 'no-such-ref', 'HEAD');
+  const repo = (setup: (git: (...args: string[]) => void, write: (path: string, body?: string) => void) => void) => {
+    const dir = mkdtempSync(join(tmpdir(), 'migration-conflict-case-'));
+    const git = (...args: string[]) => {
+      execFileSync(
+        'git',
+        ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        { cwd: dir, stdio: 'pipe' },
+      );
+    };
+    const write = (path: string, body = 'select 1;') => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), body);
+    };
+    git('init', '-q', '-b', 'main');
+    setup(git, write);
+    return dir;
+  };
+  const commit = (git: (...args: string[]) => void, message: string) => {
+    git('add', '.');
+    git('commit', '-q', '-m', message);
+  };
+
+  test('入れ子や形に合わない名前は、見逃さず終了コード 2 で名前を出す', () => {
+    for (const bad of ['migrations/sub/0003_x.sql', 'migrations/0003_Bad-Name.sql']) {
+      const dir = repo((git, write) => {
+        write('migrations/0001_init.sql');
+        commit(git, 'init');
+        git('checkout', '-q', '-b', 'b');
+        write(bad);
+        commit(git, 'b');
+      });
+      const result = run(dir, 'main', 'b');
+      assert.equal(result.status, 2, bad);
+      assert.match(result.stderr, new RegExp(bad.split('/').pop()!.replace('.', '\\.')));
+    }
+  });
+
+  test('既存ファイルを似た中身で改名して main の番号に重ねても、重なりとして見つける', () => {
+    const body = 'create table t (a integer, b integer, c integer);\n';
+    const dir = repo((git, write) => {
+      write('migrations/0001_x.sql', body);
+      write('migrations/0002_c.sql', 'select 2;');
+      commit(git, 'init');
+      git('checkout', '-q', '-b', 'b');
+      git('mv', 'migrations/0001_x.sql', 'migrations/0002_z.sql');
+      commit(git, 'b');
+    });
+    const result = run(dir, 'main', 'b');
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /0002_z\.sql/);
+  });
+
+  test('存在しない ref では、重なりと区別できる終了コード 2 で ref 名を出して止まる', () => {
+    const dir = repo((git, write) => {
+      write('migrations/0001_init.sql');
+      commit(git, 'init');
+    });
+    const result = run(dir, 'no-such-ref', 'HEAD');
     assert.equal(result.status, 2);
     assert.match(result.stderr, /確かめられなかった/);
+    assert.match(result.stderr, /no-such-ref/);
   });
 });
