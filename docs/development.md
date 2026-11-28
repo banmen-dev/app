@@ -506,14 +506,14 @@ Wrangler の assets で本番ビルドを SPA として配り、ループバッ�
 
 `bop` は API トークンで操作を呼ぶコマンドラインのクライアントで、公開リポジトリ [banmen-dev/cli](https://github.com/banmen-dev/cli)（MIT）に置く。操作の定義を取り込まず、呼ぶたびに `operation-list` で一覧を取り、その JSON Schema から入力を作る。入れ方、設定、`ops`・`call`・`mcp` の使い方、出力と終了コードの正本は、その README にある。このリポジトリには、手元のサーバーへ向ける手順と、版を上げる手順だけを置く。
 
-手元のサーバーへ向けるときは、README の入れ方で `bop` を入れ、`pnpm db:seed` と `pnpm dev` の後に次を打つ。入れる版は、`sh` の側に `BOP_VERSION=<package.json の固定と同じ版>` を付けて契約テストの版にそろえる（付けなければ最新の Release が入る）。app の `node_modules/.bin/bop` は契約テストのために引いたソースで、Node は `node_modules` の下の `.ts` を動かさないので起動しない。`pnpm exec bop` は使わない。
+手元のサーバーへ向けるときは、README の入れ方で `bop` を入れ、`pnpm db:seed` と `pnpm dev` の後に次を打つ。入れる版は、`sh` の側に `BOP_VERSION=<package.json の固定と同じ版>`（先頭の `v` を除いた形。固定が `#v0.2.0` なら `BOP_VERSION=0.2.0`）を付けて契約テストの版にそろえる（付けなければ最新の Release が入る）。app の `node_modules/.bin/bop` は契約テストのために引いたソースで、Node は `node_modules` の下の `.ts` を動かさないので起動しない。`pnpm exec bop` は使わない。
 
 `bop` は URL を設定しなければ本番へつなぐので、手元用の接続先（`--profile local`）に URL を先に置き、置けたのを確かめてからトークンを置く（URL が置けないままトークンだけ置くと、その接続先は本番へトークンを送る）。seed のトークンは `seed/api-tokens.ts` にある。URL は `pnpm dev` が出す画面の URL を使う（ワークツリーではポートがずれる。下の「ポート」）。
 
 ```bash
-bop config set url http://localhost:5173 --profile local
-printf '%s\n' 'bnp_dev-seed-admin-write00000000000000000000000' | bop config set token --profile local
-bop config set org aoba --profile local
+bop config set url http://localhost:5173 --profile local &&
+  printf '%s\n' 'bnp_dev-seed-admin-write00000000000000000000000' | bop config set token --profile local &&
+  bop config set org aoba --profile local
 bop ops --profile local
 ```
 
