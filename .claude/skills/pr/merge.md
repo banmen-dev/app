@@ -19,6 +19,7 @@ gh api "repos/{owner}/{repo}/commits/<head>/check-runs" --paginate --jq '.check_
 - マージ前に完了条件と差分を照合し、途中の Issue は本文の行頭に `Part of #<番号> <Issue の題>` と `Refs` を併記し、`Closes` にしない。全条件を進める Issue からは `Part of` を外す。本文の更新が必要なら承認済みの範囲で更新し、未承認なら更新案を提示して承認を求める。更新が必要なままならマージしない。
 
 - `needs-human` が付いていればマージしない
+- マージの直前に、`git fetch origin main` のあと、確かめた head の SHA を渡して `node scripts/migration-conflict.ts origin/main <head の40桁の SHA>` を走らせる（`migrations/` を触らない PR は「足したファイル 0 件」で成功する。スクリプトが無い古い枝では、本体の作業コピーのスクリプトを、PR のワークツリーをカレントにして走らせる）。終了コード 1（足したファイルの番号が `origin/main` の別のファイルと重なる）か 2（git が失敗して確かめられなかった）ならマージしない。1 のときは `sync-base` で取り込み、重なったファイルの番号を取り直して push し、新しい head の `ci-ok` を待ってからやり直す（理由: 2つの PR の head の CI はどちらも通るので、2つ目を取り込まずにマージすると重なりが `main` に入る。#1708）。確かめから実際のマージまでの間に別の PR が同じ番号を入れる隙は残り、それは `scripts/migration-numbers.test.ts` が `main` の CI で拾う。人にマージを頼む PR も、頼む前に同じ確かめを行い、重なっているあいだは人にも頼まない
 - PR の `head.repo.full_name` が `base.repo.full_name` と違う（fork の PR）なら、マージしない
 - `base` が `main` でなければマージしない（別のブランチへの PR では、`ci-ok` はそのブランチとの差分しか見ていない）
 - `label` は同じ head に何件も付く（作成、push、再開、タイトルや本文の編集、ラベルを外したときに動き、飛ばない）。`label` が1件以上あり、すべて `completed` で `success` のときだけ成功とみなす。1件も無い、実行中、`success` 以外があるときは成功とみなさない。ベースを付け替えた後にその head で CI が動き直していなければ `label` が失敗する（`docs/development.md` の「文書だけの PR」）。`sync-base` で取り込んで push し直す
@@ -26,7 +27,7 @@ gh api "repos/{owner}/{repo}/commits/<head>/check-runs" --paginate --jq '.check_
 - `review` を除くどの名前のチェックでも、`completed` でないもの、`conclusion` が `failure`、`cancelled`、`timed_out`、`action_required` のものが1件でもあればマージしない。`review`（AI レビュー）はチェックの状態ではマージの判定を止めない（指摘の中身と、走ったかは下の条件で見る）
 - AI レビューの指摘に未返信、保留・対応中、resolve 未完了・未確認のスレッドがあればマージしない。PR 全体のまとめコメントも、指摘への対応結果の返信が済むまで完了扱いにしない
 - 手順 2 で集めた CRITICAL と HIGH の指摘が、直したか、手順 7 で人が直さないと答えたもの以外で残っていればマージしない
-- 満たさなければマージせず、理由を伝えて人にマージを依頼する。ただし `label` か `ci-ok` が成功していないときは、人にもマージを頼まない（`feedback.md` の手順 7）
+- 満たさなければマージせず、理由を伝えて人にマージを依頼する。ただし `label` か `ci-ok` が成功していないとき、マイグレーションの番号が重なっているときは、人にもマージを頼まない（`feedback.md` の手順 7）
 - AI レビューが走る種類の PR（手順 1 の 1 に当たらない PR）で、手順 7 の `ai-review` を回すかの問いが答え待ち、または回した結果が `success` でないときはマージしない（`review` のチェックは `ci-ok` に含めないが、一度も走らずに進んだ PR をそのままマージしないため）。文書だけの PR、ドラフト、base が `main` でない PR のように、AI レビューが走らない種類は対象外
 - 満たせば、その PR の作業ブランチのワークツリーがカレントのセッションで、`gh pr merge --squash --match-head-commit <head の40桁の SHA>` を単独の1行で打つ。打つ前に `git branch --show-current` が PR の head のブランチと一致することを確かめる。ワークツリーへは別の呼び出しの `cd` で入り、同じ行に `&&` でつながない
   - 付けないもの: 番号、URL、`-R`、本文のフラグ、変数や `$(…)`、`env` や `sudo` などの前置き、`bash -c` の包み。`<head>` は上の `head` の値をそのまま書く
