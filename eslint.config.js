@@ -10,7 +10,7 @@ import { dbEntryConfig } from './eslint.config.db-entry.js';
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
 const ROUTE_MESSAGE =
-  'page.route / context.route を直に書かない。操作のモックは e2e/operations.ts のヘルパーで作る。操作でない直書きのルートだけ、理由を書いた eslint-disable-next-line で例外にする（docs/development.md の「e2e の書き方」）';
+  'page.route / context.route（と routeFromHAR）を直に書かない。操作のモックは e2e/operations.ts のヘルパーで作る。操作でない直書きのルートだけ、理由を書いた eslint-disable-next-line で例外にする（docs/development.md の「e2e の書き方」）';
 
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
@@ -76,6 +76,7 @@ export default defineConfig(
     // e2e のテストは test を e2e/fixtures.ts から取る。テストの後で route を外し、
     // 終わった後の route.fetch() の失敗が次のテストに付かないようにするため（#318）。型と expect は止めない。
     // 操作を呼ぶ page.route / context.route は直に書かず、e2e/operations.ts のヘルパーで作る（#332）
+    // bind/call/apply、Reflect.apply、分割代入、routeFromHAR も止める。別名を挟む書き方は止めない（#1711）
     files: ['e2e/**/*.test.ts'],
     rules: {
       'no-restricted-syntax': [
