@@ -6,6 +6,7 @@ import { expect, test } from './fixtures.ts';
 test('見本を開く関数は、読み込み中に起きたページの例外を返す', async ({ page }) => {
   await routeDesignCatalog(page);
   // 先に登録した見本のルートより、後から足した差し替えが先に当たる
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（デザインシステムの見本の HTML の差し替え（操作ではない））
   await page.route('**/__design-catalog/index.html', (route) =>
     route.fulfill({
       contentType: 'text/html; charset=utf-8',

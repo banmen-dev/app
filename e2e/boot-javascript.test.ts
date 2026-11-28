@@ -77,6 +77,7 @@ for (const failure of ['network', '404'] as const) {
     await page.setViewportSize({ width: 390, height: 844 });
     const sheetPath = createSheetPath();
     const matchesSheet = (url: URL) => url.pathname === sheetPath;
+    // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（画面の CSS ファイルの取得を止める（操作ではない））
     await page.route(matchesSheet, (route) =>
       failure === 'network'
         ? route.abort('failed')
@@ -133,6 +134,7 @@ test('起票の読み込み中に連打して別画面へ移っても、古い�
   const held = new Promise<void>((resolve) => (release = resolve));
   const started = new Promise<void>((resolve) => (requested = resolve));
   let requests = 0;
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（画面の CSS ファイルの取得を数える（操作ではない））
   await page.route(
     (url) => url.pathname === sheetPath,
     async (route) => {
