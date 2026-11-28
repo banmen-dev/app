@@ -4,7 +4,7 @@
 // 受け入れ条件「入力（JSON か、最上位の単純な項目の引数）で、画面でできる操作を実行できる」に照らす
 import { describe, expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
-import { main, type CliDeps, type Config, type ConfigStore } from '../cli/lib/main.ts';
+import { main, type CliDeps, type Config, type ConfigStore } from '@banmen-dev/cli/lib/main.ts';
 import { createTask } from './factories.ts';
 import { insertApiToken } from './operations/api-token.ts';
 import { createTarget, testEnv, type Person, type Target } from './operations/world.ts';

@@ -3,7 +3,7 @@
 // 前提「引数の値は入力の JSON Schema の型で変える（string はそのまま、number と integer は数、boolean は true / false、null を許す項目は null）」
 import { describe, expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
-import { main, type CliDeps, type Config, type ConfigStore } from '../cli/lib/main.ts';
+import { main, type CliDeps, type Config, type ConfigStore } from '@banmen-dev/cli/lib/main.ts';
 import { createTask } from './factories.ts';
 import { insertApiToken } from './operations/api-token.ts';
 import { createLoginPerson, createTarget, testEnv } from './operations/world.ts';

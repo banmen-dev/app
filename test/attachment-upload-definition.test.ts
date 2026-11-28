@@ -2,8 +2,8 @@
 // 呼べる操作の一覧（operation-list）と、そこから作る MCP の道具に出さない。API トークン（write）では直に呼べる
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';
-import { listTools } from '../cli/lib/mcp-tools.ts';
-import type { CliDeps } from '../cli/lib/main.ts';
+import { listTools } from '@banmen-dev/cli/lib/mcp-tools.ts';
+import type { CliDeps } from '@banmen-dev/cli/lib/main.ts';
 import {
   assertOperationDefinition,
   defineOperation,
