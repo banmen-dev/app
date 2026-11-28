@@ -127,7 +127,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test:vitest --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-  # test から node --test の側（scripts/ と cli/lib/）を分けて並べ、PR の待ちを e2e の最長より短くする
+  # test から node --test の側（scripts/）を分けて並べ、PR の待ちを e2e の最長より短くする
   test-node:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
