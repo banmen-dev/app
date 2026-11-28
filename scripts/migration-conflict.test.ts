@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 import { findConflicts, formatConflicts } from './migration-conflict.ts';
@@ -44,10 +44,14 @@ describe('CLI', () => {
   test('同じ番号を別々に足した枝は、先に main に入った側と重なって失敗する', () => {
     const dir = mkdtempSync(join(tmpdir(), 'migration-conflict-'));
     const git = (...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
-        cwd: dir,
-        stdio: 'pipe',
-      });
+      execFileSync(
+        'git',
+        ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        {
+          cwd: dir,
+          stdio: 'pipe',
+        },
+      );
     git('init', '-q', '-b', 'main');
     mkdirSync(join(dir, 'migrations'));
     writeFileSync(join(dir, 'migrations/0001_init.sql'), 'select 1;');
@@ -71,5 +75,48 @@ describe('CLI', () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /0002_b\.sql/);
     assert.match(result.stderr, /0002_a\.sql/);
+  });
+
+  test('リポジトリの直下でないディレクトリから走らせても重なりを見つける', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'migration-conflict-sub-'));
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        {
+          cwd: dir,
+          stdio: 'pipe',
+        },
+      );
+    git('init', '-q', '-b', 'main');
+    mkdirSync(join(dir, 'migrations'));
+    mkdirSync(join(dir, 'sub'));
+    writeFileSync(join(dir, 'migrations/0001_init.sql'), 'select 1;');
+    git('add', '.');
+    git('commit', '-q', '-m', 'init');
+    git('checkout', '-q', '-b', 'b');
+    writeFileSync(join(dir, 'migrations/0002_b.sql'), 'select 1;');
+    git('add', '.');
+    git('commit', '-q', '-m', 'b');
+    git('checkout', '-q', 'main');
+    writeFileSync(join(dir, 'migrations/0002_a.sql'), 'select 1;');
+    git('add', '.');
+    git('commit', '-q', '-m', 'a');
+    assert.equal(run(join(dir, 'sub'), 'main', 'b').status, 1);
+  });
+
+  test('シンボリックリンク経由で走らせても検査が動く', () => {
+    const link = join(mkdtempSync(join(tmpdir(), 'migration-conflict-link-')), 'scripts');
+    symlinkSync(dirname(script), link);
+    const result = execFileSync('node', [join(link, 'migration-conflict.ts'), 'HEAD', 'HEAD'], {
+      encoding: 'utf8',
+    });
+    assert.match(result, /重ならない/);
+  });
+
+  test('存在しない ref では、重なりと区別できる終了コード 2 で止まる', () => {
+    const result = run(process.cwd(), 'no-such-ref', 'HEAD');
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /確かめられなかった/);
   });
 });

@@ -289,7 +289,7 @@ GitHub は無料のプランのまま使う（2026-10-23 に決めた）。リ�
 ### 並行して作業するときの決まり
 
 - マイグレーションを含む PR は同時に1本まで。番号がぶつかるため。Issue に `migration` のラベルを付けて見分ける
-- 2つの PR が別々に同じ番号を取ると、どちらの head の CI も通る。マージの直前に `git fetch origin main` のあと `node scripts/migration-conflict.ts`（PR の head で。`pr/merge.md` の確かめ）を走らせ、PR が足したファイルの番号が最新の `origin/main` と重なれば、マージせずに止める（出力に重なったファイルと番号が出る）。止まったら、`sync-base` で取り込み、自分のファイルの番号を取り直す。人がマージする PR（`needs-human` を含む）も、マージを頼む前にセッションがこれを走らせる（#1708）
+- 2つの PR が別々に同じ番号を取ると、どちらの head の CI も通る。マージの直前に `git fetch origin main` のあと `node scripts/migration-conflict.ts origin/main <head の SHA>`（`pr/merge.md` の確かめ。重なりは終了コード 1、確かめられないときは 2）を走らせ、PR が足したファイルの番号が最新の `origin/main` と重なれば、マージせずに止める（出力に重なったファイルと番号が出る）。止まったら、`sync-base` で取り込み、自分のファイルの番号を取り直す。人がマージする PR（`needs-human` を含む）も、マージを頼む前にセッションがこれを走らせる（#1708）
 - それでも番号が重なったら、`scripts/migration-numbers.test.ts`（`pnpm test:node`）が落とす。後から main に入る PR が `sync-base` で取り込むときに、自分のファイルの番号を取り直す（まだマージしていないので改名してよい）。既にマージ済みで本番の D1 が当てたファイル名を覚えているものは、改名も書き換えもせず、そのテストの `ALLOWED_DUPLICATES` に足す。今許しているのは 0049 の2つ（#1681 と #1682。2026-11-28）だけ
 - `test/schema.test.ts` などで migrations を番号で選ぶときは、`startsWith('<番号>_')` は番号が重ならないときだけ安全。重なりを許した番号（0049）はファイル名で選ぶ
 - スタック PR は原則使わない。squash merge と相性が悪く、force push が増える

@@ -1,9 +1,11 @@
 // PR が足したマイグレーションの番号が、最新の main にある別のファイルの番号と重なっていないかを確かめる。
 // 番号が重なる検査は scripts/migration-numbers.test.ts が受け持つが、あれは PR の head の中だけを見る。
 // 2つの PR が別々に同じ番号を取ると、どちらの head の CI も通るので、2つ目を main へ取り込まずにマージすると
-// 重なりが main に入ってから分かる（#1681 と #1682 の 0049、#1708）。マージの直前にこのスクリプトを走らせる。
+// 重なりが main に入ってから分かる（この PR の中で同じ番号を2つ足した場合は、あちらのテストが CI で落とす。ここは main との重なりだけを見る）（#1681 と #1682 の 0049、#1708）。マージの直前にこのスクリプトを走らせる。
 // 使い方: node scripts/migration-conflict.ts [<base> [<head>]]（既定は origin/main と HEAD。先に git fetch origin main）
+// 終了コード: 0 は重ならない、1 は重なった、2 は git が失敗して確かめられなかった（どちらもマージしない）。
 import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const DIR = 'migrations/';
@@ -34,20 +36,48 @@ export function formatConflicts(conflicts: Conflict[], baseRef: string): string 
     .join('\n');
 }
 
-const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8' });
+// カレントがリポジトリの直下でなくても同じ場所を見る（cwd 相対だと scripts/migrations/ を見て、何も見つけずに成功する）
+const top = () => execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd: top() });
 const names = (out: string) =>
   out
-    .split('\n')
-    .filter((line) => line.startsWith(DIR) && line.endsWith('.sql'))
-    .map((line) => line.slice(DIR.length));
+    .split('\0')
+    .filter((line) => line.startsWith(DIR))
+    .map((line) => line.slice(DIR.length))
+    .filter((name) => name.endsWith('.sql'));
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+// 形に当たらない名前は、番号を読めず重なりを見逃すので、黙って飛ばさず確かめられなかったことにする
+function checkNames(list: string[]) {
+  const bad = list.filter((name) => !/^\d{4}_[a-z0-9_]+\.sql$/.test(name));
+  if (bad.length > 0) throw new Error(`<4桁の番号>_<名前>.sql の形でない: ${bad.join(', ')}`);
+}
+
+const isMain = (() => {
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1] ?? '')).href;
+  } catch {
+    return false;
+  }
+})();
+
+if (isMain) {
   const baseRef = process.argv[2] ?? 'origin/main';
   const headRef = process.argv[3] ?? 'HEAD';
-  // 三点の diff は、head の枝が分かれた時点（merge-base）から head までに足されたファイルだけを出す。
-  const added = names(git(['diff', '--name-only', '--diff-filter=A', `${baseRef}...${headRef}`, '--', DIR]));
-  // 取り込み済みの main のファイルは、足した扱いにならない（merge-base 以降に main が足したものは入らない）。
-  const onBase = names(git(['ls-tree', '-r', '--name-only', baseRef, '--', DIR]));
+  let added: string[];
+  let onBase: string[];
+  try {
+    // 三点の diff は、head の枝が分かれた時点（merge-base）から head までに足されたファイルだけを出す。
+    added = names(
+      git(['diff', '-z', '--name-only', '--no-renames', '--diff-filter=A', `${baseRef}...${headRef}`, '--', DIR]),
+    );
+    // main の側は、最新の全ファイルを見る（merge-base 以降に main が足したものも入る）。
+    onBase = names(git(['ls-tree', '-r', '-z', '--name-only', baseRef, '--', DIR]));
+    checkNames([...added, ...onBase]);
+  } catch (e) {
+    // 重なり（終了コード 1）と区別する。確かめられなかったときは、マージしない。
+    console.error(`確かめられなかったので、マージしない: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
+    process.exit(2);
+  }
   const conflicts = findConflicts(added, onBase);
   if (conflicts.length > 0) {
     console.error(formatConflicts(conflicts, baseRef));
