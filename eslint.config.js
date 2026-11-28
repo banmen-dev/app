@@ -9,6 +9,9 @@ import { dbEntryConfig } from './eslint.config.db-entry.js';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
+const ROUTE_MESSAGE =
+  'page.route / context.route を直に書かない。操作のモックは e2e/operations.ts のヘルパーで作る。操作でない直書きのルートだけ、理由を書いた eslint-disable-next-line で例外にする（docs/development.md の「e2e の書き方」）';
+
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
   { ignores: ['design/', '.claude/', 'worker-configuration.d.ts'] },
@@ -79,9 +82,26 @@ export default defineConfig(
         'error',
         {
           selector:
-            "CallExpression[callee.type='MemberExpression']:matches([callee.computed=false][callee.property.name='route'], [callee.computed=true][callee.property.value='route'])",
-          message:
-            'page.route / context.route を直に書かない。操作のモックは e2e/operations.ts のヘルパーで作る。操作でない直書きのルートだけ、理由を書いた eslint-disable-next-line で例外にする（docs/development.md の「e2e の書き方」）',
+            "CallExpression[callee.type='MemberExpression']:matches([callee.computed=false][callee.property.name=/^route(FromHAR)?$/], [callee.computed=true][callee.property.value=/^route(FromHAR)?$/])",
+          message: ROUTE_MESSAGE,
+        },
+        // 呼び出しをすり抜ける書き方も止める（#1711）。page.route.bind(page)(...)、.call、.apply
+        {
+          selector:
+            'CallExpression > MemberExpression.callee[property.name=/^(bind|call|apply)$/] > MemberExpression.object:matches([property.name=/^route(FromHAR)?$/], [property.value=/^route(FromHAR)?$/])',
+          message: ROUTE_MESSAGE,
+        },
+        // Reflect.apply(page.route, ...)
+        {
+          selector:
+            "CallExpression[callee.object.name='Reflect'] > MemberExpression.arguments:matches([property.name=/^route(FromHAR)?$/], [property.value=/^route(FromHAR)?$/])",
+          message: ROUTE_MESSAGE,
+        },
+        // const { route } = page / context。ヘルパーの call や route の処理の引数の分割は止めない
+        {
+          selector:
+            'VariableDeclarator[init.name=/^(page|context|.*Page|.*Context)$/] > ObjectPattern > Property:matches([key.name=/^route(FromHAR)?$/], [key.value=/^route(FromHAR)?$/])',
+          message: ROUTE_MESSAGE,
         },
       ],
       'no-restricted-imports': [
