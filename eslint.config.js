@@ -79,7 +79,7 @@ export default defineConfig(
         'error',
         {
           selector:
-            "CallExpression[callee.type='MemberExpression']:matches([callee.property.name='route'], [callee.property.value='route'])",
+            "CallExpression[callee.type='MemberExpression']:matches([callee.computed=false][callee.property.name='route'], [callee.computed=true][callee.property.value='route'])",
           message:
             'page.route / context.route を直に書かない。操作のモックは e2e/operations.ts のヘルパーで作る。操作でない直書きのルートだけ、理由を書いた eslint-disable-next-line で例外にする（docs/development.md の「e2e の書き方」）',
         },
