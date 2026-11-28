@@ -16,6 +16,7 @@ test('秘密を読んだらすぐ URL から消し、ボタンを押すまでロ
     url: string;
     referer: string | undefined;
   }[] = [];
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（Google ログインの開始（認証の経路で、操作ではない））
   await page.route('**/api/auth/google/start', async (route) => {
     const request = route.request();
     posts.push({
@@ -73,6 +74,7 @@ test('秘密を読んだらすぐ URL から消し、ボタンを押すまでロ
 
 test('秘密が無い、形の合わない URL は、使えない旨を出してボタンを出さない', async ({ page }) => {
   const posts: string[] = [];
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（Google ログインの開始（認証の経路で、操作ではない））
   await page.route('**/api/auth/google/start', (route) => {
     posts.push(route.request().url());
     return route.abort();
@@ -181,6 +183,7 @@ test('戻る・再読み込みで URL の続きが消えた画面は、届いた
 
 test('ボタンを押した後の2回目以降の押下は無視し、文言を進行中に替える。読み上げの領域は常にある', async ({ page }) => {
   let posts = 0;
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（Google ログインの開始（認証の経路で、操作ではない））
   await page.route('**/api/auth/google/start', async (route) => {
     posts++;
     await route.fulfill({ status: 302, headers: { Location: '/login?error=invite' } });
@@ -214,6 +217,7 @@ test('押したときに隠し欄へ入れた秘密は、ページを離れる�
   page,
 }) => {
   let body = '';
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（Google ログインの開始（認証の経路で、操作ではない））
   await page.route('**/api/auth/google/start', async (route) => {
     body = route.request().postData() ?? '';
     await route.fulfill({ status: 302, headers: { Location: '/login?error=invite' } });

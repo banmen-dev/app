@@ -158,6 +158,7 @@ test('送っている間はボタンを押せなくし、文言を変える。�
     release = resolve;
   });
   // 応答を止めて、送っている間の画面を見る。返すのは回数の上限の応答（本物の枠は使い切らない）
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（パスワードのログイン（認証の経路で、操作ではない））
   await page.route('**/api/auth/password/login', async (route) => {
     await held;
     await route.fulfill({ status: 429, json: { error: { code: 'rate_limited', message: 'rate limited' } } });
@@ -174,6 +175,7 @@ test('送っている間はボタンを押せなくし、文言を変える。�
 });
 
 test('入れる組織が無い（403 の denied）と、招待された手段を問わない文言を出す', async ({ page }) => {
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（パスワードのログイン（認証の経路で、操作ではない））
   await page.route('**/api/auth/password/login', (route) =>
     route.fulfill({
       status: 403,
@@ -193,6 +195,7 @@ test('入れる組織が無い（403 の denied）と、招待された手段を
 
 test('欄が空なら送らずに理由を出し、理由は欄に結ばれる', async ({ page }) => {
   let sent = 0;
+  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（パスワードのログイン（認証の経路で、操作ではない））
   await page.route('**/api/auth/password/login', (route) => {
     sent += 1;
     return route.continue();

@@ -28,6 +28,7 @@ for (const [name, body] of [
   test(`カタログの表示確認は${name}なら失敗する`, async ({ page }) => {
     // 後から登録する差し替えのルートを優先する。
     await routeDesignCatalog(page);
+    // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（デザインシステムの見本の HTML の差し替え（操作ではない））
     await page.route('**/__design-catalog/index.html', (route) =>
       route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<h1>デザインシステム</h1>${body}` }),
     );

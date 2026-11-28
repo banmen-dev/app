@@ -321,6 +321,7 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     // 画面の JS が届かない（描けない）まま 15 秒たたせる。API の読み取りを止めると、10 秒で打ち切られて
     // 読み込みの失敗の画面が描かれ、#boot-loading が消える（src/lib/api.ts の READ_TIMEOUT_MS）。
     // 止めるのは JS だけにする。/_app/immutable/ の CSS まで止めると、#boot-loading が DOM に現れない（pnpm preview で確かめた）
+    // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（画面の JS ファイルの取得を止める（操作ではない））
     await page.route('**/_app/immutable/**/*.js', () => new Promise<void>(() => {}));
     await page.goto(WORKSPACE, { waitUntil: 'commit' });
 

@@ -206,6 +206,7 @@ for (const mode of ['hidden', 'missing-transitionend'] as const) {
     await signIn(context, baseURL, 'admin');
     if (mode === 'hidden') {
       // 実行環境の速さによらず、300ms より前と同じ「まだ非表示」の分岐を通す。
+      // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（ブート画面の CSS ファイルの取得を遅らせる（操作ではない））
       await page.route('**/boot-loading.css', async (route) => {
         const response = await route.fetch();
         await route.fulfill({ response, body: (await response.text()).replace('linear 300ms', 'linear 86400s') });
