@@ -684,7 +684,12 @@ WHERE tbl = 'tasks' AND idx = 'tasks_workspace_tray';
 - GitHub OAuth App の Redirect URI（`<新しい URL>/api/auth/github/callback`）と、Google の OAuth クライアントの承認済みのリダイレクト URI（`<新しい URL>/api/auth/google/callback`）を、新しい URL に直す（上の「GitHub OAuth App」と「Google の OAuth クライアント」）。アプリが開始のときに渡す `redirect_uri` は `PUBLIC_ORIGIN` から作るので、登録の URL と完全に合わないと、Google の同意画面が `redirect_uri_mismatch` を出す
 - 運用者が作った招待の URL（`<公開 URL>/invite#<秘密>`）は、古いドメインを指したまま残る。移した後は、まだ結ばれていない指名（運用者の一覧で「指名済み、ログイン待ち」と「期限切れ」）を、新しいドメインで作り直す
 - ほかに直すもの（Cookie）は `docs/development.md` の「Cloudflare のアカウントとドメイン」
-- CLI の `bop` は、URL を設定しなければ本番の URL へつなぐ。公開リポジトリ [banmen-dev/cli](https://github.com/banmen-dev/cli) で既定の接続先（と README の本番の URL）を新しい URL に直し、新しい版のタグを打って Release を出す。続けて app の固定（`package.json` の `@banmen-dev/cli`）をその版に上げる PR を出し、契約テストを通す（`docs/development.md` の「CLI の版を上げる」）。新しい版が出るまで、`bop` を使う人には `bop config set url <新しい URL>` か `BANMEN_URL` で向け直してもらう
+
+CLI の `bop` は URL を設定しなければ本番の URL へつなぎ、その URL はバイナリに入っている。上の PR とは別のリポジトリの作業なので、次の順で行う。
+
+1. 公開リポジトリ [banmen-dev/cli](https://github.com/banmen-dev/cli) で、既定の接続先（と README の本番の URL）を新しい URL に直し、新しい版のタグを打って Release を出す
+2. app の固定（`package.json` の `@banmen-dev/cli`）をその版に上げる PR を出し、契約テストを通す（`docs/development.md` の「CLI の版を上げる」）
+3. `bop` を使う人に、入れ直すか、`bop config set url <新しい URL>` か `BANMEN_URL` で向け直すよう知らせる。入れ直さない人の `bop` は古い既定の URL へ送り続ける
 
 ## 本番の URL を banmen に移す
 

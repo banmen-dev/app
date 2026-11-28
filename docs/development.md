@@ -506,14 +506,18 @@ Wrangler の assets で本番ビルドを SPA として配り、ループバッ�
 
 `bop` は API トークンで操作を呼ぶコマンドラインのクライアントで、公開リポジトリ [banmen-dev/cli](https://github.com/banmen-dev/cli)（MIT）に置く。操作の定義を取り込まず、呼ぶたびに `operation-list` で一覧を取り、その JSON Schema から入力を作る。入れ方、設定、`ops`・`call`・`mcp` の使い方、出力と終了コードの正本は、その README にある。このリポジトリには、手元のサーバーへ向ける手順と、版を上げる手順だけを置く。
 
-手元のサーバーへ向けるときは、README の1行で `bop` を入れ、`pnpm db:seed` と `pnpm dev` の後に次を打つ。`bop` は URL を設定しなければ本番へつなぐので、手元用の接続先（`--profile local`）に URL とトークンを両方置く。seed のトークンは `seed/api-tokens.ts` にある。URL は `pnpm dev` が出す画面の URL を使う（ワークツリーではポートがずれる。下の「ポート」）。
+手元のサーバーへ向けるときは、README の入れ方で `bop` を入れ、`pnpm db:seed` と `pnpm dev` の後に次を打つ。入れる版は、`sh` の側に `BOP_VERSION=<package.json の固定と同じ版>` を付けて契約テストの版にそろえる（付けなければ最新の Release が入る）。app の `node_modules/.bin/bop` は契約テストのために引いたソースで、Node は `node_modules` の下の `.ts` を動かさないので起動しない。`pnpm exec bop` は使わない。
+
+`bop` は URL を設定しなければ本番へつなぐので、手元用の接続先（`--profile local`）に URL を先に置き、置けたのを確かめてからトークンを置く（URL が置けないままトークンだけ置くと、その接続先は本番へトークンを送る）。seed のトークンは `seed/api-tokens.ts` にある。URL は `pnpm dev` が出す画面の URL を使う（ワークツリーではポートがずれる。下の「ポート」）。
 
 ```bash
-printf '%s\n' 'bnp_dev-seed-admin-write00000000000000000000000' | bop config set token --profile local
 bop config set url http://localhost:5173 --profile local
+printf '%s\n' 'bnp_dev-seed-admin-write00000000000000000000000' | bop config set token --profile local
 bop config set org aoba --profile local
 bop ops --profile local
 ```
+
+`BANMEN_URL` と `BANMEN_TOKEN` の組は `--profile` に勝つ。本番のトークンを `export` したシェルで打つと、`--profile local` を付けても本番を呼ぶので、手元で試すシェルではこの2つを外しておく（下の `bop mcp` を登録した Claude Code を起動するシェルも同じ）。
 
 トークンの持ち主が今の版の規約に同意するまで、`me` と `consent-status` 以外の呼び出しは 403 の `terms_required` になる。seed の利用者は同意済み。
 
@@ -525,17 +529,17 @@ bop ops --profile local
 claude mcp add banmen-local -- bop mcp --profile local
 ```
 
-登録の後、Claude Code の `/mcp` で道具の一覧を見られる。読み取りを1つ頼んで確かめる。
+登録の後、Claude Code の `/mcp` で道具の一覧を見られる。読み取りを1つ頼んで確かめる。上の例は書き込みの seed トークンの接続先を指す。道具を読み取りだけで使うなら、`seed/api-tokens.ts` の読み取りのトークン（`memberRead`）で別の接続先を作って登録する（`--allow-write` は境界ではなく、書き込みを確実に防ぐのは読み取りのトークン）。
 
-前に app の作業コピーの `cli/` の入口（や `package.json` のスクリプト）を指して登録した MCP は、app から `cli/` を消したので起動しない。`claude mcp remove <登録名>` の後に、`bop mcp` で登録し直す（組織や書き込みで分けた登録も同じ）。設定ファイル（`~/.config/banmen/config.json`）はそのまま読める。名前を改める前の環境変数と `scrum-guild` の設定は `bop` が読まないので、`BANMEN_*` と `bop config set` に移す。
+前に app の作業コピーの `cli/` の入口（や `package.json` のスクリプト）を指して登録した MCP は、app から `cli/` を消したので起動しない。`claude mcp remove <登録名>` の後に、`bop mcp` で登録し直す（組織や書き込みで分けた登録も同じ）。設定ファイル（`~/.config/banmen/config.json`）はそのまま読める。名前を改める前の環境変数と `scrum-guild` の設定は `bop` が読まないので、`BANMEN_*` と `bop config set` に移す。移した後は `~/.config/scrum-guild/config.json` を消し（トークンが平文で残る）、使わなくなったトークンは画面で取り消す。
 
 ### CLI の版を上げる
 
-app は `bop` のソースを `package.json` の devDependencies に `github:banmen-dev/cli#<タグ>` で固定して引き、`test/cli-bridge*.test.ts` と `test/attachment-upload-definition.test.ts` が、Workers の実行環境から本物の app の fetch を CLI の `main` と MCP の道具に渡して呼ぶ。サーバーの `operation-list` の形と CLI の読み方が食い違うと、このテストが落ちる。引くのは CLI の `exports` の3ファイル（`lib/main.ts`、`lib/mcp-server.ts`、`lib/mcp-tools.ts`）で、Workers の vitest と `tsc` が `node_modules` の下の `.ts` をそのまま読む。
+app は `bop` のソースを `package.json` の devDependencies に `github:banmen-dev/cli#<タグ>` で固定して引き、`test/cli-bridge*.test.ts` と `test/attachment-upload-definition.test.ts` が、Workers の実行環境から本物の app の fetch を CLI の `main` と MCP の道具に渡して呼ぶ。サーバーの `operation-list` の形と CLI の読み方が食い違うと、このテストが落ちる。テストが import するのは CLI の `exports` の3ファイルのうち `lib/main.ts` と `lib/mcp-tools.ts` で（`lib/mcp-server.ts` の stdio の起動は CLI のリポジトリのテストが受け持つ）、Workers の vitest と `tsc` が `node_modules` の下の `.ts` をそのまま読む。CLI のソースは app の `tsc` の設定でも型を検査されるので、CLI のリポジトリで通っても app の `pnpm check` が落ちることがある。
 
-- 版を上げるときは、`package.json` の固定のタグを書き換えて `pnpm install` し、固定を上げる PR で `pnpm test` と CI を通す。落ちたら、CLI かサーバーのどちらに合わせるかを決めて直す
-- CLI の `exports` の3ファイルを変えるときは、CLI のタグを打つ前に、候補のコミット（`github:banmen-dev/cli#<コミットの SHA>`）へ固定を上げた app の PR で契約テストを通す。通ったらタグを打ち、固定をタグに戻してから app の PR をマージする（app の `main` はタグだけを指す）
-- サーバーの `operation-list` の形を変えるときは、先に CLI の側を新しい形に合わせてタグを出し、同じ PR で固定を上げる
+- 版を上げるときは、`package.json` の固定のタグを書き換えて `pnpm install` し、固定を上げる PR で `pnpm test`、`pnpm check` と CI を通す。落ちたら、CLI かサーバーのどちらに合わせるかを決めて直す。上げる版の CLI の `package.json` に `preinstall`、`postinstall`、`prepare` が無いことも見る（ロックの差分にはコミットと integrity しか出ず、足されると CI と Workers Builds の `pnpm install` で動きうる）
+- CLI の `lib/main.ts` か `lib/mcp-tools.ts` を変えるときは、CLI のタグを打つ前に、候補のコミット（`github:banmen-dev/cli#<コミットの SHA>`）へ固定を上げた app の PR で契約テストを通す。候補のコミットは banmen-dev/cli のブランチにあるものに限る（GitHub は fork のコミットも親のリポジトリの名前で返す）。通ったらタグを打ち、固定をタグに戻してから app の PR をマージする（app の `main` はタグだけを指す）
+- サーバーの `operation-list` の形を変えるときは、先に CLI の側を新しい形に合わせてタグを出し、同じ PR で固定を上げる。`install.sh` で配った古い版の `bop` はサーバーを出しても更新されないので、項目を消す、名前や値の意味を変えるなど古い版が読めなくなる変更は、利用者の更新の待ち方を人と決めてから入れる（知らない範囲の操作を一覧から外すなど、足す変更は古い版でも読める）
 
 ## AI 開発の分担
 

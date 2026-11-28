@@ -49,7 +49,7 @@ async function tokenOf(person: Person, scope: TokenScope = 'write'): Promise<str
 
 type Profile = { token: string; org?: string; workspace?: string };
 
-async function sg(argv: string[], profile: Profile, appToUse = app) {
+async function bop(argv: string[], profile: Profile, appToUse = app) {
   let stdout = '';
   let stderr = '';
   const deps: CliDeps = {
@@ -81,7 +81,7 @@ function apiError(result: { code: number; stdout: string; stderr: string }, stat
 describe('bop ops', () => {
   test('サーバーに足した仮の操作が一覧に載り、運用者の操作は載らない', async () => {
     const person = await createLoginPerson();
-    const { code, stdout } = await sg(['ops'], { token: await tokenOf(person) });
+    const { code, stdout } = await bop(['ops'], { token: await tokenOf(person) });
     expect(code).toBe(0);
     for (const name of ['lantern-light', 'who-am-i', 'workspace-summary', 'rename-workspace']) {
       expect(stdout).toContain(name);
@@ -91,7 +91,7 @@ describe('bop ops', () => {
 
   test('bop ops <操作名> で説明と入力の形を見られる', async () => {
     const person = await createLoginPerson();
-    const { code, stdout } = await sg(['ops', 'lantern-light'], { token: await tokenOf(person) });
+    const { code, stdout } = await bop(['ops', 'lantern-light'], { token: await tokenOf(person) });
     expect(code).toBe(0);
     expect(stdout).toContain(lanternLight.description);
     expect(stdout).toContain('count');
@@ -102,7 +102,7 @@ describe('bop ops', () => {
 describe('bop call で本物の app の操作を呼べる', () => {
   test('組織の外の操作', async () => {
     const person = await createLoginPerson();
-    const { code, stdout, stderr } = await sg(['call', 'who-am-i'], { token: await tokenOf(person) });
+    const { code, stdout, stderr } = await bop(['call', 'who-am-i'], { token: await tokenOf(person) });
     expect(stderr).toBe('');
     expect(code).toBe(0);
     expect(JSON.parse(stdout)).toEqual({ account_id: person.accountId });
@@ -110,7 +110,7 @@ describe('bop call で本物の app の操作を呼べる', () => {
 
   test('サーバーにだけ足した操作を、引数の型を変えて呼べる', async () => {
     const person = await createLoginPerson();
-    const { code, stdout } = await sg(['call', 'lantern-light', '--count', '4', '--color', '琥珀'], {
+    const { code, stdout } = await bop(['call', 'lantern-light', '--count', '4', '--color', '琥珀'], {
       token: await tokenOf(person),
     });
     expect(code).toBe(0);
@@ -119,7 +119,7 @@ describe('bop call で本物の app の操作を呼べる', () => {
 
   test('JSON の入力でも呼べる', async () => {
     const person = await createLoginPerson();
-    const { code, stdout } = await sg(['call', 'lantern-light', '{"count":2,"color":"若葉"}'], {
+    const { code, stdout } = await bop(['call', 'lantern-light', '{"count":2,"color":"若葉"}'], {
       token: await tokenOf(person),
     });
     expect(code).toBe(0);
@@ -128,7 +128,7 @@ describe('bop call で本物の app の操作を呼べる', () => {
 
   test('組織の中の操作は、設定の既定の組織で呼ぶ', async () => {
     const target = await createTarget();
-    const { code, stdout } = await sg(['call', 'organization-profile'], {
+    const { code, stdout } = await bop(['call', 'organization-profile'], {
       token: await tokenOf(target.admin),
       org: target.slug,
     });
@@ -138,7 +138,7 @@ describe('bop call で本物の app の操作を呼べる', () => {
 
   test('ワークスペースの下の操作は、設定の既定のワークスペースが workspace_id に補われる', async () => {
     const target = await createTarget();
-    const { code, stdout } = await sg(['call', 'workspace-summary'], {
+    const { code, stdout } = await bop(['call', 'workspace-summary'], {
       token: await tokenOf(target.member),
       org: target.slug,
       workspace: target.workspace.id,
@@ -149,7 +149,7 @@ describe('bop call で本物の app の操作を呼べる', () => {
 
   test('ワークスペースの下の書き込みを、項目の引数で呼べる', async () => {
     const target = await createTarget();
-    const { code, stdout } = await sg(['call', 'rename-workspace', '--name', '若葉チーム'], {
+    const { code, stdout } = await bop(['call', 'rename-workspace', '--name', '若葉チーム'], {
       token: await tokenOf(target.leader),
       org: target.slug,
       workspace: target.workspace.id,
@@ -162,7 +162,7 @@ describe('bop call で本物の app の操作を呼べる', () => {
 describe('--org と --workspace が設定の既定に勝つ', () => {
   test('--org', async () => {
     const [own, other] = await Promise.all([createTarget(), createTarget()]);
-    const { code, stdout } = await sg(['call', 'organization-profile', '--org', own.slug], {
+    const { code, stdout } = await bop(['call', 'organization-profile', '--org', own.slug], {
       token: await tokenOf(own.admin),
       org: other.slug,
     });
@@ -172,7 +172,7 @@ describe('--org と --workspace が設定の既定に勝つ', () => {
 
   test('--workspace', async () => {
     const target = await createTarget();
-    const { code, stdout } = await sg(['call', 'workspace-summary', '--workspace', target.otherWorkspace.id], {
+    const { code, stdout } = await bop(['call', 'workspace-summary', '--workspace', target.otherWorkspace.id], {
       token: await tokenOf(target.bystander),
       org: target.slug,
       workspace: target.workspace.id,
@@ -185,7 +185,7 @@ describe('--org と --workspace が設定の既定に勝つ', () => {
 describe('API のエラーはそのまま表示し、終了コード 1', () => {
   test('権限の無い操作は 403', async () => {
     const target = await createTarget();
-    const result = await sg(['call', 'rename-workspace', '--name', '若葉チーム'], {
+    const result = await bop(['call', 'rename-workspace', '--name', '若葉チーム'], {
       token: await tokenOf(target.member),
       org: target.slug,
       workspace: target.workspace.id,
@@ -195,7 +195,7 @@ describe('API のエラーはそのまま表示し、終了コード 1', () => {
 
   test('別の組織のワークスペースの ID は 404', async () => {
     const [own, other] = await Promise.all([createTarget(), createTarget()]);
-    const result = await sg(['call', 'workspace-summary', '--workspace', other.workspace.id], {
+    const result = await bop(['call', 'workspace-summary', '--workspace', other.workspace.id], {
       token: await tokenOf(own.admin),
       org: own.slug,
     });
@@ -206,7 +206,7 @@ describe('API のエラーはそのまま表示し、終了コード 1', () => {
     const [own, other]: Target[] = await Promise.all([createTarget(), createTarget()]);
     const workspace = await createWorkspace(other.organization, other.admin.userId!);
     const task = await createTask(other.organization, workspace.id, other.admin.userId!);
-    const result = await sg(['call', 'task-title', '--task_id', task.id], {
+    const result = await bop(['call', 'task-title', '--task_id', task.id], {
       token: await tokenOf(own.admin),
       org: own.slug,
     });
@@ -215,7 +215,7 @@ describe('API のエラーはそのまま表示し、終了コード 1', () => {
 
   test('入れない組織の slug は 404', async () => {
     const [own, other] = await Promise.all([createTarget(), createTarget()]);
-    const result = await sg(['call', 'organization-profile'], { token: await tokenOf(own.admin), org: other.slug });
+    const result = await bop(['call', 'organization-profile'], { token: await tokenOf(own.admin), org: other.slug });
     apiError(result, 404, 'not_found');
   });
 });
@@ -223,7 +223,7 @@ describe('API のエラーはそのまま表示し、終了コード 1', () => {
 describe('一覧と呼び出しの範囲', () => {
   test('読み取りのトークンでは、書き込みの操作を呼べない（成功しない）', async () => {
     const person = await createLoginPerson();
-    const result = await sg(['call', 'lantern-light', '--count', '1', '--color', '白'], {
+    const result = await bop(['call', 'lantern-light', '--count', '1', '--color', '白'], {
       token: await tokenOf(person, 'read'),
     });
     expect(result.code).not.toBe(0);
