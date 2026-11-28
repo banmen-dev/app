@@ -66,6 +66,7 @@ for (const [reducedMotion, forcedColors] of [
 ] as const) {
   test(`押下中だけ濃淡が変わり、押せない部品は変わらない: ${reducedMotion} / ${forcedColors}`, async ({ page }) => {
     // 本番と見本が共有する CSS を、操作の副作用の無い部品に当てる。
+    // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（見本の部品を載せるテスト用のページ（操作ではない））
     await page.route('**/__press-feedback', (route) =>
       route.fulfill({
         contentType: 'text/html',

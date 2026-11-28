@@ -261,6 +261,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
         avatar_url: member.name === 'ミナト' ? 'https://avatars.githubusercontent.com/u/7300001' : null,
       })),
     }));
+    // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（GitHub のアバターの画像の差し替え（外の URL））
     await page.route('https://avatars.githubusercontent.com/**', (route) =>
       route.fulfill({ body: PIXEL, contentType: 'image/png' }),
     );

@@ -701,6 +701,7 @@ test.describe('運用者', () => {
     const listed = [organization({})];
     await mockList(page, listed);
     // GitHub のアバターのホストへは出ず、画像を差し替える
+    // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（GitHub のアバターの画像の差し替え（外の URL））
     await page.route('https://avatars.githubusercontent.com/**', (route) =>
       route.fulfill({ body: PIXEL, contentType: 'image/png' }),
     );

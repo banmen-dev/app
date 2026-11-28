@@ -71,9 +71,19 @@ export default defineConfig(
   },
   {
     // e2e のテストは test を e2e/fixtures.ts から取る。テストの後で route を外し、
-    // 終わった後の route.fetch() の失敗が次のテストに付かないようにするため（#318）。型と expect は止めない
+    // 終わった後の route.fetch() の失敗が次のテストに付かないようにするため（#318）。型と expect は止めない。
+    // 操作を呼ぶ page.route / context.route は直に書かず、e2e/operations.ts のヘルパーで作る（#332）
     files: ['e2e/**/*.test.ts'],
     rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.type='MemberExpression']:matches([callee.computed=false][callee.property.name='route'], [callee.computed=true][callee.property.value='route'])",
+          message:
+            'page.route / context.route を直に書かない。操作のモックは e2e/operations.ts のヘルパーで作る。操作でない直書きのルートだけ、理由を書いた eslint-disable-next-line で例外にする（docs/development.md の「e2e の書き方」）',
+        },
+      ],
       'no-restricted-imports': [
         'error',
         {
