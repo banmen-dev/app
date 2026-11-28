@@ -28,11 +28,11 @@ Node は `.node-version`（26）、pnpm は `package.json` の `packageManager` 
 - 開発用のサーバー: `pnpm dev`（画面 `http://localhost:5173`、`/api` は `wrangler dev` へ転送）。ワークツリーではポートが名前から自動で決まり、Issue の番号が違うワークツリーとは重ならない（441 を超える番号と番号の無い名前は重なりうる。直し方は `docs/development.md` の「ポート」）
 - 画面の自己レビューの撮影: `pnpm screen-review today [list] [--round <1–3>]`（実装と見本を2テーマと2幅で撮る。[画面の自己レビュー](docs/agent-workflows/screen-review.md)）
 - 本番と同じ配り方での確認: `pnpm preview`（build して `http://localhost:8787`）
-- テスト: `pnpm test`（API は Workers の実行環境、画面のコード（`src/` の `*.test.ts`）は vitest の node の環境、runes を使うコード（`src/` の `*.svelte.test.ts`）はブラウザ向けの Svelte で動かす node の環境、`scripts/` と `cli/lib/` は `node --test`）。`pnpm test:vitest` と `pnpm test:node` に分けて走らせられる（CI も別のジョブで、vitest はさらに2つのシャードに分ける）
+- テスト: `pnpm test`（API は Workers の実行環境、画面のコード（`src/` の `*.test.ts`）は vitest の node の環境、runes を使うコード（`src/` の `*.svelte.test.ts`）はブラウザ向けの Svelte で動かす node の環境、`scripts/` は `node --test`）。`pnpm test:vitest` と `pnpm test:node` に分けて走らせられる（CI も別のジョブで、vitest はさらに2つのシャードに分ける）
 - 型の検査: `pnpm check`（`svelte-check`、Worker の `tsc`）。Worker の型（`worker-configuration.d.ts`）は、`pnpm install`、`dev`、`test`、`check` の前に `wrangler types` で作り直す
 - lint と整形: `pnpm lint`、`pnpm format:check`、直すときは `pnpm format`
 - build: `pnpm build`（`build/` に書き出し、`build/_headers` を作る）
-- CLI: `pnpm -s banmen ops`、`pnpm -s banmen call <操作名>`（API トークンで操作を呼ぶ。設定と手元のサーバーへの向け方は `docs/development.md` の「CLI（banmen）」）、`pnpm -s banmen mcp`（MCP の stdio サーバー。登録は `docs/development.md` の「MCP（banmen mcp）」）。旧名の `pnpm sg` と `SG_*` は次のリリースまで別名で動く
+- CLI: `bop ops`、`bop call <操作名>`（API トークンで操作を呼ぶ）、`bop mcp`（MCP の stdio サーバー）。ソースは公開リポジトリ `banmen-dev/cli` にあり、このリポジトリには無い。入れ方と手元のサーバーへの向け方、MCP の登録、版の固定の上げ方は `docs/development.md` の「CLI（bop）」
 - e2e: ローカルでもクラウドでもセッションでは走らせない（`pnpm e2e`、`node scripts/e2e-run.ts` を含む）。e2e の実行は GitHub Actions の CI に任せ、PR の CI の `e2e`、`e2e-dev`、`e2e-repeat` が確かめる。落ちたらジョブのログと成果物の trace で直す（`docs/development.md` の「CI の e2e が落ちたとき」）。人が自分の端末で調べるときだけ `pnpm e2e`（build し直してサーバーを立て、手元の D1 を seed で入れ直してから Playwright で確かめる。手元の D1 の行は消える。初めは `pnpm exec playwright install chromium`）で、`pnpm e2e e2e/members.test.ts` のようにファイルを渡せる。サーバーの扱い、`--workers`、`expect` の待ち、`E2E_DEV_BUILD=1` は `docs/development.md` の「e2e のサーバー」「e2e の書き方」
 - 空の D1 に全マイグレーションを当て、seed を2回流して確かめる: `pnpm db:migrate:fresh`
 - Wiki の検索を測る: `pnpm exec node scripts/wiki-search-bench.ts`（使い捨てのローカルD1で5,000ページの検索と走査上限の拒否を測る。`docs/development.md` の「Wiki の検索を測る」）

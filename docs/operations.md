@@ -364,7 +364,7 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 同意の門（`docs/development.md` の「操作の定義」の同意の門）を含む版を出す前に、チームへ次の3点を連絡しておく。
 
 - 画面が同意を求める。今の版の規約に同意していない人には同意の画面（`/consent`）が出て、同意するまで組織の画面にも運用の画面にも入れない
-- CLI（`banmen`）と MCP も同じ扱いで、本人が同意するまで、その人の API トークンは 403 の `terms_required` になる
+- CLI（`bop`）と MCP も同じ扱いで、本人が同意するまで、その人の API トークンは 403 の `terms_required` になる
 - 同意は本人がブラウザで行う操作で、トークンからは行えない。同意が済んだ後は、トークンを作り直さずに使い続けられる
 
 出した後の確かめは、運用者が同意の画面を通ること（人が本番の画面で見る）。
@@ -683,6 +683,7 @@ WHERE tbl = 'tasks' AND idx = 'tasks_workspace_tray';
 - `wrangler.jsonc` の `vars` の `PUBLIC_ORIGIN`（更新系の API の Origin の検査。新しい URL と一致しない呼び出しは 403 になる。https の URL だけを入れる。http の URL（手元のループバックのホスト以外）を入れると、`/api/health` を含むすべての API が 500 になり、煙のテストで見つかる）
 - GitHub OAuth App の Redirect URI（`<新しい URL>/api/auth/github/callback`）と、Google の OAuth クライアントの承認済みのリダイレクト URI（`<新しい URL>/api/auth/google/callback`）を、新しい URL に直す（上の「GitHub OAuth App」と「Google の OAuth クライアント」）。アプリが開始のときに渡す `redirect_uri` は `PUBLIC_ORIGIN` から作るので、登録の URL と完全に合わないと、Google の同意画面が `redirect_uri_mismatch` を出す
 - 運用者が作った招待の URL（`<公開 URL>/invite#<秘密>`）は、古いドメインを指したまま残る。移した後は、まだ結ばれていない指名（運用者の一覧で「指名済み、ログイン待ち」と「期限切れ」）を、新しいドメインで作り直す
+- CLI（`banmen-dev/cli`）の既定の接続先（本番の URL）を新しい URL に直し、CLI のリポジトリで新しい版を出す。CLI を使う人は `install.sh` をもう一度打って入れ直す（CLI は URL を設定していない人を既定の接続先へつなぐので、直さないと旧 URL へ API トークンを送り続ける）。app 側は、CLI の固定を新しい版に上げる PR を足す（`docs/development.md` の「CLI（bop）」）
 - ほかに直すもの（Cookie）は `docs/development.md` の「Cloudflare のアカウントとドメイン」
 
 ## 本番の URL を banmen に移す
@@ -700,7 +701,7 @@ PR を開けている間に急ぎの直しを本番へ出すときは、直し�
 
 - 全員がログインし直す。旧 URL の Cookie はブラウザが新しい URL へ送らず、Cookie の名前も変わるため（#1422 で `__Host-sg_session` から `__Host-banmen_session` に変えた。#1422 は既に `main` にあり、当日の Release に入る）
 - ブックマークと作ってある招待の URL は、転送用の Worker（下の「旧 URL の転送」）が新しい URL へ送る。招待の秘密（URL の断片）も引き継がれるので、招待を作り直さなくてよい
-- CLI（`banmen`）と MCP の設定の URL（プロファイルの URL か `BANMEN_URL`。旧名の `SG_URL` も）は、新しい URL に替える。旧 URL の `/api` は 410 の `moved` を返し、新しい URL へは転送しない。API トークンはそのまま使える
+- CLI（`bop`）と MCP の設定の URL（プロファイルの URL か `BANMEN_URL`）は、新しい URL に替える。旧 URL の `/api` は 410 の `moved` を返し、新しい URL へは転送しない。API トークンはそのまま使える
 - ログインの途中だった人（OAuth の state の Cookie を持っていた人）は、もう一度ログインのボタンから始める
 
 ### 前日まで

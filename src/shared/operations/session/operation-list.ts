@@ -1,4 +1,4 @@
-// 呼べる操作の一覧。CLI（cli/）が取得してコマンドを作る。CLI は定義を import しないので、定義を足しても CLI を作り直さずに使える
+// 呼べる操作の一覧。CLI（bop。banmen-dev/cli）が取得してコマンドを作る。CLI は定義を import しないので、定義を足しても CLI を作り直さずに使える
 import { z } from 'zod';
 import { defineOperation, permissions, type Permission } from '../define.ts';
 

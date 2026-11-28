@@ -502,56 +502,38 @@ Wrangler の assets で本番ビルドを SPA として配り、ループバッ�
 
 `pnpm install` の後（`prepare`）と、`pnpm dev`、`pnpm test`、`pnpm check` の前に、`scripts/prepare.ts` が `svelte-kit sync` と `wrangler types` を走らせ、空の `build/` を作る。`tsconfig.json` は `svelte-kit sync` が作る `$app/tsconfig` を継ぎ、Worker の型は `wrangler types` が作る `worker-configuration.d.ts`（git に入れない）を読み、wrangler の設定の `assets` は `build/` を指す。どれも、`pnpm build` より先に型の検査とテストを通すための準備。
 
-## CLI（banmen）
+## CLI（bop）
 
-`banmen`（`cli/`）は API トークンで操作を呼ぶコマンドラインのクライアント。操作の定義を取り込まず、呼ぶたびに `operation-list` で一覧を取り、その JSON Schema から入力を作る。
+コマンドラインのクライアント `bop` と、手元の AI 向けの MCP サーバー（`bop mcp`）のソースは、公開リポジトリ [`banmen-dev/cli`](https://github.com/banmen-dev/cli)（MIT）に置く。このリポジトリには CLI のソースを持たない。入れ方、設定、`bop ops`、`bop call`、出力と終了コード、`bop mcp` の権限と登録は、そのリポジトリの README を正本とし、ここへは写さない。
 
-- 設定: `banmen config set url <URL>` と `banmen config set token`（トークンは標準入力から読む。引数では受けない）で接続先を設定する。`config set org|workspace <値>` で既定の組織とワークスペース、`config use <名前>` で既定の接続先、`config show` でトークンを伏せた設定を扱う。`config` も `--profile <名前>` で接続先を選ぶ。保存先は `$XDG_CONFIG_HOME/banmen/config.json`（未設定、空、相対パスなら `~/.config/banmen/config.json`）で、0600 で書く。そこに無いときは、名前を改める前の置き場所（`scrum-guild/config.json`）を読み、次に書いたときに `banmen` へ書く。前の置き場所のファイルは消さないので、トークンが残る。移った後は前のファイルを消し、要らなくなったトークンは失効させる。接続先の名前に `__proto__`、`constructor`、`prototype` は使えない
-- 環境変数: `BANMEN_URL`、`BANMEN_TOKEN`、`BANMEN_ORG`、`BANMEN_WORKSPACE`、`BANMEN_PROFILE` が設定に勝ち、`--profile` が `BANMEN_PROFILE` に勝つ。空の値は未設定と同じ。`BANMEN_URL` と `BANMEN_TOKEN` は両方を設定する（片方だけなら使い方の誤り）。別の出どころの URL とトークンを組み合わせて、トークンを意図しない宛先へ送らないため
-- 旧名: 名前を改める前の `pnpm sg` と `SG_URL`、`SG_TOKEN`、`SG_ORG`、`SG_WORKSPACE`、`SG_PROFILE` も、次のリリースまで読む（#1429。その後の別の Issue で消す）。旧名で動くと、標準エラーに `banmen: 注意:` で始まる1行を出す（値は出さず名前だけ。標準出力と終了コードは変えない）。標準エラーの誤りの JSON を読むときは、最後の行を読む。URL とトークンは系統ごとの組で選ぶ。`BANMEN_URL` か `BANMEN_TOKEN` があれば `BANMEN_*` の組を使い、`SG_URL` と `SG_TOKEN` は使わずに注意に名前を出す。`BANMEN_*` の組の片方が無いときは `SG_*` で補わず、使い方の誤りにする（`BANMEN_URL` と `SG_TOKEN` の組など）。`ORG`、`WORKSPACE`、`PROFILE` は項目ごとに `BANMEN_*` が勝つ
-- URL: `https:` か、ループバック（`localhost`、`127.0.0.1`、`[::1]`）への `http:` だけ。認証情報、問い合わせ（`?`）、断片（`#`）を含む URL は使えない（パスは含めてよく、その下に `/api` を足す）。リダイレクトは追わず、3xx は API のエラーにする。30 秒で応答が無ければ打ち切る
-- 同意: トークンの持ち主が今の版の規約に同意するまで、`banmen ops` を含むすべての呼び出し（`me` と `consent-status` を除く）は 403 の `terms_required` になる。同意は `cookieOnly` なので、持ち主が画面（`/consent`）でする（同意の門は「操作の定義」）。
-- `banmen ops` は一覧を、`banmen ops <操作名>` は説明と、入力と出力の JSON Schema を出す。`banmen call <操作名> [JSON] [--<項目> <値>]...` は入力を作って呼び、`--org` と `--workspace` で既定を上書きする。`workspace_id` は入力に無いときだけ補う。一覧はトークンで絞るので、読み取りのトークンで書き込みの操作を呼ぶと、無い操作と同じく使い方の誤りになる
-- 引数の型: 項目の Schema の `type`、`const`、`enum`、`anyOf`、`oneOf` を辿って決める（null を許す項目は `null` で null、数の `const` だけの分岐は数）。入力が `oneOf` の操作は、どれかの分岐にある項目を受け付ける。数は10進の書き方だけを受け、整数は安全な範囲に限る。boolean や数に変えられない値は、string を許す項目なら文字列のまま送り、許さなければ使い方の誤り。`allOf` と `$ref` は辿らないので、その項目は JSON で渡す。同じ `--<項目>` を2回渡すのも使い方の誤り
-- 出力と終了コード: 成功は標準出力に JSON で 0。API のエラーは標準エラーに `{"status", "error"}` で 1（応答の形が不正なときの `invalid_response` も 1）。使い方の誤りは `{"error": {"code": "usage", …}}` で 2。サーバーへ送る前の誤り（壊れた JSON、無い操作、余分な引数、設定が無い、設定ファイルを読めないか書けないか形が違う、ヘッダーに置けない文字を含むトークン、使えない URL）が当たる。つながらないときは `connection_failed` で 3。どの出力にもトークンと設定の中身を出さない
+### 手元のサーバーへ向ける
 
-手元のサーバーへ向けるときは、`pnpm db:seed` と `pnpm dev` の後に次を打つ。seed のトークンは `seed/api-tokens.ts` にある。URL は `pnpm dev` が出す画面の URL を使う（ワークツリーではポートがずれる。下の「ポート」）。
+README の手順で `bop` を入れる（`curl -fsSL https://github.com/banmen-dev/cli/releases/latest/download/install.sh | sh`）。接続先の既定は本番なので、手元のサーバーへは接続先の名前（`--profile`）を分けて向ける。`pnpm db:seed` と `pnpm dev` の後に次を打つ。seed のトークンは `seed/api-tokens.ts` にある。URL は `pnpm dev` が出す画面の URL を使う（ワークツリーではポートがずれる。下の「ポート」）。
 
 ```bash
-printf '%s\n' 'bnp_dev-seed-admin-write00000000000000000000000' | pnpm -s banmen config set token
-pnpm -s banmen config set url http://localhost:5173
-pnpm -s banmen config set org aoba
-pnpm -s banmen ops
+printf '%s\n' 'bnp_dev-seed-admin-write00000000000000000000000' | bop config set token --profile local
+bop config set url http://localhost:5173 --profile local
+bop config set org aoba --profile local
+bop ops --profile local
 ```
 
-`pnpm -s` を付けると、pnpm の見出しと失敗時の `ELIFECYCLE` が出ない。出力を `jq` に渡すときは `pnpm -s banmen` か `node cli/banmen.ts` で呼ぶ。
+`bop` を打つたびに `--profile local` を付けたくなければ `bop config use local` で既定にできるが、本番へ向ける呼び出しが手元のサーバーへ行かないように、確かめてから切り替える。出力を `jq` に渡すときも同じ `bop` を使う。
 
-### MCP（banmen mcp）
+### MCP（bop mcp）
 
-`banmen mcp` は stdio の MCP サーバーで、手元の AI（Claude Code など）に操作を道具として見せる。`--profile`、`--org`、`--workspace` と環境変数、設定ファイルは `banmen call` と同じ意味で、同じ順に接続先を決める。`--allow-write` は `banmen mcp` だけが受ける（下の「権限」）。操作の定義は取り込まず、`tools/list` のたびに `operation-list` を取るので、サーバーに操作の定義を足すと、MCP のコードを書かずに道具が増える。
+Claude Code への登録は `claude mcp add banmen -- bop mcp`（書き込みの道具や組織ごとの分け方は README の「mcp」）。手元のサーバーへ向けるときは `--profile local` を足す。
 
-- 道具: 名前は操作の `name`、説明は `description`、入力は `input_schema`。`mode` が `read` の操作に `readOnlyHint: true` を、`write` に `false` を付ける。`outputSchema` は付けず、成功の本文は JSON の text で返す。入力の最上位が `oneOf`、`anyOf`、`allOf`（`discriminatedUnion` の操作。例: `invitation-create`）の操作は、Claude API が最上位のこれらを受け付けないので、各分岐の項目の和集合の1つの object に平らにする（`required` は全分岐に共通のものだけ。同名で Schema が分かれる項目は `anyOf` でまとめる。分岐ごとの必須は説明の末尾の「分岐: …」に足す）
-- 接続先: 組織とワークスペースは接続先から補い、道具の入力に `org` は足さない。接続先がワークスペースを持つと、ワークスペースの下の操作の `workspace_id` は必須から外れる。入力に渡せばその値を使い、`null` か空文字なら省いたものとして接続先のワークスペースで補う（MCP の経路だけ。`banmen call` は変えない）。これらは境界ではない。トークンはアカウントのすべての組織に効き、組織にもワークスペースにも絞れない。道具の引数で組織を切り替えられないだけで、`my-organizations` などの操作は道具として見え、`--workspace` も範囲を絞らない（`workspace_id` を渡せば上書きできる）。組織を確実に分けるにはトークンを分ける（ただし今はトークンを組織に絞れない）
-- 権限: 呼び出しは `banmen call` と同じ経路（トークン付きの API）で、トークンの持ち主の権限の範囲で動く。道具は、既定では読み取り（`mode` が `read`）の操作だけを `tools/list` に出す。書き込みの道具は、`banmen mcp --allow-write` で起動したときだけ出る。既定で出さない書き込みの道具を名指しで呼んでも、一覧に無い操作と同じ使い方の誤りの `isError` の結果になる（書き込みのトークンでも同じ）。`--allow-write` を付けても、読み取りのトークンでは書き込みの道具は出ず、名指しで呼ぶと `isError` の結果になる（読み取り／書き込みの範囲はトークンが決め、`--allow-write` はその範囲の中で出すかを決める）。運用者の操作と、公開リポジトリに文を送る `feedback-submit` は出ない。`banmen call` と `banmen ops` に `--allow-write` を付けると使い方の誤りになる。書き込む道具を実行する前の確認は、クライアント（Claude Code の許可の確認）に任せる
-- エラー: API のエラーは `isError: true` の結果に、`banmen call` の標準エラーと同じ `{"status", "error"}` の JSON を text で返す（権限が無ければ 403、別の組織の ID は 404）。使い方の誤りとつながらない場合も `isError` の結果にし、サーバーは落とさない。一覧が取れないときの `tools/list` はプロトコルのエラーにする
-- 起動: 標準出力は MCP のプロトコル専用で、ほかは書かない。接続先の誤り（設定が無い、`--profile` が無いなど）は標準エラーに `{"error": {"code": "usage", …}}` を出して終了コード 2。標準入力が閉じたら終わり、クライアントが先に消えて標準出力が閉じたときも、スタックトレースを出さず静かに終わる。どの出力にもトークンを含めない
-- 環境変数: `BANMEN_URL` と `BANMEN_TOKEN`（旧名の `SG_*` の組も同じ）は、`--profile` を明示しても設定に勝つ（`banmen call` と同じ）。Claude Code は起動したシェルの環境変数を道具のサーバーに引き継ぐので、読み取りだけで使うなら、`BANMEN_URL` と `BANMEN_TOKEN`（旧名の `SG_*` も）を `export` したまま Claude Code を起動しない（書き込みのトークンが `--profile` の読み取りのトークンに勝つ）
-
-Claude Code への登録は、`main` の作業コピーの絶対パスで CLI を直に指すのを勧める（`pnpm` を挟むと、起動したディレクトリの `package.json` のスクリプトが動き、`pnpm` の出力が標準出力に混ざる余地も残る）。
-
-```bash
-claude mcp add banmen -- node <main の作業コピーの絶対パス>/cli/banmen.ts mcp
-```
-
-入口は 2026-11 に `cli/sg.ts` から `cli/banmen.ts` に改めた（#1429）。`cli/sg.ts` を指して登録したままの MCP は起動しないので、登録し直す: `claude mcp remove banmen` の後に、上の `claude mcp add` を打つ（組織や書き込みで分けた登録も同じ）。
-
-このリポジトリの作業コピーの中だけで試すなら、`claude mcp add banmen -- pnpm -s banmen mcp` でもよい（`pnpm -s` は、`package.json` のあるディレクトリで動くため）。
-
-- 組織ごとに登録を分ける。別の組織は別の名前で、`--org` を付けて登録する: `claude mcp add banmen-aoba -- node <main の作業コピーの絶対パス>/cli/banmen.ts mcp --org aoba`。組織ごとに別のトークンを使うなら、`banmen config set` で接続先（`--profile`）を作り、`-- node <main の作業コピーの絶対パス>/cli/banmen.ts mcp --profile <名前>` と登録する
-- 普段は `--allow-write` を付けずに登録し（読み取りの道具だけ）、読み取りのトークンの接続先を使う。書き込みが要るときだけ、書き込みのトークンの接続先に `--allow-write` を付けた登録を足す: `claude mcp add banmen-write -- node <main の作業コピーの絶対パス>/cli/banmen.ts mcp --profile <書き込みの接続先> --allow-write`。書き込みの道具が出るのは、`--allow-write` と書き込みのトークンの両方が揃ったときだけ。使い終えたら `claude mcp remove banmen-write` で外す（残すと読み取りの登録と同時に有効のまま）。`--allow-write` は道具の見せ方を決めるだけで、境界ではない（Bash が使える AI は `banmen call` で直に書き込める）。書き込みを確実に防ぐのは、読み取りのトークンだけ
-- 書き込みの道具（`mcp__banmen__*` のうち書き込むもの）を、Claude Code の許可（`permissions.allow`）に常には入れない。取り込んだ内容や他人が書いたタスクの本文は信頼できない入力で、AI が読むと、本文の指示に従って書き込みの道具を呼びかねない。呼ぶたびに人が確かめる
-- どの作業コピーからでも動かすときは、`pnpm -s banmen` の代わりに `node <作業コピーの絶対パス>/cli/banmen.ts mcp` と登録する。決まった版の CLI（`main` の作業コピーの絶対パス）にしておくことを勧める。作業ブランチのワークツリーを指すと、その作業中のコードが道具の実体になり、ブランチを消すと動かなくなる
+- 道具の書き込みの許可と、環境変数が設定に勝つ決まりは README のとおり。書き込みの道具（`mcp__banmen__*` のうち書き込むもの）を、Claude Code の許可（`permissions.allow`）に常には入れない。取り込んだ内容や他人が書いたタスクの本文は信頼できない入力で、AI が読むと、本文の指示に従って書き込みの道具を呼びかねない。呼ぶたびに人が確かめる
 - 登録の後、Claude Code の `/mcp` で道具の一覧を見られる。読み取りを1つ頼んで確かめ、書き込みは `--allow-write` を付けた登録で1つ頼んで確かめる
+- 旧い登録の直し方: このリポジトリの `cli/` の中の `.ts` を `node` で直に指して登録した MCP は、`cli/` を消したので起動しない。`claude mcp remove banmen` の後に、上の `claude mcp add` を打つ（組織や書き込みで分けた登録も同じ）。`bop` は名前を改める前の環境変数と設定ファイルを読まない
+
+### CLI と API の食い違いを見つける
+
+`bop` は操作の定義を取り込まず、呼ぶたびに `operation-list` で一覧を取る。食い違い（一覧の形、入力の Schema、エラーの形）は、契約テスト `test/cli-bridge*.test.ts` と `test/attachment-upload-definition.test.ts` が見つける。この5本は、CLI を `package.json` の devDependencies に `github:banmen-dev/cli#<タグ>` で固定して引き（`@banmen-dev/cli/lib/main.ts` と `lib/mcp-tools.ts`）、Workers の実行環境から本物の app の fetch を渡して呼ぶ。
+
+- 固定を上げる: `package.json` のタグを新しい版に書き換えて `pnpm install` し、`pnpm test` を通す PR を作る。サーバーの `operation-list` の形が CLI の期待と食い違うと、ここで契約テストが落ちる
+- CLI の `exports`（`lib/main.ts`、`lib/mcp-server.ts`、`lib/mcp-tools.ts`）を変えたときは、CLI のリポジトリでタグを打つ前に、候補のコミットへ固定を上げて通す（`github:banmen-dev/cli#<コミット>`）。通ってからタグを打ち、固定をタグに直す。タグは動かさない（Release は変えられない）
+- CLI だけのテスト（設定、引数、出力）は CLI のリポジトリが受け持つ。app には置かない
 
 ## AI 開発の分担
 
@@ -916,7 +898,7 @@ PR ごとと main への push、毎日 06:43 JST の定期実行、手動実行�
 | cache | PR が読むキャッシュを main に作る（`.github/workflows/cache.yml`）。キャッシュは作ったブランチと PR のベースのブランチからしか読めず、PR が最初から利用できるよう main にキャッシュを用意する。当たるのはベースが `main` の PR だけ。setup と playwright だけを走らせ、Playwright のブラウザと pnpm のストアを温める。動くのは、main への push のうちどちらかのキーか中身が変わりうるもの（ロックファイル、`.node-version`、`package.json`、`.github/actions/`）、週1回の定期（7日読まれないキャッシュは消えるため）、手動の実行。テストは走らせず、`ci-ok` にも含めない。PR の e2e は、main のキャッシュの中身を確かめずに使う。main のキャッシュには `cache.yml` と main で動く `ci.yml` が書き込む。`ci.yml` は検査・build・E2E で依存のコードを実行した後の状態も保存しうる。main に入れた依存をキャッシュの書き手としても信頼する前提を受け入れる。依存が乗っ取られた疑いがあれば、リポジトリの Actions の Caches から `playwright-` で始まるキャッシュを消し、`cache` を手で動かして作り直す |
 | check | 型の検査（`tsc`、`svelte-check`。`svelte-check` はコンパイル時の警告でも落とす `--fail-on-warnings`）、lint、整形、rename-session のテスト（`node --test .claude/skills/rename-session/*.test.mjs`） |
 | test | `pnpm test:vitest --shard=<i>/2`。マトリクスで2つのシャードに分けて並べる（チェックの名前は `test (1)` と `test (2)`。vitest の `--shard` がファイルを割る。1つのランナーでは、ファイルごとの Workers の実行環境の起動（1ファイル約 3.5 秒）と並びの上限で e2e の最長より長くなったため。#653）。vitest のプロジェクトに分けて動かす（`vitest.config.ts`）。`workers` は API のテストを Workers の実行環境で動かす（`test/`。`@cloudflare/vitest-plugin`。`@cloudflare/vitest-pool-workers` から名前が変わった）。`legacy-redirect` は旧 URL の転送用の Worker（`src/legacy-redirect/worker.ts`）を、その設定（`wrangler.legacy-redirect.jsonc`）の Workers の実行環境で動かす（`test/legacy-redirect*.test.ts`。`workers` からは外す）。`web` は画面のコードのテストを node の環境で動かす（`src/` の `*.test.ts`。Workers の実行環境では `.svelte` を描けないので、`svelte/server` の `render` で部品を HTML にして確かめる。テストは確かめる対象の隣に置く）。`web-client` は部品の配線（`*.svelte.ts` の `$effect`）を、DOM なしのブラウザ向けの実行で確かめる（`src/` の `*.svelte.test.ts`。環境は `scripts/vitest-client-environment.ts`。`$effect.root` と `flushSync` で動かし、部品そのものは mount しない）。テストの D1 には `test/apply-migrations.ts` が全マイグレーションを当てる。1つのテストファイルの中では、前のテストが入れた行が残るので、一意の列にはテストごとに新しい値を使う。組織の分離のテストを含む。一覧を回す検査（`test/operation-registry-production-<番号>.test.ts`）は、操作の名前で決まる塊（`test/operations/chunks.ts`）に分け、塊ごとに別のファイルで回す。1つのファイルだと、ほかのファイルが終わった後に1つのワーカーで長く走る尾になるため。`scripts/` と `cli/lib/` の `node --test` は、下の `test-node` が走らせる |
-| test-node | `pnpm test:node`。`scripts/*.test.ts` と `cli/lib/*.test.ts` を `node --test` で動かす。`test` と並べて走らせ、PR の待ちを e2e の最長より短くする。seed を一時の D1 に2回流して中身を数える。`scripts/acceptance-video.test.ts` が判定の HTML を chromium で動かすので、Playwright の chromium を入れる（無いとそのテストがスキップされる）。ffmpeg は入れない。受け入れの動画は人の手元で作るので、実録画の寸法を `ffprobe` で確かめるテストと、字幕を合成する `compose.py` のテストは CI では飛ばし、ffmpeg のある手元の `pnpm test` で走る。apt はミラーの速さに左右され、`apt-get install` の段だけで 13 分かかり、ジョブの上限 15 分に迫った実行があった（PR #865。テストそのものは 48 秒）。手元の `pnpm test` は `test:vitest` と `test:node` を順に走らせ、全部が走る |
+| test-node | `pnpm test:node`。`scripts/*.test.ts` を `node --test` で動かす。`test` と並べて走らせ、PR の待ちを e2e の最長より短くする。seed を一時の D1 に2回流して中身を数える。`scripts/acceptance-video.test.ts` が判定の HTML を chromium で動かすので、Playwright の chromium を入れる（無いとそのテストがスキップされる）。ffmpeg は入れない。受け入れの動画は人の手元で作るので、実録画の寸法を `ffprobe` で確かめるテストと、字幕を合成する `compose.py` のテストは CI では飛ばし、ffmpeg のある手元の `pnpm test` で走る。apt はミラーの速さに左右され、`apt-get install` の段だけで 13 分かかり、ジョブの上限 15 分に迫った実行があった（PR #865。テストそのものは 48 秒）。手元の `pnpm test` は `test:vitest` と `test:node` を順に走らせ、全部が走る |
 | migration | 空の D1 に全マイグレーションを順に当てて通るか確かめ、続けて同じ D1 に seed を2回流す（`pnpm db:migrate:fresh`）。マイグレーションと seed のずれと、seed を流し直せることを PR ごとに確かめるため。0件なら当てずに成功で終える。ベータが始まったら、既にあるマイグレーションのファイルの書き換えも落とす（上の「DB を作り直してよい期間」） |
 | e2e | `node scripts/e2e-run.ts normal <ファイル…>`。CI の長さを決めるジョブなので、マトリクスで5つのシャードに分けて並べる（ファイルごとの重み（秒）で割り、割り方は下の「e2e のシャードの割り方」。`node scripts/e2e-shard.ts <i> <n>` が出したファイルを渡す。シャードごとにランナーと手元の D1 が別になる。`fail-fast` は切り、1つが落ちても残りを走らせる。`ci-ok` の `needs` ではマトリクスが1つの結果にまとまり、1つでも落ちれば失敗になるので、`ciOkVerdict` は変えない。チェックの名前は `e2e (1)`〜`e2e (5)` になる）。シャードごとに `pnpm preview` と同じ中身で build して `wrangler dev` を立て（上の「e2e のサーバー」）、サーバーが立ってから `e2e/global-setup.ts` が `/api/health` の版を確かめて `pnpm db:seed` で手元の D1 に seed を入れ直し（行は消える。手元で `E2E_REUSE_SERVER=1` で使い回すときも流れる。CI のジョブに seed の段は足さない）、Playwright で、seed の Cookie でログインした組織の選択と組織の枠（組織が1つの人、2つの人、入れない組織を開いた人。`e2e/organizations.test.ts`）、ログインの画面（枠の外、`return_to` の整え方、`?error=` の文言）と seed の Cookie での `me`（`e2e/login.test.ts`）、運用の画面の一覧と組織の作成のダイアログ（`e2e/operator.test.ts`。e2e の Worker には運用者の一覧のシークレットも GitHub への通信も無いので、運用者の操作の応答は差し替える。運用者でない人の 403 と `/` への戻しは本物のサーバーで見る）、シェルの表示、`/api/health` の版と D1 への疎通、CSP の違反が無いこと（`securitypolicyviolation` とコンソールのエラー）を確かめる。版には PR の head の SHA を渡し、`/api/health` と画面の build に埋めた版（SvelteKit が書き出す `/_app/version.json`）がどちらもその値になることも見る。主な画面と開いた状態は、4つのテーマで axe にかける（`e2e/a11y-*.test.ts`。`docs/design.md` の「アクセシビリティを機械で確かめる」）。主な画面は、スクラムの言葉で、幅 390px の3つのテーマについて、横のはみ出しと 44px の押せる範囲も確かめる（`e2e/layout-narrow*.test.ts`。`docs/design.md` の「狭い幅と押せる範囲を機械で確かめる」）。失敗したときのスクリーンショット（Playwright の `test-failed-<n>.png`）と trace を、シャードごとの成果物 `e2e-1-attempt-<n>`〜`e2e-5-attempt-<n>` に上げる。trace は要求と応答と Cookie を丸ごと残し、成果物はリポジトリを読める人が誰でも取れるので、e2e には本物の認証情報を渡さない（ログインは seed のセッションで通す）。シャード1は通常試験の前に、パスワード指名を有効にした専用ビルドで管理者指名のブラウザー試験を実行する。この試験のファイルは通常・開発モードのシャード割り当てから外す。この試験の成果物は `e2e-password-nomination-attempt-<n>` に分ける。 |
 | e2e-dev | `node scripts/e2e-run.ts dev <ファイル…>` で開発モードの build で e2e を流し、Svelte と SvelteKit の開発時の警告が出たテストを落とす（`E2E_DEV_BUILD=1`。上の「e2e の書き方」。#375）。`e2e` と同じく、同じ割り方（下の「e2e のシャードの割り方」）で5つのシャードに分けて並べ（チェックの名前は `e2e-dev (1)`〜`e2e-dev (5)`、成果物は `e2e-dev-1-attempt-<n>`〜`e2e-dev-5-attempt-<n>`）。`changes` の `dev_build` が真のときに走る。main への push では偽、定期実行と手動実行では真にする。PR で真にするのは、`src/`（`src/server/` を除く）、`e2e/`、`static/`、`seed/`、`package.json`、`pnpm-lock.yaml`、`pnpm-workspace.yaml`、`.node-version`、`tsconfig.json`、`vite.config.ts`、`playwright.config.ts`、`wrangler.jsonc`、build と e2e のサーバーが使う `scripts/`（`e2e-server.ts`、`e2e-run.ts`、停止の計測の `e2e-process-probe.ts` と `e2e-stall-probe.ts`（#1167 の調査中だけ対象に含める）、`dev-warnings.ts`、`dev.ts`、`dev-ports.ts`、`dev-vars.ts`、`write-headers.ts`、`headers.ts`、e2e の前に seed を入れる `db-seed.ts` と `local-d1-retry.ts`、seed の SQL と日付を組み、e2e の期待値の日付も決める `seed.ts` と `seed-dates.ts`）、`.github/workflows/ci.yml`、`.github/actions/` のどれかが変わったとき（`scripts/ci.ts` の `needsDevBuild`。片方を変えるときは両方を直す）。シャードの割り方の `scripts/e2e-shard.ts` と `scripts/e2e-shard-weights.json` は入れない。どのシャードが何を走らせるかが変わるだけで、開発時の警告の出方は変わらず、壊れたときは `e2e` が同じスクリプトで落ちるため。依存の版上げで出る警告も拾う（#368 の警告は SvelteKit 3 への上げで出た）。`changes` の `dev_build` が無いか真偽でなければ、判定を誤ったとみて `ci-ok` を落とす。2026-10-27 の手元の全件で、開発モードの e2e は約 7 分 25 秒（本番の build の e2e は約 7 分 10 秒）。`e2e` と並んで走るので `ci-ok` の待ちはほとんど伸びないが、走る PR ではランナーの時間が e2e の分（5つのシャードで約 23 分。下の「e2e のシャードの割り方」の換算でジョブ1つ約 261 秒）増える |
