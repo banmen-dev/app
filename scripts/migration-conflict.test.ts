@@ -7,6 +7,17 @@ import { fileURLToPath } from 'node:url';
 import { describe, test } from 'node:test';
 import { findConflicts, formatConflicts } from './migration-conflict.ts';
 
+// 使い捨てのリポジトリで git を走らせる（署名と作者は固定する）
+const gitIn =
+  (dir: string) =>
+  (...args: string[]) => {
+    execFileSync(
+      'git',
+      ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+      { cwd: dir, stdio: 'pipe' },
+    );
+  };
+
 describe('findConflicts', () => {
   test('main に同じ番号の別のファイルがあれば見つける', () => {
     const conflicts = findConflicts(['0050_b.sql'], ['0049_a.sql', '0050_a.sql']);
@@ -41,31 +52,36 @@ describe('CLI', () => {
     }
   };
 
-  test('同じ番号を別々に足した枝は、先に main に入った側と重なって失敗する', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migration-conflict-'));
-    const git = (...args: string[]) =>
-      execFileSync(
-        'git',
-        ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
-        {
-          cwd: dir,
-          stdio: 'pipe',
-        },
-      );
+  const repo = (setup: (git: ReturnType<typeof gitIn>, write: (path: string, body?: string) => void) => void) => {
+    const dir = mkdtempSync(join(tmpdir(), 'migration-conflict-case-'));
+    const git = gitIn(dir);
+    const write = (path: string, body = 'select 1;') => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), body);
+    };
     git('init', '-q', '-b', 'main');
-    mkdirSync(join(dir, 'migrations'));
-    writeFileSync(join(dir, 'migrations/0001_init.sql'), 'select 1;');
+    setup(git, write);
+    return dir;
+  };
+  const commit = (git: ReturnType<typeof gitIn>, message: string) => {
     git('add', '.');
-    git('commit', '-q', '-m', 'init');
-    git('checkout', '-q', '-b', 'a');
-    writeFileSync(join(dir, 'migrations/0002_a.sql'), 'select 1;');
-    git('add', '.');
-    git('commit', '-q', '-m', 'a');
-    git('checkout', '-q', 'main');
-    git('checkout', '-q', '-b', 'b');
-    writeFileSync(join(dir, 'migrations/0002_b.sql'), 'select 1;');
-    git('add', '.');
-    git('commit', '-q', '-m', 'b');
+    git('commit', '-q', '-m', message);
+  };
+
+  test('同じ番号を別々に足した枝は、先に main に入った側と重なって失敗する', () => {
+    let git!: ReturnType<typeof gitIn>;
+    const dir = repo((g, write) => {
+      git = g;
+      write('migrations/0001_init.sql');
+      commit(g, 'init');
+      g('checkout', '-q', '-b', 'a');
+      write('migrations/0002_a.sql');
+      commit(g, 'a');
+      g('checkout', '-q', 'main');
+      g('checkout', '-q', '-b', 'b');
+      write('migrations/0002_b.sql');
+      commit(g, 'b');
+    });
 
     // b の head を、a が入る前の main と比べると通り、a が入った後の main と比べると重なる
     assert.equal(run(dir, 'main', 'b').status, 0);
@@ -78,30 +94,17 @@ describe('CLI', () => {
   });
 
   test('リポジトリの直下でないディレクトリから走らせても重なりを見つける', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'migration-conflict-sub-'));
-    const git = (...args: string[]) =>
-      execFileSync(
-        'git',
-        ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
-        {
-          cwd: dir,
-          stdio: 'pipe',
-        },
-      );
-    git('init', '-q', '-b', 'main');
-    mkdirSync(join(dir, 'migrations'));
-    mkdirSync(join(dir, 'sub'));
-    writeFileSync(join(dir, 'migrations/0001_init.sql'), 'select 1;');
-    git('add', '.');
-    git('commit', '-q', '-m', 'init');
-    git('checkout', '-q', '-b', 'b');
-    writeFileSync(join(dir, 'migrations/0002_b.sql'), 'select 1;');
-    git('add', '.');
-    git('commit', '-q', '-m', 'b');
-    git('checkout', '-q', 'main');
-    writeFileSync(join(dir, 'migrations/0002_a.sql'), 'select 1;');
-    git('add', '.');
-    git('commit', '-q', '-m', 'a');
+    const dir = repo((git, write) => {
+      write('migrations/0001_init.sql');
+      write('sub/.keep', '');
+      commit(git, 'init');
+      git('checkout', '-q', '-b', 'b');
+      write('migrations/0002_b.sql');
+      commit(git, 'b');
+      git('checkout', '-q', 'main');
+      write('migrations/0002_a.sql');
+      commit(git, 'a');
+    });
     assert.equal(run(join(dir, 'sub'), 'main', 'b').status, 1);
   });
 
@@ -113,28 +116,6 @@ describe('CLI', () => {
     });
     assert.match(result, /重ならない/);
   });
-
-  const repo = (setup: (git: (...args: string[]) => void, write: (path: string, body?: string) => void) => void) => {
-    const dir = mkdtempSync(join(tmpdir(), 'migration-conflict-case-'));
-    const git = (...args: string[]) => {
-      execFileSync(
-        'git',
-        ['-c', 'commit.gpgsign=false', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
-        { cwd: dir, stdio: 'pipe' },
-      );
-    };
-    const write = (path: string, body = 'select 1;') => {
-      mkdirSync(dirname(join(dir, path)), { recursive: true });
-      writeFileSync(join(dir, path), body);
-    };
-    git('init', '-q', '-b', 'main');
-    setup(git, write);
-    return dir;
-  };
-  const commit = (git: (...args: string[]) => void, message: string) => {
-    git('add', '.');
-    git('commit', '-q', '-m', message);
-  };
 
   test('入れ子や形に合わない名前は、見逃さず終了コード 2 で名前を出す', () => {
     for (const bad of ['migrations/sub/0003_x.sql', 'migrations/0003_Bad-Name.sql']) {

@@ -1,7 +1,8 @@
 // PR が足したマイグレーションの番号が、最新の main にある別のファイルの番号と重なっていないかを確かめる。
 // 番号が重なる検査は scripts/migration-numbers.test.ts が受け持つが、あれは PR の head の中だけを見る。
 // 2つの PR が別々に同じ番号を取ると、どちらの head の CI も通るので、2つ目を main へ取り込まずにマージすると
-// 重なりが main に入ってから分かる（この PR の中で同じ番号を2つ足した場合は、あちらのテストが CI で落とす。ここは main との重なりだけを見る）（#1681 と #1682 の 0049、#1708）。マージの直前にこのスクリプトを走らせる。
+// 重なりが main に入ってから分かる（#1681 と #1682 の 0049、#1708）。マージの直前にこのスクリプトを走らせる。
+// この PR の中で同じ番号を2つ足した場合は、あちらのテストが CI で落とす。ここは main との重なりだけを見る。
 // 使い方: node scripts/migration-conflict.ts [<base> [<head>]]（既定は origin/main と HEAD。先に git fetch origin main）
 // 終了コード: 0 は重ならない、1 は重なった、2 は git が失敗して確かめられなかった（どちらもマージしない）。
 import { execFileSync } from 'node:child_process';
@@ -15,6 +16,7 @@ export type Conflict = { number: string; added: string; onBase: string[] };
 const numberOf = (name: string) => /^(\d{4})_/.exec(name)?.[1];
 
 // added: PR が足したファイル名。base: 最新の main にあるファイル名（ディレクトリ名なし）。
+// 同名のファイルは重なりに数えない。同名で内容が違えば add/add の衝突になり、sync-base が取り込みで止めるため。
 export function findConflicts(added: string[], base: string[]): Conflict[] {
   const conflicts: Conflict[] = [];
   for (const name of added) {
@@ -37,7 +39,9 @@ export function formatConflicts(conflicts: Conflict[], baseRef: string): string 
 }
 
 // カレントがリポジトリの直下でなくても同じ場所を見る（cwd 相対だと scripts/migrations/ を見て、何も見つけずに成功する）
-const top = () => execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+// 1回の実行で1度だけ引く
+let topDir: string | undefined;
+const top = () => (topDir ??= execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
 const git = (args: string[]) => execFileSync('git', args, { encoding: 'utf8', cwd: top() });
 const names = (out: string) =>
   out
