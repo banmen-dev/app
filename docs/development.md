@@ -508,7 +508,7 @@ Wrangler の assets で本番ビルドを SPA として配り、ループバッ�
 
 ### 手元のサーバーへ向ける
 
-README の手順で `bop` を入れる（`curl -fsSL https://github.com/banmen-dev/cli/releases/latest/download/install.sh | sh`）。接続先の既定は本番なので、手元のサーバーへは接続先の名前（`--profile`）を分けて向ける。`pnpm db:seed` と `pnpm dev` の後に次を打つ。seed のトークンは `seed/api-tokens.ts` にある。URL は `pnpm dev` が出す画面の URL を使う（ワークツリーではポートがずれる。下の「ポート」）。
+README の手順で `bop` を入れる。契約テストが確かめた版（`package.json` の固定のタグ）にそろえるため、版を指して入れる（例 `curl -fsSL https://github.com/banmen-dev/cli/releases/download/v0.2.0/install.sh | BOP_VERSION=0.2.0 sh`。固定を上げたら、ここの版も上げる）。`install.sh` は SHA-256 を `checksums.txt` と照合してから置く。接続先の既定は本番なので、手元のサーバーへは接続先の名前（`--profile`）を分けて向ける。`pnpm db:seed` と `pnpm dev` の後に次を打つ。seed のトークンは `seed/api-tokens.ts` にある。URL は `pnpm dev` が出す画面の URL を使う（ワークツリーではポートがずれる。下の「ポート」）。
 
 ```bash
 printf '%s\n' 'bnp_dev-seed-admin-write00000000000000000000000' | bop config set token --profile local
@@ -531,7 +531,7 @@ Claude Code への登録は `claude mcp add banmen -- bop mcp`（書き込みの
 
 `bop` は操作の定義を取り込まず、呼ぶたびに `operation-list` で一覧を取る。食い違い（一覧の形、入力の Schema、エラーの形）は、契約テスト `test/cli-bridge*.test.ts` と `test/attachment-upload-definition.test.ts` が見つける。この5本は、CLI を `package.json` の devDependencies に `github:banmen-dev/cli#<タグ>` で固定して引き（`@banmen-dev/cli/lib/main.ts` と `lib/mcp-tools.ts`）、Workers の実行環境から本物の app の fetch を渡して呼ぶ。
 
-- 固定を上げる: `package.json` のタグを新しい版に書き換えて `pnpm install` し、`pnpm test` を通す PR を作る。サーバーの `operation-list` の形が CLI の期待と食い違うと、ここで契約テストが落ちる
+- 固定を上げる: `package.json` のタグを新しい版に書き換えて `pnpm install` し、`pnpm test` を通す PR を作る。タグは動かせる人がいるので、`git ls-remote https://github.com/banmen-dev/cli <タグ>` の SHA（annotated tag は `<タグ>^{}` の commit）が `pnpm-lock.yaml` の固定の commit と同じことを PR で確かめる。CI は `--frozen-lockfile` で lockfile の commit を使う。サーバーの `operation-list` の形が CLI の期待と食い違うと、ここで契約テストが落ちる
 - CLI の `exports`（`lib/main.ts`、`lib/mcp-server.ts`、`lib/mcp-tools.ts`）を変えたときは、CLI のリポジトリでタグを打つ前に、候補のコミットへ固定を上げて通す（`github:banmen-dev/cli#<コミット>`）。通ってからタグを打ち、固定をタグに直す。タグは動かさない（Release は変えられない）
 - 新しい `scope` の値（今は `outside`、`organization`、`workspace`）を `operation-list` に足すときは、先に CLI の新しい版を出す。固定した版の `bop` は、知らない `scope` の操作を一覧から黙って外すので、契約テストは落ちず、利用者からは操作が消えるだけになる。固定を上げる PR で、その版が新しい `scope` を知っていることを確かめる
 - CLI だけのテスト（設定、引数、出力）は CLI のリポジトリが受け持つ。app には置かない
