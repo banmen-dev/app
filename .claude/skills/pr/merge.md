@@ -19,6 +19,7 @@ gh api "repos/{owner}/{repo}/commits/<head>/check-runs" --paginate --jq '.check_
 - マージ前に完了条件と差分を照合し、途中の Issue は本文の行頭に `Part of #<番号> <Issue の題>` と `Refs` を併記し、`Closes` にしない。全条件を進める Issue からは `Part of` を外す。本文の更新が必要なら承認済みの範囲で更新し、未承認なら更新案を提示して承認を求める。更新が必要なままならマージしない。
 
 - `needs-human` が付いていればマージしない
+- PR が `migrations/` にファイルを足しているなら、マージの直前に `git fetch origin main` のあと、PR の head をチェックアウトした場所で `node scripts/migration-conflict.ts` を走らせる。失敗（足したファイルの番号が `origin/main` の別のファイルと重なる）したらマージしない。`sync-base` で取り込み、重なったファイルの番号を取り直して push し、新しい head の `ci-ok` を待ってからやり直す（理由: 2つの PR の head の CI はどちらも通るので、2つ目を取り込まずにマージすると重なりが `main` に入る。#1708）。人にマージを頼む PR も、頼む前に同じ確かめを行う
 - PR の `head.repo.full_name` が `base.repo.full_name` と違う（fork の PR）なら、マージしない
 - `base` が `main` でなければマージしない（別のブランチへの PR では、`ci-ok` はそのブランチとの差分しか見ていない）
 - `label` は同じ head に何件も付く（作成、push、再開、タイトルや本文の編集、ラベルを外したときに動き、飛ばない）。`label` が1件以上あり、すべて `completed` で `success` のときだけ成功とみなす。1件も無い、実行中、`success` 以外があるときは成功とみなさない。ベースを付け替えた後にその head で CI が動き直していなければ `label` が失敗する（`docs/development.md` の「文書だけの PR」）。`sync-base` で取り込んで push し直す

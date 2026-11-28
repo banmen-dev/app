@@ -87,6 +87,7 @@ pnpm exec wrangler d1 migrations create DB <名前>
 番号は wrangler が `migrations/` の最大の番号の次を振る。`migrations/` が無ければ作る。
 
 番号が他の PR と重なると `pnpm test:node`（`scripts/migration-numbers.test.ts`）が落ちる。後から main に入る側が、`sync-base` で取り込むときに自分のファイルの番号を取り直す。既にマージ済みのものは改名も書き換えもせず、そのテストの `ALLOWED_DUPLICATES` に足す（`docs/development.md` の「並行して作業するときの決まり」）。
+ただし、2つの PR が別々に同じ番号を取ると、どちらの head の CI も通る。マージの直前に `git fetch origin main` のあと `node scripts/migration-conflict.ts` を走らせ、足したファイルの番号が `origin/main` と重なれば、マージせずに `sync-base` で取り込んで番号を取り直す（`pr/merge.md`。#1708）。
 
 ### 4. SQL を書く
 
