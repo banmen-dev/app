@@ -767,6 +767,27 @@ export const pointers: Pointers = {
     await createTaskSource(target.organization, target.workspace.id, task.id, connection.id);
     return { workspace_id: target.workspace.id, items: [{ task_id: task.id }] };
   },
+  'archive-list': async (target) => ({ workspace_id: target.workspace.id }),
+  // 呼ぶたびに、取り込み元に結んだバックログの取り込んだタスクを作り、アーカイブする（アーカイブしたタスクは続けてアーカイブできない）
+  'task-archive': async (target) => {
+    const connection = await createConnection(target.organization, target.workspace.id, target.admin.userId!);
+    const task = await createTask(target.organization, target.workspace.id, target.admin.userId!, {
+      tray: 'backlog',
+      is_imported: 1,
+    });
+    await createTaskSource(target.organization, target.workspace.id, task.id, connection.id);
+    return { workspace_id: target.workspace.id, task_ids: [task.id] };
+  },
+  // 呼ぶたびに、取り込み元に結んだアーカイブのタスクを作り、受信箱へ戻す（戻したタスクは続けて戻せない）
+  'archive-to-inbox': async (target) => {
+    const connection = await createConnection(target.organization, target.workspace.id, target.admin.userId!);
+    const task = await createTask(target.organization, target.workspace.id, target.admin.userId!, {
+      tray: 'archive',
+      is_imported: 1,
+    });
+    await createTaskSource(target.organization, target.workspace.id, task.id, connection.id);
+    return { workspace_id: target.workspace.id, task_ids: [task.id] };
+  },
   'task-history': async (target) => ({
     workspace_id: target.workspace.id,
     task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,

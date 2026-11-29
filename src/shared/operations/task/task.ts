@@ -19,6 +19,8 @@ export const taskDetailSchema = z.object({
   delegatee: definitionRefSchema.nullable(),
   // 取り込んだタスク。タイトルとリンクは直せない
   is_imported: z.boolean(),
+  // 置き場所。受信箱とアーカイブのタスクは、スプリントにも親にも入らない。画面が「アーカイブへ移す」を出すかを決める
+  tray: z.enum(['inbox', 'backlog', 'archive']),
   // 完了した日時。完了したタスクのポイントは直せない
   completed_at: z.string().nullable(),
   // 完了を戻せるか（task-reopen）。完了していて、書き込めて（閉じていないワークスペース）、断る理由（終了したか削除したスプリントの中で

@@ -168,7 +168,7 @@
   // toastId は、キーボードで削除したときの「取り消す」のトースト。見出しへ移した後に、そのボタンへフォーカスを移す
   // （10秒で消えるのをキーボードだけの人が取り逃さないため。フォーカスがある間はトーストが消えない）
   // cause が gone（先に消えていた 404）のときは、このセッションは何も消していないので、読み直しの失敗の印は stale にする
-  async function removed(toastId: number | null, cause: 'deleted' | 'gone'): Promise<void> {
+  async function removed(toastId: number | null, cause: 'deleted' | 'archived' | 'gone'): Promise<void> {
     focusAfterReload = true;
     // 待つ間に別のワークスペースへ移っても、印は消したワークスペースに付ける
     const workspaceId = workspace?.id ?? null;
@@ -177,7 +177,7 @@
       await invalidate('app:backlog-tree');
       await tick();
       // 木が読めなかった（画面が読み込みの失敗に替わる）ときは、消したことは済んでいると画面に残す。読めたら印を下ろす（行の「⋯」と同じ。#979）
-      if (workspaceId !== null) settleListReload(page.data, cause === 'deleted' ? 'deleted' : 'stale', workspaceId);
+      if (workspaceId !== null) settleListReload(page.data, cause === 'gone' ? 'stale' : cause, workspaceId);
     } catch (error) {
       // 読み直しが落ちても、止めておいた数えを戻す（戻さないとトーストが消えなくなる）
       if (toastId !== null) resumeToast(toastId);

@@ -3,6 +3,7 @@ import { taskDelegate } from './task-delegate.ts';
 import type { AnyOperationDefinition } from '../define.ts';
 import { backlogCompletedTasks } from './backlog-completed-tasks.ts';
 import { backlogTree } from './backlog-tree.ts';
+import { archiveList, archiveToInbox, taskArchive } from './archive.ts';
 import { inboxList, inboxToBacklog } from './inbox.ts';
 import { commentCreate, commentDelete, commentList, commentUpdate } from './comment.ts';
 import { taskAssign } from './task-assign.ts';
@@ -20,6 +21,9 @@ import { taskTodayMark } from './task-today-mark.ts';
 import { taskUpdate } from './task-update.ts';
 
 export {
+  archiveList,
+  archiveToInbox,
+  taskArchive,
   backlogTree,
   backlogCompletedTasks,
   inboxList,
@@ -68,6 +72,17 @@ export {
   type TaskTodayMarkConflictReason,
 } from './task-today-mark.ts';
 export {
+  ARCHIVE_LIST_LIMIT,
+  ARCHIVE_MOVE_LIMIT,
+  archiveRestoreConflictReasonOf,
+  archiveRestoreConflictReasons,
+  taskArchiveConflictReasonOf,
+  taskArchiveConflictReasons,
+  type ArchiveRestoreConflictReason,
+  type ArchiveTask,
+  type TaskArchiveConflictReason,
+} from './archive.ts';
+export {
   INBOX_LIST_LIMIT,
   INBOX_MOVE_LIMIT,
   inboxMoveConflictReasonOf,
@@ -92,6 +107,9 @@ export const taskOperations: readonly AnyOperationDefinition[] = [
   backlogCompletedTasks,
   inboxList,
   inboxToBacklog,
+  archiveList,
+  taskArchive,
+  archiveToInbox,
   taskComplete,
   taskReopen,
   taskDetail,
