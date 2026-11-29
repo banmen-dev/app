@@ -169,6 +169,8 @@ test('ボタンを押した後の2回目以降の押下は無視し、文言を�
   const statuses = page.locator('[role="status"]');
   await expect(statuses).toHaveCount(1);
   await expect(statuses.filter({ hasText: 'Google へ移っています' })).toHaveCount(0);
+  // ボタンは URL から秘密を消した後に足すので、出るのを待ってから押す
+  await expect(page.getByRole('button', { name: 'Google でログイン' })).toBeVisible();
   // 移動が始まると Playwright は DOM を読めなくなるので、ページの中で2回押して、移る前の状態を読む
   const before = await page.evaluate(async () => {
     const button = document.querySelector<HTMLButtonElement>('main button.is-google')!;
