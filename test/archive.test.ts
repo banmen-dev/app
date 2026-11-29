@@ -293,6 +293,43 @@ describe('archive-to-inbox', () => {
     expect((await rowOf(target, task.id))!.tray).toBe('archive');
   });
 
+  test('受信箱が200件を超えていても、戻したタスクは受信箱の先頭に出る。完了と今日やるの印は外す', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    for (let i = 0; i < 200; i++) {
+      await imported(
+        target,
+        connection.id,
+        { tray: 'inbox', created_at: '2026-11-01T00:00:00.000Z' },
+        `aoba/shop#${i + 10}`,
+      );
+    }
+    const old = await imported(
+      target,
+      connection.id,
+      {
+        tray: 'archive',
+        created_at: '2026-01-01T00:00:00.000Z',
+        completed_at: '2026-10-01T00:00:00.000Z',
+        today_on: '2026-10-01',
+      },
+      'aoba/shop#1',
+    );
+    expect((await restore(target, [old.id])).status).toBe(200);
+    const inbox = (await (
+      await post(app, inboxList, {
+        slug: target.slug,
+        token: target.member.token,
+        body: { workspace_id: target.workspace.id },
+      })
+    ).json()) as { tasks: { id: string }[]; total: number };
+    expect(inbox.total).toBe(201);
+    expect(inbox.tasks[0]?.id).toBe(old.id);
+    expect(await rowOf(target, old.id)).toMatchObject({ completed_at: null, today_on: null });
+    // 戻した後は、続けてアーカイブできる
+    expect((await archive(target, [old.id])).status).toBe(200);
+  });
+
   test('アーカイブに無いタスクが混じれば、何も戻さず 409 の not_in_archive', async () => {
     const target = await createTarget();
     const connection = await connect(target);

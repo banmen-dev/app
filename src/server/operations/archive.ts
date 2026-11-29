@@ -352,6 +352,20 @@ export const archiveToInboxOperation = implement(archiveToInbox, async ({ db, ac
             ),
         ),
     ),
+    // 受信箱の一覧は届いた日時の新しい順なので、戻した日時を届いた日時にして先頭に出す（200件を超える受信箱でも戻したものが見える）
+    db.statement((q) =>
+      q
+        .updateTable('task_sources')
+        .set({ last_received_at: restoredAt })
+        .where('workspace_id', '=', workspaceId)
+        .where('task_id', 'in', jsonList(taskIds))
+        .where((eb) =>
+          eb.and([
+            eb.exists(openWorkspace(q, organizationId, workspaceId)),
+            eb(eb.selectFrom(guard(q).as('c')).select('c.n'), '=', count),
+          ]),
+        ),
+    ),
     // 受信箱の末尾に、アーカイブの並びのまま振る
     db.statement((q) =>
       q
@@ -377,7 +391,15 @@ export const archiveToInboxOperation = implement(archiveToInbox, async ({ db, ac
             )
             .as('n'),
         )
-        .set((eb) => ({ tray: 'inbox', position: eb.ref('n.position'), updated_at: restoredAt }))
+        .set((eb) => ({
+          tray: 'inbox',
+          position: eb.ref('n.position'),
+          // 完了したままアーカイブへ移ったタスクを戻すと、受信箱で完了の印が見えず、アーカイブもできなくなる。レビューの再依頼で戻すときと同じに未完了へ戻す
+          completed_at: null,
+          completed_by: null,
+          today_on: null,
+          updated_at: restoredAt,
+        }))
         .whereRef('tasks.id', '=', 'n.id')
         .where('tasks.workspace_id', '=', workspaceId),
     ),

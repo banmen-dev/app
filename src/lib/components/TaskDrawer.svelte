@@ -2238,7 +2238,7 @@
           >
             <Icon name="trash" />{t('taskDelete', { task: t('task') })}
           </button>
-        {:else if task.is_imported && task.tray !== 'archive'}
+        {:else if task.is_imported && task.tray !== 'archive' && task.completed_at === null}
           <button class="btn is-sm is-quiet" type="button" aria-disabled={archiving} onclick={() => void archiveTask()}>
             <Icon name="archive" />{t('taskArchive', { archive: t('archive') })}
           </button>
