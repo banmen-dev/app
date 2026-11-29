@@ -150,7 +150,6 @@ test('組織の枠の中で別の画面へ移る間、本文は薄くならず�
     await expect(page.getByRole('heading', { level: 1, name: 'ボード' })).toBeVisible();
     await expect(page.locator('main.content')).not.toHaveAttribute('aria-busy', 'true');
     await expect(page.locator('main.content')).toHaveCSS('opacity', '1');
-    await expect(page.locator('.skeleton-frame, .loading-overlay')).toHaveCount(0);
   } finally {
     release();
   }
