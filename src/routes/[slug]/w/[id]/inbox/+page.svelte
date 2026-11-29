@@ -235,7 +235,7 @@
                   <span class="chip is-ok"><Icon name="check" />{t('inboxSourceDone')}</span>
                 {/if}
                 {#if task.missing_since_at !== null}
-                  <span class="chip is-warn"
+                  <span class="chip is-warn is-name"
                     ><Icon name="alert" />{t('inboxSourceMissing', {
                       date: formatLocalDateTime(task.last_seen_at),
                     })}</span

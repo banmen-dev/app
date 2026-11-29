@@ -412,6 +412,8 @@ export function updateImportedStatements(
         source_due_on: effectiveSourceDue(sql<string>`task_sources.connection_id`, update.workspaceId, update.dueOn),
         is_source_done: update.isDone ? 1 : 0,
         source_updated_at: update.updatedAt,
+        // 取り込み元で値を読めた項目は、見つからない印を外す（完了した項目は照合の対象外なので、ここで外さないと残り続ける）
+        missing_since_at: null,
         last_seen_at: at,
         updated_at: at,
       })
@@ -557,9 +559,12 @@ export function reconcileStateStatement(
             .select('workspaces.id')
             .where('workspaces.id', '=', connection.workspaceId)
             .where('workspaces.organization_id', '=', db.organizationId)
+            .where('workspaces.closed_at', 'is', null)
             .where('workspaces.deleted_at', 'is', null),
         ),
-      ),
+      )
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .where((eb: any) => ownerIsActive(eb, q, 'connections.owner_user_id', 'connections.workspace_id')),
   );
 }
 

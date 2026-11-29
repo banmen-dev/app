@@ -489,6 +489,8 @@ export async function syncConnection(
     // （PAT で読めなくなったリポジトリでは発見の走査が失敗して後ろの段に届かないため、そこにある項目を確かめられなくなる）。
     // 認証の失敗は投げて接続を止め、権限・5xx・届かないは印にせず、3件続けたらその回の照合を止める（接続の取得そのものが失敗した日は項目を動かさない）。
     // 位置は発見の走査の結果と別の文で保存し、発見が失敗した回でも残す
+    // この同期で照合が項目を取りに行った（取り込み済みの項目の段は、同じ項目を取り直さないよう飛ばす）
+    let reconciledNow = false;
     if (source.fetchKnownItem !== undefined) {
       const reconcileAt = now();
       const stored = parseReconcileState(connection.reconcile_state_json);
@@ -613,7 +615,16 @@ export async function syncConnection(
             ),
           );
         }
-        if (failure !== null) throw failure.error;
+        // 認証の失敗は接続を止める。ほかの想定外の失敗では、照合を打ち切って発見の走査に進む
+        // （付随の機能の失敗で、新しい項目の取り込みを止めない。位置は進めていないので次の同期で同じ項目からやり直す）
+        if (
+          failure !== null &&
+          failure.error instanceof ImportSourceError &&
+          (failure.error.failure === 'unauthorized' || failure.error.failure === 'invalid_format')
+        ) {
+          throw failure.error;
+        }
+        reconciledNow = handled > 0;
       }
     }
     const pagedCandidates = connection.scope_mode === 'exclude' && source.fetchScopeCandidatesPage !== undefined;
@@ -752,7 +763,7 @@ export async function syncConnection(
     // 発見の走査で見えなかった取り込み済みの項目（担当が外れた、範囲の外へ移った）も、不変の ID で取りに行って同じ更新を当てる。
     // 発見の走査を先に済ませ、残りの予算（頁・要求・時間は発見の走査と同じに数える）で、続きの task_id から進める。
     // 全件を取り終えるまでは同期をまたぎ、止まった位置は known に残す（発見の走査は毎回やり直す）
-    if (source.fetchKnownItem !== undefined) {
+    if (source.fetchKnownItem !== undefined && !reconciledNow) {
       inKnown = true;
       known ??= { after: '' };
       // 発見の走査が予算を使い切っても、取り込み済みの項目の段が進むよう、最低 KNOWN_RESERVE 項目ぶんは取れるようにする

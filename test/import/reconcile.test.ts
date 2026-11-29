@@ -236,7 +236,7 @@ describe('同期: 取り込み元で見つからない項目の照合', () => {
     expect((await t.reconcile())?.last_reconciled_at).toBe(first);
   });
 
-  test('完了した項目、範囲から外したリポジトリの項目、別の項目が返る応答は、印を動かさない', async () => {
+  test('完了した項目は印を動かさず、番号が別の項目に再利用された応答は取れない項目として印を付ける', async () => {
     const t = await setup();
     const f = fakeGithub();
     put(f, PULL_SCOPE, 1);
@@ -255,5 +255,34 @@ describe('同期: 取り込み元で見つからない項目の照合', () => {
       ['500001', at, START],
       ['500002', null, START],
     ]);
+  });
+
+  test('印が付いた項目が、照合より先に発見の走査で閉じた状態として読めても、印が外れる', async () => {
+    const t = await setup();
+    const f = fakeGithub();
+    put(f, PULL_SCOPE, 1);
+    await t.sync(f);
+    remove(f, PULL_SCOPE, 1);
+    const at = t.later(25);
+    await t.sync(f);
+    expect(await mark(t)).toEqual([['500001', at, START]]);
+
+    // 読めるようになり、閉じられた状態で戻る。次の照合の前に、通常の同期がこの項目を更新する
+    put(f, PULL_SCOPE, 1, { state: 'closed', updated_at: '2026-12-03T00:00:00.000Z' });
+    const seen = t.later(1);
+    await t.sync(f);
+    expect(await mark(t)).toEqual([['500001', null, seen]]);
+    expect(await t.sources()).toMatchObject([{ is_source_done: 1 }]);
+  });
+
+  test('最後の照合の始めからちょうど1日たった同期で、照合が動く', async () => {
+    const t = await setup();
+    const f = fakeGithub();
+    put(f, PULL_SCOPE, 1);
+    await t.sync(f);
+    remove(f, PULL_SCOPE, 1);
+    const at = t.later(24);
+    await t.sync(f);
+    expect(await mark(t)).toEqual([['500001', at, START]]);
   });
 });
