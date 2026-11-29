@@ -2243,6 +2243,8 @@
             <Icon name="archive" />{t('taskArchive', { archive: t('archive') })}
           </button>
           <span class="field-hint">{t('taskImportedNoDelete', { task: t('task'), archive: t('archive') })}</span>
+        {:else if task.is_imported && task.tray !== 'archive'}
+          <span class="field-hint">{t('taskArchiveCompleted', { task: t('task'), archive: t('archive') })}</span>
         {:else if task.is_imported}
           <span class="field-hint">{t('taskImportedNoDelete', { task: t('task'), archive: t('archive') })}</span>
         {:else}

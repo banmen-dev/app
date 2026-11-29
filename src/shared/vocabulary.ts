@@ -3146,6 +3146,7 @@ export const dictionary = defineDictionary({
   taskArchived: '「{title}」を{archive}へ移しました',
   taskArchivedDetached: '「{title}」を{archive}へ移しました。親と{sprint}から外れています',
   taskArchivedReloadFailed: '{task}は{archive}へ移しましたが、画面を読み直せませんでした。もう一度試してください。',
+  taskArchiveCompleted: '完了した{task}は{archive}へ移せません。',
   taskArchiveFailed: '移せませんでした。もう一度試してください。',
   taskArchiveStale: '{task}が変わっていたため、移せませんでした。読み直しました。',
 
