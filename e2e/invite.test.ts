@@ -165,9 +165,9 @@ test('ボタンを押した後の2回目以降の押下は無視し、文言を�
     await route.fulfill({ status: 302, headers: { Location: '/login?error=invite' } });
   });
   await page.goto(`/invite#${CLAIM_TOKEN}`);
-  // 画面全体の読み込みの領域と、この画面の領域。どちらも常に置き、文字だけが替わる
+  // この画面の領域は常に置き、文字だけが替わる（画面全体の読み込みの領域は廃止した。#1694）
   const statuses = page.locator('[role="status"]');
-  await expect(statuses).toHaveCount(2);
+  await expect(statuses).toHaveCount(1);
   await expect(statuses.filter({ hasText: 'Google へ移っています' })).toHaveCount(0);
   // 移動が始まると Playwright は DOM を読めなくなるので、ページの中で2回押して、移る前の状態を読む
   const before = await page.evaluate(async () => {
@@ -183,7 +183,7 @@ test('ボタンを押した後の2回目以降の押下は無視し、文言を�
   });
   expect(before.ariaDisabled).toBe('true');
   expect(before.label).toBe('Google へ移っています');
-  expect(before.statuses).toHaveLength(2);
+  expect(before.statuses).toHaveLength(1);
   expect(before.statuses).toContain('Google へ移っています');
   await expect(page).toHaveURL(/\/login\?error=invite$/);
   expect(posts).toBe(1);
