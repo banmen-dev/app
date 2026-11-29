@@ -77,11 +77,11 @@
   const reasonText = $derived(
     source === null
       ? null
-      : !allowed
+      : facts !== null && !facts.allowed
         ? t('convertKindForbidden', { leader: t('leader') })
-        : block === null
+        : facts?.block == null
           ? null
-          : blockText(block, source.kind),
+          : blockText(facts.block, source.kind),
   );
 
   $effect(() => {
@@ -168,6 +168,7 @@
         finishMissing(current, convertedToOf(result.error?.details));
       } else if (result.status === 403 && result.error?.code === 'forbidden') {
         forbidden = true;
+        submitError = t('convertKindForbidden', { leader: t('leader') });
       } else if (result.status === 409 && result.error?.code === 'workspace_closed') {
         open = false;
         onfinish({ type: 'closed' });
@@ -221,7 +222,9 @@
             </label>
           {/each}
         </div>
-        {#if reasonText !== null}
+        {#if loading}
+          <span class="field-hint" aria-hidden="true">{t('convertKindLoading')}</span>
+        {:else if reasonText !== null}
           <span class="field-hint" id={reasonId}>{reasonText}</span>
         {/if}
       </div>

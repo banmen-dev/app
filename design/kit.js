@@ -1287,7 +1287,6 @@
         ...orderItems(order),
         { attr: `data-dialog="cardParent" data-card-id="${x.id}"`, label: cardText("cardParentChange"), icon: "swap" },
         cardLinkItem(x),
-        convertItem("task", x.id),
         { attr: `data-task-delete="${x.id}"`, label: `この${t("task")}を削除する`, icon: "trash", danger: true },
       ], x.id) : x.doneAt ? rowMenu(x.title, [
         { attr: `data-card-reopen="${x.id}"`, label: `前の${t("column")}へ（${t("done")}を戻す）`, icon: "left" },
@@ -2829,7 +2828,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const targets = { task: ["story", "epic"], story: ["task", "epic"], epic: ["story", "task"] }[kind];
     const lost = [
       ...(kind === "task" ? [`${t("points")}、${t("assignee")}、${t("delegatee")}、${t("repository")}、${t("todayMark")}の印`] : []),
-      ...(kind === "story" ? ["受け入れ基準の欄。本文の末尾に写します"] : []),
+      ...(kind === "story" ? ["受け入れ基準の欄（本文の末尾に写すので、内容は残ります）"] : []),
       ...(kind === "epic" ? ["報酬の段階と依頼主"] : []),
       ...(kind !== "task" && targets[0] === "task" ? [`${t("task")}は未着手で、${t("points")}と${t("assignee")}は空になります`] : []),
     ];

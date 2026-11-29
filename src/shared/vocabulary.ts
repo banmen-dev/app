@@ -2391,7 +2391,7 @@ export const dictionary = defineDictionary({
   convertKindCarriedValue: '題、本文、{due}、リンク、{requester}、{category}',
   convertKindLost: '引き継がれないもの',
   convertKindLostTask: '{points}、{assignee}、{delegatee}、{repository}、{todayMark}の印',
-  convertKindLostStory: '受け入れ基準の欄。本文の末尾に写します',
+  convertKindLostStory: '受け入れ基準の欄（本文の末尾に写すので、内容は残ります）',
   convertKindLostEpic: '報酬の段階と依頼主',
   convertKindLostNone: 'ありません',
   convertKindNewTask: '{task}は未着手で、{points}と{assignee}は空になります',
