@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Banmen ガントチャート</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;900&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="components.css">
+</head>
+<body>
+<div id="app"></div>
+<script src="icons.js"></script>
+<script src="art.js"></script>
+<script src="sample-data.js"></script>
+<script src="kit.js"></script>
+<script>
+"use strict";
+// ガントチャート: 左の表（題の木、担当、状態）と右の時間軸。目盛り（日、週、月）の切り替えと「今日」へ送る操作、木の開閉は動く。
+// バーの元は開始日と期日で、空の端はスプリントなどから補う（破線の縁）。片方の日付だけの行は菱形の印、どちらも無い行は件数に数える。
+// ?scale=day|week|month で目盛りを、?select=t3 で選んでいるバーを開ける
+const { D, t, icon, pageHead } = SQ;
+const params = new URLSearchParams(location.search);
+const state = { scale: ["day", "week", "month"].includes(params.get("scale")) ? params.get("scale") : "week", collapsed: new Set(), scroll: null };
+
+function centerOnToday(smooth) {
+  const box = document.querySelector("[data-gantt-scroll]");
+  if (!box) return;
+  const day = box.querySelector(".gantt-today").offsetLeft;
+  box.scrollTo({ left: Math.max(0, day - box.clientWidth / 2), behavior: smooth ? "smooth" : "auto" });
+}
+
+SQ.mount("gantt", () => {
+  const mark = params.get("select") ? { [params.get("select")]: "is-selected" } : {};
+  return `
+    ${pageHead({ narrow: D.workspaces.wa.name }, "ガントチャート", [])}
+    ${SQ.ganttToolbar(state.scale)}
+    ${SQ.gantt(D.gantt, { scale: state.scale, collapsed: state.collapsed, mark })}
+    ${SQ.ganttLegend()}`;
+});
+
+function afterDraw() {
+  const box = document.querySelector("[data-gantt-scroll]");
+  if (!box) return;
+  if (state.scroll == null) centerOnToday(false);
+  else box.scrollLeft = state.scroll;
+  box.addEventListener("scroll", () => { state.scroll = box.scrollLeft; }, { passive: true });
+}
+SQ.onRedraw(afterDraw);
+afterDraw();
+
+document.addEventListener("change", (e) => {
+  if (!e.target.matches('input[name="gantt-scale"]')) return;
+  state.scale = e.target.value;
+  state.scroll = null;
+  SQ.redraw();
+});
+document.addEventListener("click", (e) => {
+  const fold = e.target.closest("[data-gantt-fold]");
+  if (fold) {
+    const id = fold.dataset.ganttFold;
+    if (state.collapsed.has(id)) state.collapsed.delete(id); else state.collapsed.add(id);
+    SQ.redraw();
+    return;
+  }
+  if (e.target.closest("[data-gantt-today]")) centerOnToday(true);
+});
+</script>
+</body>
+</html>

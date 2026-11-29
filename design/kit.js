@@ -1534,6 +1534,165 @@
     </div>`;
   }
 
+  // ---- ガントチャート（gantt.html、カタログの「ガントチャート」）----
+  const DAY_MS = 86400000;
+  const dayIndex = (s) => Math.round(Date.parse(`${s}T00:00:00Z`) / DAY_MS);
+  const dayDate = (n) => new Date(n * DAY_MS).toISOString().slice(0, 10);
+  const GANTT_WEEKDAY = ["日", "月", "火", "水", "木", "金", "土"];
+  const GANTT_SCALES = [["day", "日"], ["week", "週"], ["month", "月"]];
+
+  // 行ごとの描き方を決める。両端がそろえばバー、片方だけなら印、どちらも無ければ描かない。
+  // 端は、行の日付、入っているスプリント、配下の行の順で補う（補った端は startFilled / endFilled）
+  function ganttResolve(g) {
+    const byId = new Map(g.rows.map((r) => [r.id, r]));
+    const memo = new Map();
+    const kids = (id) => g.rows.filter((r) => r.parent === id);
+    function resolve(row) {
+      if (memo.has(row.id)) return memo.get(row.id);
+      const sprint = row.sprint ? D.sprints[row.sprint] : null;
+      let start = row.start || (sprint && sprint.start) || null;
+      let end = row.end || (sprint && sprint.end) || null;
+      let startFilled = !row.start && Boolean(sprint && sprint.start), endFilled = !row.end && Boolean(sprint && sprint.end);
+      if (!start || !end) {
+        const sub = kids(row.id).map(resolve);
+        const starts = sub.map((x) => x.start).filter(Boolean).sort(), ends = sub.map((x) => x.end).filter(Boolean).sort();
+        if (!start && starts.length) { start = starts[0]; startFilled = true; }
+        if (!end && ends.length) { end = ends[ends.length - 1]; endFilled = true; }
+      }
+      const out = { start, end, startFilled, endFilled };
+      memo.set(row.id, out);
+      return out;
+    }
+    return g.rows.map((row) => {
+      const ref = row.kind === "epic" ? D.epics[row.id] : row.kind === "story" ? D.stories[row.id] : (task(row.id) || row);
+      const done = row.kind === "task" ? Boolean(ref.doneAt) : false;
+      const span = resolve(row);
+      const depth = (function d(r) { return r.parent ? 1 + d(byId.get(r.parent)) : 0; })(row);
+      return { row, ref, done, depth, hasKids: kids(row.id).length > 0, ...span };
+    });
+  }
+  function ganttAncestorsCollapsed(row, byId, collapsed) {
+    for (let p = row.parent && byId.get(row.parent); p; p = p.parent && byId.get(p.parent)) if (collapsed.has(p.id)) return true;
+    return false;
+  }
+  function ganttRowState(item) {
+    const { row, ref, done } = item;
+    if (row.kind === "task") return done ? `<span class="chip is-done">${icon("check")}${t("done")}</span>` : `<span>${esc(colName(ref) || "未着手")}</span>`;
+    const p = row.kind === "epic" ? epicPts(row.id) : storyPts(row.id);
+    return `<span class="mono">${p.done} / ${p.all} pt</span>`;
+  }
+  function ganttBar(item, g, opts = {}) {
+    const { row, ref, start, end, startFilled, endFilled, done } = item;
+    const origin = dayIndex(g.start);
+    const overdue = !done && end < D.today;
+    const from = dayIndex(start) - origin, span = dayIndex(end) - dayIndex(start) + 1;
+    const state = done ? t("done") : overdue ? `${t("due")}切れ` : "";
+    const period = `${md(start)}〜${md(end)}`;
+    const notes = [startFilled ? "開始日を補った" : "", endFilled ? "終了日を補った" : ""].filter(Boolean).join("、");
+    const label = `${ref.title}、${period}${state ? `、${state}` : ""}${notes ? `（${notes}）` : ""}`;
+    const cls = ["gantt-bar", `is-${row.kind}`, done && "is-done", overdue && "is-overdue", startFilled && "is-start-filled", endFilled && "is-end-filled", opts.state].filter(Boolean).join(" ");
+    const lead = done ? icon("check") : overdue ? icon("alert") : "";
+    const tip = opts.state === "is-dragging" ? `<span class="gantt-tip" style="--from:${from + span}" role="status">${md(dayDate(dayIndex(start) + 2))}〜${md(dayDate(dayIndex(end) + 2))} に動かす</span>` : "";
+    return `<a class="${cls}" href="#" style="--from:${from};--span:${span}" data-task="${row.id}" aria-label="${esc(label)}" title="${esc(label)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}<span>${state ? `${state} ` : ""}${period}</span></a>${tip}`;
+  }
+  // 片方の日付だけの行の印。終了だけは塗った菱形（「まで」）、開始だけは枠の菱形（「から」）
+  function ganttMark(item, g) {
+    const { row, ref, start, end, done } = item;
+    const date = end || start;
+    const isEnd = Boolean(end);
+    const overdue = isEnd && !done && date < D.today;
+    const from = dayIndex(date) - dayIndex(g.start);
+    const text = `${md(date)} ${isEnd ? "まで" : "から"}${overdue ? `（${t("due")}切れ）` : ""}`;
+    const label = `${ref.title}、${isEnd ? "終了日" : "開始日"}だけ ${md(date)}${overdue ? `、${t("due")}切れ` : ""}`;
+    return `<a class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}" href="#" style="--from:${from}" data-task="${row.id}" aria-label="${esc(label)}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></a>`;
+  }
+  // 時間軸の上の帯。月、スプリント、日（週と月の目盛りでは週の頭）の3段
+  function ganttAxis(g, scale) {
+    const first = dayIndex(g.start), last = dayIndex(g.end), days = last - first + 1;
+    const holidays = new Map(D.admin.holidays);
+    const cell = (from, span, inner, cls = "", title = "") => `<span class="gantt-cell ${cls}" style="--from:${from};--span:${span}"${title ? ` title="${esc(title)}"` : ""}>${inner}</span>`;
+    let months = "";
+    for (let i = 0; i < days;) {
+      const d = new Date(dayDate(first + i) + "T00:00:00Z"), left = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)) / DAY_MS - (first + i);
+      const span = Math.min(left, days - i);
+      months += cell(i, span, `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月`);
+      i += span;
+    }
+    const bands = Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.end) >= first && dayIndex(s.start) <= last).map((s) => {
+      const from = Math.max(dayIndex(s.start), first) - first, to = Math.min(dayIndex(s.end), last) - first;
+      return cell(from, to - from + 1, `${esc(s.name || `${md(s.start)}〜${md(s.end)}`)}${s.name ? `<span class="gantt-band-term mono">${md(s.start)}〜${md(s.end)}</span>` : ""}`, `gantt-band${s.status === "active" ? " is-active" : ""}`, `${t("sprint")} ${md(s.start)}〜${md(s.end)}`);
+    }).join("");
+    let ticks = "";
+    if (scale === "day") {
+      for (let i = 0; i < days; i++) {
+        const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
+        const off = wd === 0 || wd === 6, hol = holidays.has(date);
+        ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${hol ? "祝" : GANTT_WEEKDAY[wd]}`, `${off ? "is-weekend" : ""}${hol ? " is-holiday" : ""}${date === D.today ? " is-today" : ""}`, hol ? holidays.get(date) : "");
+      }
+    } else {
+      for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), scale === "week" ? md(dayDate(first + i)) : `${+dayDate(first + i).slice(8)}`, "is-week");
+    }
+    return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div><div class="gantt-axis-row">${bands}</div><div class="gantt-axis-row">${ticks}</div></div>`;
+  }
+  // g: D.gantt。opts: scale（day、week、month）、collapsed（閉じた行の id の Set）、selected、dragging、focus（バーの状態を見せる行の id）
+  function gantt(g, opts = {}) {
+    const scale = opts.scale || "week", collapsed = opts.collapsed || new Set();
+    const items = ganttResolve(g);
+    const byId = new Map(g.rows.map((r) => [r.id, r]));
+    const first = dayIndex(g.start), days = dayIndex(g.end) - first + 1;
+    const shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (x.start || x.end));
+    const undated = items.filter((x) => !x.start && !x.end).length + (g.undated ? g.undated.length : 0);
+    const holidays = new Map(D.admin.holidays);
+    let bg = "";
+    for (let i = 0; i < days; i++) {
+      const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
+      if (holidays.has(date)) bg += `<i class="gantt-col is-holiday" style="--from:${i}" title="${esc(holidays.get(date))}"></i>`;
+      else if (wd === 0 || wd === 6) bg += `<i class="gantt-col is-weekend" style="--from:${i}"></i>`;
+    }
+    const edges = Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.start) > first && dayIndex(s.start) <= first + days).map((s) => `<i class="gantt-sprint-edge" style="--from:${dayIndex(s.start) - first}"></i>`).join("");
+    const rowOf = new Map(shown.map((x, i) => [x.row.id, i]));
+    const paths = g.deps.filter(([a, b]) => rowOf.has(a) && rowOf.has(b)).map(([a, b]) => {
+      const A = items.find((x) => x.row.id === a), B = items.find((x) => x.row.id === b);
+      const x1 = dayIndex(A.end) - first + 1, y1 = rowOf.get(a) + 0.5, x2 = dayIndex(B.start) - first, y2 = rowOf.get(b) + 0.5, xm = Math.min(x1 + 0.5, x2 - 0.5);
+      return { d: `M${x1} ${y1}H${xm}V${y2}H${x2}`, x2, y2, name: `${A.ref.title} の後に ${B.ref.title}` };
+    });
+    const deps = paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
+    const head = `<thead><tr><th scope="col" class="gantt-title">題</th><th scope="col" class="gantt-who">担当</th><th scope="col" class="gantt-state">状態</th></tr></thead>`;
+    const body = shown.map((x) => {
+      const { row, ref } = x;
+      const caret = x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
+      const kind = row.kind === "epic" ? `<span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>` : row.kind === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : "";
+      const who = row.kind === "task" ? avatarOf(ref.who) : `<span class="visually-hidden">担当なし</span>`;
+      return `<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="padding-inline-start:calc(${x.depth} * var(--space-4))">${caret}${kind}<a href="#" data-task="${row.id}" title="${esc(ref.title)}">${esc(ref.title)}</a></span></th><td class="gantt-who">${who}</td><td class="gantt-state">${ganttRowState(x)}</td></tr>`;
+    }).join("");
+    const lanes = shown.map((x) => {
+      const state = opts.mark && opts.mark[x.row.id];
+      return `<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state }) : ganttMark(x, g)}</div>`;
+    }).join("");
+    const todayFrom = dayIndex(D.today) - first;
+    return `<div class="gantt" data-scale="${scale}" style="--gantt-days:${days}">
+      <table class="gantt-table"><colgroup><col class="is-title"><col class="is-who"><col class="is-state"></colgroup>${head}<tbody>${body}</tbody></table>
+      <div class="gantt-scroll" tabindex="0" role="group" aria-label="${t("task")}の期間の時間軸（横に送れる）" data-gantt-scroll data-today="${todayFrom}">
+        <div class="gantt-time">${ganttAxis(g, scale)}
+          <div class="gantt-body"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${lanes}${deps}</div>
+          <i class="gantt-today" style="--from:${todayFrom}" aria-hidden="true"></i><span class="gantt-today-label" style="--from:${todayFrom}">今日</span>
+        </div>
+      </div>
+    </div>
+    <p class="gantt-undated">${undated ? `<span class="chip">${icon("calendar")}日付のない${t("task")} ${undated} 件</span><span class="field-hint">開始日も${t("due")}も${t("sprint")}も無いため、バーには出ません。</span>` : `<span class="field-hint">日付のない${t("task")}はありません。</span>`}</p>`;
+  }
+  function ganttToolbar(scale = "week") {
+    return `<div class="gantt-toolbar"><div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div><button class="btn is-sm" type="button" data-gantt-today>${icon("clock")}今日</button></div>`;
+  }
+  // 凡例。バーの形と同じ部品を小さく並べ、色だけに頼らず形と文字で読めるようにする
+  function ganttLegend() {
+    const swatch = (cls, text, inner = "") => `<li><span class="gantt-key ${cls}" aria-hidden="true">${inner}</span>${text}</li>`;
+    return `<ul class="gantt-legend">
+      ${swatch("is-task", "未完了")}${swatch("is-task is-done", t("done"), icon("check"))}${swatch("is-task is-overdue", `${t("due")}切れ`, icon("alert"))}
+      ${swatch("is-task is-start-filled", `開始日を${t("sprint")}などから補った端（破線）`)}${swatch("is-mark", "片方の日付だけ（菱形）")}
+    </ul>`;
+  }
+
   // スプリントゴールの貼り紙
   function sprintNotice(id, opts = {}) {
     const s = D.sprints[id];
@@ -5432,7 +5591,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     onRedraw: (fn) => extraRedraws.push(fn), openDrawer, drawerHtml, drawerState: drawer, flashRow,
     user, task, tasksWhere, repoTag, categoryTag, sprintTag, repoPicker, sprintLabel, colName, categoryOf, storyPts, epicPts, dueOf,
     attrChipExamples, avatar, avatarOf, SAMPLE_PHOTO, BROKEN_PHOTO, pts, dueChip, taskDue, sourceKey, entry, rowMenu, orderItems, draftRow, draftKindRow, draftAttrs, attrChip, book, section, foldedSection, pane, paneList, newsList, dashboard, activity, activityLoading, activityFailed, activityEmptyNoWorkspace, wikiTree, wikiCrumbs, wikiHit, pageHead, mobilePageHead,
-    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, completedTasks, sprintNotice, progress, load, capacityRows,
+    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
     openDialog, closeDialog, toast, miniCap, redraw: () => redrawAll(), DIALOGS, loginTarget, orgMenuHtml, workspaceListHtml, accountMenuHtml, breadcrumbHtml,
     filesOf, fileThumb, fileRow, dropzone, attachments, markdownEditor, markdownToolbarHtml, mdBody, markdownSample, meter, storageBytes,
     PROVIDER, ASSIST_KEY, assistMsg, assistBlocked, assistSuggest, openAssist,
