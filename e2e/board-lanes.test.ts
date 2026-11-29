@@ -106,6 +106,7 @@ for (const { index, failure } of moveCases) {
           assignee: { ...MINATO, left: false },
           delegatee: null,
           is_imported: false,
+          tray: 'backlog',
           completed_at: null,
           reopenable: false,
           can_delete: false,

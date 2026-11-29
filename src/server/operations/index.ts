@@ -138,6 +138,7 @@ import {
 } from './story.ts';
 import { taskAssignOperation, taskDeleteOperation, taskDetailOperation, taskUpdateOperation } from './task-edit.ts';
 import { taskFieldSetOperation } from './task-field.ts';
+import { archiveListOperation, archiveToInboxOperation, taskArchiveOperation } from './archive.ts';
 import { inboxListOperation, inboxToBacklogOperation } from './inbox.ts';
 import { taskTodayMarkOperation } from './task-today-mark.ts';
 import { taskHistoryOperation } from './task-history.ts';
@@ -271,6 +272,9 @@ const listedOperations: readonly ImplementedOperation[] = [
   backlogCompletedTasksOperation,
   inboxListOperation,
   inboxToBacklogOperation,
+  archiveListOperation,
+  taskArchiveOperation,
+  archiveToInboxOperation,
   taskCompleteOperation,
   taskReopenOperation,
   taskDelegateOperation,

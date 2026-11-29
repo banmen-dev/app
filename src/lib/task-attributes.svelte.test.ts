@@ -24,6 +24,7 @@ const detail = (patch: Partial<TaskDetail> = {}): TaskDetail => ({
   assignee: null,
   delegatee: null,
   is_imported: false,
+  tray: 'backlog',
   completed_at: null,
   reopenable: false,
   can_delete: true,

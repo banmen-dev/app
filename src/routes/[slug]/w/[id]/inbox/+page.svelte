@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { invalidate } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { callOperation } from '../../../../../lib/api.ts';
   import Avatar from '../../../../../lib/components/Avatar.svelte';
@@ -16,6 +17,7 @@
     INBOX_MOVE_LIMIT,
     inboxMoveConflictReasonOf,
     inboxToBacklog,
+    taskArchive,
     type InboxTask,
   } from '../../../../../shared/operations/task/index.ts';
   import type { PageProps } from './$types';
@@ -23,6 +25,7 @@
   // 受信箱の画面（design/inbox.html）。新しく取り込んだタスクを、取り込み元のキー、届いた日時、接続の名前、リポジトリ、担当と並べ、
   // メンバーなら誰でもバックログへ入れられる（行の「バックログへ」と、選んだものをまとめて入れる帯）。入れたタスクは
   // バックログの親のない末尾へ並び、受信箱から消える。リポジトリが未定の行は、入れる前に選べる。
+  // 扱わないタスクは、行の「アーカイブへ」と、選んだものをまとめて移す帯の操作でアーカイブへ移す（アーカイブの画面から戻せる）。
   // 接続が無いときは、接続の登録を促す空の状態を出す（接続の登録の画面は別のストーリーで足す）。最後に成功した同期の日時を帯に出す。
   // 終了したワークスペースでは、入れる操作を出さない。一度に入れられるのは INBOX_MOVE_LIMIT 件まで。
   // 入れた後は一覧を読み直し、バックログの木も読み直す印（app:backlog-tree）を立てる。入れる間は、ほかの操作を押しても無視する。
@@ -119,6 +122,56 @@
       heading?.focus();
     }
   }
+
+  // 選んだ受信箱のタスクをアーカイブへ移す。移した後は一覧を読み直す。受信箱に無いタスクが混じったとき（409）と、見つからないとき（404）は、
+  // 何も移さずに読み直す
+  async function archiveTasks(targets: InboxTask[]): Promise<void> {
+    if (working || workspace === null || targets.length === 0) return;
+    if (targets.length > INBOX_MOVE_LIMIT) {
+      showToast(t('inboxSelectLimit', { limit: INBOX_MOVE_LIMIT }), 'alert');
+      return;
+    }
+    working = true;
+    try {
+      const result = await callOperation(
+        taskArchive,
+        { workspace_id: workspace.id, task_ids: targets.map((task) => task.id) },
+        { slug },
+      );
+      if (!result.ok && isUnauthenticated(result)) {
+        window.location.assign(loginUrl(page.url));
+        return;
+      }
+      if (result.ok) {
+        const words = { archive: t('archive') };
+        const [only] = targets;
+        showToast(
+          targets.length === 1 && only !== undefined
+            ? t('inboxArchivedOne', { title: only.title, ...words })
+            : t('inboxArchived', { count: result.data.archived, ...words }),
+          'check',
+        );
+        selected = selected.filter((id) => !targets.some((task) => task.id === id));
+      } else if (result.error?.code === 'workspace_closed') {
+        showToast(t('inboxArchiveClosed', { workspace: t('workspace') }), 'alert');
+        await invalidate('app:workspace');
+      } else if (result.error?.code === 'conflict') {
+        // 手で作ったタスクかアーカイブ済みが混じった、または読んでから書くまでに動いた
+        showToast(t('inboxArchiveStale', { inbox: t('inbox') }), 'alert');
+      } else if (result.status === 404) showToast(t('inboxMoveNotFound', { task: t('task') }), 'alert');
+      else if (result.status === 0) showToast(t('inboxMoveUnreachable'), 'alert');
+      else showToast(t('inboxArchiveFailed'), 'alert');
+      await reload();
+    } finally {
+      working = false;
+    }
+    await tick();
+    if (document.activeElement === document.body || document.activeElement === null) {
+      heading ??= document.querySelector<HTMLElement>('h1') ?? undefined;
+      heading?.setAttribute('tabindex', '-1');
+      heading?.focus();
+    }
+  }
 </script>
 
 <svelte:head>
@@ -140,6 +193,11 @@
     narrowEyebrow={workspace.name}
     tallies={[{ icon: 'inbox', label: t('inboxTallyArrived'), count: inbox.total }]}
   />
+  <p class="action-note">
+    <a href={resolve('/[slug]/w/[id]/archive', { slug, id: workspace.id })}
+      ><Icon name="archive" /> {t('inboxArchiveLink', { archive: t('archive') })}</a
+    >
+  </p>
 
   {#if inbox.connection_count === 0 && tasks.length === 0}
     <EmptyState
@@ -187,6 +245,13 @@
             aria-disabled={working || chosen.length === 0 || overLimit}
             onclick={() => moveTasks(tasks.filter((task) => chosen.includes(task.id)))}
             >{t('inboxMoveSelected', { backlog: t('backlog') })}</button
+          >
+          <button
+            class="btn is-sm"
+            type="button"
+            aria-disabled={working || chosen.length === 0 || overLimit}
+            onclick={() => archiveTasks(tasks.filter((task) => chosen.includes(task.id)))}
+            >{t('inboxArchiveSelected', { archive: t('archive') })}</button
           >
           <span class="field-hint" role="status"
             >{overLimit
@@ -266,6 +331,13 @@
                   aria-disabled={working}
                   aria-label={t('inboxMoveRowLabel', { title: task.title, backlog: t('backlog') })}
                   onclick={() => moveTasks([task])}>{t('inboxMoveRow', { backlog: t('backlog') })}</button
+                >
+                <button
+                  class="btn is-sm"
+                  type="button"
+                  aria-disabled={working}
+                  aria-label={t('inboxArchiveRowLabel', { title: task.title, archive: t('archive') })}
+                  onclick={() => archiveTasks([task])}>{t('inboxArchiveRow', { archive: t('archive') })}</button
                 >
               {/if}
             </div>

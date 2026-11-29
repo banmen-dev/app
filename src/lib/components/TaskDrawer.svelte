@@ -10,6 +10,7 @@
   import {
     taskTodayMark,
     taskTodayMarkConflictReasonOf,
+    taskArchive,
     taskComplete,
     taskDelete,
     taskDetail,
@@ -1455,6 +1456,48 @@
     }
   }
 
+  // ---- アーカイブ ----
+  // 取り込んだタスクを削除でなくアーカイブへ移して外す（親、スプリント、列から外れ、ポイント、期日、詳細、コメントは残る）。確認は挟まない。
+  // 移したら引き出しを閉じ、画面が木を読み直す（onremoved）。アーカイブの画面から受信箱へ戻せる
+  let archiving = $state(false);
+  async function archiveTask(): Promise<void> {
+    if (task === null || archiving || deleting || asking) return;
+    archiving = true;
+    deleteError = null;
+    const title = task.title;
+    try {
+      const result = await callOperation(taskArchive, { workspace_id: workspaceId, task_ids: [taskId] }, { slug });
+      if (!alive) {
+        if (result.ok) {
+          showToast(t('taskArchived', { title, archive: t('archive') }), 'check');
+          onchanged();
+        } else if (result.status === 404) onchanged();
+        else if (result.status !== 401) showToast(t('taskArchiveFailed'), 'alert');
+        return;
+      }
+      if (result.ok) {
+        leaving = true;
+        showToast(t('taskArchived', { title, archive: t('archive') }), 'check');
+        onremoved(null, 'deleted');
+      } else if (result.status === 401) {
+        onstale();
+      } else if (result.status === 404) {
+        gone();
+      } else if (result.status === 409 && result.error?.code === 'workspace_closed') {
+        deleteError = t('workspaceClosedReadOnly', { workspace: t('workspace') });
+        onstale();
+      } else if (result.status === 409) {
+        // 別の画面で先に動かされた。読み直して、今の状態で示す
+        deleteError = t('taskArchiveStale', { task: t('task') });
+        void refresh();
+      } else {
+        deleteError = t('taskArchiveFailed');
+      }
+    } finally {
+      if (alive) archiving = false;
+    }
+  }
+
   // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。書きかけがあれば、開く前に捨てるかを確かめる。変えたら、確かめずに閉じる
   async function askConvert(trigger: HTMLElement): Promise<void> {
     if (task === null || !task.can_delete || asking || deleting) return;
@@ -2188,6 +2231,11 @@
           >
             <Icon name="trash" />{t('taskDelete', { task: t('task') })}
           </button>
+        {:else if task.is_imported && task.tray !== 'archive'}
+          <button class="btn is-sm is-quiet" type="button" aria-disabled={archiving} onclick={() => void archiveTask()}>
+            <Icon name="archive" />{t('taskArchive', { archive: t('archive') })}
+          </button>
+          <span class="field-hint">{t('taskImportedNoDelete', { task: t('task'), archive: t('archive') })}</span>
         {:else if task.is_imported}
           <span class="field-hint">{t('taskImportedNoDelete', { task: t('task'), archive: t('archive') })}</span>
         {:else}
