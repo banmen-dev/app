@@ -18,12 +18,13 @@ major="${version%%.*}"
 
 bin="${root}/node${major}/bin"
 # 固まった node でセッションの開始を止めないよう、5 秒で切る。timeout があればそれを使い、
-# 無ければ（macOS には標準で無い）bash の組み込みだけで切る（read -t で待ち、過ぎたら node を止める。bash 3.2 でも動く）
+# 無ければ（macOS には標準で無い）bash の組み込みと sh だけで切る（read -t で待ち、過ぎたら node を止める。bash 3.2 でも動く）
 if command -v timeout >/dev/null 2>&1; then
   got=$(timeout 5 "${bin}/node" --version 2>/dev/null) || exit 0
 else
-  # 裏の副シェルが node を走らせ、1行目に node の PID、2行目に版を書く
-  exec 3< <(exec 2>/dev/null; "${bin}/node" --version & echo "$!"; wait)
+  # 裏の sh が1行目に自分の PID を書いてから node に置き換わり（exec）、2行目に node が版を書く。
+  # node を別のプロセスで走らせて PID を echo すると、速い node の版が PID より先に届いて取り違える
+  exec 3< <(exec 2>/dev/null; sh -c 'echo $$; exec "$0" --version' "${bin}/node")
   pid=""
   got=""
   read -r -t 5 -u 3 pid || { exec 3<&-; exit 0; }

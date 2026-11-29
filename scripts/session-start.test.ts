@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
@@ -203,6 +203,28 @@ describe('session-start.sh', () => {
       const r = runWithoutTimeout(f);
       assert.equal(r.status, 0);
       assert.equal(readFileSync(f.envFile, 'utf8'), `export PATH="${f.root}/node26/bin:$PATH"\n`);
+    });
+
+    // 速く終わる node の版が PID より先に届いて取り違えると、たまに何も書かない（main の CI で落ちた）。
+    // 直列では起きにくいので、並列で負荷をかけて数をこなして拾う
+    test('すぐ終わる node でも、並列で何度走らせても PATH の行を書く', { timeout: 60000 }, async () => {
+      const f = fixture({ nodeVersion: '26', fakeNode: { major: '26', prints: 'v26.13.1' } });
+      const path = pathWithoutTimeout();
+      const runOnce = (i: number) =>
+        new Promise<string | null>((resolve, reject) => {
+          const envFile = `${f.envFile}.${i}`;
+          const child = spawn(bashPath, [script], {
+            env: { PATH: path, CLAUDE_PROJECT_DIR: f.project, BANMEN_NODE_ROOT: f.root, CLAUDE_ENV_FILE: envFile },
+            stdio: 'ignore',
+          });
+          child.on('error', reject);
+          child.on('close', () => resolve(existsSync(envFile) ? readFileSync(envFile, 'utf8') : null));
+        });
+      const expected = `export PATH="${f.root}/node26/bin:$PATH"\n`;
+      for (let batch = 0; batch < 25; batch++) {
+        const results = await Promise.all(Array.from({ length: 16 }, (_, k) => runOnce(batch * 16 + k)));
+        for (const [k, got] of results.entries()) assert.equal(got, expected, `${batch * 16 + k} 回目`);
+      }
     });
 
     test('版が合わなければ何も書かない', () => {
