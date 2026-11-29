@@ -58,6 +58,7 @@
   const ids = $props.id();
   const legendId = `${ids}-target`;
   const reasonId = `${ids}-reason`;
+  const alertId = `${ids}-alert`;
   const heading = $derived(source?.title ?? '');
   const targets = $derived(source === null ? [] : convertTargets[source.kind]);
   const allowed = $derived(!forbidden && (facts === null || facts.allowed));
@@ -68,7 +69,8 @@
   function blocked(target: ItemKind): boolean {
     if (!allowed) return true;
     if (block === null) return false;
-    return block === 'parent_completed' ? target === 'story' : true;
+    // タスクをストーリーに変えるときだけ、置く先のエピックの完了が理由になる。ストーリーの親のエピックの完了は、どの行き先も変えられない
+    return block === 'parent_completed' && source?.kind === 'task' ? target === 'story' : true;
   }
 
   const usable = $derived(targets.filter((target) => !blocked(target)));
@@ -216,7 +218,13 @@
                 value={target}
                 checked={chosen === target}
                 disabled={blocked(target)}
-                aria-describedby={blocked(target) && reasonText !== null ? reasonId : undefined}
+                aria-describedby={blocked(target)
+                  ? reasonText !== null
+                    ? reasonId
+                    : submitError !== null
+                      ? alertId
+                      : undefined
+                  : undefined}
                 onchange={() => (choice = target)}
               />
               <div><b>{t(target)}</b></div>
@@ -244,7 +252,7 @@
       <p class="field-hint">{t('convertKindHint')}</p>
     {/if}
     {#if submitError !== null}
-      <div class="callout is-danger" role="alert"><Icon name="alert" /><span>{submitError}</span></div>
+      <div class="callout is-danger" role="alert" id={alertId}><Icon name="alert" /><span>{submitError}</span></div>
     {/if}
     <span class="visually-hidden" role="status">{status}</span>
   </form>

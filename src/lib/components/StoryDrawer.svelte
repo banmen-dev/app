@@ -973,6 +973,7 @@
   async function askConvert(trigger: HTMLElement): Promise<void> {
     if (story === null || !canDelete) return;
     // 書きかけの題や本文は、変えた先へ引き継がれない。捨てるかを先に確かめる
+    if (asking || leaving) return;
     if (hasDraft() && !(await confirmDiscard())) return;
     // 確認を待つ間に、閉じた、消えた、削除できなくなったときは開かない
     if (!alive || leaving || story === null || !canDelete) return;

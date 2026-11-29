@@ -2408,6 +2408,8 @@ export const dictionary = defineDictionary({
   convertBlockedHasAttachments: '添付がある{task}は、種類を変えられません。添付は変えた先へ移せないためです',
   convertBlockedHasFieldValues: '決まった欄に値がある{task}は、種類を変えられません。先に欄の値を消してください',
   convertBlockedParentCompleted: '置く先の{epic}が{done}しているため、{story}に変えられません',
+  convertBlockedParentCompletedStory:
+    '親の{epic}が{done}しているため、種類を変えられません。先に{epic}の{done}を取り消してください',
   convertBlockedTooLong:
     '受け入れ基準を本文の末尾に写すと、本文の上限を超えるため変えられません。先に本文を短くしてください',
   convertFailed: '種類を変えられませんでした。もう一度試してください',

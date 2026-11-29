@@ -236,7 +236,9 @@
     }
     const query = new SvelteURLSearchParams(page.url.search);
     // スプリントの `?story=` は絞り込みなので残す
-    for (const key of Object.values(convertQueryKey)) if (!(sprintStoryFilter && key === 'story')) query.delete(key);
+    for (const key of Object.values(convertQueryKey)) {
+      if (!(sprintStoryFilter && key === 'story')) query.delete(key);
+    }
     query.set(convertQueryKey[to.kind], to.id);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- 今の画面の経路（page.url.pathname）に、残すクエリと変えた先の問い合わせだけを足している
     return goto(`${page.url.pathname}?${query}`, { replace: true, reset: false });

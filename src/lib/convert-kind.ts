@@ -58,6 +58,8 @@ export function blockText(block: ConvertBlock, kind: ItemKind): string {
     sprint: t('sprint'),
     children: kind === 'epic' ? t('story') : t('task'),
   };
+  // ストーリーの親のエピックが完了しているときは、どの行き先にも変えられない（置く先でなく親の話）
+  if (block === 'parent_completed' && kind === 'story') return t('convertBlockedParentCompletedStory', params);
   return t(blockKeys[block], params);
 }
 
@@ -131,7 +133,13 @@ export async function readConvertFacts(
     const result = await callOperation(storyGet, { workspace_id: workspaceId, story_id: id }, { slug });
     if (!result.ok) return result;
     const block: ConvertBlock | null =
-      result.data.completed_at !== null ? 'completed' : result.data.children.tasks > 0 ? 'has_children' : null;
+      result.data.completed_at !== null
+        ? 'completed'
+        : result.data.children.tasks > 0
+          ? 'has_children'
+          : result.data.parent_finished
+            ? 'parent_completed'
+            : null;
     return { ok: true, data: { title: result.data.story.title, allowed: result.data.can_delete, block } };
   }
   const result = await callOperation(epicGet, { workspace_id: workspaceId, epic_id: id }, { slug });

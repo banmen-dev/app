@@ -159,6 +159,19 @@ describe('送る前に分かる理由', () => {
     expect(await readConvertFacts('story', 'aoba', 'w1', 's1')).toMatchObject({ data: { block: null } });
   });
 
+  test('親のエピックが完了しているストーリーは parent_completed（どの行き先も変えられない）', async () => {
+    respond(200, {
+      story: { id: 's1', title: 'ス' },
+      can_delete: true,
+      children: { tasks: 0 },
+      completed_at: null,
+      parent_finished: true,
+    });
+    expect(await readConvertFacts('story', 'aoba', 'w1', 's1')).toMatchObject({ data: { block: 'parent_completed' } });
+    expect(blockText('parent_completed', 'story')).toContain('親の');
+    expect(blockText('parent_completed', 'task')).toContain('置く先');
+  });
+
   test('エピックは配下のストーリーがあれば has_children', async () => {
     const epic = { id: 'e1', title: 'エ' };
     respond(200, { epic, can_delete: true, children: { stories: 1, tasks: 3 }, completed_at: null });
