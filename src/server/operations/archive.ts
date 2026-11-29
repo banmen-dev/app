@@ -394,7 +394,7 @@ export const archiveToInboxOperation = implement(archiveToInbox, async ({ db, ac
         .set((eb) => ({
           tray: 'inbox',
           position: eb.ref('n.position'),
-          // 完了したままアーカイブへ移ったタスクを戻すと、受信箱で完了の印が見えず、アーカイブもできなくなる。レビューの再依頼で戻すときと同じに未完了へ戻す
+          // 今日やるの印は、アーカイブの間に古くなるので外す。完了したままアーカイブへ移ったタスクを戻すと、受信箱で完了の印が見えず、アーカイブもできなくなる。レビューの再依頼で戻すときと同じに未完了へ戻す
           completed_at: null,
           completed_by: null,
           today_on: null,
