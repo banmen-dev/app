@@ -44,9 +44,7 @@ async function focusByTab(page: Page, target: Locator): Promise<void> {
   await expect(target).toBeFocused();
 }
 
-test('境目をドラッグすると幅が変わり、下限と上限で止まり、読み直しても同じ幅で出る', async ({
-  page,
-}) => {
+test('境目をドラッグすると幅が変わり、下限と上限で止まり、読み直しても同じ幅で出る', async ({ page }) => {
   await openFresh(page);
   const binding = page.locator('.app > .binding');
   const handle = separator(page);
