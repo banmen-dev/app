@@ -10,6 +10,7 @@
   import {
     taskTodayMark,
     taskTodayMarkConflictReasonOf,
+    taskArchive,
     taskComplete,
     taskDelete,
     taskDetail,
@@ -150,7 +151,7 @@
     // タスクが消えた（削除した、見つからない）。画面が閉じて、木を読み直す。キーボードで削除したときだけ、消した知らせのトーストの
     // ID を渡す（画面が、木を読み直してフォーカスを見出しへ移した後に、そのトーストの「取り消す」へフォーカスを移すため。
     // 消えて閉じたときと、マウスで削除したときは null）。cause は、このセッションで削除した（deleted）か、先に消えていた（gone。404）か
-    onremoved: (toastId: number | null, cause: 'deleted' | 'gone') => void;
+    onremoved: (toastId: number | null, cause: 'deleted' | 'archived' | 'gone') => void;
     // 「取り消す」で戻した。画面が木を読み直す。focus が真なら（押したボタンにフォーカスがあったとき）、戻したタスクの題のリンクへ
     // （無ければ見出しへ）フォーカスを移す。渡さなければ onchanged で読み直すだけ（ページ全体など）
     onrestored?: (taskId: string, focus: boolean) => Promise<void>;
@@ -1455,6 +1456,55 @@
     }
   }
 
+  // ---- アーカイブ ----
+  // 取り込んだタスクを削除でなくアーカイブへ移して外す（親、スプリント、列から外れ、ポイント、期日、詳細、コメントは残る）。確認は挟まない。
+  // 移したら引き出しを閉じ、画面が木を読み直す（onremoved）。アーカイブの画面から受信箱へ戻せる
+  let archiving = $state(false);
+  async function archiveTask(): Promise<void> {
+    if (task === null || archiving || deleting || asking) return;
+    archiving = true;
+    deleteError = null;
+    const title = task.title;
+    // 親かスプリントに入っていれば、外れることをトーストで伝える
+    const detached = task.story_id !== null || task.sprint !== null;
+    try {
+      const result = await callOperation(taskArchive, { workspace_id: workspaceId, task_ids: [taskId] }, { slug });
+      if (!alive) {
+        if (result.ok) {
+          showToast(t('taskArchived', { title, archive: t('archive') }), 'check');
+          onchanged();
+        } else if (result.status === 404) onchanged();
+        else if (result.status !== 401) showToast(t('taskArchiveFailed'), 'alert');
+        return;
+      }
+      if (result.ok) {
+        leaving = true;
+        showToast(
+          detached
+            ? t('taskArchivedDetached', { title, archive: t('archive'), sprint: t('sprint') })
+            : t('taskArchived', { title, archive: t('archive') }),
+          'check',
+        );
+        onremoved(null, 'archived');
+      } else if (result.status === 401) {
+        onstale();
+      } else if (result.status === 404) {
+        gone();
+      } else if (result.status === 409 && result.error?.code === 'workspace_closed') {
+        deleteError = t('workspaceClosedReadOnly', { workspace: t('workspace') });
+        onstale();
+      } else if (result.status === 409) {
+        // 別の画面で先に動かされた。読み直して、今の状態で示す
+        deleteError = t('taskArchiveStale', { task: t('task') });
+        void refresh();
+      } else {
+        deleteError = t('taskArchiveFailed');
+      }
+    } finally {
+      if (alive) archiving = false;
+    }
+  }
+
   // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。書きかけがあれば、開く前に捨てるかを確かめる。変えたら、確かめずに閉じる
   async function askConvert(trigger: HTMLElement): Promise<void> {
     if (task === null || !task.can_delete || asking || deleting) return;
@@ -2188,6 +2238,13 @@
           >
             <Icon name="trash" />{t('taskDelete', { task: t('task') })}
           </button>
+        {:else if task.is_imported && task.tray !== 'archive' && task.completed_at === null}
+          <button class="btn is-sm is-quiet" type="button" aria-disabled={archiving} onclick={() => void archiveTask()}>
+            <Icon name="archive" />{t('taskArchive', { archive: t('archive') })}
+          </button>
+          <span class="field-hint">{t('taskImportedNoDelete', { task: t('task'), archive: t('archive') })}</span>
+        {:else if task.is_imported && task.tray !== 'archive'}
+          <span class="field-hint">{t('taskArchiveCompleted', { task: t('task'), archive: t('archive') })}</span>
         {:else if task.is_imported}
           <span class="field-hint">{t('taskImportedNoDelete', { task: t('task'), archive: t('archive') })}</span>
         {:else}

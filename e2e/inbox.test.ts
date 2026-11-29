@@ -130,3 +130,49 @@ test('レビューの完了印と再依頼後の受信箱を表示し、同じ�
   expect((await completed).ok()).toBe(true);
   await expect(row.getByRole('img', { name: '再依頼されたレビュー: 完了' })).toBeVisible();
 });
+
+test('受信箱から選んだタスクをアーカイブへ移し、アーカイブの画面から受信箱へ戻せる', async ({ page }) => {
+  const suffix = `${test.info().repeatEachIndex}-${test.info().retry}`;
+  await createWorkspace(page, `アーカイブ-${suffix}`);
+  const workspaceId = /\/w\/([0-9a-f-]{36})/.exec(page.url())?.[1];
+  if (workspaceId === undefined) throw new Error('ワークスペースの ID を URL から取れなかった');
+  const titles = [`扱わない一件目-${suffix}`, `扱わない二件目-${suffix}`, `扱う三件目-${suffix}`];
+  await seedInboxTasks(workspaceId, ADMIN_USER_ID, titles);
+
+  await page.goto(`/aoba/w/${workspaceId}/inbox`);
+  const list = page.getByRole('list', { name: '受信箱のタスク' });
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+
+  // 行の「アーカイブへ」で1件
+  const one = waitForResponses(page, '/task-archive');
+  await page.getByRole('button', { name: `「${titles[0]}」をアーカイブへ移す` }).click();
+  await one;
+  await expect(list.getByRole('listitem')).toHaveCount(2);
+  await expect(page.locator('.toasts:visible .toast').last()).toHaveText(`「${titles[0]}」をアーカイブへ移しました`);
+
+  // 選んだものをまとめて
+  await page.getByRole('checkbox', { name: `「${titles[1]}」を選ぶ` }).check();
+  const rest = waitForResponses(page, '/task-archive');
+  await page.getByRole('button', { name: '選んだものをアーカイブへ' }).click();
+  await rest;
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+
+  // アーカイブの一覧に出て、バックログには出ない
+  await page.getByRole('link', { name: 'アーカイブを見る' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'アーカイブ' })).toBeVisible();
+  const archived = page.getByRole('list', { name: 'アーカイブしたタスク' });
+  await expect(archived.getByRole('listitem')).toHaveCount(2);
+  await expect(archived.getByRole('listitem').first()).toContainText(titles[1]!);
+  await page.goto(`/aoba/w/${workspaceId}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
+  await expect(page.getByText(titles[0]!)).toHaveCount(0);
+
+  // 受信箱へ戻す
+  await page.goto(`/aoba/w/${workspaceId}/archive`);
+  const back = waitForResponses(page, '/archive-to-inbox');
+  await page.getByRole('button', { name: `「${titles[0]}」を受信箱へ戻す` }).click();
+  await back;
+  await expect(archived.getByRole('listitem')).toHaveCount(1);
+  await page.goto(`/aoba/w/${workspaceId}/inbox`);
+  await expect(page.getByRole('list', { name: '受信箱のタスク' }).getByRole('listitem')).toHaveCount(2);
+});

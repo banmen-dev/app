@@ -197,6 +197,7 @@ function detailOf(
     assignee: assigneeOf(row),
     delegatee: refOf(row.delegatee_id, row.delegatee_name),
     is_imported: row.is_imported === 1,
+    tray: row.tray as TaskDetail['tray'],
     completed_at: row.completed_at,
     reopenable:
       row.completed_at !== null &&
