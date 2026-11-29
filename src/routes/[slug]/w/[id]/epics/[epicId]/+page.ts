@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { callOperation } from '../../../../../../lib/api.ts';
-import { convertedHref, convertedToOf } from '../../../../../../lib/convert-kind.ts';
+import { convertedHref, convertedToOf } from '../../../../../../lib/convert-redirect.ts';
 import { isUnauthenticated, loginUrl } from '../../../../../../lib/login-redirect.ts';
 import { epicDetail } from '../../../../../../shared/operations/epic/index.ts';
 import type { PageLoad } from './$types';

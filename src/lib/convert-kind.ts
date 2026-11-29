@@ -3,13 +3,14 @@ import { storyConvert, storyConvertConflictReasonOf, storyGet } from '../shared/
 import { taskConvert, taskConvertConflictReasonOf, taskDetail } from '../shared/operations/task/index.ts';
 import type { DictionaryKey, TemplateParams } from '../shared/vocabulary.ts';
 import { callOperation, type ApiResult } from './api.ts';
+import { convertedToOf, convertedHref, type ConvertTo, type ItemKind } from './convert-redirect.ts';
 import { t } from './vocabulary.svelte.ts';
 
 // 種類の変更（task-convert、story-convert、epic-convert）の画面側の決まり。ConvertKindDialog が使う。
 // 変えられる種類の組、変えられない理由の文、変えた先の読み取り、読んだ詳細から分かる「送る前に断れる理由」をここに置く
 
-export type ItemKind = 'task' | 'story' | 'epic';
-export type ConvertTo = { kind: ItemKind; id: string };
+export { convertedToOf, convertedHref };
+export type { ConvertTo, ItemKind };
 
 // ダイアログが親に渡す結果。converted の already は、別の人が先に変えていた（この操作で変えたのではない）
 export type ConvertOutcome =
@@ -88,16 +89,6 @@ export function lostLines(from: ItemKind, to: ItemKind): string[] {
 // 引き継ぐものの文
 export function carriedText(): string {
   return t('convertKindCarriedValue', { due: t('due'), requester: t('requester'), category: t('category') });
-}
-
-// 変えた元の読み取り（404）の details から、先の種類と ID を取る
-export function convertedToOf(details: unknown): ConvertTo | undefined {
-  if (typeof details !== 'object' || details === null || !('converted_to' in details)) return undefined;
-  const to = details.converted_to;
-  if (typeof to !== 'object' || to === null) return undefined;
-  const { kind, id } = to as { kind?: unknown; id?: unknown };
-  if ((kind !== 'task' && kind !== 'story' && kind !== 'epic') || typeof id !== 'string' || id === '') return undefined;
-  return { kind, id };
 }
 
 // 読んだ詳細。変える前に分かる、変えられない理由と、削除できる（＝変えられる）人かを決める材料
@@ -198,13 +189,3 @@ export const convertQueryKey: Record<ItemKind, 'task' | 'story' | 'epic_id'> = {
   story: 'story',
   epic: 'epic_id',
 };
-
-// 変えた先を開く URL。タスクとエピックは専用の画面、ストーリーはバックログの上の引き出し。
-// 開いていた画面が引き出しでなく、専用の画面（タスクの画面、エピックの画面）のときに使う
-export function convertedHref(slug: string, workspaceId: string, to: ConvertTo): string {
-  const base = `/${encodeURIComponent(slug)}/w/${encodeURIComponent(workspaceId)}`;
-  const id = encodeURIComponent(to.id);
-  if (to.kind === 'task') return `${base}/tasks/${id}`;
-  if (to.kind === 'epic') return `${base}/epics/${id}`;
-  return `${base}?story=${id}`;
-}
