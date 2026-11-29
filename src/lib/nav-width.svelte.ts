@@ -1,5 +1,4 @@
 // 左のメニュー（綴じ）の幅を、右の境目のドラッグと矢印キーで変え、端末に覚える（#1513）。
-// 最初の読み込みの骨組み（static/boot-shape.js）も同じキーと読み方で幅を当てるので、変えるときは合わせる（scripts/boot-shape.test.ts）。
 // 覚えるのは px の整数で、画面の幅による上限（40vw）は覚えずに CSS（design/components.css の .app の --binding-width）と aria-valuemax で当てる。
 // 細い窓で縮んで見えても、広い窓に戻せば覚えた幅で出すため
 import { NAV_WIDTH_DEFAULT, NAV_WIDTH_KEY, clampNavWidth, parseNavWidth } from './nav-width.ts';

@@ -54,7 +54,7 @@ test('移った先の読み取りが 10 秒返らなければ、読み込めな�
   release();
 });
 
-test('組織の選択から移って組織の読み取りが 10 秒返らなければ、読み込み中の紙のまま止まらず、読み込めなかった表示に替わる', async ({
+test('組織の選択から移って組織の読み取りが 10 秒返らなければ、元の画面のまま止まらず、読み込めなかった表示に替わる', async ({
   page,
   context,
   baseURL,
@@ -87,12 +87,11 @@ test('組織の選択から移って組織の読み取りが 10 秒返らなけ�
     .click();
   await expect.poll(() => calls).toBe(1);
   await page.clock.runFor(1_000);
-  await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toBeVisible();
+  // 待つ間は読み込み中の表示を出さず、元の画面のまま
+  await expect(page.getByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toHaveCount(0);
 
   await page.clock.runFor(READ_TIMEOUT_MS);
   await expect(page.getByRole('heading', { level: 1, name: '読み込めませんでした' })).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toHaveCount(0);
-  // 読み上げの領域も「読み込んでいます」のまま残らない
-  await expect(page.locator('[role="status"].visually-hidden').first()).not.toHaveText('読み込んでいます');
   release();
 });

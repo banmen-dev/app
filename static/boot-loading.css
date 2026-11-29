@@ -1,16 +1,15 @@
-/* 画面の JS が動き出す前（URL を直接開いた最初の読み込み）の、読み込み中の表示（src/app.html の #boot-loading）。
-   SvelteKit は最初の load がすべて終わるまで root のレイアウトを描かないので、デザインシステムの部品（LoadingSheet）は使えない。
+/* 画面の JS が動き出す前（URL を直接開いた最初の読み込み）の、失敗の表示（src/app.html の #boot-loading）。
+   SvelteKit は最初の load がすべて終わるまで root のレイアウトを描かないので、デザインシステムの部品は使えない。
    デザインシステムの CSS もこの時点では届いていないため、ここに限り自分のオリジンの小さなファイルで、同じ地と文字の色を持つ。
-   値は design/tokens.css のシンプルの --color-bg と --color-fg、--color-muted、--color-surface、--color-sunken、--color-line（OS がダークのときはダーク）と同じにする。
-   速い読み込みでは出さないよう、300ms たってから見せる（LoadingSheet の SLOW_MS と同じ）。動きではないので、動きを減らす設定でも同じ。
-   画面が描かれたら +layout.svelte が120msで抜いてから取り除く（動きを減らす設定では即座に取り除く）。 */
+   値は design/tokens.css のシンプルの --color-bg と --color-fg、--color-muted、--color-surface、--color-line（OS がダークのときはダーク）と同じにする。
+   読み込み中の骨組みも文も出さない。15 秒たっても画面が描けない（JS が取れない、通信が切れた）ときだけ、失敗の文と再読み込みのリンクを見せる。
+   画面が描かれたら +layout.svelte が取り除く（失敗の表示が出ていれば120msで抜いてから。動きを減らす設定では即座に） */
 #boot-loading {
   position: fixed;
   inset: 0;
   z-index: 100;
   display: grid;
   place-items: center;
-  --boot-shine: rgba(255, 255, 255, 0.7);
   --boot-fg: #1e1f22;
   --boot-accent: #0b57d0;
   --boot-on-accent: #ffffff;
@@ -20,7 +19,7 @@
   font-family: 'Noto Sans JP', system-ui, sans-serif;
   font-size: 1rem;
   visibility: hidden;
-  animation: boot-loading-show 0s linear 300ms forwards;
+  animation: boot-loading-show 0s linear 15s forwards;
 }
 /* design/tokens.css の --duration-fast と --ease-out の写し。
    デザインシステムの CSS が届く前にも使うので、ここでは値を持つ。 */
@@ -34,16 +33,10 @@
     visibility: visible;
   }
 }
-/* 15 秒たっても画面が描けない（JS が取れない、通信が切れた）ときは、「読み込み中」と偽り続けず、失敗の文と再読み込みのリンクに替える。
-   どちらも同じ時間（15s）に動かすので、並びの順には頼らない（待つ文を隠す animation と、失敗の文を見せる animation は別の要素） */
-#boot-loading > span {
-  grid-area: 1 / 1;
-}
-/* 失敗の表示は、読み込み中の紙（.boot-skeleton）と同じ紙のカードにする（地と線はテーマごとに、下の .boot-skeleton と同じ規則で替える）。
+/* 失敗の表示は紙のカードにする（地と線はテーマごとに、下の規則で替える）。
    アイコンは文を変えずに CSS だけで足す（文は辞書と突き合わせる: scripts/vocabulary.test.ts）。画像にしないのは、CSP の img-src が self だけで
    data: を通さず、別ファイルは通信が落ちた場面で取れないため。リンクは操作の見た目（.btn.is-primary と同じ色）にする */
 #boot-loading .boot-failed {
-  visibility: hidden;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -57,9 +50,7 @@
   font-size: 1.125rem;
   font-weight: 700;
   text-align: center;
-  animation:
-    boot-failed-show 0s linear 15s forwards,
-    boot-failed-in 0.3s ease-out 15s both;
+  animation: boot-failed-in 0.3s ease-out 15s both;
 }
 #boot-loading .boot-failed::before {
   content: '!';
@@ -97,502 +88,16 @@
   outline: 2px solid var(--boot-accent);
   outline-offset: 2px;
 }
-/* 待つ文は読み上げのためだけに置き（見えない）、見えるのは骨組み（LoadingSheet に近い、紙に灰色の帯）。どちらも 15 秒で隠す */
-#boot-loading .boot-wait {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  animation: boot-wait-hide 0s linear 15s forwards;
-}
-#boot-loading .boot-skeleton {
-  display: grid;
-  gap: 12px;
-  box-sizing: border-box;
-  width: min(440px, calc(100% - 32px));
-  padding: 32px 24px;
-  background: #ffffff;
-  border: 1px solid #d6d6da;
-  border-radius: 4px;
-  animation: boot-wait-hide 0s linear 15s forwards;
-}
-#boot-loading .boot-skeleton i {
-  position: relative;
-  display: block;
-  height: 1em;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #d6d6da;
-}
-#boot-loading .boot-skeleton i:nth-child(1) {
-  height: 1.6em;
-  width: 55%;
-}
-#boot-loading .boot-skeleton i:nth-child(3) {
-  height: 2.5em;
-}
-/* 全組織のダッシュボードは Gate wide と同じ幅、面は760px以下で1列。 */
-html[data-boot-dashboard] #boot-loading .boot-skeleton {
-  width: min(1200px, calc(100% - 32px));
-}
-#boot-loading .boot-dashboard {
-  display: grid;
-  gap: 32px;
-}
-/* LoadingSheet の紙の中の .pane（枠と内側の余白を持たない）と .pane-body.skeleton（gap: --space-3）の写し。 */
-#boot-loading .boot-pane {
-  display: grid;
-  gap: 12px;
-}
-#boot-loading .boot-pane i:nth-child(2) {
-  height: 2.5em;
-}
-#boot-loading .boot-pane i:nth-child(3) {
-  height: 1em;
-  width: 70%;
-}
-/* 760px 以下の広い紙は、内側の左右を --space-4 に詰める（.gate.is-wide .gate-sheet と同じ）。 */
-@media (max-width: 760px) {
-  html[data-boot-dashboard] #boot-loading .boot-skeleton {
-    padding-inline: 16px;
-  }
-}
-@media not (max-width: 760px) {
-  #boot-loading .boot-dashboard {
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  }
-}
-/* 行き先が組織の枠のとき（static/boot-shape.js が html に data-boot="<形>" を付ける）は、紙ではなく枠の形の骨組みを画面いっぱいに出す。
-   全幅の上の帯（高さ 60px。左端に開閉のボタンとマーク）の下に左のメニューと本文を並べる。左のメニューの幅（既定 240px。覚えた幅を static/boot-shape.js が html の --nav-width に当て、200px と min(480px, 40vw) に収める。閉じたときは列を出さず本文を全幅にする）、本文の余白は design/components.css の .app、.binding、.topbar、
-   .content と同じにし、本文は行き先の画面の組み（形は src/lib/loading-shape.ts と同じ。2列は .layout-aside の 320px、.layout-wiki、
-   .setting の 260px、.board の 232px の列、.lanes の3列。どれも 1080px 以下で1列）に近づける。デザインシステムの LoadingSheet の
-   .skeleton-frame と同じ並びにして、移る間と最初の読み込みで同じ形を見せる。
-   760px 以下は左のメニューを隠す。バックログとボードは本文から、ほかの形は上の帯から始める */
-#boot-loading .boot-frame {
-  display: none;
-}
-html[data-boot] #boot-loading .boot-skeleton {
-  display: none;
-}
-html[data-boot] #boot-loading .boot-frame {
-  /* 帯の高さは em で決めるので、本物の本文の文字（--text-md）と同じ大きさにする */
-  font-size: 0.875rem;
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: clamp(200px, var(--nav-width, 240px), min(480px, 40vw)) minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  grid-template-areas: 'bar bar' 'binding sheet';
-  overflow: hidden;
-  animation: boot-wait-hide 0s linear 15s forwards;
-}
-#boot-loading .boot-frame :where(b) {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-sizing: border-box;
-  min-width: 0;
-}
-#boot-loading .boot-frame :where(i) {
-  position: relative;
-  display: block;
-  flex: none;
-  height: 1em;
-  overflow: hidden;
-  border-radius: 4px;
-  background: #d6d6da;
-}
-#boot-loading .boot-frame .is-short {
-  width: 70%;
-}
-#boot-loading .boot-binding {
-  grid-area: binding;
-  background: #f2f2f3;
-  border-right: 1px solid #d6d6da;
-  padding: 16px 16px 20px;
-}
-#boot-loading .boot-binding > i {
-  margin-inline: 8px;
-}
-/* 上の帯の左端。読み込んだ後と同じく、開閉のボタン（36px、指で押す画面は 44px）、マーク（34px）の順に並べ、残りを右へ押す */
-#boot-loading .boot-start {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-  margin-right: auto;
-}
-#boot-loading .boot-start .is-toggle {
-  width: 36px;
-  height: 36px;
-}
-#boot-loading .boot-start .is-mark {
-  width: 34px;
-  height: 34px;
-}
-/* 指で押す画面では、本物のマークのリンクが 44px 幅になり、34px のマークがその中央に来るので、左右に 5px ずつ空ける */
-@media (pointer: coarse) {
-  #boot-loading .boot-start .is-toggle {
-    width: 44px;
-    height: 44px;
-  }
-  #boot-loading .boot-start .is-mark {
-    margin-inline: 5px;
-  }
-}
-#boot-loading .boot-binding > .is-org {
-  height: 44px;
-  margin-inline: 0;
-}
-#boot-loading .boot-binding > .is-group-label {
-  width: 5rem;
-  height: 0.75em;
-  margin-top: 8px;
-}
-#boot-loading .boot-sheet {
-  grid-area: sheet;
-  gap: 0;
-}
-#boot-loading .boot-topbar {
-  grid-area: bar;
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-end;
-  height: 60px;
-  padding-inline: 16px 32px;
-  border-bottom: 1px solid #d6d6da;
-  gap: 8px;
-}
-#boot-loading .boot-topbar .is-search {
-  flex: 0 1 18rem;
-  min-width: 9rem;
-  height: 36px;
-}
-#boot-loading .boot-topbar .is-account {
-  width: 7rem;
-  height: 28px;
-}
-/* 上の帯の組織の切り替え（アカウントの左） */
-#boot-loading .boot-topbar .is-org-name {
-  width: 8rem;
-  height: 1.25em;
-  margin-inline: 8px;
-}
-/* パンくずの帯。本物の .sheet-crumbs と同じく、本文の直前に 24px（指で押す画面は 44px）の高さで置き、下の本文の上の余白を 8px に詰める */
-#boot-loading .boot-crumbs {
-  flex-direction: row;
-  align-items: center;
-  box-sizing: content-box;
-  /* パンくずの1行（--text-sm 0.8125rem と行の高さ 1.65）が 24px を超える大きな文字でも、本物と同じ高さにする */
-  min-height: max(24px, calc(0.8125rem * 1.65));
-  padding: 16px 32px 0;
-}
-#boot-loading .boot-crumbs .is-crumb {
-  flex: 0 1 12rem;
-  min-width: 4rem;
-}
-#boot-loading .boot-content {
-  padding: 16px 32px 40px;
-  gap: 32px;
-}
-#boot-loading .boot-crumbs ~ .boot-content {
-  padding-top: 8px;
-}
-@media (pointer: coarse) {
-  #boot-loading .boot-crumbs {
-    min-height: 44px;
-  }
-}
-/* タブの帯（ワークスペースの画面。static/boot-shape.js が html に data-boot-tabs を付ける）。本物の .sheet-tabs と同じく、パンくずの下に
-   上 8px の余白と、36px（指で押す画面は 44px）のタブの行と下の 1px の線を置き、下の本文の上の余白を 16px に戻す */
-#boot-loading .boot-tabs {
-  display: none;
-  padding: 8px 32px 0;
-}
-html[data-boot-tabs] #boot-loading .boot-tabs {
-  display: flex;
-}
-html[data-boot-tabs] #boot-loading .boot-tabs ~ .boot-content {
-  padding-top: 16px;
-}
-#boot-loading .boot-tablist {
-  flex-direction: row;
-  gap: 4px;
-  overflow: hidden;
-  border-bottom: 1px solid #d6d6da;
-}
-#boot-loading .boot-tablist > b {
-  flex: none;
-  justify-content: center;
-  min-height: 36px;
-  padding: 0 12px;
-}
-#boot-loading .boot-tablist i {
-  width: 3.5rem;
-}
-@media (max-width: 760px), (pointer: coarse) {
-  #boot-loading .boot-tablist > b {
-    min-height: 44px;
-  }
-}
-#boot-loading .boot-body {
-  gap: 16px;
-}
-#boot-loading .boot-head {
-  gap: 12px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid #d6d6da;
-}
-#boot-loading .boot-head-row {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-#boot-loading .boot-frame .is-eyebrow {
-  width: 8rem;
-}
-/* 小見出しを 760px 以下だけに出すワークスペースの画面（static/boot-shape.js）は、骨組みの帯も同じ幅だけに出す */
-@media not (max-width: 760px) {
-  #boot-loading .boot-frame .is-eyebrow.is-narrow-only {
-    display: none;
-  }
-}
-#boot-loading .boot-frame .is-title {
-  width: min(20rem, 60%);
-  height: 1.8em;
-}
-/* 列の向きの flex では flex-basis が高さになるので、横に並ぶ見出しの行の中だけで幅を縮める */
-#boot-loading .boot-head-row .is-title {
-  flex: 0 1 20rem;
-}
-#boot-loading .boot-frame .is-stats {
-  width: min(18rem, 80%);
-}
-#boot-loading .boot-frame .is-heading {
-  width: 10rem;
-  max-width: 100%;
-  height: 1.4em;
-}
-#boot-loading .boot-frame .is-button {
-  width: 7rem;
-  height: 32px;
-}
-#boot-loading .boot-frame .is-input {
-  height: 32px;
-}
-#boot-loading .boot-frame .is-item {
-  height: 40px;
-}
-#boot-loading .boot-frame .is-card {
-  height: 96px;
-}
-#boot-loading .boot-frame .is-panel {
-  height: 280px;
-}
-#boot-loading .boot-frame .is-chart {
-  height: 200px;
-}
-#boot-loading .boot-frame .is-lane {
-  height: 180px;
-}
-#boot-loading .boot-frame .is-label {
-  width: 5rem;
-}
-#boot-loading .boot-frame .is-value {
-  flex: 0 1 14rem;
-  height: 28px;
-}
-#boot-loading .boot-row {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-#boot-loading .boot-row.is-end {
-  justify-content: flex-end;
-}
-#boot-loading .boot-row .is-input {
-  flex: 1 1 16rem;
-}
-#boot-loading .boot-row .is-select {
-  flex: 0 1 7rem;
-  height: 32px;
-}
-#boot-loading .boot-cols {
-  display: grid;
-  gap: 32px;
-  align-items: start;
-}
-#boot-loading .boot-cols.is-aside {
-  grid-template-columns: minmax(0, 1fr) 320px;
-}
-#boot-loading .boot-cols.is-wiki {
-  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
-}
-#boot-loading .boot-cols.is-setting {
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 24px;
-  padding-block: 24px;
-}
-#boot-loading .boot-cols.is-lanes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-#boot-loading .boot-board {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(232px, 1fr));
-  gap: 12px;
-  align-items: start;
-}
-#boot-loading .boot-col {
-  gap: 8px;
-  padding: 12px;
-  background: #f2f2f3;
-  border: 1px solid #d6d6da;
-  border-radius: 4px;
-}
-@media (max-width: 1080px) {
-  #boot-loading .boot-cols.is-aside,
-  #boot-loading .boot-cols.is-wiki,
-  #boot-loading .boot-cols.is-setting,
-  #boot-loading .boot-cols.is-lanes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  #boot-loading .boot-cols.is-setting {
-    gap: 12px;
-  }
-  #boot-loading .boot-cols.is-wiki {
-    gap: 20px;
-  }
-}
-/* 広い幅でマウスだけで操作する画面は、本物と同じく本文の間と見出しの下を詰める（design/components.css の「広い幅でマウスで操作する画面の詰め」） */
-@media not (max-width: 760px) {
-  @media (pointer: fine) and (not (any-pointer: coarse)) {
-    #boot-loading .boot-content {
-      gap: 24px;
-    }
-    #boot-loading .boot-head {
-      padding-bottom: 16px;
-    }
-  }
-}
-/* 強制色では地の色が消えるので、帯を縁で残す */
-@media (forced-colors: active) {
-  #boot-loading .boot-frame i,
-  #boot-loading .boot-skeleton i {
-    box-sizing: border-box;
-    border: 1px solid CanvasText;
-  }
-}
-/* 左のメニューを閉じたと覚えているときは、読み込んだ後と同じく左の列を出さず、本文を上の帯の下の全幅にする。
-   760px と 761px の間の小数の幅でも、design/components.css と同じく not で分ける */
-@media not (max-width: 760px) {
-  html[data-boot][data-boot-nav='collapsed'] #boot-loading .boot-frame {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'bar' 'sheet';
-  }
-  html[data-boot-nav='collapsed'] #boot-loading .boot-binding {
-    display: none;
-  }
-}
-@media (max-width: 760px) {
-  html[data-boot] #boot-loading .boot-frame {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'bar' 'sheet';
-  }
-  /* #1528 はバックログとボードが対象。本文から始め、移る間と読み込み後の題の位置に揃える */
-  html:is([data-boot='tree'], [data-boot='board']) #boot-loading .boot-frame {
-    grid-template-rows: 1fr;
-    grid-template-areas: 'sheet';
-  }
-  html:is([data-boot='tree'], [data-boot='board']) #boot-loading .boot-topbar {
-    display: none;
-  }
-  /* 左のメニューと、上の帯の左端（開閉のボタンとマーク）は出さない */
-  #boot-loading .boot-binding,
-  #boot-loading .boot-start {
-    display: none;
-  }
-  #boot-loading .boot-topbar {
-    flex-wrap: wrap;
-    height: auto;
-    min-height: 60px;
-    padding: 5px 16px;
-  }
-  /* 狭い幅ではパンくずを出さない。上の帯が残る形では検索とアカウントだけを出す。タブの帯は本文の見出しの上に残し、左右の余白を本文と同じ 16px にする（#1516） */
-  #boot-loading .boot-crumbs {
-    display: none;
-  }
-  #boot-loading .boot-tabs {
-    padding-inline: 16px;
-  }
-  #boot-loading .boot-topbar .is-account {
-    width: 3.5rem;
-    margin-block: 8px;
-  }
-  /* 組織の切り替えは浮きメニューの先頭にあるので、帯には出さない */
-  #boot-loading .boot-topbar .is-org-name {
-    display: none;
-  }
-  #boot-loading .boot-topbar .is-search {
-    flex: none;
-    min-width: 0;
-    width: 44px;
-    height: 44px;
-  }
-  #boot-loading .boot-content,
-  #boot-loading .boot-crumbs ~ .boot-content,
-  html[data-boot-tabs] #boot-loading .boot-tabs ~ .boot-content {
-    padding-top: 16px;
-    padding-inline: 16px;
-  }
-}
-/* 帯の上を左から右へ通る明るい波（design/components.css の .skeleton-line::after と同じ。色は --boot-shine で、テーマごとに替える） */
-#boot-loading .boot-skeleton i::after,
-#boot-loading .boot-frame i::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, var(--boot-shine), transparent);
-  transform: translateX(-100%);
-  animation: boot-wave 1.6s ease-in-out infinite;
-}
-@keyframes boot-wave {
-  to {
-    transform: translateX(100%);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   #boot-loading.is-leaving {
     transition: none;
   }
   /* visibility の時間切り替えは動きではない。共通 CSS の animation: none に消されないよう残す。 */
   #boot-loading {
-    animation: boot-loading-show 0s linear 300ms forwards !important;
+    animation: boot-loading-show 0s linear 15s forwards !important;
   }
   #boot-loading .boot-failed {
-    animation: boot-failed-show 0s linear 15s forwards !important;
-  }
-  #boot-loading .boot-wait,
-  #boot-loading .boot-skeleton,
-  #boot-loading .boot-frame {
-    animation: boot-wait-hide 0s linear 15s forwards !important;
-  }
-  #boot-loading .boot-skeleton i::after,
-  #boot-loading .boot-frame i::after {
-    animation: none;
-  }
-}
-@media (forced-colors: active) {
-  #boot-loading .boot-skeleton i::after,
-  #boot-loading .boot-frame i::after {
-    display: none;
-  }
-}
-@keyframes boot-failed-show {
-  to {
-    visibility: visible;
+    animation: none !important;
   }
 }
 @keyframes boot-failed-in {
@@ -610,18 +115,12 @@ html[data-boot-tabs] #boot-loading .boot-tabs ~ .boot-content {
     border: 1px solid ButtonText;
   }
 }
-@keyframes boot-wait-hide {
-  to {
-    visibility: hidden;
-  }
-}
 #boot-loading a {
   color: inherit;
   text-decoration: underline;
 }
 @media (prefers-color-scheme: dark) {
   #boot-loading {
-    --boot-shine: rgba(83, 83, 85, 0.7);
     --boot-fg: #ececef;
     --boot-accent: #7aa7ff;
     --boot-on-accent: #0b1220;
@@ -629,30 +128,12 @@ html[data-boot-tabs] #boot-loading .boot-tabs ~ .boot-content {
     background: #121214;
     color: #a2a2ab;
   }
-  #boot-loading :is(.boot-skeleton, .boot-failed) {
+  #boot-loading .boot-failed {
     background: #1a1a1d;
-    border-color: #37373d;
-  }
-  #boot-loading .boot-skeleton i {
-    background: #37373d;
-  }
-  #boot-loading .boot-frame i {
-    background: #37373d;
-  }
-  #boot-loading .boot-binding,
-  #boot-loading .boot-col {
-    background: #0e0e10;
-  }
-  #boot-loading .boot-binding,
-  #boot-loading .boot-topbar,
-  #boot-loading .boot-head,
-  #boot-loading .boot-tablist,
-  #boot-loading .boot-col {
     border-color: #37373d;
   }
 }
 html[data-theme='simple_light'] #boot-loading {
-  --boot-shine: rgba(255, 255, 255, 0.7);
   --boot-fg: #1e1f22;
   --boot-accent: #0b57d0;
   --boot-on-accent: #ffffff;
@@ -660,24 +141,11 @@ html[data-theme='simple_light'] #boot-loading {
   background: #f7f7f8;
   color: #5c5f66;
 }
-html[data-theme='simple_light'] #boot-loading :is(.boot-skeleton, .boot-failed) {
+html[data-theme='simple_light'] #boot-loading .boot-failed {
   background: #ffffff;
   border-color: #d6d6da;
 }
-html[data-theme='simple_light'] #boot-loading .boot-skeleton i {
-  background: #d6d6da;
-}
-html[data-theme='simple_light'] #boot-loading .boot-frame i {
-  background: #d6d6da;
-}
-html[data-theme='simple_light'] #boot-loading :is(.boot-binding, .boot-col) {
-  background: #f2f2f3;
-}
-html[data-theme='simple_light'] #boot-loading :is(.boot-binding, .boot-topbar, .boot-head, .boot-tablist, .boot-col) {
-  border-color: #d6d6da;
-}
 html[data-theme='simple_dark'] #boot-loading {
-  --boot-shine: rgba(83, 83, 85, 0.7);
   --boot-fg: #ececef;
   --boot-accent: #7aa7ff;
   --boot-on-accent: #0b1220;
@@ -685,19 +153,7 @@ html[data-theme='simple_dark'] #boot-loading {
   background: #121214;
   color: #a2a2ab;
 }
-html[data-theme='simple_dark'] #boot-loading :is(.boot-skeleton, .boot-failed) {
+html[data-theme='simple_dark'] #boot-loading .boot-failed {
   background: #1a1a1d;
-  border-color: #37373d;
-}
-html[data-theme='simple_dark'] #boot-loading .boot-skeleton i {
-  background: #37373d;
-}
-html[data-theme='simple_dark'] #boot-loading .boot-frame i {
-  background: #37373d;
-}
-html[data-theme='simple_dark'] #boot-loading :is(.boot-binding, .boot-col) {
-  background: #0e0e10;
-}
-html[data-theme='simple_dark'] #boot-loading :is(.boot-binding, .boot-topbar, .boot-head, .boot-tablist, .boot-col) {
   border-color: #37373d;
 }

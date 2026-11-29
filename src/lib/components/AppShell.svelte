@@ -2,7 +2,6 @@
   import CreateSheet from './LazyCreateSheet.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import MobileNavigation from './MobileNavigation.svelte';
-  import { navigationLoading } from '../navigation-loading.svelte.ts';
   import { onMount, setContext, tick, type Snippet } from 'svelte';
   import { PageHeadOwners } from '../page-head-owners.svelte.ts';
   import { MOBILE_PAGE_HEAD, type MobilePageHead } from '../mobile-page-head.ts';
@@ -386,7 +385,7 @@
         />
       </div>
     {/if}
-    <main class="content" id="content" aria-busy={navigationLoading.kind === 'inside' ? true : undefined}>
+    <main class="content" id="content">
       {#if mounted && narrow.current && pageHeads.empty}
         <header class="mobile-page-head page-head-row">
           <h2 class="page-title">{shownCrumbs.at(-1)?.label}</h2>

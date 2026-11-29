@@ -246,7 +246,6 @@ h1, h2, h3 { text-wrap: balance; }
 }
 /* 760px を超える幅では、左のメニューを閉じられる。閉じると列を残さず、本文が上の帯の下の全幅に広がる（Jira と同じ。#1512）。
    本番の綴じは DOM に残して（開閉のボタンの aria-controls の先を保つ）、hidden でキーボードと読み上げから外す。
-   下の display: none は、hidden を持たない移る間の骨組み（LoadingSheet の .skeleton-frame）の綴じのため。
    ホバーのできない端末（指だけのタブレットなど）でも開閉のボタンを出して閉じられる。狭い画面では下のタブバーと浮きメニューを使う。
    760px と 761px の間の小数の幅でも、AppShell の狭い幅の判定（max-width: 760px）と隙間を作らないよう、not で分ける */
 @media not (max-width: 760px) {
@@ -364,7 +363,7 @@ a.breadcrumb-item:hover { color: var(--color-fg); text-decoration: underline; }
    パンくずの帯（.sheet-crumbs）の下、本文（.content）の直前の帯（.sheet-tabs）に置き、本文の見出しの上に出す。帯の下の本文の上の余白は既定の --space-4 に戻す。
    画面を移るリンクの並びなので、.tabs（aria-selected の tablist とタブパネル）とは分け、nav の中のリンクにして今の画面に aria-current="page" を付ける。
    今の画面は、文字の色と太さ（600。パンくずと左のメニューと同じ）と、下の操作の色の線で示す。太さで幅が変わって並びが動かないよう、::after で太い字の幅を先に取る。
-   タブの高さは 36px（指で押す画面は 44px）で、読み込み中の骨組み（.skeleton-frame の .sheet-tabs、static/boot-loading.css の .boot-tabs）と高さを揃える。
+   タブの高さは 36px（指で押す画面は 44px）。
    幅が足りなければ、入るだけを前から並べて残りを「その他 <件数>」のボタン（.route-tab-more）にまとめ、押すとボタンの下に残りの一覧（.route-tabs-more-list）を開く（#1516。
    入る数の計算は kit.js と本番の WorkspaceTabs で同じ）。今の画面が一覧の中にあるときは、ボタンを今のタブと同じ印にする。幅を測るまでは全部を並べ、はみ出す分は横だけ切る（`overflow-x: clip`。開いた一覧は切らない）。
    760px 以下も出し、左右の余白を本文と同じ --space-4 にする */
@@ -492,9 +491,6 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
   display: grid; gap: var(--space-8); align-content: start;
 }
 
-/* 全文を薄くしても補足を読めるよう、待っている間だけ本文の文字色に寄せる。 */
-.content[aria-busy="true"] { opacity: 0.95; --color-muted: var(--color-fg); }
-.content[aria-busy="true"] .state-badge { color: var(--color-fg); }
 
 /* アカウントの新しいトークンの発行。組織の枠の上部に置き、長い名前も全文を折り返す。 */
 .token-notice {
@@ -2192,58 +2188,6 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
   .skeleton-line { border: 1px solid CanvasText; }
   .skeleton-line::after { display: none; }
 }
-/* 組織の枠へ移る間の骨組み（LoadingSheet の shape）。枠と同じ部品（.app、.binding、.topbar、.content、.page-head）の中に帯を置き、
-   左のメニューの幅、上の帯の高さ、本文の余白を読み込んだ後と同じにする。本文は行き先の画面の組み（data-shape）に近い形にし、
-   2列や節は本物と同じ部品（.layout-aside、.layout-wiki、.settings、.board、.lanes）に任せて、畳む幅も本物と揃える。
-   帯の大きさは、上の帯の組織の名前、ワークスペースの一覧の行、
-   メニューの項目、パンくず、検索の欄（.nav-search-input の 36px）、アカウントのボタン、行、カードのおおよその大きさを写した値で、
-   本物の部品を変えても追従しない（形が近ければよく、位置を揃えるのは枠の部品）。最初の読み込みの static/boot-loading.css も同じ値を写す */
-.skeleton-frame .skeleton-line.is-org { height: 44px; }
-.skeleton-frame .skeleton-nav { gap: var(--space-4); padding-inline: var(--space-2); }
-.skeleton-frame .skeleton-nav .skeleton-line.is-org { margin-inline: calc(-1 * var(--space-2)); }
-.skeleton-frame .skeleton-line.is-group-label { width: 5rem; height: .75em; margin-top: var(--space-2); }
-.skeleton-frame .topbar > .skeleton-line { flex: none; }
-/* 上の帯の左端の開閉のボタン（36px、指で押す画面は 44px）。右のマークの位置を読み込んだ後と揃える */
-.skeleton-frame .topbar-start > .skeleton-line.is-toggle { flex: none; width: 36px; height: 36px; }
-@media (pointer: coarse) { .skeleton-frame .topbar-start > .skeleton-line.is-toggle { width: 44px; height: 44px; } }
-.skeleton-frame .sheet-crumbs > .skeleton-line.is-crumb { flex: 0 1 12rem; min-width: 4rem; }
-/* タブの帯の骨組み。本物のタブ（.route-tab）と同じ高さの行に、短い帯を並べる */
-.skeleton-frame .route-tabs { overflow: hidden; }
-.skeleton-frame .route-tabs > .skeleton-tab { box-sizing: border-box; display: flex; align-items: center; flex: none; min-height: calc(var(--space-6) + var(--space-3)); padding: 0 var(--space-3); }
-.skeleton-frame .route-tabs > .skeleton-tab > .skeleton-line { width: 3.5rem; }
-@media (max-width: 760px), (pointer: coarse) { .skeleton-frame .route-tabs > .skeleton-tab { min-height: 44px; } }
-.skeleton-frame .topbar > .skeleton-line.is-search { flex: 0 1 18rem; min-width: 9rem; height: 36px; }
-.skeleton-frame .topbar > .skeleton-line.is-account { width: 7rem; height: 28px; }
-.skeleton-frame .topbar > .skeleton-line.is-org-name { width: 8rem; height: 1.25em; margin-inline: var(--space-2); }
-.skeleton-frame .skeleton-line.is-eyebrow { width: 8rem; }
-.skeleton-frame .skeleton-line.is-title { height: 1.8em; width: min(20rem, 60%); }
-.skeleton-frame .page-head-row { align-items: center; }
-.skeleton-frame .page-head-row > .skeleton-line.is-title { flex: 0 1 20rem; }
-.skeleton-frame .skeleton-line.is-stats { width: min(18rem, 80%); }
-.skeleton-frame .skeleton-line.is-heading { height: 1.4em; width: 10rem; max-width: 100%; }
-.skeleton-frame .skeleton-line.is-button { flex: none; width: 7rem; height: 32px; }
-.skeleton-frame .skeleton-line.is-input { height: 32px; }
-.skeleton-frame .skeleton-line.is-item { height: 40px; }
-.skeleton-frame .skeleton-line.is-card { height: 96px; }
-.skeleton-frame .skeleton-line.is-panel { height: 280px; }
-.skeleton-frame .skeleton-line.is-chart { height: 200px; }
-.skeleton-frame .skeleton-line.is-lane { height: 180px; }
-.skeleton-frame .skeleton-line.is-label { flex: none; width: 5rem; }
-.skeleton-frame .skeleton-line.is-value { flex: 0 1 14rem; height: 28px; }
-.skeleton-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-width: 0; }
-.skeleton-row.is-end { justify-content: flex-end; }
-.skeleton-row > .skeleton-line.is-input { flex: 1 1 16rem; }
-.skeleton-row > .skeleton-line.is-select { flex: 0 1 7rem; height: 32px; }
-.skeleton-frame .skeleton-body .skeleton { gap: var(--space-4); }
-.skeleton-frame .board-col.skeleton { gap: var(--space-2); }
-@media (max-width: 760px) {
-  /* 狭い幅では左のメニューを隠し、検索・アカウントの帯から始める。 */
-  /* アカウントのボタンは指で押す高さ（44px）になるので、帯の外の余白で同じ高さを取る */
-  .skeleton-frame .topbar > .skeleton-line.is-account { width: 3.5rem; margin-block: var(--space-2); }
-  .skeleton-frame .topbar > .skeleton-line.is-search { flex: none; min-width: 0; width: 44px; height: 44px; }
-  /* 組織の切り替えは浮きメニューの先頭にあるので、帯には出さない */
-  .skeleton-frame .topbar > .skeleton-line.is-org-name { display: none; }
-}
 
 /* ===== ログインの画面（枠の外） ===== */
 .gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding-block: var(--space-8);
@@ -2820,11 +2764,6 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .onboarding-header .btn { font-size: var(--text-xs); padding-inline: var(--space-3); }
   .onboarding-stage { padding-block: var(--space-8); }
 }
-
-/* 表示中から同じスクロール領域と背景を保ち、中身の上で退場する。 */
-/* 本文より上、ダイアログ（30）とトースト（40）より下。 */
-.loading-overlay { position: fixed; inset: 0; z-index: 10; overflow: auto; background: var(--page-background); }
-.loading-overlay.is-leaving { opacity: 0; transition: opacity var(--duration-fast) var(--ease-out); pointer-events: none; }
 
 /* title を開けないタッチ端末では、項目にフォーカスすると省略した題を全文にする。 */
 @media (hover: none) {

@@ -78,21 +78,9 @@ test('境目をドラッグすると幅が変わり、下限と上限で止ま�
   await expect(binding).toHaveJSProperty('offsetWidth', 480);
   await expect(handle).toHaveAttribute('aria-valuenow', '480');
 
-  // 読み直しても保ち、最初の読み込みの骨組み（static/boot-shape.js）も同じ幅を html に当てる
+  // 読み直しても保つ
   await page.reload();
   await expect(binding).toHaveJSProperty('offsetWidth', 480);
-  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--nav-width'))).toBe('480px');
-});
-
-test('最初の読み込みの骨組みの左の列は、覚えた幅で出る', async ({ page }) => {
-  await openFresh(page, 1280, '320');
-  // 骨組みの間を保つため、組織の読み込みを止めたまま開き直す
-  // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（API をすべて止めて読み込み中を保つ（個々の操作ではない））
-  await page.route('**/api/**', () => undefined);
-  await page.goto(today, { waitUntil: 'commit' });
-  const frame = page.locator('#boot-loading .boot-binding');
-  await expect(frame).toBeVisible({ timeout: 5000 });
-  await expect(frame).toHaveJSProperty('offsetWidth', 320);
 });
 
 test('境目をダブルクリックすると閉じ、帯の開閉のボタンで開くと前の幅で戻る', async ({ page }) => {
