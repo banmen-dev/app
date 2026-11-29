@@ -1,4 +1,4 @@
-// bop mcp の道具（@banmen-dev/cli の lib/mcp-tools.ts）と本物の app のつなぎ。app の fetch を渡し、テストで足した仮の操作が道具に出て呼べること、
+// bop mcp の道具（公開の banmen-dev/cli の lib/mcp-tools.ts）と本物の app のつなぎ。app の fetch を渡し、テストで足した仮の操作が道具に出て呼べること、
 // 読み取りのトークンでは書き込みの道具が出ず呼ぶと isError になること、別の組織の ID が API と同じエラーになること（Issue #583）
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';

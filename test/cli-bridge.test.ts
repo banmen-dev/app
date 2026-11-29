@@ -1,4 +1,4 @@
-// CLI（@banmen-dev/cli の lib/main.ts）と本物の app のつなぎ。app の fetch を CLI に渡し、テストで足した仮の操作を bop call で呼べることを確かめる。
+// CLI（公開の banmen-dev/cli の lib/main.ts。package.json でタグに固定）と本物の app のつなぎ。app の fetch を CLI に渡し、テストで足した仮の操作を bop call で呼べることを確かめる。
 // CLI は定義を import せず一覧を API から取るので、サーバーに定義を足せば CLI を作り直さずに使える（Issue #582）
 import { describe, expect, test } from 'vitest';
 import { z } from 'zod';

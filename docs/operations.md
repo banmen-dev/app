@@ -686,6 +686,12 @@ WHERE tbl = 'tasks' AND idx = 'tasks_workspace_tray';
 - CLI（`banmen-dev/cli`）の既定の接続先（本番の URL）を新しい URL に直し、CLI のリポジトリで新しい版を出す。CLI を使う人は `install.sh` をもう一度打って入れ直す（CLI は URL を設定していない人を既定の接続先へつなぐので、直さないと旧 URL へ API トークンを送り続ける）。app 側は、CLI の固定を新しい版に上げる PR を足す（`docs/development.md` の「CLI（bop）」）
 - ほかに直すもの（Cookie）は `docs/development.md` の「Cloudflare のアカウントとドメイン」
 
+CLI の `bop` は URL を設定しなければ本番の URL へつなぎ、その URL はバイナリに入っている。上の PR とは別のリポジトリの作業なので、次の順で行う。
+
+1. 公開リポジトリ [banmen-dev/cli](https://github.com/banmen-dev/cli) で、既定の接続先（と README の本番の URL）を新しい URL に直し、新しい版のタグを打って Release を出す
+2. app の固定（`package.json` の `@banmen-dev/cli`）をその版に上げる PR を出し、契約テストを通す（`docs/development.md` の「CLI の版を上げる」）
+3. `bop` を使う人に、入れ直すか、`bop config set url <新しい URL>` か `BANMEN_URL` で向け直すよう知らせる。入れ直さない人の `bop` は古い既定の URL へ送り続ける
+
 ## 本番の URL を banmen に移す
 
 本番の Worker の名前を `scrum-guild` から `banmen` に変え、公開 URL を `https://scrum-guild.ucan-lab.workers.dev` から `https://banmen.ucan-lab.workers.dev` に移す（#1423、親 #1416）。workers.dev の URL は Worker の名前で決まる。名前に縛られるコードは `wrangler.jsonc` の `name` と `vars` の `PUBLIC_ORIGIN`、`scripts/deploy.ts` の `PRODUCTION_URL` で、3つと転送先（`src/legacy-redirect/worker.ts` の `LEGACY_REDIRECT_TARGET`）が揃っていることを `scripts/deploy.test.ts` が確かめる。この手順では D1 と R2 のバケットに触らない（本番の D1 と R2 は、後の #1518 で下の「本番の D1 と R2 を banmen に移す」の手順で移した）。
@@ -701,7 +707,7 @@ PR を開けている間に急ぎの直しを本番へ出すときは、直し�
 
 - 全員がログインし直す。旧 URL の Cookie はブラウザが新しい URL へ送らず、Cookie の名前も変わるため（#1422 で `__Host-sg_session` から `__Host-banmen_session` に変えた。#1422 は既に `main` にあり、当日の Release に入る）
 - ブックマークと作ってある招待の URL は、転送用の Worker（下の「旧 URL の転送」）が新しい URL へ送る。招待の秘密（URL の断片）も引き継がれるので、招待を作り直さなくてよい
-- CLI（`bop`）と MCP の設定の URL（プロファイルの URL か `BANMEN_URL`）は、新しい URL に替える。旧 URL の `/api` は 410 の `moved` を返し、新しい URL へは転送しない。API トークンはそのまま使える
+- CLI と MCP の設定の URL（プロファイルの URL か `BANMEN_URL`）は、新しい URL に替える。旧 URL の `/api` は 410 の `moved` を返し、新しい URL へは転送しない。API トークンはそのまま使える
 - ログインの途中だった人（OAuth の state の Cookie を持っていた人）は、もう一度ログインのボタンから始める
 
 ### 前日まで

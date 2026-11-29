@@ -226,7 +226,7 @@ importers:
         version: 4.14.0(playwright-core@1.65.1)
       '@banmen-dev/cli':
         specifier: github:banmen-dev/cli#v0.2.0
-        version: git+https://github.com/banmen-dev/cli.git#e12612ea5e255e146fc2c675db605b9c26d71646(supports-color@10.2.2)(zod@4.6.7)
+        version: https://codeload.github.com/banmen-dev/cli/tar.gz/e12612ea5e255e146fc2c675db605b9c26d71646(supports-color@10.2.2)(zod@4.6.7)
       '@cloudflare/vitest-plugin':
         specifier: ^1.8.2
         version: 1.8.2(@types/node@26.6.6)(vitest@5.1.1(@types/node@26.6.6)(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)))
@@ -318,8 +318,8 @@ packages:
     resolution: {integrity: sha512-NpugTzbKgGrNe45Ui32cN8vCFFMxVtP/9rtfwv0nP5FRDAjvYBxJcLVpYA9mr1jxP6cnIT7x9LUzuDTbWYYNRA==}
     engines: {node: '>=6.9.0'}
 
-  '@banmen-dev/cli@git+https://github.com/banmen-dev/cli.git#e12612ea5e255e146fc2c675db605b9c26d71646':
-    resolution: {commit: e12612ea5e255e146fc2c675db605b9c26d71646, repo: https://github.com/banmen-dev/cli.git, type: git}
+  '@banmen-dev/cli@https://codeload.github.com/banmen-dev/cli/tar.gz/e12612ea5e255e146fc2c675db605b9c26d71646':
+    resolution: {gitHosted: true, integrity: sha512-3WDIkPcwlOcrd6sSPFiNSyshnssuZY0ZczvMscyFrNaHC0O3GwyW3bU1iPPls5rGL7bGoS5n/pe/6ImMLzt1YQ==, tarball: https://codeload.github.com/banmen-dev/cli/tar.gz/e12612ea5e255e146fc2c675db605b9c26d71646}
     version: 0.2.0
     engines: {node: '>=26'}
     hasBin: true
@@ -2434,7 +2434,7 @@ snapshots:
 
   '@babel/runtime@7.29.10': {}
 
-  '@banmen-dev/cli@git+https://github.com/banmen-dev/cli.git#e12612ea5e255e146fc2c675db605b9c26d71646(supports-color@10.2.2)(zod@4.6.7)':
+  '@banmen-dev/cli@https://codeload.github.com/banmen-dev/cli/tar.gz/e12612ea5e255e146fc2c675db605b9c26d71646(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.2.2)(zod@4.6.7)
     transitivePeerDependencies:

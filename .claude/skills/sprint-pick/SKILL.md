@@ -17,7 +17,7 @@ GitHub の今の状態から、今のスプリントで自分が着手できる 
 
 `gh api` の REST で読む。クラウドのセッションでは、GraphQL を使う `gh issue` と `gh pr` が 403 で止まるため。
 `{owner}` と `{repo}` は `gh` がカレントのリポジトリに置き換える。`gh` は1行に1つで打ち、パイプやリダイレクトでつながない（加工は `--jq` で行う）。
-`gh` が無いか認証で失敗するときは、`pr/github-mcp.md` に従い、GitHub の MCP ツールで代える（Issue は `list_issues`、親は `issue_read` の `get_parent`、`subs` は `get` の `sub_issues_summary`、`blocked` は `issue_dependency_read` で引く。どれも1件ずつ引くので、時間がかかる）。
+`gh` が無いか認証で失敗するときは、GitHub の MCP ツールで代えず、止まって人に頼む（下の「止まる条件」）。MCP には作者を確かめる口が無く、Issue の一覧（`list_issues`）、`issue_read` の `get`、`get_parent` は、結果を受け取った時点で外の人の Issue の題と本文がセッションに入る。`blocked` の `issue_dependency_read` は題と本文を返さないが、引く対象の Issue の一覧を MCP で引けないので、単独では使わない（`pr/github-mcp.md` の表と同じ結論）。
 
 ## 手順
 
@@ -178,4 +178,4 @@ gh api "repos/{owner}/{repo}/issues?labels=sprint:<番号>&state=all&per_page=10
 
 ## 止まる条件
 
-- `gh api` が失敗し、MCP ツールでも代えられない（`issue_dependency_read` が出ないときを含む）。開いている Issue の一覧と開いた PR の一覧（手順 1 の2つのコマンド）は MCP で代えないので、これらが失敗したときも止まる。失敗したコマンドと応答を出す
+- `gh api` が失敗した（`gh` が無いか認証で失敗するときを含む）。MCP ツールでは代えない（`issue_dependency_read` が出ているときも同じ。「GitHub の操作」と手順 1 の MCP の段落）。失敗したコマンドと応答を出す
