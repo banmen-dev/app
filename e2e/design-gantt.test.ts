@@ -18,14 +18,19 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
 
   const fold = page.locator('[data-gantt-fold]').first();
   await fold.click();
-  expect(await rows.count()).toBeLessThan(total);
+  await expect.poll(() => rows.count()).toBeLessThan(total);
   await expect(page.locator('[data-gantt-fold]').first()).toHaveAttribute('aria-expanded', 'false');
 
   // エピックの題とエピックのバーを押しても、引き出しが落ちない
+  const drawer = page.locator('#drawer');
   await page.locator('.gantt-table a[data-epic-id]').first().click();
-  await page.keyboard.press('Escape');
+  await expect(drawer).toBeVisible();
+  await drawer.locator('[data-close-drawer]').first().click();
+  await expect(drawer).toBeHidden();
   await page.locator('.gantt-bar.is-epic').first().click();
-  await page.keyboard.press('Escape');
+  await expect(drawer).toBeVisible();
+  await drawer.locator('[data-close-drawer]').first().click();
+  await expect(drawer).toBeHidden();
   // 実物のないタスクの題を押しても何も起きない
   await page.locator('.gantt-table a', { hasText: '請求書の宛名の並びを直す' }).click();
 
