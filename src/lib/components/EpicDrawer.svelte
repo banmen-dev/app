@@ -16,6 +16,7 @@
     normalizeLongText,
   } from '../../shared/story.ts';
   import { callOperation } from '../api.ts';
+  import { convertedToOf, type ConvertOutcome, type ConvertTo } from '../convert-kind.ts';
   import { withCurrent } from '../definition-options.ts';
   import { type TaskOpenMode, pickTaskOpenMode } from '../drawer.svelte.ts';
   import { staleCurrentOf } from '../story-drawer.ts';
@@ -23,6 +24,7 @@
   import { t } from '../vocabulary.svelte.ts';
   import AutoSaveEdit from './AutoSaveEdit.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import ConvertKindDialog from './ConvertKindDialog.svelte';
   import Drawer from './Drawer.svelte';
   import DueChip from './DueChip.svelte';
   import Icon from './Icon.svelte';
@@ -62,6 +64,8 @@
     onchanged,
     onstale,
     onremoved,
+    onconverted,
+    onredirect,
   }: {
     mode?: TaskOpenMode;
     // 確認を通った後に呼ぶ。既定の保存は呼び出し側が行う
@@ -82,6 +86,10 @@
     onstale: () => void;
     // エピックが消えた（削除した、見つからない）。画面が閉じて、木を読み直す
     onremoved: () => void;
+    // 種類を変えた（ConvertKindDialog の結果）。画面が閉じて木を読み直し、変えた先の行へフォーカスを移す
+    onconverted: (outcome: ConvertOutcome) => void;
+    // 開いた URL の項目は、別の種類の項目に変わっていた（404 の details の先）。画面が、その項目の引き出しか画面へ差し替える
+    onredirect: (to: ConvertTo) => void;
   } = $props();
 
   // この引き出しが開いたエピックの ID。保存、削除などの宛先は、props の epicId でなくこれを使う
@@ -119,6 +127,7 @@
   let retryButton = $state<HTMLButtonElement>();
   let discardDialog = $state<ReturnType<typeof ConfirmDialog>>();
   let deleteDialog = $state<ReturnType<typeof TreeDeleteDialog>>();
+  let convertDialog = $state<ReturnType<typeof ConvertKindDialog>>();
 
   // 直している途中の欄ごとの書きかけ（保存の要求を送っている間も数える）
   const dirty = $state({ title: false, body: false, link: false });
@@ -301,6 +310,12 @@
     }
     // 400 は、URL の `?epic_id=` が ID の形でないとき。見つからないのと同じに扱う
     if (result.status === 404 || result.status === 400) {
+      const to = convertedToOf(result.error?.details);
+      if (to !== undefined) {
+        leaving = true;
+        onredirect(to);
+        return;
+      }
       gone();
       return;
     }
@@ -736,10 +751,32 @@
     else void onchanged();
   }
 
+  // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。書きかけがあれば、開く前に捨てるかを確かめる。変えたら、確かめずに閉じる
+  async function askConvert(trigger: HTMLElement): Promise<void> {
+    if (epic === null || !canDelete) return;
+    // 書きかけの題や本文は、変えた先へ引き継がれない。捨てるかを先に確かめる
+    if (asking || leaving) return;
+    if (hasDraft() && !(await confirmDiscard())) return;
+    // 確認を待つ間に、閉じた、消えた、削除できなくなったときは開かない
+    if (!alive || leaving || epic === null || !canDelete) return;
+    convertDialog?.show({ kind: 'epic', id: epic.id, title: epic.title }, trigger);
+  }
+
+  function convertFinished(outcome: ConvertOutcome): void {
+    if (outcome.type !== 'closed') leaving = true;
+    onconverted(outcome);
+  }
+
   const menuItems = $derived.by(() => {
     const items = [];
     // 削除できない人には、項目を出さず、理由を本文の下に出す（タスクの引き出しと同じ）
     if (canDelete) {
+      items.push({
+        key: 'convert',
+        label: t('convertKind'),
+        icon: 'refresh' as const,
+        onselect: askConvert,
+      });
       items.push({
         key: 'delete',
         label: t('epicDelete', { epic: t('epic') }),
@@ -1038,4 +1075,5 @@
 
 {#if canWrite}
   <TreeDeleteDialog bind:this={deleteDialog} {slug} {workspaceId} onfinish={deleteFinished} />
+  <ConvertKindDialog bind:this={convertDialog} {slug} {workspaceId} onfinish={convertFinished} />
 {/if}

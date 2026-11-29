@@ -84,6 +84,7 @@
     onMove,
     onMoveParent,
     onDelete,
+    onConvert,
     showCategory = false,
     dnd,
     taskQuery = '?task=',
@@ -111,6 +112,8 @@
     onMove?: (task: BacklogTask, delta: -1 | 1) => void;
     onMoveParent?: (task: BacklogTask, trigger: HTMLElement) => void;
     onDelete?: (task: BacklogTask, keyboard: boolean) => void;
+    // 種類を変える確認を開く（画面が、書き込めるときだけ渡す）。削除と同じく、サーバーが削除できると答えた行だけに出す
+    onConvert?: (task: BacklogTask, trigger: HTMLElement) => void;
     showCategory?: boolean;
     dnd?: BacklogDnd;
     taskQuery?: string;
@@ -132,6 +135,7 @@
   // 削除は、画面が onDelete を渡し（書き込めるとき）、サーバーが削除できると答えた行（can_delete。作った人とリーダー、取り込んでいない）だけ
   // 完了にした直後の行（読み直すまでその場に残る）には出さない
   const deletable = $derived(onDelete !== undefined && task.can_delete && !done);
+  const convertible = $derived(onConvert !== undefined && task.can_delete && !done);
 
   // ---- 担当とポイントのチップ ----
   type PointsChoice = (typeof TASK_POINT_VALUES)[number] | null;
@@ -524,6 +528,16 @@
             label: t('moveParent'),
             icon: 'swap' as const,
             onselect: (trigger: HTMLButtonElement) => onMoveParent?.(task, trigger),
+          },
+        ]
+      : []),
+    ...(convertible
+      ? [
+          {
+            key: 'convert',
+            label: t('convertKind'),
+            icon: 'refresh' as const,
+            onselect: (trigger: HTMLButtonElement) => onConvert?.(task, trigger),
           },
         ]
       : []),

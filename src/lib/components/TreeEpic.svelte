@@ -31,6 +31,7 @@
     canMoveUp = false,
     canMoveDown = false,
     onMove,
+    onConvert,
     dnd,
     href,
     children,
@@ -45,6 +46,8 @@
     canMoveUp?: boolean;
     canMoveDown?: boolean;
     onMove?: (epic: BacklogEpic, delta: -1 | 1) => void;
+    // 種類を変える確認を開く（画面が、書き込めるときだけ渡す）。変えられる人かは、確認が開いたときに読み直して決める（木の行は作った人を持たないため）
+    onConvert?: (epic: BacklogEpic, trigger: HTMLElement) => void;
     dnd?: BacklogDnd;
     // 題のリンクの行き先（画面が、今の絞り込みを残して `?epic_id=<ID>` を付けた経路）
     href: string;
@@ -66,6 +69,16 @@
   const menuItems = $derived<RowMenuItem[]>([
     { key: 'up', label: t('moveUp'), icon: 'up' as const, disabled: !canMoveUp, onselect: () => move(-1) },
     { key: 'down', label: t('moveDown'), icon: 'down' as const, disabled: !canMoveDown, onselect: () => move(1) },
+    ...(onConvert !== undefined
+      ? [
+          {
+            key: 'convert',
+            label: t('convertKind'),
+            icon: 'refresh' as const,
+            onselect: (trigger: HTMLButtonElement) => onConvert?.(epic, trigger),
+          },
+        ]
+      : []),
   ]);
 
   function keydown(event: KeyboardEvent): void {

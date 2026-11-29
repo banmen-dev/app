@@ -7,6 +7,8 @@
   import Icon from '../../../../lib/components/Icon.svelte';
   import LoadFailed from '../../../../lib/components/LoadFailed.svelte';
   import NotFoundPage from '../../../../lib/components/NotFoundPage.svelte';
+  import { finishConvert } from '../../../../lib/convert-finish.ts';
+  import { convertedHref, convertQueryKey, type ConvertOutcome, type ConvertTo } from '../../../../lib/convert-kind.ts';
   import EpicDrawer from '../../../../lib/components/EpicDrawer.svelte';
   import StoryDrawer from '../../../../lib/components/StoryDrawer.svelte';
   import { onTaskAttributeSaved } from '../../../../lib/task-attributes.svelte.ts';
@@ -205,6 +207,43 @@
     void tick().then(() => focusFirstTaskRow([near?.next ?? null, near?.prev ?? null]));
   }
 
+  // ---- 種類の変更 ----
+  // 引き出しの「種類を変える」で変えた。引き出しを閉じ（フォーカスの戻し先は探さず、変えた先の行へ移す）、木を読み直して、トーストで知らせる。
+  // 終了したワークスペース（closed）は、枠ごと読み直す
+  function convertedFrom(kind: 'task' | 'story' | 'epic', close: () => Promise<unknown>) {
+    return async (outcome: ConvertOutcome): Promise<void> => {
+      if (outcome.type !== 'closed') {
+        if (kind === 'task') focusAfterReload = true;
+        else if (kind === 'story') focusStoryAfterReload = true;
+        else focusEpicAfterReload = true;
+      }
+      await finishConvert(outcome, {
+        close,
+        reload: () => invalidate('app:backlog-tree'),
+        stale: () => void invalidate('app:workspace'),
+      });
+    };
+  }
+
+  // 変える前の URL（`?task=`、`?story=`、`?epic_id=`）を開いた。変えた先の種類と ID の引き出しへ差し替える（履歴は積まない）。
+  // ほかのクエリは残す。先がさらに変えられていたら、その引き出しがまた同じ流れで差し替える
+  function redirectTo(to: ConvertTo): Promise<void> {
+    // エピックの画面の上は、画面そのものが変えた後に無いので、どの先でも先の画面（ストーリーならバックログの引き出し）へ移る。
+    // スプリントの画面（`?story=` は絞り込み）は、先がストーリーのときだけバックログへ移る（引き出しを重ねられないため）
+    if (page.params.epicId !== undefined || (sprintStoryFilter && to.kind === 'story')) {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- convertedHref が組んだ、変えた先の経路
+      return goto(convertedHref(data.slug, page.params.id ?? '', to), { replace: true });
+    }
+    const query = new SvelteURLSearchParams(page.url.search);
+    // スプリントの `?story=` は絞り込みなので残す
+    for (const key of Object.values(convertQueryKey)) {
+      if (!(sprintStoryFilter && key === 'story')) query.delete(key);
+    }
+    query.set(convertQueryKey[to.kind], to.id);
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- 今の画面の経路（page.url.pathname）に、残すクエリと変えた先の問い合わせだけを足している
+    return goto(`${page.url.pathname}?${query}`, { replace: true, reset: false });
+  }
+
   // ---- ストーリーの引き出し ----
   // 絞り込みで木から外れても（検索中に題を直した直後など）前後のボタンが消えないよう、順に載っていた間の前後を覚えておく。
   // 別のストーリーを開き直したとき（URL から直接開いた、順に無い）は覚えがないので、ボタンを出さない
@@ -298,6 +337,14 @@
     return goto(page.url.pathname + query, { replace: true, reset: false });
   };
 
+  // エピックの引き出しを閉じる。エピックの画面の上で開いていたら、その画面は変えた後に無いのでバックログへ戻る
+  function closeEpic(): Promise<unknown> {
+    if (page.params.epicId !== undefined) {
+      return goto(resolve('/[slug]/w/[id]', { slug: data.slug, id: page.params.id ?? '' }), { refreshAll: true });
+    }
+    return withoutEpic();
+  }
+
   // 木とエピックの画面の値を読み直す（欄を保存した）。引き出しの書きかけを失わないため、枠は読み直さない。
   // 保存の応答が閉じる移動と重なっても、移動が終わってから読み直す（エピックの画面が読み直しの失敗を知らせるため）
   async function reloadEpic(): Promise<void> {
@@ -375,6 +422,8 @@
         onremoved={(toastId, cause) => void removed(toastId, cause)}
         onrestored={restored}
         onskipped={skipped}
+        onconverted={(outcome) => void convertedFrom('task', withoutTask)(outcome)}
+        onredirect={(to) => void redirectTo(to)}
       />
     {/key}
   {/if}
@@ -396,6 +445,8 @@
         onchanged={() => invalidateAfterNavigation(['app:backlog-tree'])}
         onstale={() => void invalidate('app:workspace')}
         onremoved={() => void removedStory()}
+        onconverted={(outcome) => void convertedFrom('story', withoutStory)(outcome)}
+        onredirect={(to) => void redirectTo(to)}
       />
     {/key}
   {/if}
@@ -414,6 +465,8 @@
         onchanged={reloadEpic}
         onstale={() => void invalidate('app:workspace')}
         onremoved={() => void removedEpic()}
+        onconverted={(outcome) => void convertedFrom('epic', closeEpic)(outcome)}
+        onredirect={(to) => void redirectTo(to)}
       />
     {/key}
   {/if}

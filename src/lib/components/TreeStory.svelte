@@ -53,6 +53,7 @@
     canMoveDown = false,
     onMove,
     onMoveParent,
+    onConvert,
     dnd,
     addRow,
   }: {
@@ -76,6 +77,8 @@
     canMoveDown?: boolean;
     onMove?: (story: BacklogStory, delta: -1 | 1) => void;
     onMoveParent?: (story: BacklogStory, trigger: HTMLElement) => void;
+    // 種類を変える確認を開く（画面が、書き込めるときだけ渡す）。変えられる人かは、確認が開いたときに読み直して決める（木の行は作った人を持たないため）
+    onConvert?: (story: BacklogStory, trigger: HTMLElement) => void;
     dnd?: BacklogDnd;
     // 配下の末尾に置く空の行（タスクを足す）。完了したストーリーと、閉じたワークスペースには渡さない
     addRow?: Snippet;
@@ -140,6 +143,16 @@
             label: t('moveParent'),
             icon: 'swap' as const,
             onselect: (trigger: HTMLButtonElement) => onMoveParent?.(story, trigger),
+          },
+        ]
+      : []),
+    ...(onConvert !== undefined
+      ? [
+          {
+            key: 'convert',
+            label: t('convertKind'),
+            icon: 'refresh' as const,
+            onselect: (trigger: HTMLButtonElement) => onConvert?.(story, trigger),
           },
         ]
       : []),

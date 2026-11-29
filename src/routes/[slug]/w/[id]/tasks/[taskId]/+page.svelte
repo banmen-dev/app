@@ -10,8 +10,10 @@
     setTaskOpenMode,
     type TaskOpenMode,
   } from '../../../../../../lib/drawer.svelte.ts';
+  import { convertedHref, type ConvertOutcome, type ConvertTo } from '../../../../../../lib/convert-kind.ts';
+  import { finishConvert } from '../../../../../../lib/convert-finish.ts';
   import { focusFirstTaskRow, focusIsFree, focusPageHeading } from '../../../../../../lib/focus-heading.ts';
-  import { focusToastAction, resumeToast } from '../../../../../../lib/toast.svelte.ts';
+  import { focusToastAction, resumeToast, showToast } from '../../../../../../lib/toast.svelte.ts';
   import { invalidateAfterNavigation } from '../../../../../../lib/navigation-settled.ts';
   import { t } from '../../../../../../lib/vocabulary.svelte.ts';
   import type { PageData } from './$types';
@@ -96,6 +98,32 @@
     void tick().then(() => focusFirstTaskRow([near?.next ?? null, near?.prev ?? null]));
   }
 
+  // 種類を変えた。タスクの画面は変えた後に無いので、変えた先の引き出しをバックログの上に開く（タスクを変えると先はストーリーかエピック）
+  // ほかの人が先に変えていたときも同じ。終了したワークスペースは、枠ごと読み直す
+  async function converted(outcome: ConvertOutcome): Promise<void> {
+    if (outcome.type === 'converted') {
+      showToast(
+        outcome.already
+          ? t('convertKindChanged')
+          : t('convertKindDone', { from: t(outcome.from.kind), to: t(outcome.to.kind) }),
+        'check',
+      );
+      await redirectTo(outcome.to);
+      return;
+    }
+    await finishConvert(outcome, {
+      close: () => close(true),
+      reload: () => invalidate('app:backlog-tree'),
+      stale: () => void invalidate('app:workspace'),
+    });
+  }
+
+  // 開いた URL のタスクは別の種類に変わっていた。変えた先の画面か引き出しへ差し替える（履歴は積まない）
+  async function redirectTo(to: ConvertTo): Promise<void> {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- convertedHref が resolve した経路に、変えた先の問い合わせを足したもの
+    await goto(convertedHref(data.slug, page.params.id ?? '', to), { replace: true });
+  }
+
   // 帯で形を替える（書きかけの確認は TaskDrawer が済ませている）。移れなかったとき（新しいタブを開けなかった）は false を返し、
   // ページ全体も既定もそのままにする
   function changeMode(mode: TaskOpenMode): boolean {
@@ -140,6 +168,8 @@
       onremoved={(toastId) => void close(true, toastId)}
       onrestored={restored}
       onskipped={skipped}
+      onconverted={(outcome) => void converted(outcome)}
+      onredirect={(to) => void redirectTo(to)}
     />
   {/key}
 {/if}

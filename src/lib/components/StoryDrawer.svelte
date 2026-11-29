@@ -23,6 +23,7 @@
     storyTitleProblem,
   } from '../../shared/story.ts';
   import { callOperation } from '../api.ts';
+  import { convertedToOf, type ConvertOutcome, type ConvertTo } from '../convert-kind.ts';
   import { withCurrent } from '../definition-options.ts';
   import {
     clearStepFocus,
@@ -40,6 +41,7 @@
   import { t } from '../vocabulary.svelte.ts';
   import AutoSaveEdit from './AutoSaveEdit.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import ConvertKindDialog from './ConvertKindDialog.svelte';
   import Drawer from './Drawer.svelte';
   import DueChip from './DueChip.svelte';
   import FavoriteButton from './FavoriteButton.svelte';
@@ -92,6 +94,8 @@
     onchanged,
     onstale,
     onremoved,
+    onconverted,
+    onredirect,
   }: {
     mode?: TaskOpenMode;
     // 確認を通った後に呼ぶ。既定の保存は呼び出し側が行う。移れなかったとき（新しいタブを開けなかった）は false を返す
@@ -117,6 +121,10 @@
     onstale: () => void;
     // ストーリーが消えた（削除した、見つからない）。画面が閉じて、木を読み直す
     onremoved: () => void;
+    // 種類を変えた（ConvertKindDialog の結果）。画面が閉じて木を読み直し、変えた先の行へフォーカスを移す
+    onconverted: (outcome: ConvertOutcome) => void;
+    // 開いた URL の項目は、別の種類の項目に変わっていた（404 の details の先）。画面が、その項目の引き出しか画面へ差し替える
+    onredirect: (to: ConvertTo) => void;
   } = $props();
 
   // この引き出しが開いたストーリーの ID。保存、完了、削除などの宛先は、props の storyId でなくこれを使う
@@ -156,6 +164,7 @@
   let retryButton = $state<HTMLButtonElement>();
   let discardDialog = $state<ReturnType<typeof ConfirmDialog>>();
   let deleteDialog = $state<ReturnType<typeof TreeDeleteDialog>>();
+  let convertDialog = $state<ReturnType<typeof ConvertKindDialog>>();
   let moveDialog = $state<ReturnType<typeof MoveParentDialog<{ id: string; title: string }>>>();
 
   // 直している途中の欄ごとの書きかけ（保存の要求を送っている間も数える）
@@ -345,6 +354,12 @@
     }
     // 400 は、URL の `?story=` が ID の形でないとき。見つからないのと同じに扱う
     if (result.status === 404 || result.status === 400) {
+      const to = convertedToOf(result.error?.details);
+      if (to !== undefined) {
+        leaving = true;
+        onredirect(to);
+        return;
+      }
       gone();
       return;
     }
@@ -954,6 +969,22 @@
   }
 
   const canMoveParent = $derived(canWrite && parents !== null && (hasParent || parents.length > 0));
+  // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。書きかけがあれば、開く前に捨てるかを確かめる。変えたら、確かめずに閉じる
+  async function askConvert(trigger: HTMLElement): Promise<void> {
+    if (story === null || !canDelete) return;
+    // 書きかけの題や本文は、変えた先へ引き継がれない。捨てるかを先に確かめる
+    if (asking || leaving) return;
+    if (hasDraft() && !(await confirmDiscard())) return;
+    // 確認を待つ間に、閉じた、消えた、削除できなくなったときは開かない
+    if (!alive || leaving || story === null || !canDelete) return;
+    convertDialog?.show({ kind: 'story', id: story.id, title: story.title }, trigger);
+  }
+
+  function convertFinished(outcome: ConvertOutcome): void {
+    if (outcome.type !== 'closed') leaving = true;
+    onconverted(outcome);
+  }
+
   const menuItems = $derived.by(() => {
     const items = [];
     if (canMoveParent) {
@@ -966,6 +997,12 @@
     }
     // 削除できない人には、項目を出さず、理由を本文の下に出す（タスクの引き出しと同じ。項目に添えると、メニューの押せない項目の薄さで読みにくい）
     if (canDelete) {
+      items.push({
+        key: 'convert',
+        label: t('convertKind'),
+        icon: 'refresh' as const,
+        onselect: askConvert,
+      });
       items.push({
         key: 'delete',
         label: t('storyDelete', { story: t('story') }),
@@ -1366,6 +1403,7 @@
 
 {#if canWrite}
   <TreeDeleteDialog bind:this={deleteDialog} {slug} {workspaceId} onfinish={deleteFinished} />
+  <ConvertKindDialog bind:this={convertDialog} {slug} {workspaceId} onfinish={convertFinished} />
   <MoveParentDialog
     bind:this={moveDialog}
     parents={parents ?? []}

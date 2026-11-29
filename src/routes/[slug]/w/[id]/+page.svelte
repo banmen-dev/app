@@ -20,6 +20,7 @@
   import Icon from '../../../../lib/components/Icon.svelte';
   import LoadFailed from '../../../../lib/components/LoadFailed.svelte';
   import Markdown from '../../../../lib/components/Markdown.svelte';
+  import ConvertKindDialog from '../../../../lib/components/ConvertKindDialog.svelte';
   import MoveParentDialog from '../../../../lib/components/MoveParentDialog.svelte';
   import PageHead from '../../../../lib/components/PageHead.svelte';
   import TaskEntry from '../../../../lib/components/TaskEntry.svelte';
@@ -69,6 +70,8 @@
     throwIfListFailed,
   } from '../../../../lib/task-reload-failure.svelte.ts';
   import { showToast } from '../../../../lib/toast.svelte.ts';
+  import { finishConvert } from '../../../../lib/convert-finish.ts';
+  import type { ConvertOutcome } from '../../../../lib/convert-kind.ts';
   import { t } from '../../../../lib/vocabulary.svelte.ts';
   import { epicCreate, epicMove } from '../../../../shared/operations/epic/index.ts';
   import { epicTitleProblem } from '../../../../shared/epic.ts';
@@ -1235,6 +1238,23 @@
     moveDialog?.show(trigger, task, taskPlaces[task.id]?.parentId ?? null);
   }
 
+  // 種類を変える確認（ConvertKindDialog。行の「⋯」から開く）。変えたら木を読み直し、変えた先の行へフォーカスを移してトーストで知らせる
+  let convertDialog = $state<ReturnType<typeof ConvertKindDialog>>();
+  function openConvertDialog(kind: 'task' | 'story' | 'epic') {
+    return (item: { id: string; title: string }, trigger: HTMLElement): void =>
+      convertDialog?.show({ kind, id: item.id, title: item.title }, trigger);
+  }
+  const openTaskConvert = openConvertDialog('task');
+  const openStoryConvert = openConvertDialog('story');
+  const openEpicConvert = openConvertDialog('epic');
+
+  function converted(outcome: ConvertOutcome): void {
+    void finishConvert(outcome, {
+      reload: () => invalidate('app:backlog-tree'),
+      stale: () => void invalidateAll(),
+    });
+  }
+
   function openStoryMoveDialog(story: BacklogStory, trigger: HTMLElement): void {
     storyMoveDialog?.show(trigger, story, storyPlaces[story.id]?.parentId ?? null);
   }
@@ -1429,6 +1449,7 @@
     onMove={canWrite && !filtering ? reorderTask : undefined}
     onMoveParent={canWrite && (place?.parentId != null || openStories.length > 0) ? openMoveDialog : undefined}
     onDelete={canWrite ? removeTask : undefined}
+    onConvert={canWrite ? openTaskConvert : undefined}
     showCategory={place?.parentId == null}
     dnd={rowDnd}
     taskQuery={taskQueryBase}
@@ -1475,6 +1496,7 @@
     canMoveDown={place !== undefined && place.index < place.count - 1}
     onMove={canWrite && !filtering ? reorderStory : undefined}
     onMoveParent={canWrite && (place?.parentId != null || openEpics.length > 0) ? openStoryMoveDialog : undefined}
+    onConvert={canWrite ? openStoryConvert : undefined}
     dnd={rowDnd}
   >
     {#snippet addRow()}
@@ -1609,6 +1631,7 @@
           canMoveUp={epicIndex > 0}
           canMoveDown={epicIndex < epics.length - 1}
           onMove={canWrite && !filtering ? reorderEpic : undefined}
+          onConvert={canWrite ? openEpicConvert : undefined}
           dnd={rowDnd}
           href={`${epicHrefBase}${encodeURIComponent(epic.id)}`}
         >
@@ -1700,5 +1723,13 @@
   {#if canWrite}
     <MoveParentDialog bind:this={moveDialog} parents={openStories} onmove={moveParent} />
     <MoveParentDialog bind:this={storyMoveDialog} parents={openEpics} onmove={moveStoryParent} />
+    {#if workspace}
+      <ConvertKindDialog
+        bind:this={convertDialog}
+        slug={page.params.slug ?? ''}
+        workspaceId={workspace.id}
+        onfinish={converted}
+      />
+    {/if}
   {/if}
 {/if}

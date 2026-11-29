@@ -35,6 +35,7 @@
   import { TASK_POINT_VALUES } from '../../shared/task.ts';
   import { taskTitleMessage } from '../task-title.ts';
   import { callOperation } from '../api.ts';
+  import { convertedToOf, type ConvertOutcome, type ConvertTo } from '../convert-kind.ts';
   import { withCurrent } from '../definition-options.ts';
   import {
     clearStepFocus,
@@ -56,6 +57,7 @@
   import FavoriteButton from './FavoriteButton.svelte';
   import Avatar from './Avatar.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import ConvertKindDialog from './ConvertKindDialog.svelte';
   import Drawer from './Drawer.svelte';
   import DueChip from './DueChip.svelte';
   import Icon from './Icon.svelte';
@@ -121,6 +123,8 @@
     onremoved,
     onrestored,
     onskipped,
+    onconverted,
+    onredirect,
   }: {
     mode?: TaskOpenMode;
     // 確認を通った後に呼ぶ。既定の保存は呼び出し側が行う。移れなかったとき（新しいタブを開けなかった）は false を返す
@@ -152,6 +156,10 @@
     onrestored?: (taskId: string, focus: boolean) => Promise<void>;
     // フォーカスがあるトーストを Esc で閉じた。画面が、消した行の近い所へフォーカスを移す。near は削除を送る前の前後の行（渡さなければ null）
     onskipped?: (near: AdjacentTasks | null) => void;
+    // 種類を変えた（ConvertKindDialog の結果）。画面が閉じて木を読み直し、変えた先の行へフォーカスを移す
+    onconverted: (outcome: ConvertOutcome) => void;
+    // 開いた URL のタスクは、別の種類の項目に変わっていた（404 の details の先）。画面が、その項目の引き出しか画面へ差し替える
+    onredirect: (to: ConvertTo) => void;
   } = $props();
 
   const ids = $props.id();
@@ -369,6 +377,7 @@
   let taskGone = false;
   let deleting = $state(false);
   let deleteError = $state<string | null>(null);
+  let convertDialog = $state<ReturnType<typeof ConvertKindDialog>>();
   let loadVersion = 0;
 
   // 部品が外れた後の応答で、状態を触らない
@@ -606,6 +615,12 @@
     }
     // 400 は、URL の `?task=` が ID の形でないとき。見つからないのと同じに扱う
     if (result.status === 404 || result.status === 400) {
+      const to = convertedToOf(result.error?.details);
+      if (to !== undefined) {
+        leaving = true;
+        onredirect(to);
+        return;
+      }
       gone();
       return;
     }
@@ -1440,6 +1455,21 @@
     }
   }
 
+  // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。書きかけがあれば、開く前に捨てるかを確かめる。変えたら、確かめずに閉じる
+  async function askConvert(trigger: HTMLElement): Promise<void> {
+    if (task === null || !task.can_delete || asking || deleting) return;
+    // 書きかけの題や本文は、変えた先へ引き継がれない。捨てるかを先に確かめる
+    if (hasDraft() && !(await confirmDiscard())) return;
+    // 確認を待つ間に、閉じた、消えた、削除できなくなったときは開かない
+    if (!alive || leaving || task === null || !task.can_delete) return;
+    convertDialog?.show({ kind: 'task', id: task.id, title: task.title }, trigger);
+  }
+
+  function convertFinished(outcome: ConvertOutcome): void {
+    if (outcome.type !== 'closed') leaving = true;
+    onconverted(outcome);
+  }
+
   // ページ全体は画面に h1 が無いので、題を h1 にする。引き出し（横と真ん中）は重なる面の題なので h2 のまま。見た目は .drawer-title で同じ
   const titleTag = $derived(mode === 'page' ? 'h1' : 'h2');
 
@@ -2143,6 +2173,14 @@
       <div class="form-actions">
         {#if task.can_delete}
           <button
+            class="btn is-sm is-quiet"
+            type="button"
+            aria-disabled={deleting}
+            onclick={(event) => askConvert(event.currentTarget)}
+          >
+            <Icon name="refresh" />{t('convertKind')}
+          </button>
+          <button
             class="btn is-sm is-quiet is-danger"
             type="button"
             aria-disabled={deleting}
@@ -2167,6 +2205,10 @@
   <!-- 前後のボタンで移ったときだけ、移った先のタイトルを読み上げる（フォーカスは押したボタンに残るため） -->
   <span class="visually-hidden" role="status">{movedStatus}</span>
 </Drawer>
+
+{#if canWrite}
+  <ConvertKindDialog bind:this={convertDialog} {slug} {workspaceId} onfinish={convertFinished} />
+{/if}
 
 <ConfirmDialog
   bind:this={discardDialog}

@@ -884,6 +884,7 @@
       <div class="entry-end"><div class="entry-attributes"><div class="entry-chips"${compact ? ` role="group" aria-label="${esc(x.title)}"` : ""}>${compact ? attrChip(x, "due") + attrChip(x, "repo") + attrChip(x, "cat") : taskDue(x)}${opts.hidePts ? "" : compact ? attrChip(x, "pts") : pts(x.pts)}${opts.showAssignee ? (compact ? attrChip(x, "who") : avatarOf(x.who, opts.showAssignee)) : ""}</div></div><div class="entry-actions">${compact ? rowMenu(x.title, [
         { attr: `data-sun="${x.id}"`, label: x.todayOn === D.today ? "今日やるを外す" : "今日やる", icon: "sun" },
         ...orderItems(opts.order),
+        convertItem("task", x.id),
         { attr: `data-task-delete="${x.id}"`, label: `この${t("task")}を削除する`, icon: "trash", danger: true },
       ], x.id) : ""}${opts.actions ? opts.actions(x) : doneControl(x)}</div></div>
     </div>`;
@@ -1473,7 +1474,7 @@
     // 前後の線は配下を含めた塊（.tree-group）に、囲みは行に付ける
     const into = mark.drop === "into";
     // 題はリンク（a.tree-link。?story=<ID>）で、押すとタスクと同じ引き出しをストーリーの形で開く（本番の TreeStory と StoryDrawer）。
-    // 行の「⋯」は並べ替えと親を移すだけで、削除は引き出しの帯の「⋯」にある
+    // 行の「⋯」は並べ替えと親を移すと種類を変えるだけで、削除は引き出しの帯の「⋯」にある
     return `<div class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
       <div class="tree-row is-story ${solo ? "is-root" : ""}${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
         ${opts.order ? gripCell(false) : ""}${treeCaret(`tree-${key}`, st.title)}
@@ -1483,7 +1484,7 @@
           <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
           ${st.doneAt ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
           ${storyDoneControl(key, st, open.length, Boolean(opts.blocked))}
-          ${opts.order ? rowMenu(st.title, orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked })) : ""}
+          ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), convertItem("story", sid)]) : ""}
         </span>
       </div>
       <div class="tree-children" id="tree-${key}">${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
@@ -1521,7 +1522,7 @@
         ${opts.order ? gripCell(false) : ""}${treeCaret(`tree-${key}`, e.title)}
         <span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>
         <span class="tree-title"><a class="tree-link" href="?epic_id=${encodeURIComponent(eid)}" data-epic-id="${eid}">${esc(e.title)}</a> ${categoryTag(e.cat)} ${state} ${dueChip(e.due, { done: finished })}</span>
-        <span class="tree-end"><span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>${epicOrder ? rowMenu(e.title, orderItems({ first: epicOrder.first, last: epicOrder.last })) : ""}</span>
+        <span class="tree-end"><span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>${epicOrder ? rowMenu(e.title, [...orderItems({ first: epicOrder.first, last: epicOrder.last }), convertItem("epic", eid)]) : ""}</span>
       </div>
       <div class="tree-children" id="tree-${key}">${stories.map((s, i) => treeStory(s, false, {
         key: `${key}-${s}`,
@@ -2094,7 +2095,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       ${drawerReadOnly() ? "" : `<div class="form-actions">${x.src
         ? `<button class="btn is-sm is-quiet" type="button" data-toast="${t("archive")}へ移しました">${icon("archive")}${t("archive")}へ移す</button><span class="field-hint">取り込んだ${t("task")}は削除せず、${t("archive")}へ移して外します。</span>`
         // 作った人とリーダーには削除のボタンだけを出す。一般のメンバーには、ボタンの代わりに「削除できるのは作った人と${t("leader")}です。」だけを添える
-        : `<button class="btn is-sm is-quiet is-danger" type="button" data-task-delete="${x.id}">${icon("trash")}この${t("task")}を削除する</button><span class="field-hint">${location.pathname.endsWith("/task.html") ? "確認なしですぐ消えます。" : "すぐ消えます。消した直後は、知らせの「取り消す」で戻せます。"}</span>`}</div>`}`;
+        : `<button class="btn is-sm is-quiet" type="button" data-dialog="convertKind" data-convert-kind="task" data-convert-id="${x.id}">${icon("refresh")}種類を変える</button><button class="btn is-sm is-quiet is-danger" type="button" data-task-delete="${x.id}">${icon("trash")}この${t("task")}を削除する</button><span class="field-hint">${location.pathname.endsWith("/task.html") ? "確認なしですぐ消えます。" : "すぐ消えます。消した直後は、知らせの「取り消す」で戻せます。"}</span>`}</div>`}`;
   }
   // ストーリーの引き出し（本番の StoryDrawer。枠はタスクと同じ Drawer）。バックログの木のストーリーの題（a.tree-link。?story=<ID>）から開く。
   // 帯は種類の印「ストーリー」（完了なら「完了」の印）、「⋯」（親を移す、削除。削除できない人には削除を出さず、理由を本文の下に出す）、前後、開き方（横と真ん中）、閉じる。
@@ -2103,6 +2104,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   const storyAcText = (st) => st.acMd ?? (st.ac || []).map((a) => `- ${a}`).join("\n");
   function storyMenuHtml(st) {
     const items = [{ attr: `data-dialog="moveStory" data-story-id="${drawer.id}"`, label: "親を移す", icon: "swap" },
+      ...(drawer.canDelete ? [convertItem("story", drawer.id)] : []),
       ...(drawer.canDelete ? [{ attr: `data-dialog="deleteStory" data-tree-delete-id="${drawer.id}"`, label: `この${t("story")}を削除する`, icon: "trash", danger: true }] : [])];
     return drawerReadOnly() || !items.length ? "" : rowMenu(st.title, items);
   }
@@ -2164,7 +2166,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   // エピックは共通の引き出しで編集する。完了・親の移動・前後の操作は持たない。
   function epicDrawerHtml() {
     const e = D.epics[drawer.id], ro = drawerReadOnly();
-    const menu = !ro && drawer.canDelete ? rowMenu(e.title, [{ attr: `data-dialog="deleteEpic" data-tree-delete-id="${drawer.id}"`, label: `この${t("epic")}を削除する`, icon: "trash", danger: true }]) : "";
+    const menu = !ro && drawer.canDelete ? rowMenu(e.title, [convertItem("epic", drawer.id), { attr: `data-dialog="deleteEpic" data-tree-delete-id="${drawer.id}"`, label: `この${t("epic")}を削除する`, icon: "trash", danger: true }]) : "";
     return `<div class="drawer-top"><span class="chip">${icon("flag")}${t("epic")}</span>${menu}
       <span class="drawer-tools">${drawerModeButtons()}</span><button class="pill drawer-close" type="button" data-close-drawer aria-label="閉じる">${icon("x")}</button></div>
       ${ro ? `<div class="callout is-info">${icon("shield")}<span>終了した${t("workspace")}の${t("epic")}は、読み取りだけできます</span></div>` : ""}
@@ -2815,6 +2817,37 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
         : `<button class="btn is-danger" type="button" data-close-dialog${` data-close-tree-drawer="${kind}:${id}"`} data-toast="${t(kind)}を削除しました">削除する</button>`}`);
     document.querySelector(".dialog-sheet").classList.add("is-danger");
   }
+  // 種類を変える確認（本番の ConvertKindDialog。#1649）。引き出しの「⋯」と行の「⋯」から開く。変える先をラジオで選び（元の種類は除く）、
+  // 引き継ぐものと引き継がれないものを出す。作り直すので URL が変わる。変えられないとき（配下がある、完了している）は、選択肢を選べなくして理由を添える。
+  // opts.block は送る前に分かる理由（completed、has_children）、opts.alert は送って断られた理由（コメントがある）
+  function convertItem(kind, id) {
+    return { attr: `data-dialog="convertKind" data-convert-kind="${kind}" data-convert-id="${id}"`, label: "種類を変える", icon: "refresh" };
+  }
+  function convertKindDialog(kind, id, opts = {}) {
+    const item = kind === "task" ? task(id) : kind === "story" ? D.stories[id] : D.epics[id];
+    const targets = { task: ["story", "epic"], story: ["task", "epic"], epic: ["story", "task"] }[kind];
+    const lost = [
+      ...(kind === "task" ? [`${t("points")}、${t("assignee")}、${t("delegatee")}、${t("repository")}、${t("todayMark")}の印`] : []),
+      ...(kind === "story" ? ["受け入れ基準の欄（本文の末尾に写すので、内容は残ります）"] : []),
+      ...(kind === "epic" ? ["報酬の段階と依頼主"] : []),
+      ...(kind !== "task" && targets[0] === "task" ? [`${t("task")}は未着手で、${t("points")}と${t("assignee")}は空になります`] : []),
+    ];
+    const children = kind === "epic" ? t("story") : t("task");
+    const reason = opts.block === "completed" ? `${t("done")}しているため、種類を変えられません。先に${t("done")}を取り消してください`
+      : opts.block === "has_children" ? `配下に${children}があるため、種類を変えられません。先に配下を別の親へ移すか、削除してください` : "";
+    openDialog(`「${esc(item.title)}」の種類を変える`,
+      `<div class="field"><span class="field-label" id="d-conv-label">変える先</span>
+         <div class="choice-list" role="radiogroup" aria-labelledby="d-conv-label">
+           ${targets.map((k, i) => `<label class="choice"><input type="radio" name="d-conv"${i === 0 && !reason ? " checked" : ""}${reason ? ` disabled aria-describedby="d-conv-reason"` : ""}><div><b>${t(k)}</b></div></label>`).join("")}
+         </div>${reason ? `<span class="field-hint" id="d-conv-reason">${reason}</span>` : ""}</div>
+       <div class="field"><span class="field-label">引き継ぐもの</span><span class="field-hint">題、本文、${t("due")}、リンク、${t("requester")}、${t("category")}</span></div>
+       <div class="field"><span class="field-label">引き継がれないもの</span>${lost.map((line) => `<span class="field-hint">${line}</span>`).join("") || `<span class="field-hint">ありません</span>`}</div>
+       <p class="field-hint">作り直すので、URL が変わります。変える前の URL を開くと、変えた先へ案内します。</p>
+       ${opts.alert ? `<div class="callout is-danger" role="alert">${icon("alert")}<span>${opts.alert}</span></div>` : ""}`,
+      `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button>${reason
+        ? `<button class="btn is-primary" type="button" aria-disabled="true" aria-describedby="d-conv-reason">変える</button>`
+        : `<button class="btn is-primary" type="button" data-close-dialog data-toast="${t(kind)}を${t(targets[0])}に変えました">変える</button>`}`);
+  }
   const DIALOGS = {
     // 先のスプリントに入れる（本番の SprintTaskPicker）。計画の画面の「<バックログ>から入れる」から開く。
     // ストーリーを見出しにして配下の未完了のタスクを並べ、見出しのチェックで配下をまとめて選び、1件ずつ外せる（一部だけなら indeterminate）。
@@ -3044,6 +3077,11 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     },
     // エピックとストーリーの削除（本番の TreeDeleteDialog）。それぞれのダイアログの下の「この<エピック>を削除する」から開く。
     // 配下の件数と、配下の扱い（既定は残す）を選ばせる。配下が無ければ選ばせず、その旨だけを出す。長いタイトルは折り返す
+    convertKind: (el) => convertKindDialog(el?.dataset?.convertKind || "task", el?.dataset?.convertId || "t1"),
+    convertStoryHasChildren: () => convertKindDialog("story", "s4", { block: "has_children" }),
+    convertEpicCompleted: () => convertKindDialog("epic", "e1", { block: "completed" }),
+    convertTaskComments: () => convertKindDialog("task", tasksWhere((x) => x.story && !x.doneAt)[0].id,
+      { alert: `コメントがある${t("task")}は、種類を変えられません。コメントは変えた先へ移せないためです` }),
     deleteEpic: (el) => treeDeleteDialog("epic", el?.dataset?.treeDeleteId || "e1"),
     deleteStory: (el) => treeDeleteDialog("story", el?.dataset?.treeDeleteId || "s4"),
     deleteEpicCleared: () => treeDeleteDialog("epic", "e1", { cleared: true }),
