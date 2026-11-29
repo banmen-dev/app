@@ -205,6 +205,15 @@ describe('session-start.sh', () => {
       assert.equal(readFileSync(f.envFile, 'utf8'), `export PATH="${f.root}/node26/bin:$PATH"\n`);
     });
 
+    // 速く終わる node の版が PID より先に届いて取り違えると、たまに何も書かない（main の CI で落ちた）。数をこなして拾う
+    test('すぐ終わる node でも、何度走らせても PATH の行を書く', () => {
+      for (let i = 0; i < 60; i++) {
+        const f = fixture({ nodeVersion: '26', fakeNode: { major: '26', prints: 'v26.13.1' } });
+        assert.equal(runWithoutTimeout(f).status, 0);
+        assert.equal(readFileSync(f.envFile, 'utf8'), `export PATH="${f.root}/node26/bin:$PATH"\n`, `${i} 回目`);
+      }
+    });
+
     test('版が合わなければ何も書かない', () => {
       const f = fixture({ nodeVersion: '26', fakeNode: { major: '26', prints: 'v22.23.5' } });
       assert.equal(runWithoutTimeout(f).status, 0);
