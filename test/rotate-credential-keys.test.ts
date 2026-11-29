@@ -335,19 +335,60 @@ describe('範囲と再開', () => {
   });
 
   test('調べる組織の数の上限で止まり、次の回が続きの組織から書き直す', async () => {
-    const first = await fixture();
-    const second = await fixture();
-    const [low, high] = [first, second].sort((x, y) => (x.organization.id < y.organization.id ? -1 : 1));
+    const [low, high] = [await fixture(), await fixture()].sort((x, y) =>
+      x.organization.id < y.organization.id ? -1 : 1,
+    );
     const lowRow = await connectionWith(low!, v1, 'github_pat_架空の26');
     const highRow = await connectionWith(high!, v1, 'github_pat_架空の27');
     vi.spyOn(console, 'info').mockImplementation(() => {});
-    // 上限1では、IDの小さい組織から1つずつ進む
-    for (let round = 0; round < 40; round++) {
+    const versionOf = async (target: Fixture, id: string) => (await rowOf(target, id)).credential_key_version;
+
+    // 上限1では、IDの小さい組織から1つずつ進む。前のテストの組織も並ぶので、低い側が済むまで回す
+    let rounds = 0;
+    while ((await versionOf(low!, lowRow.id)) === 1 && rounds++ < 100) {
+      expect(await versionOf(high!, highRow.id)).toBe(1);
       await rotateCredentialKeys(v12, NOW, { maxOrganizations: 1 });
     }
+    expect(await versionOf(low!, lowRow.id)).toBe(2);
+    expect(await versionOf(high!, highRow.id)).toBe(1);
 
-    expect((await rowOf(low!, lowRow.id)).credential_key_version).toBe(2);
-    expect((await rowOf(high!, highRow.id)).credential_key_version).toBe(2);
+    while ((await versionOf(high!, highRow.id)) === 1 && rounds++ < 200) {
+      await rotateCredentialKeys(v12, NOW, { maxOrganizations: 1 });
+    }
+    expect(await versionOf(high!, highRow.id)).toBe(2);
+  });
+
+  test('飛ばした行のある回が予算で止まると、後の回が飛ばさず終わっても印を付けない', async () => {
+    const [first, second] = [await fixture(), await fixture()].sort((x, y) =>
+      x.organization.id < y.organization.id ? -1 : 1,
+    );
+    await connectionWith(first!, v1, 'github_pat_架空の30');
+    const lost = withKeys({ '1': key(9) });
+    // 組織 first の行は、鍵が外れて復号できない（版1の列に別の鍵で作った暗号文）
+    const bad = await connectionWith(first!, lost, 'github_pat_架空の31', {});
+    expect(bad.credential_key_version).toBe(1);
+    await connectionWith(second!, v1, 'github_pat_架空の32');
+    await connectionWith(second!, v1, 'github_pat_架空の33');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    const cursor = async () =>
+      JSON.parse(await (await env.ATTACHMENTS.get(CURSOR_KEY))!.text()) as {
+        completedAt: string | null;
+        pending: boolean;
+      };
+
+    for (let round = 0; round < 20; round++) {
+      await rotateCredentialKeys(v12, NOW, { maxRewrites: 1 });
+      const stored = await cursor();
+      // 先頭の組織の飛ばした行が毎回あるので、巡回を終えた印は付かない
+      expect(stored.completedAt).toBeNull();
+    }
+  });
+
+  test('範囲外の上限は受けない', async () => {
+    for (const maxOrganizations of [0, 201, 1.5]) {
+      await expect(rotateCredentialKeys(v12, NOW, { maxOrganizations })).rejects.toThrow('範囲外');
+    }
   });
 
   test('前の回で飛ばした行は、後の回が終わっても巡回を終えた印を付けない', async () => {
