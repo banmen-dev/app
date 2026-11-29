@@ -12,6 +12,16 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
   expect(total).toBeGreaterThan(10);
   await expect(page.locator('.gantt[data-scale="week"]')).toBeVisible();
 
+  // 左の表の行と右の時間軸の行は、全行で高さが同じ
+  const heights = async () => ({
+    left: await rows.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height))),
+    right: await page
+      .locator('.gantt-lane')
+      .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height))),
+  });
+  const before = await heights();
+  expect(before.left).toEqual(before.right);
+
   await page.getByRole('radio', { name: '日' }).check({ force: true });
   await expect(page.locator('.gantt[data-scale="day"]')).toBeVisible();
   await expect(rows).toHaveCount(total);

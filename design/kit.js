@@ -1565,8 +1565,9 @@
     }
     return g.rows.map((row) => {
       const ref = row.kind === "epic" ? D.epics[row.id] : row.kind === "story" ? D.stories[row.id] : (task(row.id) || row);
-      const pt = row.kind === "epic" ? epicPts(row.id) : row.kind === "story" ? storyPts(row.id) : null;
-      const done = pt ? pt.all > 0 && pt.done === pt.all : Boolean(ref.doneAt);
+      // エピックとストーリーの完了は、配下のタスクがすべて完了していること（点数の空のタスクも数える）。ストーリーは自身の完了日も見る
+      const under = row.kind === "epic" ? tasksWhere((x) => x.story && D.stories[x.story].epic === row.id) : row.kind === "story" ? tasksWhere((x) => x.story === row.id) : null;
+      const done = under ? Boolean(row.kind === "story" && ref.doneAt) || (under.length > 0 && under.every((x) => x.doneAt)) : Boolean(ref.doneAt);
       const span = resolve(row);
       const depth = (function d(r) { return r.parent ? 1 + d(byId.get(r.parent)) : 0; })(row);
       // 期日切れは、実際の期日（補っていない終了日）を過ぎた未完了だけ。スプリントなどから補った終了日では言わない
@@ -1673,7 +1674,7 @@
       const caret = x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
       const kind = row.kind === "epic" ? `<span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>` : row.kind === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : "";
       const who = row.kind === "task" ? avatarOf(ref.who) : `<span class="visually-hidden">担当なし</span>`;
-      return `<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${x.depth} * var(--space-4))">${caret}${kind}<a href="#"${ganttOpenAttr(row)} title="${esc(ref.title)}">${esc(ref.title)}</a></span></th><td class="gantt-who">${who}</td><td class="gantt-state">${ganttRowState(x)}</td></tr>`;
+      return `<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${x.depth} * var(--space-4))">${caret}${kind}<a href="#"${ganttOpenAttr(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a></span></th><td class="gantt-who">${who}</td><td class="gantt-state">${ganttRowState(x)}</td></tr>`;
     }).join("");
     const lanes = shown.map((x) => {
       const state = opts.mark && opts.mark[x.row.id];
