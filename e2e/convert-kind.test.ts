@@ -59,7 +59,7 @@ test('タスクをストーリーに変える: 引き継がれないものが出
 
   await dialog.getByRole('button', { name: '変える', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('タスクをストーリーに変えました')).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: 'タスクをストーリーに変えました' })).toBeVisible();
   // 木には、ストーリーの行（題のリンクは data-story-id を持つ）が出て、フォーカスがそこへ移る
   const story = page.locator('a[data-story-id]', { hasText: '見積もりを出す' });
   await expect(story).toBeVisible();
@@ -78,7 +78,7 @@ test('ストーリーをエピックに変える（行の「⋯」。エピッ�
   await group.getByRole('radio', { name: 'エピック' }).check();
   await dialog.getByRole('button', { name: '変える', exact: true }).click();
 
-  await expect(page.getByText('ストーリーをエピックに変えました')).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: 'ストーリーをエピックに変えました' })).toBeVisible();
   const epic = page.locator('a[data-epic-id]', { hasText: '会員の登録を簡単にする' });
   await expect(epic).toBeVisible();
   await expect(epic).toBeFocused();
@@ -98,7 +98,8 @@ test('子のあるストーリーは、理由が添えられて変える先を�
   }
   const submit = dialog.getByRole('button', { name: '変える', exact: true });
   await expect(submit).toHaveAttribute('aria-disabled', 'true');
-  await submit.click();
+  // aria-disabled のボタンは、Playwright の通常の click が有効になるのを待ち続けるので force で押す
+  await submit.click({ force: true });
   // 押しても何も送らず、ダイアログは開いたまま
   await expect(dialog).toBeVisible();
   // やめるで閉じ、フォーカスは「⋯」へ戻る
@@ -162,7 +163,7 @@ test('タスクの引き出しの「種類を変える」から変えると、�
   const epic = page.locator('a[data-epic-id]', { hasText: '引き出しで変える' });
   await expect(epic).toBeVisible();
   await expect(epic).toBeFocused();
-  await expect(page.getByText('タスクをエピックに変えました')).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: 'タスクをエピックに変えました' })).toBeVisible();
 });
 
 test('ストーリーとエピックの引き出しの「⋯」にも「種類を変える」が出る', async ({ page }) => {
