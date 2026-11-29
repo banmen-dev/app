@@ -164,6 +164,7 @@ test('受信箱から選んだタスクをアーカイブへ移し、アーカ�
   await expect(archived.getByRole('listitem')).toHaveCount(2);
   await expect(archived.getByRole('listitem').first()).toContainText(titles[1]!);
   await page.goto(`/aoba/w/${workspaceId}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
   await expect(page.getByText(titles[0]!)).toHaveCount(0);
 
   // 受信箱へ戻す

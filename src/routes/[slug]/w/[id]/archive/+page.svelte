@@ -22,7 +22,7 @@
   // アーカイブの画面（design/archive.html）。自分たちで扱わない取り込んだタスクを並べ、行の「受信箱へ戻す」で戻せる（メンバーなら誰でも）。
   // 戻したタスクは受信箱の末尾に並び、ポイント、期日、詳細、コメントは残っている。アーカイブしたタスクは、受信箱、バックログ、
   // スプリント、今日やること、検索、積載量には出ない。終了したワークスペースでは、戻す操作を出さない。
-  // 戻した後は一覧を読み直し、受信箱の画面の値も読み直す印（app:inbox）を立てる。戻す間は、ほかの操作を押しても無視する。
+  // 戻した後は一覧を読み直す。戻す間は、ほかの操作を押しても無視する。
   // アーカイブに無いタスクが混じったとき（409）と、タスクが見つからないとき（404）は、何も戻さずに読み直す
   let { data }: PageProps = $props();
 
@@ -46,7 +46,6 @@
       }
       if (result.ok) {
         showToast(t('archiveRestored', { title: task.title, inbox: t('inbox') }), 'check');
-        await invalidate('app:inbox');
       } else if (result.error?.code === 'workspace_closed') {
         showToast(t('archiveRestoreClosed', { workspace: t('workspace') }), 'alert');
         await invalidate('app:workspace');
