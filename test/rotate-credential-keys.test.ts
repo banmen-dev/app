@@ -4,10 +4,10 @@ import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { decryptCredential, encryptCredential } from '../src/server/crypto/credential.ts';
 import { orgDb } from '../src/server/db/index.ts';
+import { readOutdatedCredentialsForTest, rewriteCredentialForTest } from '../src/server/db/testing.ts';
 import { credentialStampOf } from '../src/server/import/credential-stamp.ts';
 import worker from '../src/server/index.ts';
 import { rotateCredentialKeys } from '../src/server/scheduled/rotate-credential-keys.ts';
-import { rewriteCredential } from '../src/server/db/index.ts';
 import {
   createConnection,
   createOrganization,
@@ -208,7 +208,7 @@ describe('同期との両立', () => {
     );
     const stale = await encryptCredential(v12, 'github_pat_架空の12', row.id);
 
-    const changes = await rewriteCredential(env, target.organization.id, {
+    const changes = await rewriteCredentialForTest(env, target.organization.id, {
       id: row.id,
       from: { ciphertext: row.credential_ciphertext!, keyVersion: 1, stamp: 'x' },
       to: { ciphertext: stale.ciphertext, keyVersion: stale.keyVersion, stamp: 'y' },
@@ -224,7 +224,7 @@ describe('同期との両立', () => {
     const row = await connectionWith(a, v1, 'github_pat_架空の13');
     const sealed = await encryptCredential(v12, 'github_pat_架空の13', row.id);
 
-    const changes = await rewriteCredential(env, b.organization.id, {
+    const changes = await rewriteCredentialForTest(env, b.organization.id, {
       id: row.id,
       from: { ciphertext: row.credential_ciphertext!, keyVersion: 1, stamp: 'x' },
       to: { ciphertext: sealed.ciphertext, keyVersion: 2, stamp: 'y' },
@@ -306,6 +306,78 @@ describe('進捗と予算', () => {
   test('予算の範囲外は受けない', async () => {
     await expect(rotateCredentialKeys(v12, NOW, { maxRewrites: 0 })).rejects.toThrow('範囲外');
     await expect(rotateCredentialKeys(v12, NOW, { timeBudgetMs: 60_000 })).rejects.toThrow('範囲外');
+  });
+});
+
+describe('範囲と再開', () => {
+  test('読み取りは、渡した組織の接続だけを返す', async () => {
+    const a = await fixture();
+    const b = await fixture();
+    const mine = await connectionWith(a, v1, 'github_pat_架空の23');
+    const other = await connectionWith(b, v1, 'github_pat_架空の24');
+
+    const rows = await readOutdatedCredentialsForTest(env, a.organization.id, 2, '', 50);
+
+    expect(rows.map((row) => row.id)).toEqual([mine.id]);
+    expect(rows.map((row) => row.id)).not.toContain(other.id);
+  });
+
+  test('時間の予算が尽きたら書き直さず、印を付けずに位置を残す', async () => {
+    const target = await fixture();
+    const row = await connectionWith(target, v1, 'github_pat_架空の25');
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+
+    await rotateCredentialKeys(v12, NOW, { timeBudgetMs: 0 });
+
+    expect((await rowOf(target, row.id)).credential_key_version).toBe(1);
+    const stored = JSON.parse(await (await env.ATTACHMENTS.get(CURSOR_KEY))!.text()) as { completedAt: string | null };
+    expect(stored.completedAt).toBeNull();
+  });
+
+  test('調べる組織の数の上限で止まり、次の回が続きの組織から書き直す', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    const [low, high] = [first, second].sort((x, y) => (x.organization.id < y.organization.id ? -1 : 1));
+    const lowRow = await connectionWith(low!, v1, 'github_pat_架空の26');
+    const highRow = await connectionWith(high!, v1, 'github_pat_架空の27');
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+    // 上限1では、IDの小さい組織から1つずつ進む
+    for (let round = 0; round < 40; round++) {
+      await rotateCredentialKeys(v12, NOW, { maxOrganizations: 1 });
+    }
+
+    expect((await rowOf(low!, lowRow.id)).credential_key_version).toBe(2);
+    expect((await rowOf(high!, highRow.id)).credential_key_version).toBe(2);
+  });
+
+  test('前の回で飛ばした行は、後の回が終わっても巡回を終えた印を付けない', async () => {
+    const target = await fixture();
+    await connectionWith(target, v12, 'github_pat_架空の28');
+    await env.ATTACHMENTS.put(
+      CURSOR_KEY,
+      JSON.stringify({ version: 2, organizationId: '', completedAt: null, pending: true }),
+    );
+
+    await rotateCredentialKeys(v12, NOW);
+
+    const stored = JSON.parse(await (await env.ATTACHMENTS.get(CURSOR_KEY))!.text()) as {
+      completedAt: string | null;
+      pending: boolean;
+    };
+    expect(stored).toMatchObject({ completedAt: null, pending: false });
+  });
+
+  test('未来の時刻の印は壊れた進捗として巡り直す', async () => {
+    const target = await fixture();
+    const row = await connectionWith(target, v1, 'github_pat_架空の29');
+    await env.ATTACHMENTS.put(
+      CURSOR_KEY,
+      JSON.stringify({ version: 2, organizationId: '', completedAt: '2099-01-01T00:00:00.000Z', pending: false }),
+    );
+
+    await rotateCredentialKeys(v12, NOW);
+
+    expect((await rowOf(target, row.id)).credential_key_version).toBe(2);
   });
 });
 
