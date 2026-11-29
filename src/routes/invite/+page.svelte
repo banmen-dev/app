@@ -32,8 +32,8 @@
   let field = $state<HTMLInputElement>();
 
   onMount(async () => {
-    // 移動が SLOW_MS を超えると、root のレイアウトが読み込み中の表示に替えてこの画面を作り直す。作り直した画面は URL から
-    // 秘密を読めないので、読んだ秘密は文書の間だけ module の変数に残す
+    // この画面が作り直されても（同じ文書の中で再び mount されても）URL から秘密を読めるよう、読んだ秘密は文書の間だけ
+    // module の変数に残す
     // 空のフラグメント（/invite#）は location.hash が '' になるので、# の有無は href で見る
     const hasFragment = (): boolean => location.href.includes('#');
     if (hasFragment()) pendingToken = location.hash.slice(1);

@@ -115,10 +115,6 @@
     border: 1px solid ButtonText;
   }
 }
-#boot-loading a {
-  color: inherit;
-  text-decoration: underline;
-}
 @media (prefers-color-scheme: dark) {
   #boot-loading {
     --boot-fg: #ececef;

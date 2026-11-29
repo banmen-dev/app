@@ -127,7 +127,7 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
       await expect(page.getByRole('heading', { level: 1, name: '組織が見つかりません' })).toBeVisible();
       await expect(page).toHaveTitle('組織が見つかりません - Banmen');
       await expect(page.locator('.nav')).toHaveCount(0);
-      await expect(page.locator('#boot-loading, .loading-overlay')).toHaveCount(0);
+      await expect(page.locator('#boot-loading')).toHaveCount(0);
       screens.push(await page.locator('body').innerText());
     }
     expect(screens[0]).toBe(screens[1]);
@@ -296,10 +296,10 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
       .getByRole('region', { name: '組織', exact: true })
       .getByRole('link', { name: /あおば開発/ })
       .click();
-    // 待つ間は、骨組みも「読み込んでいます」の見出しも出さず、元の画面（ダッシュボード）のまま
+    // 待つ間（旧しきい値の300msを越える間）は、骨組みも「読み込んでいます」の見出しも出さず、元の画面（ダッシュボード）のまま
     await page.waitForTimeout(600);
     await expect(page.getByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeVisible();
-    await expect(page.locator('.loading-overlay, .skeleton-frame')).toHaveCount(0);
+    await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'simple_dark');
@@ -622,7 +622,6 @@ test('組織からダッシュボードへの遅い移動では、元の画面�
     await expect(menuButton(page)).toHaveAccessibleName('組織 移っています。組織を切り替える');
     await expect(page.locator('.org-menu [role="status"]')).toHaveText('移っています');
     await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
-    await expect(page.locator('.loading-overlay')).toHaveCount(0);
   } finally {
     release();
   }

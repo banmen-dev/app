@@ -3,7 +3,7 @@
 // 一般のユーザーはハルカ（あおば開発の受託開発チーム）、管理者はミナト。応答を差し替えるだけで、seed の行は書き換えない
 import { today } from '../src/shared/operations/organization/index.ts';
 import type { TodayTask } from '../src/shared/operations/organization/today.ts';
-import { taskTodayMark } from '../src/shared/operations/task/index.ts';
+import { backlogTree, taskTodayMark } from '../src/shared/operations/task/index.ts';
 import { expect, test } from './fixtures.ts';
 import { signIn } from './helpers.ts';
 import { routeOperation } from './operations.ts';
@@ -88,16 +88,28 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     // 画面の JS が届かない（描けない）まま 15 秒たたせる。API の読み取りを止めると、10 秒で打ち切られて
     // 読み込みの失敗の画面が描かれ、#boot-loading が消える（src/lib/api.ts の READ_TIMEOUT_MS）。
     // 止めるのは JS だけにする。/_app/immutable/ の CSS まで止めると、#boot-loading が DOM に現れない（pnpm preview で確かめた）
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
     // eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（画面の JS ファイルの取得を止める（操作ではない））
-    await page.route('**/_app/immutable/**/*.js', () => new Promise<void>(() => {}));
+    await page.route('**/_app/immutable/**/*.js', async (route) => {
+      await gate;
+      await route.continue().catch(() => {});
+    });
     await page.goto(WORKSPACE, { waitUntil: 'commit' });
 
     const boot = page.locator('#boot-loading');
     // 描けるまでの間は骨組みも文も出さない。15秒たったときだけ失敗の文が出る。
     await expect(boot).toBeHidden();
     await expect(boot.getByText('読み込めませんでした')).toBeHidden();
+    // 15秒より前には出ない（10秒たっても隠れたまま）
+    await page.waitForTimeout(10_000);
+    await expect(boot.getByText('読み込めませんでした')).toBeHidden();
     await expect(boot.getByText('読み込めませんでした')).toBeVisible({ timeout: 20_000 });
     await expect(boot.getByRole('link', { name: 'もう一度試す' })).toBeVisible();
+    // 15秒を過ぎてから描けたら、失敗の表示を取り除いて画面を出す
+    release();
+    await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
+    await expect(boot).toHaveCount(0);
   });
 }
 
@@ -115,4 +127,32 @@ test('390px の失敗トーストは下のタブバーを覆わない（#1102）
   const toastBox = await toast.boundingBox();
   const tabsBox = await page.locator('.mobile-tabs').boundingBox();
   expect(toastBox!.y + toastBox!.height).toBeLessThanOrEqual(tabsBox!.y);
+});
+
+test('組織の枠の中で別の画面へ移る間、本文は薄くならず、骨組みも出ず、元の画面のまま待つ（#1694）', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signIn(context, baseURL, 'admin');
+  await page.goto(`${WORKSPACE}/board`);
+  await expect(page.getByRole('heading', { level: 1, name: 'ボード' })).toBeVisible();
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await routeOperation(page, backlogTree, { slug: 'aoba' }, async (call) => {
+    await gate;
+    await call.passThrough();
+  });
+  try {
+    await page.locator(`a[href="${WORKSPACE}"]`).first().click();
+    // 旧しきい値（300ms）を越えるまで待っても、本文は busy にならず薄くならない
+    await page.waitForTimeout(600);
+    await expect(page.getByRole('heading', { level: 1, name: 'ボード' })).toBeVisible();
+    await expect(page.locator('main.content')).not.toHaveAttribute('aria-busy', 'true');
+    await expect(page.locator('main.content')).toHaveCSS('opacity', '1');
+    await expect(page.locator('.skeleton-frame, .loading-overlay')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
 });

@@ -343,7 +343,7 @@ h1, h2, h3 { text-wrap: balance; }
 }
 /* パンくず。組織 › ワークスペース › 画面。上の帯ではなく、本文（.content）の直前の帯（.sheet-crumbs）に置き、本文の見出しのすぐ上に出す。
    帯の下の本文の上の余白を詰め、パンくずと見出しを1つのまとまりに見せる。名前は1行に収めて省略し、全文は title に残す。
-   帯の中の高さ（padding を除く）は 24px（指で押す画面は 44px）とパンくずの1行の高さの大きいほうにし、文字を大きくしても読み込み中の骨組み（.is-crumb）と位置を揃える。760px 以下は出さない */
+   帯の中の高さ（padding を除く）は 24px（指で押す画面は 44px）とパンくずの1行の高さの大きいほうにし、文字を大きくしても位置を揃える。760px 以下は出さない */
 .sheet-crumbs {
   display: flex; align-items: center; box-sizing: content-box; min-height: max(var(--space-6), calc(var(--text-sm) * var(--leading-body)));
   padding-top: var(--space-4);
@@ -525,8 +525,8 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
 .page-head { display: grid; gap: var(--space-3); padding-bottom: var(--space-5); border-bottom: var(--rule-double); }
 .page-eyebrow { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--color-muted); letter-spacing: 0.04em; min-width: 0; overflow-wrap: anywhere; }
 /* 760px 以下だけの小見出し（ワークスペースの画面のワークスペース名）。760px を超える幅は見出しの上のパンくずが同じ名前を出すので隠す。
-   読み込み中の骨組みの小見出しの帯も同じ幅で隠す。760px と 761px の間の小数の幅でもパンくず（AppShell の max-width: 760px）と重ねないよう、not で分ける */
-@media not (max-width: 760px) { .page-eyebrow.is-narrow-only, .skeleton-line.is-eyebrow.is-narrow-only { display: none; } }
+   760px と 761px の間の小数の幅でもパンくず（AppShell の max-width: 760px）と重ねないよう、not で分ける */
+@media not (max-width: 760px) { .page-eyebrow.is-narrow-only { display: none; } }
 .page-title { font-family: var(--font-display); font-weight: var(--weight-display); font-size: var(--text-2xl); line-height: var(--leading-tight); letter-spacing: 0.04em; min-width: 0; overflow-wrap: anywhere; }
 .tally { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); margin: 0; }
 .tally > div { display: flex; align-items: baseline; gap: var(--space-2); }
@@ -2179,8 +2179,6 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 .skeleton { display: grid; gap: var(--space-3); }
 .skeleton-line { --skeleton-shine: color-mix(in srgb, color-mix(in srgb, var(--color-surface), white 25%) 70%, transparent); position: relative; display: block; height: 1em; overflow: hidden; border-radius: var(--radius-1); background: var(--color-line); }
 .skeleton-line::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--skeleton-shine), transparent); transform: translateX(-100%); animation: skeleton-wave 1.6s ease-in-out infinite; }
-.skeleton-line.is-title { height: 1.6em; width: 55%; }
-.skeleton-line.is-short { width: 70%; }
 .skeleton-line.is-block { height: 2.5em; }
 @keyframes skeleton-wave { to { transform: translateX(100%); } }
 /* 強制色では地の色が消えるので、帯を縁で残す（波は色を持てないので置かない） */
