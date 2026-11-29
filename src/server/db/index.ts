@@ -78,6 +78,12 @@ export { appendOperatorChangeLog, type OperatorChangeLog } from './operator-chan
 export { SUSPEND_EXPIRED_TRIALS_LIMIT, suspendExpiredTrials } from './suspend-expired-trials.ts';
 // 未添付の行を消し、実際に消した R2 のキーだけを定期処理へ返す
 export { deleteExpiredAttachments } from './cleanup-attachments.ts';
+export {
+  readOutdatedCredentials,
+  rewriteCredential,
+  type CredentialRewrite,
+  type OutdatedCredential,
+} from './rotate-credentials.ts';
 // 定期処理（src/server/scheduled/）だけが import できる（eslint.config.db-entry.js）
 export { appendScheduledChangeLog, type ScheduledChangeLog } from './scheduled-change-log.ts';
 // 運用者の道具（operations/operator-tools.ts）だけが import できる（eslint.config.db-entry.js）

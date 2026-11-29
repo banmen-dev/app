@@ -310,3 +310,9 @@ export async function tableInfo(env: Env, table: string): Promise<TableInfoRow[]
 
 // Wiki の移動の書き込みを EXPLAIN QUERY PLAN で検査するための口。
 export { wikiMoveStatement as wikiMoveStatementForTest } from './wiki.ts';
+
+// 鍵の入れ替えの2つの文を、定期処理を通さずに確かめる（組織の絞り込みと、読んだ暗号文のままの行だけを書く条件）
+export {
+  readOutdatedCredentials as readOutdatedCredentialsForTest,
+  rewriteCredential as rewriteCredentialForTest,
+} from './rotate-credentials.ts';

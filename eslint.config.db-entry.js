@@ -45,9 +45,12 @@ const OPERATOR_TOOLS = 'src/server/operations/operator-tools.ts';
 // 定期処理（src/server/scheduled/）だけが使える db/ の関数。
 // appendScheduledChangeLog は、既にある組織の変更の履歴に operator も actor_user_id も空で足す口（組織の中の入口を渡さない）
 // deleteExpiredAttachments は、共通の表で確認した組織の ID を受けて期限切れの未添付の行だけを消す口
+// readOutdatedCredentials と rewriteCredential は、共通の表で確認した組織の ID を受けて、古い鍵の暗号文を読み、現行の鍵の暗号文に書き直す口
 const SCHEDULED_ONLY = new Set([
   'appendScheduledChangeLog',
   'deleteExpiredAttachments',
+  'readOutdatedCredentials',
+  'rewriteCredential',
   'readScheduledImportConnections',
   'syncScheduledImportConnection',
 ]);
