@@ -285,4 +285,20 @@ describe('同期: 取り込み元で見つからない項目の照合', () => {
     await t.sync(f);
     expect(await mark(t)).toEqual([['500001', at, START]]);
   });
+
+  test('値が変わらないまま読めるようになった項目も、通常の同期で印が外れる', async () => {
+    const t = await setup();
+    const f = fakeGithub();
+    put(f, PULL_SCOPE, 1);
+    await t.sync(f);
+    remove(f, PULL_SCOPE, 1);
+    const at = t.later(25);
+    await t.sync(f);
+    expect(await mark(t)).toEqual([['500001', at, START]]);
+
+    put(f, PULL_SCOPE, 1);
+    const seen = t.later(1);
+    await t.sync(f);
+    expect(await mark(t)).toEqual([['500001', null, seen]]);
+  });
 });

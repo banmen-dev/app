@@ -247,6 +247,12 @@ describe('connection-delete', () => {
     const row = await connectionOf(target, target.member);
     const task = await createTask(target.organization, target.workspace.id, target.member.userId!);
     await createTaskSource(target.organization, target.workspace.id, task.id, row.id);
+    const reconciledDb = orgDb(env, target.organization.verified);
+    await reconciledDb.run(
+      reconciledDb.statement((q) =>
+        q.updateTable('connections').set({ last_reconciled_at: '2026-11-25T00:00:00.000Z' }).where('id', '=', row.id),
+      ),
+    );
 
     const res = await call(connectionDelete, target, target.member, row.id);
     expect(res.status).toBe(200);
@@ -257,6 +263,7 @@ describe('connection-delete', () => {
       credential_last4: null,
       sync_state_json: '{}',
       reconcile_state_json: '{}',
+      last_reconciled_at: null,
       last_success_at: null,
     });
     expect((await rowOf(target, row.id))!.deleted_at).not.toBeNull();

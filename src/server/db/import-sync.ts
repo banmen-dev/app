@@ -435,6 +435,8 @@ export function updateImportedStatements(
             effectiveSourceDue(sql<string>`task_sources.connection_id`, update.workspaceId, update.dueOn),
           ),
           eb('task_sources.is_source_done', '!=', update.isDone ? 1 : 0),
+          // 見つからない印が付いた項目は、値が変わらなくても読めた今、印を外す
+          eb('task_sources.missing_since_at', 'is not', null),
         ]),
       )
       .where((eb) =>

@@ -509,6 +509,9 @@ export async function syncConnection(
         const discoveryLimit = requestLimit;
         requestLimit = requests + reconcileLimit * 2;
         let failure: { error: unknown } | null = null;
+        // 今取りに行っている項目の task_id と、印を書いて確かめ終えた項目の数
+        let attempting = '';
+        let checked = 0;
         try {
           while (true) {
             const target = await readKnownTarget(db, connection, state.after);
@@ -518,6 +521,7 @@ export async function syncConnection(
             }
             if (handled >= reconcileLimit || Date.now() >= deadline || jobTimeExpired()) break;
             handled++;
+            attempting = target.task_id;
             const mark = (result: 'confirmed' | 'missing') =>
               reconcileMarkStatement(
                 db,
@@ -554,6 +558,7 @@ export async function syncConnection(
               if (error instanceof ImportSourceError && error.gone) {
                 // 恒久的に取れない（取り込み元に無い、権限を失って見えない、ID が合わない）。印を付けて次へ進む
                 await db.batch([mark('missing')]);
+                checked++;
                 state = { ...state, after: target.task_id };
                 streak = 0;
                 continue;
@@ -578,11 +583,25 @@ export async function syncConnection(
             // 別の項目が返った応答は、確かめられたことにしない（不変の ID と種別が保存した値と同じ項目だけ）
             if (isValidItem(item) && item.kind === target.source_kind && item.sourceId === target.source_id) {
               await writeKnown(db, connection, workspaceId, item, now, [mark('confirmed')]);
+              checked++;
             }
             state = { ...state, after: target.task_id };
           }
         } catch (error) {
           failure = { error };
+        }
+        // 認証の失敗は接続を止める。ほかの想定外の失敗は、失敗した項目を飛ばして位置を進め（同じ項目で毎回止まらない）、
+        // 例外の種別だけをログに出して（本文は出さない）、照合を打ち切って発見の走査に進む
+        const fatal =
+          failure !== null &&
+          failure.error instanceof ImportSourceError &&
+          (failure.error.failure === 'unauthorized' || failure.error.failure === 'invalid_format');
+        if (failure !== null && !fatal) {
+          console.error(
+            '取り込みの照合で想定外の失敗',
+            failure.error instanceof Error ? failure.error.name : 'unknown',
+          );
+          if (attempting > state.after) state = { ...state, after: attempting };
         }
         requestLimit = requests + discoveryLimit;
         // 終えたら位置を空にして始めた日時を残し、途中なら位置を残す。どちらも変わらなければ書かない
@@ -615,16 +634,9 @@ export async function syncConnection(
             ),
           );
         }
-        // 認証の失敗は接続を止める。ほかの想定外の失敗では、照合を打ち切って発見の走査に進む
-        // （付随の機能の失敗で、新しい項目の取り込みを止めない。位置は進めていないので次の同期で同じ項目からやり直す）
-        if (
-          failure !== null &&
-          failure.error instanceof ImportSourceError &&
-          (failure.error.failure === 'unauthorized' || failure.error.failure === 'invalid_format')
-        ) {
-          throw failure.error;
-        }
-        reconciledNow = handled > 0;
+        if (fatal) throw failure!.error;
+        // 項目を確かめられた同期だけ、取り込み済みの項目の段を飛ばす（失敗だけで終わった回は飛ばさない）
+        reconciledNow = checked > 0;
       }
     }
     const pagedCandidates = connection.scope_mode === 'exclude' && source.fetchScopeCandidatesPage !== undefined;
