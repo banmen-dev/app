@@ -272,7 +272,17 @@ describe('task-archive', () => {
     });
   });
 
-  test('親だけ、スプリントだけのタスクの履歴は、外したものの鍵だけを持つ', async () => {
+  test('履歴は選んだタスクにだけ書き、同じワークスペースの選ばなかったタスクには書かない', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const chosen = await imported(target, connection.id, {}, 'aoba/shop#1');
+    const other = await imported(target, connection.id, {}, 'aoba/shop#2');
+    expect((await archive(target, [chosen.id])).status).toBe(200);
+    expect(await logsOf(target, chosen.id)).toHaveLength(1);
+    expect(await logsOf(target, other.id)).toEqual([]);
+  });
+
+  test('親だけのタスクの履歴は、親の鍵だけを持つ', async () => {
     const target = await createTarget();
     const connection = await connect(target);
     const story = await createStory(target.organization, target.workspace.id, target.admin.userId!);
@@ -280,6 +290,24 @@ describe('task-archive', () => {
     expect((await archive(target, [task.id])).status).toBe(200);
     expect(JSON.parse((await logsOf(target, task.id))[0]!.changes_json)).toEqual({
       story: [{ id: story.id, title: story.title }, null],
+      tray: ['backlog', 'archive'],
+    });
+  });
+
+  test('スプリントだけ、名前が空のスプリントのタスクの履歴は、スプリントの鍵だけを持ち、期間を名前にする', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const sprint = await createSprint(target.organization, target.workspace.id, { name: null });
+    const column = await createBoardColumn(target.organization, target.workspace.id);
+    const task = await imported(target, connection.id, {
+      sprint_id: sprint.id,
+      column_id: column.id,
+      column_position: 'a0',
+    });
+    await createSprintEntry(target.organization, target.workspace.id, sprint.id, task.id, target.admin.userId!);
+    expect((await archive(target, [task.id])).status).toBe(200);
+    expect(JSON.parse((await logsOf(target, task.id))[0]!.changes_json)).toEqual({
+      sprint: [{ id: sprint.id, name: `${sprint.start_on}〜${sprint.end_on}` }, null],
       tray: ['backlog', 'archive'],
     });
   });
@@ -510,13 +538,18 @@ describe('archive-to-inbox', () => {
         completed_at: completedAt,
       },
     );
+    const udb = orgDb(env, target.organization.verified);
+    const memberName = (await udb.first(
+      udb.statement((q) => q.selectFrom('users').select('name').where('id', '=', target.member.userId!)),
+    ))!.name;
+    expect(memberName).not.toBe('');
     expect((await restore(target, [task.id])).status).toBe(200);
     expect(await rowOf(target, task.id)).toMatchObject({ tray: 'inbox', completed_at: null, completed_by: null });
     const logs = await logsOf(target, task.id);
     expect(JSON.parse(logs.at(-1)!.changes_json)).toEqual({
       tray: ['archive', 'inbox'],
       completed_at: [completedAt, null],
-      completed_by: [{ id: target.member.userId, name: expect.any(String) }, null],
+      completed_by: [{ id: target.member.userId, name: memberName }, null],
     });
     const db = orgDb(env, target.organization.verified);
     const kept = await db.first(

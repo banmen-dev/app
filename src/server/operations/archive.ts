@@ -198,6 +198,7 @@ export const taskArchiveOperation = implement(taskArchive, async ({ db, actor, w
               eb.val(archivedAt).as('created_at'),
             ])
             .where('t.workspace_id', '=', workspaceId)
+            .where('t.id', 'in', jsonList(taskIds))
             .where((eb) =>
               eb.and([
                 eb.exists(openWorkspace(q, organizationId, workspaceId)),
