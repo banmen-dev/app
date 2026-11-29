@@ -12,12 +12,6 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
   expect(total).toBeGreaterThan(10);
   await expect(page.locator('.gantt[data-scale="week"]')).toBeVisible();
 
-  // エピックの題とエピックのバーを押しても、引き出しが落ちない
-  await page.locator('.gantt-table a[data-epic-id]').first().click();
-  await page.locator('.gantt-bar.is-epic').first().click();
-  // 実物のないタスクの題を押しても何も起きない
-  await page.locator('.gantt-table a', { hasText: '請求書の宛名の並びを直す' }).click();
-
   await page.getByRole('radio', { name: '日' }).check({ force: true });
   await expect(page.locator('.gantt[data-scale="day"]')).toBeVisible();
   await expect(rows).toHaveCount(total);
@@ -26,6 +20,14 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
   await fold.click();
   expect(await rows.count()).toBeLessThan(total);
   await expect(page.locator('[data-gantt-fold]').first()).toHaveAttribute('aria-expanded', 'false');
+
+  // エピックの題とエピックのバーを押しても、引き出しが落ちない
+  await page.locator('.gantt-table a[data-epic-id]').first().click();
+  await page.keyboard.press('Escape');
+  await page.locator('.gantt-bar.is-epic').first().click();
+  await page.keyboard.press('Escape');
+  // 実物のないタスクの題を押しても何も起きない
+  await page.locator('.gantt-table a', { hasText: '請求書の宛名の並びを直す' }).click();
 
   expect(errors).toEqual([]);
 });
