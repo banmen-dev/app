@@ -228,7 +228,8 @@
   // 変える前の URL（`?task=`、`?story=`、`?epic_id=`）を開いた。変えた先の種類と ID の引き出しへ差し替える（履歴は積まない）。
   // ほかのクエリは残す。先がさらに変えられていたら、その引き出しがまた同じ流れで差し替える
   function redirectTo(to: ConvertTo): Promise<void> {
-    // エピックの画面の上と、スプリントの画面（`?story=` は絞り込み）で先がストーリーのときは、引き出しを重ねられないので、先の画面かバックログへ移る
+    // エピックの画面の上は、画面そのものが変えた後に無いので、どの先でも先の画面（ストーリーならバックログの引き出し）へ移る。
+    // スプリントの画面（`?story=` は絞り込み）は、先がストーリーのときだけバックログへ移る（引き出しを重ねられないため）
     if (page.params.epicId !== undefined || (sprintStoryFilter && to.kind === 'story')) {
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- convertedHref が組んだ、変えた先の経路
       return goto(convertedHref(data.slug, page.params.id ?? '', to), { replace: true });

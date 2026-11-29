@@ -1455,11 +1455,13 @@
     }
   }
 
-  // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。変えたら、書きかけがあっても確かめずに閉じる
+  // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。書きかけがあれば、開く前に捨てるかを確かめる。変えたら、確かめずに閉じる
   async function askConvert(trigger: HTMLElement): Promise<void> {
     if (task === null || !task.can_delete || asking || deleting) return;
     // 書きかけの題や本文は、変えた先へ引き継がれない。捨てるかを先に確かめる
     if (hasDraft() && !(await confirmDiscard())) return;
+    // 確認を待つ間に、閉じた、消えた、削除できなくなったときは開かない
+    if (!alive || leaving || task === null || !task.can_delete) return;
     convertDialog?.show({ kind: 'task', id: task.id, title: task.title }, trigger);
   }
 
