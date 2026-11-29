@@ -31,6 +31,18 @@ export function sprintLeftLogSql(alias: string): RawBuilder<string> {
   return sql<string>`json_object('sprint', json_array(${sprintLogRefSql(alias)}, null))`;
 }
 
+// アーカイブへ移す履歴（{"story": [{id, title}, null], "sprint": [{id, name}, null], "tray": [前, "archive"]}、JSON）。
+// 外した親（別名 st の stories）とスプリント（別名 sp の sprints）は、書く時点の題と名前を引く。無ければその鍵は置かない。tray は別名 t の tasks の今の置き場所
+export function taskArchiveLogSql(): RawBuilder<string> {
+  return sql<string>`json_patch(json_patch(case when st.id is null then '{}' else json_object('story', json_array(json_object('id', st.id, 'title', st.title), null)) end, case when sp.id is null then '{}' else ${sprintLeftLogSql('sp')} end), json_object('tray', json_array(t.tray, 'archive')))`;
+}
+
+// アーカイブから受信箱へ戻す履歴（{"tray": ["archive", "inbox"]}。完了の印を外すときは completed_at と completed_by も、JSON）。
+// 別名 t の tasks の今の値と、別名 cu の users（完了した人）から、書く時点の値を引く。task-reopen と同じ形
+export function archiveRestoreLogSql(): RawBuilder<string> {
+  return sql<string>`json_patch(json_object('tray', json_array('archive', 'inbox')), case when t.completed_at is null then '{}' else json_object('completed_at', json_array(t.completed_at, null), 'completed_by', json_array(case when t.completed_by is null then null else json_object('id', t.completed_by, 'name', coalesce(cu.name, '')) end, null)) end)`;
+}
+
 // 変更の履歴に残すスプリントの値（{"id", "name"}、JSON）。alias の表（sprints の別名）の行が無ければ NULL。
 // 名前が空のスプリントは、期間（YYYY-MM-DD〜YYYY-MM-DD）を名前にする。書くときの今の名前を引くので、読んでから書くまでに
 // 名前が変わっても、履歴は書いた時点の名前になる。

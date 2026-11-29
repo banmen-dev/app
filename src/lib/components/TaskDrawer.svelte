@@ -1466,7 +1466,8 @@
     deleteError = null;
     const title = task.title;
     // 親かスプリントに入っていれば、外れることをトーストで伝える
-    const detached = task.story_id !== null || task.sprint !== null;
+    const fromStory = task.story_id !== null;
+    const fromSprint = task.sprint !== null;
     try {
       const result = await callOperation(taskArchive, { workspace_id: workspaceId, task_ids: [taskId] }, { slug });
       if (!alive) {
@@ -1480,8 +1481,19 @@
       if (result.ok) {
         leaving = true;
         showToast(
-          detached
-            ? t('taskArchivedDetached', { title, archive: t('archive'), sprint: t('sprint') })
+          fromStory || fromSprint
+            ? t(
+                fromStory && fromSprint
+                  ? 'taskArchivedDetached'
+                  : fromStory
+                    ? 'taskArchivedDetachedStory'
+                    : 'taskArchivedDetachedSprint',
+                {
+                  title,
+                  archive: t('archive'),
+                  sprint: t('sprint'),
+                },
+              )
             : t('taskArchived', { title, archive: t('archive') }),
           'check',
         );

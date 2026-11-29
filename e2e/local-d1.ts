@@ -327,6 +327,40 @@ export async function seedInboxTasks(workspaceId: string, ownerUserId: string, t
   await executeLocalD1(statements);
 }
 
+// 引き出しからのアーカイブ用に、取り込んだタスクをバックログへ置く。parentTitle があれば、その題の親のストーリーの下へ置く。タスクの ID を返す
+export async function seedImportedBacklogTask(
+  workspaceId: string,
+  ownerUserId: string,
+  title: string,
+  parentTitle: string | null = null,
+  completed = false,
+): Promise<string> {
+  const at = '2026-10-20T00:00:00.000Z';
+  const connectionId = crypto.randomUUID();
+  const taskId = crypto.randomUUID();
+  const storyId = crypto.randomUUID();
+  const statements = [
+    `INSERT INTO connections (id, workspace_id, owner_user_id, provider, name, status, last_success_at, created_at, updated_at) ` +
+      `VALUES ('${connectionId}', '${workspaceId}', '${ownerUserId}', 'github', 'e2e の GitHub', 'active', '${at}', '${at}', '${at}');`,
+  ];
+  if (parentTitle !== null) {
+    statements.push(
+      `INSERT INTO stories (id, workspace_id, title, created_by, position, created_at, updated_at) ` +
+        `VALUES ('${storyId}', '${workspaceId}', '${parentTitle}', '${ownerUserId}', 'a0', '${at}', '${at}');`,
+    );
+  }
+  statements.push(
+    `INSERT INTO tasks (id, workspace_id, is_imported, tray, title, story_id, completed_at, completed_by, position, created_by, created_at, updated_at) ` +
+      `VALUES ('${taskId}', '${workspaceId}', 1, 'backlog', '${title}', ${parentTitle === null ? 'NULL' : `'${storyId}'`}, ${completed ? `'${at}', '${ownerUserId}'` : 'NULL, NULL'}, 'a1', '${ownerUserId}', '${at}', '${at}');`,
+    `INSERT INTO task_sources (task_id, workspace_id, connection_id, provider, source_kind, source_id, source_key, source_url, ` +
+      `source_container_id, source_container_name, source_status, source_updated_at, last_seen_at, created_at, updated_at) ` +
+      `VALUES ('${taskId}', '${workspaceId}', '${connectionId}', 'github', 'issue', '${taskId}', 'aoba/e2e#9', ` +
+      `'https://github.com/aoba/e2e/issues/9', '3001', 'aoba/e2e', 'open', '${at}', '${at}', '${at}', '${at}');`,
+  );
+  await executeLocalD1(statements);
+  return taskId;
+}
+
 // #914: 取り込み元で見つからない印（missing_since_at）と最後に確認できた日時（last_seen_at）が付いた状態を、受信箱の1件に用意する。
 // 照合そのもの（GitHub への問い合わせ）は Workers のテストで確かめ、E2E は保存後の表示を確かめる
 export async function seedInboxMissingSource(workspaceId: string): Promise<void> {

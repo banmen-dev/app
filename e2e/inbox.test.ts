@@ -2,7 +2,7 @@
 // 作ったワークスペースに入れたタスクをバックログへ入れる流れ。入れる操作は戻らないので、seed のタスクには行わない
 import { expect, test } from './fixtures.ts';
 import { createWorkspace, signIn, waitForResponses, watchViolations } from './helpers.ts';
-import { seedInboxMissingSource, seedInboxTasks, seedInboxReviewStates } from './local-d1.ts';
+import { seedImportedBacklogTask, seedInboxMissingSource, seedInboxTasks, seedInboxReviewStates } from './local-d1.ts';
 
 const ADMIN_USER_ID = '019a0000-0000-7000-8000-000000000301';
 const WORKSPACE = '/aoba/w/019a0000-0000-7000-8000-000000000401';
@@ -182,7 +182,10 @@ test('受信箱から選んだタスクをアーカイブへ移し、アーカ�
   const archived = page.getByRole('list', { name: 'アーカイブしたタスク' });
   await expect(archived.getByRole('listitem')).toHaveCount(2);
   await expect(archived.getByRole('listitem').first()).toContainText(titles[1]!);
+  // 木の読み込みが済んでから、出ないことを確かめる（読み込み中の空の画面で早く通らないように）
+  const tree = waitForResponses(page, '/backlog-tree');
   await page.goto(`/aoba/w/${workspaceId}`);
+  await tree;
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
   await expect(page.getByText(titles[0]!)).toHaveCount(0);
 
@@ -194,4 +197,41 @@ test('受信箱から選んだタスクをアーカイブへ移し、アーカ�
   await expect(archived.getByRole('listitem')).toHaveCount(1);
   await page.goto(`/aoba/w/${workspaceId}/inbox`);
   await expect(page.getByRole('list', { name: '受信箱のタスク' }).getByRole('listitem')).toHaveCount(2);
+});
+
+test('引き出しから、取り込んだタスクをアーカイブへ移す。外れたものだけをトーストで伝え、完了済みには出さない', async ({
+  page,
+}) => {
+  const suffix = `${test.info().repeatEachIndex}-${test.info().retry}`;
+  await createWorkspace(page, `引き出し-${suffix}`);
+  const workspaceId = /\/w\/([0-9a-f-]{36})/.exec(page.url())?.[1];
+  if (workspaceId === undefined) throw new Error('ワークスペースの ID を URL から取れなかった');
+  const withParent = `親のある課題-${suffix}`;
+  const plain = `親のない課題-${suffix}`;
+  const firstId = await seedImportedBacklogTask(workspaceId, ADMIN_USER_ID, withParent, `親のストーリー-${suffix}`);
+  const secondId = await seedImportedBacklogTask(workspaceId, ADMIN_USER_ID, plain);
+
+  for (const [taskId, title, toast] of [
+    [firstId, withParent, `「${withParent}」をアーカイブへ移しました。親から外れています`],
+    [secondId, plain, `「${plain}」をアーカイブへ移しました`],
+  ] as const) {
+    await page.goto(`/aoba/w/${workspaceId}?task=${taskId}`);
+    const archiving = waitForResponses(page, '/task-archive');
+    await page.getByRole('dialog', { name: title }).getByRole('button', { name: 'アーカイブへ移す' }).click();
+    await archiving;
+    await expect(page.locator('.toasts:visible .toast').last()).toHaveText(toast);
+    await expect(page.getByRole('dialog', { name: title })).toHaveCount(0);
+  }
+
+  // 完了済みの取り込んだタスクには、アーカイブへ移すボタンを出さず、理由を伝える
+  const doneId = await seedImportedBacklogTask(workspaceId, ADMIN_USER_ID, `完了した課題-${suffix}`, null, true);
+  await page.goto(`/aoba/w/${workspaceId}?task=${doneId}`);
+  const doneDrawer = page.getByRole('dialog', { name: `完了した課題-${suffix}` });
+  await expect(doneDrawer).toBeVisible();
+  await expect(doneDrawer.getByRole('button', { name: 'アーカイブへ移す' })).toHaveCount(0);
+
+  // アーカイブの一覧に、移した 2 件が出る
+  await page.goto(`/aoba/w/${workspaceId}/archive`);
+  const archived = page.getByRole('list', { name: 'アーカイブしたタスク' });
+  await expect(archived.getByRole('listitem')).toHaveCount(2);
 });

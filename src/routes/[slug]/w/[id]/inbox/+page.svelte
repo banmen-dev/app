@@ -197,8 +197,8 @@
     narrowEyebrow={workspace.name}
     tallies={[{ icon: 'inbox', label: t('inboxTallyArrived'), count: inbox.total }]}
   />
-  <a class="pane-link" href={resolve('/[slug]/w/[id]/archive', { slug, id: workspace.id })}
-    ><Icon name="archive" /><b>{t('inboxArchiveLink', { archive: t('archive') })}</b></a
+  <a class="solo-link" href={resolve('/[slug]/w/[id]/archive', { slug, id: workspace.id })}
+    ><Icon name="archive" />{t('inboxArchiveLink', { archive: t('archive') })}</a
   >
 
   {#if inbox.connection_count === 0 && tasks.length === 0}

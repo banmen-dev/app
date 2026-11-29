@@ -3,8 +3,10 @@
 import { now } from '../../shared/clock.ts';
 import { ARCHIVE_LIST_LIMIT, archiveList, archiveToInbox, taskArchive } from '../../shared/operations/task/index.ts';
 import {
+  archiveRestoreLogSql,
   jsonList,
   jsonPairRows,
+  taskArchiveLogSql,
   tailPosition,
   uuidv7Sql,
   type OrganizationTables,
@@ -150,25 +152,7 @@ export const taskArchiveOperation = implement(taskArchive, async ({ db, actor, w
       q
         .selectFrom('tasks')
         .innerJoin('workspaces as w', 'w.id', 'tasks.workspace_id')
-        .leftJoin('stories as st', (join) =>
-          join.onRef('st.id', '=', 'tasks.story_id').on('st.workspace_id', '=', workspaceId),
-        )
-        .leftJoin('sprints as sp', (join) =>
-          join.onRef('sp.id', '=', 'tasks.sprint_id').on('sp.workspace_id', '=', workspaceId),
-        )
-        .select([
-          'tasks.id',
-          'tasks.tray',
-          'tasks.is_imported',
-          'tasks.updated_at',
-          'tasks.completed_at',
-          'st.id as story_id',
-          'st.title as story_title',
-          'sp.id as sprint_id',
-          'sp.name as sprint_name',
-          'sp.start_on as sprint_start_on',
-          'sp.end_on as sprint_end_on',
-        ])
+        .select(['tasks.id', 'tasks.tray', 'tasks.is_imported', 'tasks.updated_at', 'tasks.completed_at'])
         .where('w.organization_id', '=', organizationId)
         .where('tasks.workspace_id', '=', workspaceId)
         .where('tasks.deleted_at', 'is', null)
@@ -187,19 +171,6 @@ export const taskArchiveOperation = implement(taskArchive, async ({ db, actor, w
   const at = now();
   const archivedAt = at.toISOString();
   const guard = (q: From) => unchangedSince(q, workspaceId, rows, ['inbox', 'backlog'], true);
-  // 履歴の中身は、読んだ値から組む。外した親（{id, title}）とスプリント（{id, name}。名前が空なら期間）を添える
-  const changesOf = (row: (typeof rows)[number]) => {
-    const changes: Record<string, unknown> = {};
-    if (row.story_id !== null) changes.story = [{ id: row.story_id, title: row.story_title }, null];
-    if (row.sprint_id !== null) {
-      const name = row.sprint_name ?? `${row.sprint_start_on}〜${row.sprint_end_on}`;
-      changes.sprint = [{ id: row.sprint_id, name }, null];
-    }
-    changes.tray = [row.tray, 'archive'];
-    return JSON.stringify(changes);
-  };
-  const changePairs = jsonPairRows(rows.map((row) => [row.id, changesOf(row)] as const));
-
   const results = await db.batch([
     // 履歴を先に置く（移した後は、読んだ状態の条件に当たらなくなるため）
     db.statement((q) =>
@@ -209,7 +180,12 @@ export const taskArchiveOperation = implement(taskArchive, async ({ db, actor, w
         .expression(
           q
             .selectFrom('tasks as t')
-            .innerJoin(changePairs.as('c'), 'c.id', 't.id')
+            .leftJoin('stories as st', (join) =>
+              join.onRef('st.id', '=', 't.story_id').on('st.workspace_id', '=', workspaceId),
+            )
+            .leftJoin('sprints as sp', (join) =>
+              join.onRef('sp.id', '=', 't.sprint_id').on('sp.workspace_id', '=', workspaceId),
+            )
             .select((eb) => [
               uuidv7Sql(at).as('id'),
               eb.val(organizationId).as('organization_id'),
@@ -218,10 +194,11 @@ export const taskArchiveOperation = implement(taskArchive, async ({ db, actor, w
               eb.val('task').as('entity_type'),
               eb.ref('t.id').as('entity_id'),
               eb.val('update').as('action'),
-              eb.ref('c.pos').as('changes_json'),
+              taskArchiveLogSql().as('changes_json'),
               eb.val(archivedAt).as('created_at'),
             ])
             .where('t.workspace_id', '=', workspaceId)
+            .where('t.id', 'in', jsonList(taskIds))
             .where((eb) =>
               eb.and([
                 eb.exists(openWorkspace(q, organizationId, workspaceId)),
@@ -318,6 +295,7 @@ export const archiveToInboxOperation = implement(archiveToInbox, async ({ db, ac
   }
   await throwIfClosed(db, workspaceId);
   if (rows.some((row) => row.tray !== 'archive')) throw new ApiError(409, 'conflict', { reason: 'not_in_archive' });
+  // アーカイブに入れるのは取り込んだタスクだけ（tasks の CHECK: is_imported = 1 OR tray = 'backlog'）なので、手で作ったタスクは戻す対象に無い
 
   const at = now();
   const restoredAt = at.toISOString();
@@ -331,6 +309,9 @@ export const archiveToInboxOperation = implement(archiveToInbox, async ({ db, ac
         .expression(
           q
             .selectFrom('tasks as t')
+            .leftJoin('users as cu', (join) =>
+              join.onRef('cu.id', '=', 't.completed_by').on('cu.organization_id', '=', organizationId),
+            )
             .select((eb) => [
               uuidv7Sql(at).as('id'),
               eb.val(organizationId).as('organization_id'),
@@ -339,7 +320,7 @@ export const archiveToInboxOperation = implement(archiveToInbox, async ({ db, ac
               eb.val('task').as('entity_type'),
               eb.ref('t.id').as('entity_id'),
               eb.val('update').as('action'),
-              eb.val(JSON.stringify({ tray: ['archive', 'inbox'] })).as('changes_json'),
+              archiveRestoreLogSql().as('changes_json'),
               eb.val(restoredAt).as('created_at'),
             ])
             .where('t.workspace_id', '=', workspaceId)
