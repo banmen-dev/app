@@ -68,7 +68,7 @@ test('エピックの引き出しの「⋯」のメニューを開いた状態�
   await expect(drawer.getByRole('heading', { level: 2 })).toBeFocused();
   await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0);
   await drawer.getByRole('button', { name: `操作: ${EPIC_TITLE}` }).click();
-  await expect(drawer.getByRole('menuitem', { name: 'このエピックを削除する' })).toBeFocused();
+  await expect(drawer.getByRole('menuitem', { name: '種類を変える' })).toBeFocused();
   await expectNoA11yViolationsInThemes(page, 'epic-drawer');
 });
 
