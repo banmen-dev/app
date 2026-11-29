@@ -1,0 +1,31 @@
+import { expect, test } from './fixtures.ts';
+import { openCatalog } from './design-samples.ts';
+
+// ガントチャートの見本（design/gantt.html）。バー、題、エピックの題を押しても例外を出さず、
+// 目盛りの切り替えと木の開閉で行と時間軸が作り直されることを確かめる
+test('ガントチャートの見本: 押しても落ちず、目盛りと開閉が動く', async ({ page }) => {
+  const errors = await openCatalog(page, 'gantt.html');
+  await expect(page.getByRole('heading', { level: 1, name: 'ガントチャート', exact: true })).toBeVisible();
+
+  const rows = page.locator('.gantt-table tbody tr');
+  const total = await rows.count();
+  expect(total).toBeGreaterThan(10);
+  await expect(page.locator('.gantt[data-scale="week"]')).toBeVisible();
+
+  // エピックの題とエピックのバーを押しても、引き出しが落ちない
+  await page.locator('.gantt-table a[data-epic-id]').first().click();
+  await page.locator('.gantt-bar.is-epic').first().click();
+  // 実物のないタスクの題を押しても何も起きない
+  await page.locator('.gantt-table a', { hasText: '請求書の宛名の並びを直す' }).click();
+
+  await page.getByRole('radio', { name: '日' }).check({ force: true });
+  await expect(page.locator('.gantt[data-scale="day"]')).toBeVisible();
+  await expect(rows).toHaveCount(total);
+
+  const fold = page.locator('[data-gantt-fold]').first();
+  await fold.click();
+  expect(await rows.count()).toBeLessThan(total);
+  await expect(page.locator('[data-gantt-fold]').first()).toHaveAttribute('aria-expanded', 'false');
+
+  expect(errors).toEqual([]);
+});

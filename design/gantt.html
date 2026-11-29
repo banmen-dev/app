@@ -29,7 +29,7 @@ function centerOnToday(smooth) {
   const box = document.querySelector("[data-gantt-scroll]");
   if (!box) return;
   const day = box.querySelector(".gantt-today").offsetLeft;
-  box.scrollTo({ left: Math.max(0, day - box.clientWidth / 2), behavior: smooth ? "smooth" : "auto" });
+  box.scrollTo({ left: Math.max(0, day - box.clientWidth / 2), behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
 }
 
 SQ.mount("gantt", () => {
