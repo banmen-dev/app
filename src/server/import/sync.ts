@@ -15,6 +15,8 @@ import {
   readInboxTailPosition,
   readRepositoriesByContainer,
   readSyncConnection,
+  reconcileMarkStatement,
+  reconcileStateStatement,
   syncOutcomeStatement,
   type ImportedTask,
   type OrganizationDb,
@@ -42,6 +44,10 @@ export const DEFAULT_MAX_DURATION_MS = 60_000;
 export const MAX_ITEMS_PER_PAGE = 100;
 // 発見の走査が予算を使い切っても、取り込み済みの項目の段が1回の同期で最低これだけの項目を取れるようにする
 const KNOWN_RESERVE = 3;
+// 照合（取り込み済みの項目を不変の ID で確かめ、「取り込み元で見つからない」の印を付け外す。#914）の間隔と、1回の同期で確かめる項目の上限。
+// 上限に達したら続きの位置を保存して止め、次の同期で続きから確かめる
+export const RECONCILE_INTERVAL_MS = 24 * 60 * 60_000;
+export const RECONCILE_ITEMS_PER_SYNC = 20;
 // 続きの位置の長さの上限（取り込み元が返した値をそのまま保存するため）
 const MAX_CURSOR_LENGTH = 2000;
 const MAX_FIELD_LENGTH = 2000;
@@ -72,6 +78,8 @@ export type SyncOptions = {
   now?: () => Date;
   maxPages?: number;
   maxDurationMs?: number;
+  // 1回の同期で照合する項目の上限（既定は RECONCILE_ITEMS_PER_SYNC。テストが小さくする）
+  reconcileLimit?: number;
 };
 
 type ScheduledSyncOptions = SyncOptions & { absoluteDeadline: number };
@@ -276,6 +284,35 @@ function isValidItem(item: ImportItem): boolean {
   );
 }
 
+// 照合の続きの位置。after は最後に確かめた項目の task_id、startedAt はその回の照合を始めた日時（終えたとき last_reconciled_at に書く）
+type ReconcileState = { after: string; startedAt: string };
+
+function parseReconcileState(json: string): ReconcileState | null {
+  try {
+    const value: unknown = JSON.parse(json);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
+    const { after, startedAt } = value as Record<string, unknown>;
+    if (
+      typeof after !== 'string' ||
+      after.length > MAX_CURSOR_LENGTH ||
+      typeof startedAt !== 'string' ||
+      isoInstant(startedAt) === null
+    ) {
+      return null;
+    }
+    return { after, startedAt };
+  } catch {
+    return null;
+  }
+}
+
+// 最後に終えた照合の始めから1日たつ（または一度も終えていない）。壊れた日時は一度も終えていないものとして扱う
+function isReconcileDue(lastReconciledAt: string | null, at: Date): boolean {
+  if (lastReconciledAt === null) return true;
+  const last = Date.parse(lastReconciledAt);
+  return Number.isNaN(last) || at.getTime() - last >= RECONCILE_INTERVAL_MS;
+}
+
 type Scope = { id: string; name: string };
 
 async function scopesOf(
@@ -447,6 +484,138 @@ export async function syncConnection(
       if (!(await finish(checkpoint()))) return interrupted();
       return { outcome: 'success', imported, more: true };
     };
+    // 照合（1日1回）。取り込み済みの項目を不変の ID で確かめ、取り込み元で恒久的に取れないものに「取り込み元で見つからない」の印を付け、
+    // 取れたものの印を外して最後に確認できた日時を進める（#914）。発見の走査の前に、専用の予算で進める
+    // （PAT で読めなくなったリポジトリでは発見の走査が失敗して後ろの段に届かないため、そこにある項目を確かめられなくなる）。
+    // 認証の失敗は投げて接続を止め、権限・5xx・届かないは印にせず、3件続けたらその回の照合を止める（接続の取得そのものが失敗した日は項目を動かさない）。
+    // 位置は発見の走査の結果と別の文で保存し、発見が失敗した回でも残す
+    if (source.fetchKnownItem !== undefined) {
+      const reconcileAt = now();
+      const stored = parseReconcileState(connection.reconcile_state_json);
+      if ((stored !== null || isReconcileDue(connection.last_reconciled_at, reconcileAt)) && !jobTimeExpired()) {
+        const reconcileLimit = Math.max(
+          1,
+          Math.min(RECONCILE_ITEMS_PER_SYNC, options.reconcileLimit ?? RECONCILE_ITEMS_PER_SYNC),
+        );
+        const started: ReconcileState = stored ?? { after: '', startedAt: reconcileAt.toISOString() };
+        let state = started;
+        let finished = false;
+        let handled = 0;
+        let streak = 0;
+        let streakFirst = '';
+        // 1項目は移動を追うと2要求なので、この上限の分だけ要求を足す。終えたら、発見の走査が元の上限をそのまま使えるよう戻す
+        const discoveryLimit = requestLimit;
+        requestLimit = requests + reconcileLimit * 2;
+        let failure: { error: unknown } | null = null;
+        try {
+          while (true) {
+            const target = await readKnownTarget(db, connection, state.after);
+            if (!target) {
+              finished = true;
+              break;
+            }
+            if (handled >= reconcileLimit || Date.now() >= deadline || jobTimeExpired()) break;
+            handled++;
+            const mark = (result: 'confirmed' | 'missing') =>
+              reconcileMarkStatement(
+                db,
+                {
+                  workspaceId,
+                  connectionId: connection.id,
+                  credentialCiphertext: connection.credential_ciphertext,
+                  credentialKeyVersion: connection.credential_key_version,
+                  taskId: target.task_id,
+                },
+                result,
+                now().toISOString(),
+              );
+            let item: ImportItem;
+            try {
+              item = await source.fetchKnownItem({
+                credential,
+                fetcher,
+                settings,
+                target: {
+                  kind: target.source_kind as 'issue' | 'pull_request',
+                  sourceId: target.source_id,
+                  key: target.source_key,
+                  containerId: target.source_container_id,
+                  containerName: target.source_container_name,
+                },
+              });
+            } catch (error) {
+              if (budgetReached) {
+                // 要求の上限に当たった項目は確かめていない。位置を進めず、次の同期でやり直す
+                budgetReached = false;
+                break;
+              }
+              if (error instanceof ImportSourceError && error.gone) {
+                // 恒久的に取れない（取り込み元に無い、権限を失って見えない、ID が合わない）。印を付けて次へ進む
+                await db.batch([mark('missing')]);
+                state = { ...state, after: target.task_id };
+                streak = 0;
+                continue;
+              }
+              if (
+                error instanceof ImportSourceError &&
+                (error.failure === 'unavailable' || error.failure === 'forbidden')
+              ) {
+                // 一時的な失敗と思われるもの。印にせず飛ばし、3件続いたら取り込み元の障害か制限とみなして、その回の照合を止める
+                if (streak === 0) streakFirst = target.task_id;
+                streak++;
+                if (streak >= 3) {
+                  state = { ...state, after: streakFirst };
+                  break;
+                }
+                state = { ...state, after: target.task_id };
+                continue;
+              }
+              throw error;
+            }
+            streak = 0;
+            // 別の項目が返った応答は、確かめられたことにしない（不変の ID と種別が保存した値と同じ項目だけ）
+            if (isValidItem(item) && item.kind === target.source_kind && item.sourceId === target.source_id) {
+              await writeKnown(db, connection, workspaceId, item, now, [mark('confirmed')]);
+            }
+            state = { ...state, after: target.task_id };
+          }
+        } catch (error) {
+          failure = { error };
+        }
+        requestLimit = requests + discoveryLimit;
+        // 終えたら位置を空にして始めた日時を残し、途中なら位置を残す。どちらも変わらなければ書かない
+        if (finished) {
+          await db.run(
+            reconcileStateStatement(
+              db,
+              {
+                id: connection.id,
+                workspaceId,
+                credential: connection.credential_ciphertext,
+                keyVersion: connection.credential_key_version,
+              },
+              { stateJson: '{}', reconciledAt: started.startedAt },
+              now().toISOString(),
+            ),
+          );
+        } else if (state.after !== started.after || stored === null) {
+          await db.run(
+            reconcileStateStatement(
+              db,
+              {
+                id: connection.id,
+                workspaceId,
+                credential: connection.credential_ciphertext,
+                keyVersion: connection.credential_key_version,
+              },
+              { stateJson: JSON.stringify(state) },
+              now().toISOString(),
+            ),
+          );
+        }
+        if (failure !== null) throw failure.error;
+      }
+    }
     const pagedCandidates = connection.scope_mode === 'exclude' && source.fetchScopeCandidatesPage !== undefined;
     while (true) {
       if (pagedCandidates && scopeBatch === null) {
@@ -834,8 +1003,10 @@ async function writeKnown(
   workspaceId: string,
   item: ImportItem,
   now: () => Date,
+  // 属性の更新と同じ batch() に足す文（照合が、確かめられた印を同じ書き込みで付け外すため）
+  extra: ReturnType<typeof reconcileMarkStatement>[] = [],
 ): Promise<void> {
-  const statements = updateStatementsOf(db, connection, workspaceId, item, now());
+  const statements = [...updateStatementsOf(db, connection, workspaceId, item, now()), ...extra];
   if (statements.length > 0) await db.batch(statements);
 }
 

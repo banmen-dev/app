@@ -2,7 +2,7 @@
 // 作ったワークスペースに入れたタスクをバックログへ入れる流れ。入れる操作は戻らないので、seed のタスクには行わない
 import { expect, test } from './fixtures.ts';
 import { createWorkspace, signIn, waitForResponses, watchViolations } from './helpers.ts';
-import { seedInboxTasks, seedInboxReviewStates } from './local-d1.ts';
+import { seedInboxMissingSource, seedInboxTasks, seedInboxReviewStates } from './local-d1.ts';
 
 const ADMIN_USER_ID = '019a0000-0000-7000-8000-000000000301';
 const WORKSPACE = '/aoba/w/019a0000-0000-7000-8000-000000000401';
@@ -129,4 +129,23 @@ test('レビューの完了印と再依頼後の受信箱を表示し、同じ�
   await row.getByRole('button', { name: /完了にする/ }).click();
   expect((await completed).ok()).toBe(true);
   await expect(row.getByRole('img', { name: '再依頼されたレビュー: 完了' })).toBeVisible();
+});
+
+test('取り込み元で見つからない項目に、印と最後に確認できた日時が出る', async ({ page }) => {
+  const suffix = `${test.info().repeatEachIndex}-${test.info().retry}`;
+  await createWorkspace(page, `見つからない受信箱-${suffix}`);
+  const workspaceId = /\/w\/([0-9a-f-]{36})/.exec(page.url())?.[1];
+  if (workspaceId === undefined) throw new Error('ワークスペースの ID を URL から取れなかった');
+  await seedInboxTasks(workspaceId, ADMIN_USER_ID, ['消えた課題', '残っている課題']);
+  await seedInboxMissingSource(workspaceId);
+  await page.goto(`/aoba/w/${workspaceId}/inbox`);
+  const list = page.getByRole('list', { name: '受信箱のタスク' });
+  const missing = list.getByRole('listitem').filter({ hasText: '消えた課題' });
+  const kept = list.getByRole('listitem').filter({ hasText: '残っている課題' });
+  await expect(missing.locator('.chip.is-warn')).toHaveText(
+    '取り込み元で見つからない（最後に確認できたのは 2026-11-01 12:30）',
+  );
+  await expect(kept.locator('.chip.is-warn')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(missing.locator('.chip.is-warn')).toBeVisible();
 });

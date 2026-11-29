@@ -14,6 +14,10 @@ export const inboxTaskSchema = z.object({
   // 取り込み元のキー（owner/repo#12）と URL、取り込み元のリポジトリの名前、取り込んだ接続の名前
   source_key: z.string(),
   is_source_done: z.boolean(),
+  // 「取り込み元で見つからない」の印（取り込み元で消えたか、読めなくなった項目）。付いていなければ null。
+  // last_seen_at は、取り込み元で最後に確認できた日時（UTC。画面はブラウザのタイムゾーンで出す）
+  missing_since_at: z.string().nullable(),
+  last_seen_at: z.string(),
   source_url: z.string(),
   source_container_name: z.string(),
   connection_name: z.string(),
