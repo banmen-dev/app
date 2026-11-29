@@ -36,6 +36,8 @@ export {
   readInboxTailPosition,
   readRepositoriesByContainer,
   readSyncConnection,
+  reconcileMarkStatement,
+  reconcileStateStatement,
   syncOutcomeStatement,
   type ImportedTask,
   type SyncConnection,

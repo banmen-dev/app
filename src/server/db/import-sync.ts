@@ -22,6 +22,9 @@ export type SyncConnection = {
   credential_key_version: number | null;
   last_success_at: string | null;
   sync_state_json: string;
+  // 1日1回の照合の続きの位置と、最後に終えた照合の始めの日時（docs/data-model.md の connections）
+  reconcile_state_json: string;
+  last_reconciled_at: string | null;
   consecutive_failures: number;
 };
 
@@ -75,6 +78,8 @@ export async function readSyncConnection(
           'connections.credential_key_version',
           'connections.last_success_at',
           'connections.sync_state_json',
+          'connections.reconcile_state_json',
+          'connections.last_reconciled_at',
           'connections.consecutive_failures',
         ])
         .where('connections.id', '=', connectionId)
@@ -407,6 +412,8 @@ export function updateImportedStatements(
         source_due_on: effectiveSourceDue(sql<string>`task_sources.connection_id`, update.workspaceId, update.dueOn),
         is_source_done: update.isDone ? 1 : 0,
         source_updated_at: update.updatedAt,
+        // 取り込み元で値を読めた項目は、見つからない印を外す（完了した項目は照合の対象外なので、ここで外さないと残り続ける）
+        missing_since_at: null,
         last_seen_at: at,
         updated_at: at,
       })
@@ -428,6 +435,8 @@ export function updateImportedStatements(
             effectiveSourceDue(sql<string>`task_sources.connection_id`, update.workspaceId, update.dueOn),
           ),
           eb('task_sources.is_source_done', '!=', update.isDone ? 1 : 0),
+          // 見つからない印が付いた項目は、値が変わらなくても読めた今、印を外す
+          eb('task_sources.missing_since_at', 'is not', null),
         ]),
       )
       .where((eb) =>
@@ -457,8 +466,14 @@ function effectiveSourceDue(owner: RawBuilder<string>, workspaceId: string, dueO
 }
 
 // 接続が今も削除されず止まっておらず、認証情報が読んだときのままで、ワークスペースが閉じておらず、登録者が今もいる、という条件
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function activeConnectionExists(db: OrganizationDb, q: any, eb: any, update: ImportedUpdate) {
+function activeConnectionExists(
+  db: OrganizationDb,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  q: any,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  eb: any,
+  update: Pick<ImportedUpdate, 'workspaceId' | 'connectionId' | 'credentialCiphertext' | 'credentialKeyVersion'>,
+) {
   return eb.exists(
     q
       .selectFrom('connections')
@@ -474,6 +489,84 @@ function activeConnectionExists(db: OrganizationDb, q: any, eb: any, update: Imp
       .where('workspaces.closed_at', 'is', null)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .where((cb: any) => ownerIsActive(cb, q, 'connections.owner_user_id', 'connections.workspace_id')),
+  );
+}
+
+// 照合（取り込み済みの項目を不変の ID で確かめ、「取り込み元で見つからない」の印を付け外す）の結果を、取り込み済みの1件に書く。
+// confirmed: 取り込み元で確かめられた。印を外し、最後に確認できた日時（last_seen_at）を進める。
+// missing: 取り込み元で恒久的に取れなかった。印が無ければ今の日時で付ける（付いていれば最初の日時を残し、last_seen_at は動かさない）。
+// 行は接続の ID とタスクの ID で絞り、接続が今も削除されず止まっていないこと、認証情報が読んだときのままであること、
+// ワークスペースが閉じていないこと、タスクが取り込んだもので削除されていないことを条件にする（更新の文と同じ）
+export function reconcileMarkStatement(
+  db: OrganizationDb,
+  target: Pick<ImportedUpdate, 'workspaceId' | 'connectionId' | 'credentialCiphertext' | 'credentialKeyVersion'> & {
+    taskId: string;
+  },
+  result: 'confirmed' | 'missing',
+  at: string,
+): Statement<'organization'> {
+  return db.statement((q) =>
+    q
+      .updateTable('task_sources')
+      .$if(result === 'confirmed', (qb) => qb.set({ missing_since_at: null, last_seen_at: at }))
+      .$if(result === 'missing', (qb) =>
+        qb.set({ missing_since_at: sql<string>`COALESCE(task_sources.missing_since_at, ${at})` }),
+      )
+      .where('task_sources.task_id', '=', target.taskId)
+      .where('task_sources.connection_id', '=', target.connectionId)
+      .where('task_sources.workspace_id', '=', target.workspaceId)
+      .where((eb) =>
+        eb.and([
+          eb.exists(
+            q
+              .selectFrom('tasks')
+              .select('tasks.id')
+              .where(sql<boolean>`tasks.id = task_sources.task_id`)
+              .where('tasks.workspace_id', '=', target.workspaceId)
+              .where('tasks.is_imported', '=', 1)
+              .where('tasks.deleted_at', 'is', null),
+          ),
+          activeConnectionExists(db, q, eb, target),
+        ]),
+      ),
+  );
+}
+
+// 照合の続きの位置を接続に書く（reconciledAt があれば、照合を終えた印として last_reconciled_at も書く）。
+// 同期の結果（syncOutcomeStatement）とは別の文にして、発見の走査が失敗した回でも照合の位置を残す。条件は同期の結果の文と同じ
+export function reconcileStateStatement(
+  db: OrganizationDb,
+  connection: { id: string; workspaceId: string; credential: string | null; keyVersion: number | null },
+  state: { stateJson: string; reconciledAt?: string },
+  at: string,
+): Statement<'organization'> {
+  return db.statement((q) =>
+    q
+      .updateTable('connections')
+      .set({
+        reconcile_state_json: state.stateJson,
+        ...(state.reconciledAt === undefined ? {} : { last_reconciled_at: state.reconciledAt }),
+        updated_at: at,
+      })
+      .where('connections.id', '=', connection.id)
+      .where('connections.credential_ciphertext', 'is', connection.credential)
+      .where('connections.credential_key_version', 'is', connection.keyVersion)
+      .where('connections.workspace_id', '=', connection.workspaceId)
+      .where('connections.deleted_at', 'is', null)
+      .where('connections.status', '!=', 'stopped')
+      .where((eb) =>
+        eb.exists(
+          q
+            .selectFrom('workspaces')
+            .select('workspaces.id')
+            .where('workspaces.id', '=', connection.workspaceId)
+            .where('workspaces.organization_id', '=', db.organizationId)
+            .where('workspaces.closed_at', 'is', null)
+            .where('workspaces.deleted_at', 'is', null),
+        ),
+      )
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      .where((eb: any) => ownerIsActive(eb, q, 'connections.owner_user_id', 'connections.workspace_id')),
   );
 }
 

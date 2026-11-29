@@ -120,6 +120,30 @@ describe('inbox-list', () => {
     expect(await rowOf(target, task.id)).toMatchObject({ completed_at: null, tray: 'inbox' });
   });
 
+  test('「取り込み元で見つからない」の印と最後に確認できた日時を返す', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const task = await arrive(target, connection.id, '2026-10-20T00:00:00.000Z');
+    const before = (await (await list(target)).json()) as { tasks: { missing_since_at: string | null }[] };
+    expect(before.tasks[0]?.missing_since_at).toBeNull();
+    const db = orgDb(env, target.organization.verified);
+    await db.run(
+      db.statement((q) =>
+        q
+          .updateTable('task_sources')
+          .set({ missing_since_at: '2026-11-02T00:00:00.000Z', last_seen_at: '2026-11-01T00:00:00.000Z' })
+          .where('task_id', '=', task.id),
+      ),
+    );
+    const body = (await (await list(target)).json()) as {
+      tasks: { id: string; missing_since_at: string | null; last_seen_at: string }[];
+    };
+    expect(body.tasks.find((row) => row.id === task.id)).toMatchObject({
+      missing_since_at: '2026-11-02T00:00:00.000Z',
+      last_seen_at: '2026-11-01T00:00:00.000Z',
+    });
+  });
+
   test('接続が無いと、空の一覧と接続の数 0 を返す', async () => {
     const target = await createTarget();
     const body = (await (await list(target)).json()) as ListBody;

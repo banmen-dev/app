@@ -1100,6 +1100,7 @@ describe('connection-update', () => {
       ...failure,
       sync_state_json: '{"position":{}}',
       reconcile_state_json: '{"position":{}}',
+      last_reconciled_at: '2026-11-25T00:00:00.000Z',
     });
 
     const pat = fakePat('keep-state-update');
@@ -1112,6 +1113,7 @@ describe('connection-update', () => {
     expect((await rowsOf(target)).connections[0]).toMatchObject({
       sync_state_json: '{}',
       reconcile_state_json: '{}',
+      last_reconciled_at: null,
     });
     // 再開しない更新の履歴に、状態の変化は残らない
     const changes = JSON.parse((await rowsOf(target)).logs.find((log) => log.action === 'update')!.changes_json!);

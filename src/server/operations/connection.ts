@@ -510,6 +510,7 @@ export const connectionUpdateOperation = implement(connectionUpdate, async ({ db
               // 同期側の指紋で古い続きは使われないが、照合の位置も含めて PAT の更新時点で両方消す。
               sync_state_json: '{}',
               reconcile_state_json: '{}',
+              last_reconciled_at: null,
               // 新しい認証情報で見える範囲が変わりうるので、次の同期は差分でなく全部を読む
               last_success_at: null,
               status: eb.case().when(resumes).then('active').else(eb.ref('status')).end(),
@@ -1144,6 +1145,7 @@ export const connectionDeleteOperation = implement(connectionDelete, async ({ db
           credential_last4: null,
           sync_state_json: '{}',
           reconcile_state_json: '{}',
+          last_reconciled_at: null,
           last_success_at: null,
         })
         .where('id', '=', row.id)

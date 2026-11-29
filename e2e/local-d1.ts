@@ -327,6 +327,15 @@ export async function seedInboxTasks(workspaceId: string, ownerUserId: string, t
   await executeLocalD1(statements);
 }
 
+// #914: 取り込み元で見つからない印（missing_since_at）と最後に確認できた日時（last_seen_at）が付いた状態を、受信箱の1件に用意する。
+// 照合そのもの（GitHub への問い合わせ）は Workers のテストで確かめ、E2E は保存後の表示を確かめる
+export async function seedInboxMissingSource(workspaceId: string): Promise<void> {
+  await executeLocalD1([
+    `UPDATE task_sources SET missing_since_at = '2026-11-02T00:00:00.000Z', last_seen_at = '2026-11-01T03:30:00.000Z' ` +
+      `WHERE workspace_id = '${workspaceId}' AND source_key = 'aoba/e2e#1';`,
+  ]);
+}
+
 // くもラボの保守（seed/data.sql）と、そこだけに所属する一般のシオン（seed/sessions.ts の avatarLeaver）の所属の行
 export const KUMO_WORKSPACE_ID = '019a0000-0000-7000-8000-000000000403';
 export const KUMO_AVATAR_LEAVER_USER_ID = '019a0000-0000-7000-8000-000000000317';
