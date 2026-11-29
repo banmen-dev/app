@@ -540,6 +540,8 @@ app は `bop` のソースを `package.json` の devDependencies に `github:ban
 - 版を上げるときは、`package.json` の固定のタグを書き換えて `pnpm install` し、固定を上げる PR で `pnpm test`、`pnpm check` と CI を通す。落ちたら、CLI かサーバーのどちらに合わせるかを決めて直す。上げる版の CLI の `package.json` に `preinstall`、`postinstall`、`prepare` が無いことも見る（ロックの差分にはコミットと integrity しか出ず、足されると CI と Workers Builds の `pnpm install` で動きうる）
 - CLI の `lib/main.ts` か `lib/mcp-tools.ts` を変えるときは、CLI のタグを打つ前に、候補のコミット（`github:banmen-dev/cli#<コミットの SHA>`）へ固定を上げた app の PR で契約テストを通す。候補のコミットは banmen-dev/cli のブランチにあるものに限る（GitHub は fork のコミットも親のリポジトリの名前で返す）。通ったらタグを打ち、固定をタグに戻してから app の PR をマージする（app の `main` はタグだけを指す）
 - サーバーの `operation-list` の形を変えるときは、先に CLI の側を新しい形に合わせてタグを出し、同じ PR で固定を上げる。`install.sh` で配った古い版の `bop` はサーバーを出しても更新されないので、項目を消す、名前や値の意味を変えるなど古い版が読めなくなる変更は、利用者の更新の待ち方を人と決めてから入れる（知らない範囲の操作を一覧から外すなど、足す変更は古い版でも読める）
+- タグは動かせる人がいるので、固定を上げる PR で `git ls-remote https://github.com/banmen-dev/cli <タグ>` の SHA（annotated tag は `<タグ>^{}` の commit）が `pnpm-lock.yaml` の固定の commit と同じことを確かめる。CI は `--frozen-lockfile` で lockfile の commit を使う
+- 新しい `scope` の値（今は `outside`、`organization`、`workspace`）を `operation-list` に足すときは、先に CLI の新しい版を出す。固定した版の `bop` は、知らない `scope` の操作を一覧から黙って外すので、契約テストは落ちず、利用者からは操作が消えるだけになる。固定を上げる PR で、その版が新しい `scope` を知っていることを確かめる
 
 ## AI 開発の分担
 
