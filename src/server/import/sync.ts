@@ -835,7 +835,9 @@ export async function syncConnection(
       }
       known = null;
     }
-    if (!(await finish({ kind: 'success', syncStateJson: '{}', lastSuccessAt: startedAt }))) return interrupted();
+    // 取り込み済みの項目の段を飛ばした回（照合が項目を取りに行った）は、その段の続きを消さずに持ち越す
+    if (!(await finish({ kind: 'success', syncStateJson: stateJson(), lastSuccessAt: startedAt })))
+      return interrupted();
     return { outcome: 'success', imported, more: false };
   } catch (error) {
     if (budgetReached && inKnown) {
