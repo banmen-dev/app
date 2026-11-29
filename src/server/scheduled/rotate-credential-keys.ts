@@ -124,13 +124,15 @@ export async function rotateCredentialKeys(env: Env, scheduledTime: Date, option
             stoppedByBudget = true;
             break;
           }
-          const rows = await readOutdatedCredentials(
-            env,
-            organizationId,
-            version,
-            connectionAfter,
-            CONNECTION_PAGE_SIZE,
-          );
+          let rows: Awaited<ReturnType<typeof readOutdatedCredentials>>;
+          try {
+            rows = await readOutdatedCredentials(env, organizationId, version, connectionAfter, CONNECTION_PAGE_SIZE);
+          } catch (error) {
+            // 1組織の読み取りの失敗で、後ろの組織を止めない。残りがあるものとして数え、次の回に読み直す
+            skipped++;
+            logRowFailure(error);
+            break;
+          }
           for (const row of rows) {
             connectionAfter = row.id;
             if (!hasBudget() || rewritten >= maxRewrites) {

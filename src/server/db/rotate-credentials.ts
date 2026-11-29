@@ -27,6 +27,7 @@ export async function readOutdatedCredentials(
         )
         .where('credential_key_version', '<', belowVersion)
         .where('credential_ciphertext', 'is not', null)
+        .where('deleted_at', 'is', null)
         .where('id', '>', afterId)
         .orderBy('id')
         .limit(limit),
