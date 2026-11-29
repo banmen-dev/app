@@ -1602,7 +1602,8 @@
     const state = done ? t("done") : overdue ? `${t("due")}切れ` : "";
     const period = `${md(start)}〜${md(end)}`;
     const notes = [startFilled ? "開始日を補った" : "", endFilled ? "終了日を補った" : ""].filter(Boolean).join("、");
-    const label = `${ref.title}、${period}${state ? `、${state}` : ""}${notes ? `（${notes}）` : ""}`;
+    // 名前は見える文字（状態と期間）から始め、題を続ける（見える文字を名前に含める。WCAG 2.5.3）
+    const label = `${state ? `${state} ` : ""}${period}、${ref.title}${notes ? `（${notes}）` : ""}`;
     const cls = ["gantt-bar", `is-${row.kind}`, done && "is-done", overdue && "is-overdue", startFilled && "is-start-filled", endFilled && "is-end-filled", opts.state].filter(Boolean).join(" ");
     const lead = done ? icon("check") : overdue ? icon("alert") : "";
     const tip = opts.state === "is-dragging" ? `<span class="gantt-tip" style="--from:${from + span}" role="status">${md(dayDate(dayIndex(start) + 2))}〜${md(dayDate(dayIndex(end) + 2))} に動かす</span>` : "";
@@ -1616,7 +1617,7 @@
     const overdue = item.overdue;
     const from = dayIndex(date) - dayIndex(g.start);
     const text = `${md(date)} ${isEnd ? "まで" : "から"}${overdue ? `（${t("due")}切れ）` : ""}`;
-    const label = `${ref.title}、${isEnd ? t("due") : "開始日"}だけ ${md(date)}${overdue ? `、${t("due")}切れ` : ""}`;
+    const label = `${text}、${ref.title}`;
     return `<a class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}" ${ganttHref(row)} style="--from:${from}" aria-label="${esc(label)}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></a>`;
   }
   // 時間軸の上の帯。月、スプリント、日（週と月の目盛りでは週の頭）の3段
