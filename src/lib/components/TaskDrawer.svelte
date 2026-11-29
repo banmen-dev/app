@@ -1456,8 +1456,10 @@
   }
 
   // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。変えたら、書きかけがあっても確かめずに閉じる
-  function askConvert(trigger: HTMLElement): void {
+  async function askConvert(trigger: HTMLElement): Promise<void> {
     if (task === null || !task.can_delete || asking || deleting) return;
+    // 書きかけの題や本文は、変えた先へ引き継がれない。捨てるかを先に確かめる
+    if (hasDraft() && !(await confirmDiscard())) return;
     convertDialog?.show({ kind: 'task', id: task.id, title: task.title }, trigger);
   }
 

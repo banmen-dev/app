@@ -114,6 +114,7 @@
       if (mine !== generation || !open) return;
       if (result.ok) {
         facts = result.data;
+        sentBlock = null;
         if (!result.data.allowed) forbidden = true;
         await tick();
         if (

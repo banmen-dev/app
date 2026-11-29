@@ -8,7 +8,7 @@
   import LoadFailed from '../../../../lib/components/LoadFailed.svelte';
   import NotFoundPage from '../../../../lib/components/NotFoundPage.svelte';
   import { finishConvert } from '../../../../lib/convert-finish.ts';
-  import { convertQueryKey, type ConvertOutcome, type ConvertTo } from '../../../../lib/convert-kind.ts';
+  import { convertedHref, convertQueryKey, type ConvertOutcome, type ConvertTo } from '../../../../lib/convert-kind.ts';
   import EpicDrawer from '../../../../lib/components/EpicDrawer.svelte';
   import StoryDrawer from '../../../../lib/components/StoryDrawer.svelte';
   import { onTaskAttributeSaved } from '../../../../lib/task-attributes.svelte.ts';
@@ -228,8 +228,14 @@
   // 変える前の URL（`?task=`、`?story=`、`?epic_id=`）を開いた。変えた先の種類と ID の引き出しへ差し替える（履歴は積まない）。
   // ほかのクエリは残す。先がさらに変えられていたら、その引き出しがまた同じ流れで差し替える
   function redirectTo(to: ConvertTo): Promise<void> {
+    // エピックの画面の上と、スプリントの画面（`?story=` は絞り込み）で先がストーリーのときは、引き出しを重ねられないので、先の画面かバックログへ移る
+    if (page.params.epicId !== undefined || (sprintStoryFilter && to.kind === 'story')) {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- convertedHref が組んだ、変えた先の経路
+      return goto(convertedHref(data.slug, page.params.id ?? '', to), { replace: true });
+    }
     const query = new SvelteURLSearchParams(page.url.search);
-    for (const key of Object.values(convertQueryKey)) query.delete(key);
+    // スプリントの `?story=` は絞り込みなので残す
+    for (const key of Object.values(convertQueryKey)) if (!(sprintStoryFilter && key === 'story')) query.delete(key);
     query.set(convertQueryKey[to.kind], to.id);
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- 今の画面の経路（page.url.pathname）に、残すクエリと変えた先の問い合わせだけを足している
     return goto(`${page.url.pathname}?${query}`, { replace: true, reset: false });

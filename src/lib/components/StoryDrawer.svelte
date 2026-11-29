@@ -970,8 +970,10 @@
 
   const canMoveParent = $derived(canWrite && parents !== null && (hasParent || parents.length > 0));
   // 種類を変える確認（ConvertKindDialog）。削除できる人（作った人とリーダー）だけが開ける。変えたら、書きかけがあっても確かめずに閉じる
-  function askConvert(trigger: HTMLElement): void {
+  async function askConvert(trigger: HTMLElement): Promise<void> {
     if (story === null || !canDelete) return;
+    // 書きかけの題や本文は、変えた先へ引き継がれない。捨てるかを先に確かめる
+    if (hasDraft() && !(await confirmDiscard())) return;
     convertDialog?.show({ kind: 'story', id: story.id, title: story.title }, trigger);
   }
 

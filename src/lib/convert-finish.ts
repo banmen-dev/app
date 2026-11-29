@@ -1,10 +1,8 @@
 import { tick } from 'svelte';
 import { focusPageHeading } from './focus-heading.ts';
-import { convertedToOf, type ConvertOutcome, type ConvertTo } from './convert-kind.ts';
+import type { ConvertOutcome, ConvertTo } from './convert-kind.ts';
 import { showToast } from './toast.svelte.ts';
 import { t } from './vocabulary.svelte.ts';
-
-export { convertedToOf };
 
 // 種類を変えた後の画面の後始末。ダイアログ（ConvertKindDialog）の結果を、引き出しの枠（+layout.svelte）とバックログの画面が同じ流れで扱う。
 // 流れは、知らせる → 開いていた引き出しを閉じる（close）→ 木を読み直す（reload）→ 変えた先の行へフォーカスを移す。
