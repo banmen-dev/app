@@ -9,11 +9,13 @@ export type { Statement } from './entry.ts';
 export { commonDb, orgDb, type CommonDb, type OrganizationDb } from './entries.ts';
 export { DatabaseUnavailableError, pingDatabase } from './ping.ts';
 export {
+  archiveRestoreLogSql,
   changedColumnsSql,
   jsonList,
   jsonPairLookup,
   jsonPairRows,
   sprintLeftLogSql,
+  taskArchiveLogSql,
   sprintLogRefSql,
 } from './json-list.ts';
 export { jsonLookup } from './json-lookup.ts';

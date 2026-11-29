@@ -2,12 +2,21 @@
 // 組織の分離と権限の種類ごとの許可と拒否は、一覧を回す test/operation-registry.test.ts が確かめる
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
-import { archiveList, archiveToInbox, inboxList, taskArchive } from '../src/shared/operations/task/index.ts';
+import {
+  ARCHIVE_LIST_LIMIT,
+  archiveList,
+  archiveToInbox,
+  inboxList,
+  taskArchive,
+} from '../src/shared/operations/task/index.ts';
+import { uuidv7 } from '../src/server/uuid.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
+import { envWithD1Hooks } from '../src/server/db/testing.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import {
   createBoardColumn,
+  createCompletion,
   createConnection,
   createSprint,
   createSprintEntry,
@@ -17,7 +26,7 @@ import {
   createWorkspace,
 } from './factories.ts';
 import { post } from './operations/harness.ts';
-import { createTarget, type Target } from './operations/world.ts';
+import { createTarget, testEnv, type Person, type Target } from './operations/world.ts';
 
 const app = createApp(implementedOperations);
 
@@ -29,20 +38,74 @@ function list(target: Target) {
   });
 }
 
-function archive(target: Target, taskIds: string[]) {
+function archive(target: Target, taskIds: string[], person: Person = target.member, requestEnv: Env = testEnv) {
   return post(app, taskArchive, {
     slug: target.slug,
-    token: target.member.token,
+    token: person.token,
     body: { workspace_id: target.workspace.id, task_ids: taskIds },
+    env: requestEnv,
   });
 }
 
-function restore(target: Target, taskIds: string[]) {
+function restore(target: Target, taskIds: string[], person: Person = target.member, requestEnv: Env = testEnv) {
   return post(app, archiveToInbox, {
     slug: target.slug,
-    token: target.member.token,
+    token: person.token,
     body: { workspace_id: target.workspace.id, task_ids: taskIds },
+    env: requestEnv,
   });
+}
+
+// 読んでから書くまでに別の要求が割り込んだ状況を作る。タスクの読み取りが答えた直後に、一度だけ change を流す
+function racing(change: () => Promise<void>): Env {
+  let done = false;
+  return envWithD1Hooks(testEnv, {
+    afterQuery: async (sql) => {
+      if (done || !sql.startsWith('select "tasks"."id", "tasks"."tray"')) return;
+      done = true;
+      await change();
+    },
+  });
+}
+
+async function updateRows(target: Target, table: 'tasks' | 'stories' | 'sprints', id: string, values: object) {
+  const db = orgDb(env, target.organization.verified);
+  await db.run(
+    db.statement((q) =>
+      q
+        .updateTable(table)
+        .set(values as never)
+        .where('id', '=', id),
+    ),
+  );
+}
+
+// 同じ形のタスク（と取り込み元）を n 件、まとめて書く。1 件ずつ作らないので速い
+async function importedMany(target: Target, prototype: Awaited<ReturnType<typeof imported>>, n: number) {
+  const db = orgDb(env, target.organization.verified);
+  const source = await db.first(
+    db.statement((q) => q.selectFrom('task_sources').selectAll().where('task_id', '=', prototype.id)),
+  );
+  const ids: string[] = [];
+  const statements = [];
+  for (let i = 0; i < n; i++) {
+    const id = uuidv7();
+    ids.push(id);
+    statements.push(
+      db.statement((q) =>
+        q
+          .insertInto('tasks')
+          .values({ ...prototype, id, title: `課題 ${i}`, position: `a${String(i).padStart(4, '0')}` }),
+      ),
+      db.statement((q) =>
+        q
+          .insertInto('task_sources')
+          .values({ ...source!, task_id: id, source_id: `node-${id}`, source_key: `aoba/shop#${i + 100}` }),
+      ),
+    );
+  }
+  for (let i = 0; i < statements.length; i += 100) await db.batch(statements.slice(i, i + 100) as never);
+  return ids;
 }
 
 async function imported(
@@ -181,6 +244,59 @@ describe('task-archive', () => {
     expect((await rowOf(target, open.id))!.tray).toBe('backlog');
   });
 
+  test('履歴の親の題とスプリント名は、読んだ値でなく書く時点の値になる', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const story = await createStory(target.organization, target.workspace.id, target.admin.userId!, {
+      title: '読んだ題',
+    });
+    const sprint = await createSprint(target.organization, target.workspace.id, { name: '読んだ名前' });
+    const column = await createBoardColumn(target.organization, target.workspace.id);
+    const task = await imported(target, connection.id, {
+      story_id: story.id,
+      sprint_id: sprint.id,
+      column_id: column.id,
+      column_position: 'a0',
+    });
+    await createSprintEntry(target.organization, target.workspace.id, sprint.id, task.id, target.admin.userId!);
+    const raced = racing(async () => {
+      await updateRows(target, 'stories', story.id, { title: '書く時点の題' });
+      await updateRows(target, 'sprints', sprint.id, { name: '書く時点の名前' });
+    });
+    expect((await archive(target, [task.id], target.member, raced)).status).toBe(200);
+    const [log] = await logsOf(target, task.id);
+    expect(JSON.parse(log!.changes_json)).toEqual({
+      story: [{ id: story.id, title: '書く時点の題' }, null],
+      sprint: [{ id: sprint.id, name: '書く時点の名前' }, null],
+      tray: ['backlog', 'archive'],
+    });
+  });
+
+  test('親だけ、スプリントだけのタスクの履歴は、外したものの鍵だけを持つ', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const story = await createStory(target.organization, target.workspace.id, target.admin.userId!);
+    const task = await imported(target, connection.id, { story_id: story.id });
+    expect((await archive(target, [task.id])).status).toBe(200);
+    expect(JSON.parse((await logsOf(target, task.id))[0]!.changes_json)).toEqual({
+      story: [{ id: story.id, title: story.title }, null],
+      tray: ['backlog', 'archive'],
+    });
+  });
+
+  test('読んでから書くまでに別の要求がタスクを動かしたら、何も書かず 409（理由なし）。updated_at の照合が止める', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const task = await imported(target, connection.id);
+    // 置き場所は同じまま、updated_at だけを進める（別の要求が題などを直した状況）
+    const raced = racing(() => updateRows(target, 'tasks', task.id, { updated_at: '2026-11-01T00:00:00.000Z' }));
+    const res = await archive(target, [task.id], target.member, raced);
+    expect(res.status).toBe(409);
+    expect(await reasonOf(res)).toBeUndefined();
+    expect((await rowOf(target, task.id))!.tray).toBe('backlog');
+    expect(await logsOf(target, task.id)).toEqual([]);
+  });
+
   test('ほかのワークスペースのタスクは 404 で、動かさない', async () => {
     const target = await createTarget();
     const other = await createWorkspace(target.organization, target.admin.userId!);
@@ -256,6 +372,42 @@ describe('archive-list', () => {
     ).json()) as { tasks: unknown[] };
     expect(inbox.tasks).toEqual([]);
   });
+  test('total は 200 件の上限を超えても全件の数で、一覧は上限までに切る', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const prototype = await imported(target, connection.id, { tray: 'archive', position: 'a0000' });
+    await importedMany(target, prototype, ARCHIVE_LIST_LIMIT + 1);
+    const body = (await (await list(target)).json()) as { tasks: { id: string }[]; total: number };
+    expect(body.total).toBe(ARCHIVE_LIST_LIMIT + 2);
+    expect(body.tasks).toHaveLength(ARCHIVE_LIST_LIMIT);
+  });
+
+  test('戻して再びアーカイブしたら、アーカイブした人と日時は最新の履歴から読む', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const task = await imported(target, connection.id);
+    await archive(target, [task.id], target.member);
+    await restore(target, [task.id], target.member);
+    await archive(target, [task.id], target.admin);
+    const body = (await (await list(target)).json()) as { tasks: { archived_by: { id: string } | null }[] };
+    expect(body.tasks[0]?.archived_by).toMatchObject({ id: target.admin.userId });
+  });
+
+  test('まとめてアーカイブしたタスクは、元の並び（position、id の順）のまま末尾に並び、一覧は新しい順（降順）', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const a = await imported(target, connection.id, { position: 'a2' }, 'aoba/shop#1');
+    const b = await imported(target, connection.id, { position: 'a1' }, 'aoba/shop#2');
+    const c = await imported(target, connection.id, { position: 'a1' }, 'aoba/shop#3');
+    await archive(target, [a.id, b.id, c.id]);
+    // 元の並び: b、c（同じ position は id の順）、a。アーカイブの位置も同じ順に増える
+    const [first, second] = [b.id, c.id].sort();
+    const positions = await Promise.all([first!, second!, a.id].map(async (id) => (await rowOf(target, id))!.position));
+    expect([...positions].sort()).toEqual(positions);
+    expect(new Set(positions).size).toBe(3);
+    const body = (await (await list(target)).json()) as { tasks: { id: string }[] };
+    expect(body.tasks.map((task) => task.id)).toEqual([a.id, second, first]);
+  });
 });
 
 describe('archive-to-inbox', () => {
@@ -296,14 +448,13 @@ describe('archive-to-inbox', () => {
   test('受信箱が200件を超えていても、戻したタスクは受信箱の先頭に出る。完了と今日やるの印は外す', async () => {
     const target = await createTarget();
     const connection = await connect(target);
-    for (let i = 0; i < 200; i++) {
-      await imported(
-        target,
-        connection.id,
-        { tray: 'inbox', created_at: '2026-11-01T00:00:00.000Z' },
-        `aoba/shop#${i + 10}`,
-      );
-    }
+    const prototype = await imported(
+      target,
+      connection.id,
+      { tray: 'inbox', created_at: '2026-11-01T00:00:00.000Z' },
+      'aoba/shop#9',
+    );
+    await importedMany(target, prototype, 199);
     const old = await imported(
       target,
       connection.id,
@@ -339,5 +490,57 @@ describe('archive-to-inbox', () => {
     expect(res.status).toBe(409);
     expect(await reasonOf(res)).toBe('not_in_archive');
     expect((await rowOf(target, archived.id))!.tray).toBe('archive');
+  });
+
+  test('完了したままアーカイブにあるタスクを戻すと、completed_at と completed_by の変更を履歴に残し、完了の記録は残す', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const completedAt = '2026-10-01T00:00:00.000Z';
+    const task = await imported(target, connection.id, {
+      tray: 'archive',
+      completed_at: completedAt,
+      completed_by: target.member.userId,
+    });
+    const completion = await createCompletion(
+      target.organization,
+      target.workspace.id,
+      task.id,
+      target.member.userId!,
+      {
+        completed_at: completedAt,
+      },
+    );
+    expect((await restore(target, [task.id])).status).toBe(200);
+    expect(await rowOf(target, task.id)).toMatchObject({ tray: 'inbox', completed_at: null, completed_by: null });
+    const logs = await logsOf(target, task.id);
+    expect(JSON.parse(logs.at(-1)!.changes_json)).toEqual({
+      tray: ['archive', 'inbox'],
+      completed_at: [completedAt, null],
+      completed_by: [{ id: target.member.userId, name: expect.any(String) }, null],
+    });
+    const db = orgDb(env, target.organization.verified);
+    const kept = await db.first(
+      db.statement((q) => q.selectFrom('completions').select('id').where('id', '=', completion.id)),
+    );
+    expect(kept).toBeDefined();
+  });
+
+  test('手で作ったタスクはアーカイブに入れない（CHECK）ので、戻す対象にならない', async () => {
+    const target = await createTarget();
+    await expect(
+      createTask(target.organization, target.workspace.id, target.admin.userId!, { tray: 'archive' }),
+    ).rejects.toThrow(/CHECK constraint failed/);
+  });
+
+  test('読んでから書くまでに別の要求がタスクを動かしたら、何も戻さず 409（理由なし）。updated_at の照合が止める', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const task = await imported(target, connection.id, { tray: 'archive' });
+    const raced = racing(() => updateRows(target, 'tasks', task.id, { updated_at: '2026-11-01T00:00:00.000Z' }));
+    const res = await restore(target, [task.id], target.member, raced);
+    expect(res.status).toBe(409);
+    expect(await reasonOf(res)).toBeUndefined();
+    expect((await rowOf(target, task.id))!.tray).toBe('archive');
+    expect(await logsOf(target, task.id)).toEqual([]);
   });
 });

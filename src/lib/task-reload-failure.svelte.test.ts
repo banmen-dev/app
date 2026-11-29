@@ -66,6 +66,7 @@ describe('markReloadFailed と reloadFailureNote', () => {
   test('文は、消した、戻したことが済んでいると分かる形にする', () => {
     expect(reloadFailureMessage('saved')).toBe('taskSavedReloadFailed');
     expect(reloadFailureMessage('deleted')).toBe('taskDeletedReloadFailed');
+    expect(reloadFailureMessage('archived')).toBe('taskArchivedReloadFailed');
     expect(reloadFailureMessage('restored')).toBe('taskRestoredReloadFailed');
     expect(reloadFailureMessage('stale')).toBe('taskListStaleReloadFailed');
   });
@@ -100,6 +101,13 @@ describe('throwIfListFailed', () => {
     settleListReload({ tree: null }, 'deleted', 'w1');
     expect(reloadFailureNote('w1')).toBe('taskDeletedReloadFailed');
     settleListReload({ tree: {} }, 'restored', 'w1');
+    expect(reloadFailureNote('w1')).toBeNull();
+  });
+
+  test('settleListReload は、アーカイブへ移した後（archived）も、読めなければ印を付け、読めたら下ろす', () => {
+    settleListReload({ board: null }, 'archived', 'w1');
+    expect(reloadFailureNote('w1')).toBe('taskArchivedReloadFailed');
+    settleListReload({ board: {} }, 'archived', 'w1');
     expect(reloadFailureNote('w1')).toBeNull();
   });
 
