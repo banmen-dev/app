@@ -44,8 +44,8 @@ const taskIdsSchema = z
 
 // アーカイブを 409 の conflict で断った理由（details.reason）。
 // not_imported は、手で作ったタスクが混じった（手で作ったタスクはアーカイブできず、削除で片付ける）。
-// already_archived は、すでにアーカイブしたタスクが混じった。どちらも何も書かず、読み直しを促す
-export const taskArchiveConflictReasons = ['not_imported', 'already_archived'] as const;
+// already_archived は、すでにアーカイブしたタスクが混じった。completed は、完了したタスクが混じった（完了の記録とスプリントの内訳を保つため、完了したタスクはアーカイブしない）。どれも何も書かず、読み直しを促す
+export const taskArchiveConflictReasons = ['not_imported', 'already_archived', 'completed'] as const;
 export type TaskArchiveConflictReason = (typeof taskArchiveConflictReasons)[number];
 
 export function taskArchiveConflictReasonOf(details: unknown): TaskArchiveConflictReason | undefined {

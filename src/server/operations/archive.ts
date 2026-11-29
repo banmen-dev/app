@@ -161,6 +161,7 @@ export const taskArchiveOperation = implement(taskArchive, async ({ db, actor, w
           'tasks.tray',
           'tasks.is_imported',
           'tasks.updated_at',
+          'tasks.completed_at',
           'st.id as story_id',
           'st.title as story_title',
           'sp.id as sprint_id',
@@ -181,6 +182,7 @@ export const taskArchiveOperation = implement(taskArchive, async ({ db, actor, w
   await throwIfClosed(db, workspaceId);
   if (rows.some((row) => row.is_imported !== 1)) throw new ApiError(409, 'conflict', { reason: 'not_imported' });
   if (rows.some((row) => row.tray === 'archive')) throw new ApiError(409, 'conflict', { reason: 'already_archived' });
+  if (rows.some((row) => row.completed_at !== null)) throw new ApiError(409, 'conflict', { reason: 'completed' });
 
   const at = now();
   const archivedAt = at.toISOString();
@@ -319,7 +321,7 @@ export const archiveToInboxOperation = implement(archiveToInbox, async ({ db, ac
 
   const at = now();
   const restoredAt = at.toISOString();
-  const guard = (q: From) => unchangedSince(q, workspaceId, rows, ['archive'], true);
+  const guard = (q: From) => unchangedSince(q, workspaceId, rows, ['archive'], false);
 
   const results = await db.batch([
     db.statement((q) =>

@@ -14,6 +14,7 @@ import {
   createStory,
   createTask,
   createTaskSource,
+  createWorkspace,
 } from './factories.ts';
 import { post } from './operations/harness.ts';
 import { createTarget, type Target } from './operations/world.ts';
@@ -169,6 +170,30 @@ describe('task-archive', () => {
     expect((await rowOf(target, task.id))!.tray).toBe('backlog');
   });
 
+  test('完了したタスクが混じれば、何も書かず 409 の completed', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const open = await imported(target, connection.id);
+    const done = await imported(target, connection.id, { completed_at: '2026-10-20T00:00:00.000Z' }, 'aoba/shop#2');
+    const res = await archive(target, [open.id, done.id]);
+    expect(res.status).toBe(409);
+    expect(await reasonOf(res)).toBe('completed');
+    expect((await rowOf(target, open.id))!.tray).toBe('backlog');
+  });
+
+  test('ほかのワークスペースのタスクは 404 で、動かさない', async () => {
+    const target = await createTarget();
+    const other = await createWorkspace(target.organization, target.admin.userId!);
+    const connection = await createConnection(target.organization, other.id, target.admin.userId!);
+    const foreign = await createTask(target.organization, other.id, target.admin.userId!, {
+      is_imported: 1,
+      tray: 'backlog',
+    });
+    await createTaskSource(target.organization, other.id, foreign.id, connection.id);
+    expect((await archive(target, [foreign.id])).status).toBe(404);
+    expect((await rowOf(target, foreign.id))!.tray).toBe('backlog');
+  });
+
   test('別のワークスペースと削除済みのタスクは 404、重複は 400', async () => {
     const target = await createTarget();
     const connection = await connect(target);
@@ -247,6 +272,25 @@ describe('archive-to-inbox', () => {
     expect(JSON.parse(logs.at(-1)!.changes_json)).toEqual({ tray: ['archive', 'inbox'] });
     const body = (await (await list(target)).json()) as { total: number };
     expect(body.total).toBe(0);
+  });
+
+  test('閉じたワークスペースは 409 の workspace_closed で、何も戻さない', async () => {
+    const target = await createTarget();
+    const connection = await connect(target);
+    const task = await imported(target, connection.id, { tray: 'archive' });
+    const db = orgDb(env, target.organization.verified);
+    await db.run(
+      db.statement((q) =>
+        q
+          .updateTable('workspaces')
+          .set({ closed_at: '2026-10-21T00:00:00.000Z' })
+          .where('id', '=', target.workspace.id),
+      ),
+    );
+    const res = await restore(target, [task.id]);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('workspace_closed');
+    expect((await rowOf(target, task.id))!.tray).toBe('archive');
   });
 
   test('アーカイブに無いタスクが混じれば、何も戻さず 409 の not_in_archive', async () => {

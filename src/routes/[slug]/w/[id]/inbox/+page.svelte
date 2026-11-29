@@ -41,6 +41,8 @@
   let selected = $state<string[]>([]);
   let repositoryOf = $state<Record<string, string>>({});
   let working = $state(false);
+  // 送っている操作。状態の文を出し分ける
+  let archiving = $state(false);
   let heading = $state<HTMLElement>();
 
   const tasks = $derived(inbox?.tasks ?? []);
@@ -132,6 +134,7 @@
       return;
     }
     working = true;
+    archiving = true;
     try {
       const result = await callOperation(
         taskArchive,
@@ -163,6 +166,7 @@
       else showToast(t('inboxArchiveFailed'), 'alert');
       await reload();
     } finally {
+      archiving = false;
       working = false;
     }
     await tick();
@@ -193,11 +197,9 @@
     narrowEyebrow={workspace.name}
     tallies={[{ icon: 'inbox', label: t('inboxTallyArrived'), count: inbox.total }]}
   />
-  <p class="action-note">
-    <a href={resolve('/[slug]/w/[id]/archive', { slug, id: workspace.id })}
-      ><Icon name="archive" /> {t('inboxArchiveLink', { archive: t('archive') })}</a
-    >
-  </p>
+  <a class="pane-link" href={resolve('/[slug]/w/[id]/archive', { slug, id: workspace.id })}
+    ><Icon name="archive" /><b>{t('inboxArchiveLink', { archive: t('archive') })}</b></a
+  >
 
   {#if inbox.connection_count === 0 && tasks.length === 0}
     <EmptyState
@@ -259,7 +261,9 @@
               : chosen.length > 0
                 ? t('inboxSelectedCount', { count: chosen.length })
                 : working
-                  ? t('inboxMoveWorking', { backlog: t('backlog') })
+                  ? archiving
+                    ? t('inboxArchiveWorking', { archive: t('archive') })
+                    : t('inboxMoveWorking', { backlog: t('backlog') })
                   : t('inboxSelectHint', { task: t('task') })}</span
           >
         </div>

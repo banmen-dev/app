@@ -3140,11 +3140,12 @@ export const dictionary = defineDictionary({
   archiveRestoreClosed: 'この{workspace}は終了しているため、戻せません。',
   archiveRestoreFailed: '戻せませんでした。もう一度試してください。',
   archiveLimitNote: '新しい {shown} 件を出しています（全 {total} 件）。戻すと、残りが出ます。',
-  archiveBackToInbox: '{inbox}へ',
 
   // ---- タスクをアーカイブへ移す（引き出しと行）----
   taskArchive: '{archive}へ移す',
   taskArchived: '「{title}」を{archive}へ移しました',
+  taskArchivedDetached: '「{title}」を{archive}へ移しました。親と{sprint}から外れています',
+  taskArchivedReloadFailed: '{task}は{archive}へ移しましたが、画面を読み直せませんでした。もう一度試してください。',
   taskArchiveFailed: '移せませんでした。もう一度試してください。',
   taskArchiveStale: '{task}が変わっていたため、移せませんでした。読み直しました。',
 

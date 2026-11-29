@@ -13,7 +13,7 @@ import { t } from './vocabulary.svelte.ts';
 export const RELOAD_NOTE_ATTRIBUTE = 'data-task-reload-note';
 
 // 何が済んだか。saved は属性を保存した後、deleted は消した後、restored は戻した後、stale は断られた後の読み直し（何も変えていない）
-export type ReloadFailure = 'deleted' | 'restored' | 'stale' | 'saved';
+export type ReloadFailure = 'deleted' | 'archived' | 'restored' | 'stale' | 'saved';
 
 const current = $state<{ failure: ReloadFailure | null; workspaceId: string | null }>({
   failure: null,
@@ -28,6 +28,7 @@ export function reloadFailureNote(workspaceId: string): string | null {
 
 export function reloadFailureMessage(failure: ReloadFailure): string {
   if (failure === 'deleted') return t('taskDeletedReloadFailed', { task: t('task') });
+  if (failure === 'archived') return t('taskArchivedReloadFailed', { task: t('task'), archive: t('archive') });
   if (failure === 'saved') return t('taskSavedReloadFailed');
   if (failure === 'restored') return t('taskRestoredReloadFailed', { task: t('task') });
   return t('taskListStaleReloadFailed');
