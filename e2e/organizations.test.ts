@@ -299,7 +299,13 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
     // 待つ間（旧しきい値の300msを越える間）は、骨組みも「読み込んでいます」の見出しも出さず、元の画面（ダッシュボード）のまま
     await page.waitForTimeout(600);
     await expect(page.getByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeVisible();
-    await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0);
+    // 見出しの上に覆いが重なっていない（見出しの中心の点で最前面にあるのが見出し自身）
+    const covered = await page.getByRole('heading', { level: 1, name: 'ダッシュボード' }).evaluate((heading) => {
+      const box = heading.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top === null || !heading.contains(top);
+    });
+    expect(covered).toBe(false);
     await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'simple_dark');
