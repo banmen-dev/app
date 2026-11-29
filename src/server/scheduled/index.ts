@@ -4,6 +4,7 @@ import { cleanupWiki } from './cleanup-wiki.ts';
 import { cleanupAttachments } from './cleanup-attachments.ts';
 import { cleanupApiTokens } from './cleanup-api-tokens.ts';
 import { cleanupExpired } from './cleanup-expired.ts';
+import { rotateCredentialKeys } from './rotate-credential-keys.ts';
 import { suspendExpiredTrialsJob } from './suspend-expired-trials.ts';
 import { syncImports } from './sync-imports.ts';
 
@@ -27,8 +28,8 @@ const minuteJobs: readonly ScheduledJob[] = [cleanupExpired, cleanupApiTokens, c
 const scheduledJobs: ReadonlyMap<string, ScheduledJob> = new Map<string, ScheduledJob>([
   // 毎分: 期限を過ぎた行を消す（oauth_states、sessions、rate_limits と、api_tokens）
   ['* * * * *', (env, at) => runJobs(minuteJobs, env, at)],
-  // 毎時 0 分: お試しの期限切れを止め、停止していない組織の未添付のファイルを消す
-  ['0 * * * *', (env, at) => runJobs([suspendExpiredTrialsJob, cleanupAttachments], env, at)],
+  // 毎時 0 分: お試しの期限切れを止め、停止していない組織の未添付のファイルを消し、古い鍵の暗号文を現行の鍵で書き直す
+  ['0 * * * *', (env, at) => runJobs([suspendExpiredTrialsJob, cleanupAttachments, rotateCredentialKeys], env, at)],
 ]);
 
 export async function runScheduled(controller: ScheduledController, env: Env): Promise<void> {

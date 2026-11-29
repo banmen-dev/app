@@ -21,6 +21,7 @@ import {
   type SyncOutcome,
 } from '../db/index.ts';
 import { decryptCredential } from '../crypto/credential.ts';
+import { credentialStampOf } from './credential-stamp.ts';
 import { uuidv7 } from '../uuid.ts';
 import { stripHiddenCharacters } from '../../shared/hidden-characters.ts';
 import { TASK_TITLE_MAX_LENGTH } from '../../shared/task.ts';
@@ -347,11 +348,7 @@ export async function syncConnection(
   let inKnown = false;
   let itemsOnly = false;
   // 認証情報を替えた場合、本人 ID を含む保存カーソルは使わない。平文も暗号文も状態には保存しない。
-  const digest = await crypto.subtle.digest(
-    'SHA-256',
-    new TextEncoder().encode(`${connection.credential_key_version}:${connection.credential_ciphertext}`),
-  );
-  const credentialStamp = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  const credentialStamp = await credentialStampOf(connection.credential_key_version, connection.credential_ciphertext);
   const storedState = parseSyncState(connection.sync_state_json);
   if (storedState.credential === credentialStamp) {
     resume = storedState.resume;

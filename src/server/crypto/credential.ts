@@ -136,6 +136,11 @@ export async function encryptCredential(
   return { ciphertext: toBase64(out), keyVersion };
 }
 
+// 今の現行の鍵の版（シークレットの最大の版）。書き直しが、古い版の行を選ぶのに使う
+export function currentCredentialKeyVersion(env: object): number {
+  return currentVersion(parseKeys(env));
+}
+
 export async function decryptCredential(
   env: object,
   stored: EncryptedCredential,
@@ -168,4 +173,13 @@ export async function decryptCredential(
   } catch {
     throw new CredentialDecryptError();
   }
+}
+
+// 古い版の暗号文を、現行の鍵で暗号化し直す。平文はこの関数の中だけに置き、返さない
+export async function reencryptCredential(
+  env: object,
+  stored: EncryptedCredential,
+  connectionId: string,
+): Promise<EncryptedCredential> {
+  return encryptCredential(env, await decryptCredential(env, stored, connectionId), connectionId);
 }
