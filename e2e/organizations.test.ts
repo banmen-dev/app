@@ -1,7 +1,6 @@
 // 組織の選択と組織の枠。seed のセッション（seed/sessions.ts）の Cookie で、組織が1つの人、2つの人、入れない組織を開いた人を確かめる
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { word } from '../src/shared/vocabulary.ts';
 import type { OutputOf } from '../src/shared/operations/define.ts';
 import { listOrganizations } from '../src/shared/operations/operator/index.ts';
 import { myOrganizations, organizationInfo } from '../src/shared/operations/organization/index.ts';
@@ -128,8 +127,7 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
       await expect(page.getByRole('heading', { level: 1, name: '組織が見つかりません' })).toBeVisible();
       await expect(page).toHaveTitle('組織が見つかりません - Banmen');
       await expect(page.locator('.nav')).toHaveCount(0);
-      // 見出しが出た後も骨組みは120ms退場する。比較するのは退場後の同じ最終画面。
-      await expect(page.locator('#boot-loading, .loading-overlay')).toHaveCount(0);
+      await expect(page.locator('#boot-loading')).toHaveCount(0);
       screens.push(await page.locator('body').innerText());
     }
     expect(screens[0]).toBe(screens[1]);
@@ -284,7 +282,7 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
     expect(seen).not.toContain('ギルドマスター');
   });
 
-  test('組織の外から組織へ移る間は読み込み中を出し、移ったら自分のテーマを当てる', async ({ page }) => {
+  test('組織の外から組織へ移る間は骨組みを出さず元の画面のまま待ち、移ったら自分のテーマを当てる', async ({ page }) => {
     await mockOperation(page, myOrganizations, AOBA_WITH_INVITATION);
     await page.goto('/');
     // 遅らせてから、自分のテーマを書き換えて返す。同じ URL に route を2つ張ると、後に張った方が本物へ流して
@@ -298,65 +296,19 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
       .getByRole('region', { name: '組織', exact: true })
       .getByRole('link', { name: /あおば開発/ })
       .click();
-    // 少し遅れて、見出しと題名を持つ読み込み中の表示を出す。読み上げの領域は常に置いてあり、文字だけが替わる
-    await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toBeVisible();
-    await expect(page).toHaveTitle('読み込んでいます - Banmen');
-    await expect(page.locator('[role="status"].visually-hidden').first()).toHaveText('読み込んでいます');
-    // 行き先が組織の枠なので、骨組みは紙ではなく枠の形で、左のメニューの幅と上の帯の高さは読み込んだ後と同じ。
-    // 本文は今日やることの組み（本文だけの1列）で、本文の位置も読み込んだ後と同じ
-    await expect(page.locator('.skeleton-frame')).toHaveAttribute('data-shape', 'today');
-    await expect(page.locator('.gate')).toHaveCount(0);
-    const loadingBinding = await shownBox(page.locator('.binding'));
-    const loadingTopbar = await shownBox(page.locator('.topbar'));
-    const loadingHead = await shownBox(page.locator('.page-head'));
-    const loadingCrumbs = await shownBox(page.locator('.sheet-crumbs'));
-    const loadingMain = await shownBox(page.locator('.layout-main'));
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
-    await expect(page.locator('.skeleton-frame')).toHaveCount(0);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'simple_dark');
-    const loadedBinding = await shownBox(page.locator('.binding'));
-    const loadedTopbar = await shownBox(page.locator('.topbar'));
-    const loadedHead = await shownBox(page.locator('.page-head'));
-    const loadedCrumbs = await shownBox(page.locator('.sheet-crumbs'));
-    const loadedMain = await shownBox(page.locator('.layout-main'));
-    expect(loadingBinding.width).toBe(loadedBinding.width);
-    expect(loadingTopbar.x).toBe(loadedTopbar.x);
-    expect(loadingTopbar.height).toBe(loadedTopbar.height);
-    expect(loadingHead.x).toBe(loadedHead.x);
-    expect(loadingHead.y).toBe(loadedHead.y);
-    // パンくずの帯も読み込んだ後と同じ位置と高さ（#1509）
-    expect(loadingCrumbs.y).toBe(loadedCrumbs.y);
-    expect(loadingCrumbs.height).toBe(loadedCrumbs.height);
-    expect(loadingMain.x).toBe(loadedMain.x);
-    expect(loadingMain.width).toBe(loadedMain.width);
-  });
-
-  test('読み込み中の表示は、移り始めてから 300ms たつまで出さない', async ({ page }) => {
-    await mockOperation(page, myOrganizations, AOBA_WITH_INVITATION);
-    await page.goto('/');
-    // 実際の読み込みの速さは CI で揺れるので、出たかどうかではなく、押してから出るまでの時間を見る
-    await page.evaluate(() => {
-      const seen: { clickedAt: number | null; shownAt: number | null } = { clickedAt: null, shownAt: null };
-      (window as unknown as { __seen: typeof seen }).__seen = seen;
-      document.addEventListener('click', () => (seen.clickedAt ??= performance.now()), true);
-      new MutationObserver(() => {
-        // 画面を移るときの読み込み中の表示（ルートの .loading-overlay）だけを見る。ホームの面（最近の更新）が自分の読み込み中に出す骨組みは、
-        // 正しい表示なので数えない
-        if (seen.shownAt === null && document.querySelector('.loading-overlay .skeleton') !== null) {
-          seen.shownAt = performance.now();
-        }
-      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    // 待つ間（旧しきい値の300msを越える間）は、骨組みも「読み込んでいます」の見出しも出さず、元の画面（ダッシュボード）のまま
+    await page.waitForTimeout(600);
+    await expect(page.getByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeVisible();
+    // 見出しの上に覆いが重なっていない（見出しの中心の点で最前面にあるのが見出し自身）
+    const covered = await page.getByRole('heading', { level: 1, name: 'ダッシュボード' }).evaluate((heading) => {
+      const box = heading.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return top === null || !heading.contains(top);
     });
-    await page
-      .getByRole('region', { name: '組織', exact: true })
-      .getByRole('link', { name: /あおば開発/ })
-      .click();
+    expect(covered).toBe(false);
+    await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toHaveCount(0);
     await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
-    const seen = await page.evaluate(
-      () => (window as unknown as { __seen: { clickedAt: number | null; shownAt: number | null } }).__seen,
-    );
-    expect(seen.clickedAt).not.toBeNull();
-    if (seen.shownAt !== null) expect(seen.shownAt - (seen.clickedAt ?? 0)).toBeGreaterThanOrEqual(300);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'simple_dark');
   });
 });
 
@@ -676,78 +628,11 @@ test('組織からダッシュボードへの遅い移動では、元の画面�
     await expect(menuButton(page)).toHaveAccessibleName('組織 移っています。組織を切り替える');
     await expect(page.locator('.org-menu [role="status"]')).toHaveText('移っています');
     await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
-    await expect(page.locator('.loading-overlay')).toHaveCount(0);
   } finally {
     release();
   }
   await expect(page.getByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeVisible();
 });
-
-test('枠の外からダッシュボードへの遅い移動で、広い紙と2列の骨組みを出す', async ({ page, context, baseURL }) => {
-  await signIn(context, baseURL, 'member');
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto('/terms');
-  await routeOperation(page, myOrganizations, async (call) => {
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    await call.passThrough();
-  });
-  await page
-    .getByRole('link', { name: word('legalOpenApp', { app: word('appName') }) })
-    .first()
-    .click();
-  const loadingPaper = page.locator('.loading-overlay .gate.is-wide .gate-sheet');
-  await expect(loadingPaper).toBeVisible();
-  await expect(loadingPaper.locator('.dashboard')).toBeVisible();
-  await expect(page.locator('.loading-overlay .binding')).toHaveCount(0);
-  const loadingBox = await shownBox(loadingPaper);
-  await expect(page.getByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeVisible();
-  await expect(page.locator('.loading-overlay')).toHaveCount(0);
-  const loadedBox = await shownBox(page.locator('.gate-sheet'));
-  expect(loadingBox.width).toBe(loadedBox.width);
-  expect(loadingBox.x).toBe(loadedBox.x);
-});
-
-// 760 と 761 は、紙の内側の左右が --space-4 と --space-6 に切り替わる境目
-for (const width of [1280, 761, 760, 390]) {
-  test(`ダッシュボードの初回の骨組みも ${width}px の紙の幅に揃える`, async ({ page, context, baseURL }) => {
-    await signIn(context, baseURL, 'member');
-    await page.setViewportSize({ width, height: 900 });
-    let release = () => {};
-    const gate = new Promise<void>((resolve) => (release = resolve));
-    await routeOperation(page, myOrganizations, async (call) => {
-      await gate;
-      await call.passThrough();
-    });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
-    let loadingBox;
-    let loadingPaneOffset: number | undefined;
-    try {
-      const boot = page.locator('#boot-loading .boot-skeleton');
-      await expect(boot).toBeVisible();
-      await expect(boot.locator('.boot-pane')).toHaveCount(2);
-      loadingBox = await shownBox(boot);
-      loadingPaneOffset = await boot.evaluate(
-        (sheet) =>
-          sheet.querySelector('.boot-pane > i')!.getBoundingClientRect().left - sheet.getBoundingClientRect().left,
-      );
-    } finally {
-      release();
-    }
-    await expect(page.getByRole('heading', { level: 1, name: 'ダッシュボード' })).toBeVisible();
-    await expect(page.locator('.loading-overlay')).toHaveCount(0);
-    const loadedBox = await shownBox(page.locator('.gate-sheet'));
-    expect(loadingBox.width).toBe(loadedBox.width);
-    expect(loadingBox.x).toBe(loadedBox.x);
-    // 面の中身の左端（紙の内側の余白に、面の枠と内側の余白が足されないこと）も、骨組みの帯と読み込み後の見出しでそろえる
-    const loadedPaneOffset = await page
-      .locator('.gate-sheet')
-      .evaluate(
-        (sheet) =>
-          sheet.querySelector('.pane > .pane-head')!.getBoundingClientRect().left - sheet.getBoundingClientRect().left,
-      );
-    expect(loadingPaneOffset!).toBeCloseTo(loadedPaneOffset, 0);
-  });
-}
 
 for (const width of [1280, 390]) {
   test(`全組織のダッシュボードは ${width}px で面を並べ、組織ごとの操作を個別に呼ばない`, async ({

@@ -62,7 +62,6 @@ function withoutNestedMedia(source: string): string {
 
 const fineBlocks = mediaBlocks(components).filter(({ condition }) => /\(pointer:\s*fine\)/.test(condition));
 const wideComponents = mediaBody(components, wide);
-const wideBoot = mediaBody(boot, wide);
 const wideComponentRules = withoutNestedMedia(wideComponents);
 
 test('枠と初回読み込みの CSS は AppShell の 760px の境に隙間を作らない', () => {
@@ -112,16 +111,6 @@ test('綴じの境目の表示も狭い幅の補集合に揃える', () => {
   const hover = mediaBody(wideComponents, '(hover: hover)');
   assert.match(withoutNestedMedia(hover), /\.nav-resize\s*\{\s*display: block;/);
   assert.match(mediaBody(hover, '(forced-colors: active)'), /\.nav-resize-tip\s*\{\s*border-color: CanvasText;/);
-});
-
-test('初回読み込みの2列とマウス用の余白を狭い幅の補集合に置く', () => {
-  assert.match(
-    withoutNestedMedia(wideBoot),
-    /#boot-loading \.boot-dashboard\s*\{\s*grid-template-columns: minmax\(0, 3fr\) minmax\(0, 2fr\);/,
-  );
-  const compactBoot = mediaBody(wideBoot, mouseOnly);
-  assert.match(compactBoot, /#boot-loading \.boot-content\s*\{\s*gap: 24px;/);
-  assert.match(compactBoot, /#boot-loading \.boot-head\s*\{\s*padding-bottom: 16px;/);
 });
 
 test('pointer: fine を条件にする @media は、どれもタッチの画面を持つ端末（any-pointer: coarse）を外す', () => {

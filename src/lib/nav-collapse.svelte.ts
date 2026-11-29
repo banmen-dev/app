@@ -1,5 +1,4 @@
 // 左のメニューを閉じた（列を残さず本文を全幅にする。#1512）かを端末に覚える。キーの名前は畳んだ列の頃のまま使う。
-// 最初の読み込みの骨組み（static/boot-shape.js）も読むので、変えるときは合わせる（scripts/boot-shape.test.ts）
 export const NAV_COLLAPSED_KEY = 'sg-nav-collapsed';
 // 左のメニュー（nav）の id。開閉のボタンの aria-controls が指す
 export const NAV_MENU_ID = 'app-nav';

@@ -166,7 +166,6 @@ for (const [width, inset] of [
         .first()
         .getByRole('link', { name: /受託開発チーム/ }),
     ).toBeVisible();
-    await expect(page.locator('.loading-overlay')).toHaveCount(0);
     // 紙は面の祖先から取り、紙と組織のまとまりの位置は同じ時点で読む（読む間に面が伸びて紙が動いても、差は保たれる）
     const measured = await pane.evaluate((element) => {
       const sheet = element.closest('.gate-sheet')!;

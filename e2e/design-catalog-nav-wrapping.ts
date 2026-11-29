@@ -44,11 +44,6 @@ export async function checkCatalogNavWrapping(page: Page, width: number): Promis
       });
       expect(Math.abs(heights.input - heights.button)).toBeLessThanOrEqual(6);
       expect(Math.abs(heights.input - heights.select)).toBeLessThanOrEqual(6);
-      const loadingCode = page.locator('pre').filter({ hasText: 'LoadingSheet の中身' });
-      await expect(loadingCode).toBeVisible();
-      const codeBox = await loadingCode.boundingBox();
-      expect(codeBox!.x).toBeGreaterThanOrEqual(0);
-      expect(codeBox!.x + codeBox!.width).toBeLessThanOrEqual(width + 1);
       for (const [index, nav] of (await section.locator('.nav').all()).entries()) {
         await nav.scrollIntoViewIfNeeded();
         // テーマを当てた後のスタイルと寸法は同期で決まるので、メニュー1つ分を1回の evaluate でまとめて読む

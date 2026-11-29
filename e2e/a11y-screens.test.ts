@@ -1,4 +1,3 @@
-// 通常状態と読み込み中の薄表示は同じ画面・内容・完了条件でaxeを測る。
 import { expect, test } from './fixtures.ts';
 import { expectNoA11yViolationsInThemes, signIn, waitForSettled } from './helpers.ts';
 import { a11yScreens } from './a11y-screen-fixtures.ts';

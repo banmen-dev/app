@@ -45,7 +45,6 @@ describe('言葉の辞書', () => {
   test('最初の読み込みで出す文（src/app.html の #boot-loading）は辞書と同じ', () => {
     const html = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
     const text = (selector: string) => new RegExp(`<span class="${selector}">([^<]*)`).exec(html)?.[1]?.trim();
-    assert.equal(text('boot-wait'), dictionary.loading);
     assert.equal(text('boot-failed'), dictionary.loadFailedTitle);
     assert.equal(/<span class="boot-failed">[^<]*<a href="">([^<]*)<\/a>/.exec(html)?.[1], dictionary.retry);
   });

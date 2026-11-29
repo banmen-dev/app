@@ -68,7 +68,6 @@ test('自分用の組織では、依頼先の付いた行にチップが出て�
     const delegatedRow = page.locator('.entry', { hasText: delegated });
     const ownRow = page.locator('.entry', { hasText: own });
     // URL を直接開いた最初の読み込み（SPA の起動と枠の読み込み）は CI で 5 秒を超えることがあるので、最初の確かめだけ長く待つ
-    // （e2e/loading-fade.test.ts と同じ 15 秒）
     await expect(delegatedRow.getByRole('button', { name: `依頼先: ${first}` })).toBeVisible({ timeout: 15_000 });
     // 依頼先の無い行にはチップを出さない
     await expect(ownRow.getByRole('button', { name: '担当: 未設定' })).toBeVisible();

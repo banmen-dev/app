@@ -90,30 +90,6 @@ test('秘密が無い、形の合わない URL は、使えない旨を出して
   expect(posts).toEqual([]);
 });
 
-test('URL を置き換える移動が遅く、読み込み中の表示で画面が作り直されても、秘密を失わずにボタンを出す', async ({
-  page,
-}) => {
-  // root のレイアウトは、移動が 300ms を超えると画面を読み込み中の表示に替える。その待ちをすぐに切らせ、遅い端末を再現する。
-  // 作り直しが起きたことは、読み込み中の表示が一度出たことで確かめる（起きないまま通ると、秘密を失う退行を見逃す）
-  await page.addInitScript(() => {
-    const original = window.setTimeout;
-    window.setTimeout = ((handler: TimerHandler, timeout?: number, ...rest: unknown[]) =>
-      original(handler, timeout === 300 ? 0 : timeout, ...rest)) as typeof window.setTimeout;
-    const seen = { loading: false };
-    Object.assign(window, { e2eLoadingSeen: seen });
-    new MutationObserver(() => {
-      if (document.body?.textContent?.includes('読み込んでいます')) seen.loading = true;
-    }).observe(document, { childList: true, subtree: true, characterData: true });
-  });
-  await page.goto(`/invite#${CLAIM_TOKEN}`);
-  await expect(page.getByRole('button', { name: 'Google でログイン' })).toBeVisible();
-  expect(
-    await page.evaluate(() => (window as unknown as { e2eLoadingSeen: { loading: boolean } }).e2eLoadingSeen.loading),
-  ).toBe(true);
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  await expect(page).toHaveURL(/\/invite$/);
-});
-
 test('URL を読み終えてボタンを出したことを、読み上げの領域で伝える', async ({ page }) => {
   await page.goto(`/invite#${CLAIM_TOKEN}`);
   await expect(page.getByRole('button', { name: 'Google でログイン' })).toBeVisible();
@@ -189,10 +165,12 @@ test('ボタンを押した後の2回目以降の押下は無視し、文言を�
     await route.fulfill({ status: 302, headers: { Location: '/login?error=invite' } });
   });
   await page.goto(`/invite#${CLAIM_TOKEN}`);
-  // 画面全体の読み込みの領域と、この画面の領域。どちらも常に置き、文字だけが替わる
+  // この画面の領域は常に置き、文字だけが替わる（画面全体の読み込みの領域は廃止した。#1694）
   const statuses = page.locator('[role="status"]');
-  await expect(statuses).toHaveCount(2);
+  await expect(statuses).toHaveCount(1);
   await expect(statuses.filter({ hasText: 'Google へ移っています' })).toHaveCount(0);
+  // ボタンは URL から秘密を消した後に足すので、出るのを待ってから押す
+  await expect(page.getByRole('button', { name: 'Google でログイン' })).toBeVisible();
   // 移動が始まると Playwright は DOM を読めなくなるので、ページの中で2回押して、移る前の状態を読む
   const before = await page.evaluate(async () => {
     const button = document.querySelector<HTMLButtonElement>('main button.is-google')!;
@@ -207,7 +185,7 @@ test('ボタンを押した後の2回目以降の押下は無視し、文言を�
   });
   expect(before.ariaDisabled).toBe('true');
   expect(before.label).toBe('Google へ移っています');
-  expect(before.statuses).toHaveLength(2);
+  expect(before.statuses).toHaveLength(1);
   expect(before.statuses).toContain('Google へ移っています');
   await expect(page).toHaveURL(/\/login\?error=invite$/);
   expect(posts).toBe(1);
