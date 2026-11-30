@@ -75,7 +75,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await expect(tasks).toHaveText([second, first]);
   const grip = row(first).locator('.grip');
   await dragTo(page, grip, row(closed.title), 'middle');
-  await expect(page.getByText('完了したストーリーの下へは移せません。', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '完了したストーリーの下へは移せません。' })).toBeVisible();
   await expect(tasks).toHaveText([second, first]);
   await dragTo(page, grip, row(parent), 'middle', async () => {
     await expect(row(parent)).toHaveAttribute('data-drop', 'into');
@@ -110,7 +110,9 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await keyAction(second, '親を移す');
   const dialog = page.getByRole('dialog', { name: `「${second}」の親を移す` });
   await expect(dialog.getByRole('option', { name: closed.title })).toHaveCount(0);
-  await expect(dialog.getByText(/完了したストーリーの下へは移せません/)).toBeVisible();
+  await expect(dialog.getByRole('combobox', { name: '移す先' })).toHaveAccessibleDescription(
+    /完了したストーリーの下へは移せません/,
+  );
   const moved = waitForResponses(page, '/task-move');
   await dialog.getByRole('button', { name: '移す', exact: true }).press('Enter');
   expect((await moved).ok()).toBe(true);
