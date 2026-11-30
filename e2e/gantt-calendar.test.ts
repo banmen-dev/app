@@ -37,7 +37,9 @@ test('目盛りを URL に保ち、休日とスプリントを広い画面と狭
   await expect(chart.locator(holidaySelector)).toHaveCSS('border-top-style', 'solid');
   await expect(chart.locator(`${holidaySelector} .gantt-holiday-mark`)).toBeVisible();
   await expect(chart.locator('.gantt-col.is-weekend:not(.is-holiday)').first()).toHaveCSS('border-top-style', 'dashed');
-  await expect(chart.locator('.gantt-lane')).toHaveCount(0);
+  await expect(chart.locator('.gantt-table tbody tr')).toHaveCount(0);
+  await expect(chart.locator('.gantt-root-draft')).toBeVisible();
+  await expect(chart.locator('.gantt-lane')).toHaveCount(1);
 
   const { sprint } = sprintCreate.output.parse(
     await post(sprintCreate.name, { workspace_id, start_on: start, length: 14, name: '公開準備' }),

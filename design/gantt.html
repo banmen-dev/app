@@ -24,7 +24,8 @@
 // ?scale=day|week|month で目盛りを、?select=t3 で選んでいるバーを開ける
 const { D, t, icon, pageHead } = SQ;
 const params = new URLSearchParams(location.search);
-const weekly = params.get("view") === "weekly";
+const editing = params.get("view") === "editing";
+const weekly = editing || params.get("view") === "weekly";
 const gantt = weekly ? {
   ...D.gantt,
   rows: [
@@ -46,13 +47,14 @@ SQ.mount("gantt", () => {
   return `
     ${pageHead({ narrow: D.workspaces.wa.name }, "ガントチャート", [])}
     <div>
+      ${editing ? `<p class="field-hint">編集できる左表の配置の見本です。</p>` : ""}
       ${weekly ? `<div class="gantt-toolbar">
         <button class="btn is-sm" type="button" data-gantt-shift="-1">${t("ganttPrevious")}</button>
         <button class="btn is-sm" type="button" data-gantt-today>${t("ganttToday")}</button>
         <button class="btn is-sm" type="button" data-gantt-shift="1">${t("ganttNext")}</button>
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
-      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly })}
+      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing })}
       ${SQ.ganttLegend()}
     </div>`;
 });
