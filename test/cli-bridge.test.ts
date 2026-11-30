@@ -230,3 +230,24 @@ describe('一覧と呼び出しの範囲', () => {
     expect(result.stdout).toBe('');
   });
 });
+
+describe('bop と gantt-view の契約', () => {
+  test('本番の操作一覧に載り、読み取りトークンで期間を渡せる', async () => {
+    const target = await createTarget();
+    const task = await createTask(target.organization, target.workspace.id, target.member.userId!, {
+      due_on: '2026-11-10',
+    });
+    const profile = { token: await tokenOf(target.member, 'read'), org: target.slug, workspace: target.workspace.id };
+    const production = createApp();
+    const operation = await bop(['ops', 'gantt-view'], profile, production);
+    expect(operation).toMatchObject({ code: 0, stderr: '' });
+    expect(operation.stdout).toContain('from');
+    expect(operation.stdout).toContain('to');
+
+    const result = await bop(['call', 'gantt-view', '--from', '2026-11-10', '--to', '2026-11-10'], profile, production);
+    expect(result).toMatchObject({ code: 0, stderr: '' });
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      tasks: [{ id: task.id, period: { start: null, end: { on: '2026-11-10', source: 'own' } } }],
+    });
+  });
+});
