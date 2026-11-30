@@ -24,6 +24,13 @@
 const { D, t, icon, pageHead } = SQ;
 const params = new URLSearchParams(location.search);
 const weekly = params.get("view") === "weekly";
+const gantt = weekly ? {
+  ...D.gantt,
+  rows: [
+    ...D.gantt.rows,
+    { id: "weekly-end", kind: "task", title: "告知を掲載する日", end: D.gantt.end },
+  ],
+} : D.gantt;
 const state = { scale: ["day", "week", "month"].includes(params.get("scale")) ? params.get("scale") : "week", collapsed: new Set(), scroll: null };
 
 function centerOnToday(smooth) {
@@ -39,12 +46,12 @@ SQ.mount("gantt", () => {
     ${pageHead({ narrow: D.workspaces.wa.name }, "ガントチャート", [])}
     <div>
       ${weekly ? `<div class="gantt-toolbar">
-        <button class="btn is-sm" type="button" data-gantt-shift="-1">前の週へ</button>
-        <button class="btn is-sm" type="button" data-gantt-today>今日</button>
-        <button class="btn is-sm" type="button" data-gantt-shift="1">次の週へ</button>
+        <button class="btn is-sm" type="button" data-gantt-shift="-1">${t("ganttPrevious")}</button>
+        <button class="btn is-sm" type="button" data-gantt-today>${t("ganttToday")}</button>
+        <button class="btn is-sm" type="button" data-gantt-shift="1">${t("ganttNext")}</button>
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
-      ${SQ.gantt(D.gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly })}
+      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly })}
       ${SQ.ganttLegend()}
     </div>`;
 });
