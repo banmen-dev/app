@@ -162,28 +162,30 @@
       <div class="entry" data-row-id={task.id}>
         <span aria-hidden="true"></span>
         <div class="entry-main">
-          <button class="entry-title" type="button" data-task-id={task.id} onclick={() => open(task.id)}
-            >{task.title}</button
-          >
-          <span class="entry-meta"
-            ><time datetime={task.completed_at}
-              >{t('completedDate', { done: t('done') })}
-              <span class="mono">{formatLocalDate(task.completed_at)}</span></time
-            ></span
-          >
+          <button class="entry-title" type="button" data-task-id={task.id} onclick={() => open(task.id)}>
+            {task.title}
+          </button>
+          <span class="entry-meta">
+            <time datetime={task.completed_at}>
+              {t('completedDate', { done: t('done') })}
+              <span class="mono">{formatLocalDate(task.completed_at)}</span>
+            </time>
+          </span>
         </div>
         <div class="entry-end">
           {#if task.points === null}
-            <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}
-              >{t('pointsUnsetMark')}</span
-            >
+            <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
+              {t('pointsUnsetMark')}
+            </span>
           {:else}
             <span
               class="pts"
               role="img"
               aria-label={t('pointsLabel', { points: t('points'), value: task.points })}
-              title={t('pointsLabel', { points: t('points'), value: task.points })}>{task.points}</span
+              title={t('pointsLabel', { points: t('points'), value: task.points })}
             >
+              {task.points}
+            </span>
           {/if}
           {#if task.assignee === null}
             <Avatar userId={null} />
@@ -207,8 +209,9 @@
     {/if}
     {#if list.next !== null && !list.failed}
       <div class="completed-status">
-        <button class="btn is-sm" type="button" aria-disabled={list.loading} onclick={more}>{t('completedMore')}</button
-        >
+        <button class="btn is-sm" type="button" aria-disabled={list.loading} onclick={more}>
+          {t('completedMore')}
+        </button>
       </div>
     {/if}
   {/if}

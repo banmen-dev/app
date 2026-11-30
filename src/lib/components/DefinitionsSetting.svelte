@@ -404,8 +404,10 @@
                 aria-label={t('moveUpLabel', { title: item.name })}
                 title={t('moveUp')}
                 aria-disabled={busy || index === 0}
-                onclick={() => void move(index, -1)}><Icon name="up" /></button
+                onclick={() => void move(index, -1)}
               >
+                <Icon name="up" />
+              </button>
               <button
                 class="icon-btn"
                 type="button"
@@ -413,8 +415,10 @@
                 aria-label={t('moveDownLabel', { title: item.name })}
                 title={t('moveDown')}
                 aria-disabled={busy || index === items.length - 1}
-                onclick={() => void move(index, 1)}><Icon name="down" /></button
+                onclick={() => void move(index, 1)}
               >
+                <Icon name="down" />
+              </button>
               <button
                 class="icon-btn is-danger"
                 type="button"
@@ -422,8 +426,10 @@
                 aria-label={t('definitionDeleteLabel', { name: item.name })}
                 title={t('definitionDeleteAction')}
                 aria-disabled={busy}
-                onclick={(event) => void remove(item, index, event.currentTarget)}><Icon name="trash" /></button
+                onclick={(event) => void remove(item, index, event.currentTarget)}
               >
+                <Icon name="trash" />
+              </button>
             </span>
           {/if}
         </li>
@@ -458,11 +464,11 @@
       {/if}
       <!-- 決まった欄の上限は、押す前に文で示す（超えると足せない） -->
       {#if kind === 'field'}
-        <span class="field-hint" id={limitNoteId}
-          >{items.length >= limit
+        <span class="field-hint" id={limitNoteId}>
+          {items.length >= limit
             ? t('detailFieldsLimitReached', { kind: kindWord, max: limit })
-            : t('detailFieldsLimitNote', { kind: kindWord, count: items.length, max: limit })}</span
-        >
+            : t('detailFieldsLimitNote', { kind: kindWord, count: items.length, max: limit })}
+        </span>
       {/if}
     </form>
   {/if}

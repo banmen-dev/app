@@ -42,17 +42,18 @@
         rel="noopener noreferrer"
         target={isWikiPageLink(node.href, internalLinkPrefix) ? undefined : '_blank'}
         aria-describedby={isWikiPageLink(node.href, internalLinkPrefix) ? undefined : newTabId}
-        >{@render inlines(node.children)}</a
       >
+        {@render inlines(node.children)}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {/if}
   {/each}
 {/snippet}
 
 {#snippet cell(tag: 'th' | 'td', content: MarkdownInline[], align: 'left' | 'center' | 'right' | null)}
-  <svelte:element this={tag} scope={tag === 'th' ? 'col' : undefined} class={align ? `is-${align}` : undefined}
-    >{@render inlines(content)}</svelte:element
-  >
+  <svelte:element this={tag} scope={tag === 'th' ? 'col' : undefined} class={align ? `is-${align}` : undefined}>
+    {@render inlines(content)}
+  </svelte:element>
 {/snippet}
 
 <!-- tight は、密なリストの項目の中。段落を <p> で包まない。path は、チェックリストの id を一意にする節の位置。offset は、頁の先頭の節の添字 -->
@@ -64,9 +65,9 @@
     {:else if node.type === 'literal'}
       <p class="doc-literal">{node.value}</p>
     {:else if node.type === 'heading'}
-      <svelte:element this={level(node.depth)} class={`doc-h${node.depth}`}
-        >{@render inlines(node.children)}</svelte:element
-      >
+      <svelte:element this={level(node.depth)} class={`doc-h${node.depth}`}>
+        {@render inlines(node.children)}
+      </svelte:element>
     {:else if node.type === 'quote'}
       <blockquote>{@render blockList(node.children, false, `${path}-${i}`)}</blockquote>
     {:else if node.type === 'list'}

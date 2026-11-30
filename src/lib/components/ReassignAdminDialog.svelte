@@ -415,9 +415,9 @@
           </button>
         </div>
         {#if errors.username}
-          <span class="field-error" id="{ids}-username-error" role="alert"
-            ><Icon name="alert" />{t(errors.username, words)}</span
-          >
+          <span class="field-error" id="{ids}-username-error" role="alert">
+            <Icon name="alert" />{t(errors.username, words)}
+          </span>
         {/if}
         <span class="field-hint" id="{ids}-username-hint">{t('operatorReassignGithubUserHint')}</span>
       </div>
@@ -436,9 +436,9 @@
       {/if}
     {:else}
       <div class="field" class:is-invalid={errors.email}>
-        <label class="field-label" for={fieldIds.email}
-          >{t(password ? 'loginEmailLabel' : 'operatorGoogleEmailLabel')}</label
-        >
+        <label class="field-label" for={fieldIds.email}>
+          {t(password ? 'loginEmailLabel' : 'operatorGoogleEmailLabel')}
+        </label>
         <input
           class="input mono"
           id={fieldIds.email}
@@ -460,13 +460,13 @@
           }}
         />
         {#if errors.email}
-          <span class="field-error" id="{ids}-email-error" role="alert"
-            ><Icon name="alert" />{t(errors.email, words)}</span
-          >
+          <span class="field-error" id="{ids}-email-error" role="alert">
+            <Icon name="alert" />{t(errors.email, words)}
+          </span>
         {/if}
-        <span class="field-hint" id="{ids}-email-hint"
-          >{t(password ? 'operatorPasswordEmailHint' : 'operatorGoogleEmailHint', words)}</span
-        >
+        <span class="field-hint" id="{ids}-email-hint">
+          {t(password ? 'operatorPasswordEmailHint' : 'operatorGoogleEmailHint', words)}
+        </span>
       </div>
     {/if}
     <p class="field-hint">{t('operatorReassignNote', words)}</p>
@@ -482,9 +482,9 @@
       {t(done.password ? 'operatorPasswordInviteLead' : 'operatorInviteLead', words)}
     </p>
     <div class="field">
-      <label class="field-label" for="{ids}-invite-url"
-        >{t(done.password ? 'operatorPasswordInviteUrlLabel' : 'operatorInviteUrlLabel')}</label
-      >
+      <label class="field-label" for="{ids}-invite-url">
+        {t(done.password ? 'operatorPasswordInviteUrlLabel' : 'operatorInviteUrlLabel')}
+      </label>
       <div class="input-row">
         <input class="input mono" id="{ids}-invite-url" value={done.inviteUrl} readonly bind:this={urlInput} />
         <button
@@ -493,8 +493,9 @@
           onclick={() =>
             done?.kind === 'invite' &&
             copy(done.inviteUrl, done.password ? 'operatorPasswordInviteCopied' : 'operatorInviteCopied')}
-          ><Icon name="link" />{t('operatorCopy')}</button
         >
+          <Icon name="link" />{t('operatorCopy')}
+        </button>
       </div>
     </div>
     <div class="callout is-info">
@@ -514,9 +515,9 @@
       <label class="field-label" for="{ids}-url">{t('operatorDoneUrlLabel', words)}</label>
       <div class="input-row">
         <input class="input mono" id="{ids}-url" value={organizationUrl} readonly bind:this={urlInput} />
-        <button class="btn" type="button" onclick={() => copy(organizationUrl, 'operatorCopied')}
-          ><Icon name="link" />{t('operatorCopy')}</button
-        >
+        <button class="btn" type="button" onclick={() => copy(organizationUrl, 'operatorCopied')}>
+          <Icon name="link" />{t('operatorCopy')}
+        </button>
       </div>
     </div>
     <div class="callout is-info">

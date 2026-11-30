@@ -104,8 +104,10 @@
       href={tab.link}
       data-label={t(tab.label)}
       aria-current={tab.isCurrent ? 'page' : undefined}
-      aria-describedby={GO_KEYS[tab.label] === undefined ? undefined : `tab-go-${tab.label}`}>{t(tab.label)}</a
+      aria-describedby={GO_KEYS[tab.label] === undefined ? undefined : `tab-go-${tab.label}`}
     >
+      {t(tab.label)}
+    </a>
   {/each}
   {#if rest.length > 0}
     <div class="route-tab-more" bind:this={menu.root} onfocusout={menu.onfocusout}>
@@ -137,8 +139,9 @@
               aria-current={tab.isCurrent ? 'page' : undefined}
               aria-describedby={GO_KEYS[tab.label] === undefined ? undefined : `tab-go-${tab.label}`}
               onclick={menu.close}
-              ><span class="route-tabs-more-name">{t(tab.label)}</span>{#if tab.isCurrent}<Icon name="check" />{/if}</a
             >
+              <span class="route-tabs-more-name">{t(tab.label)}</span>{#if tab.isCurrent}<Icon name="check" />{/if}
+            </a>
           </li>
         {/each}
       </ul>
@@ -147,12 +150,12 @@
   {#each tabs as tab (tab.label)}
     {#if GO_KEYS[tab.label] !== undefined}
       <!-- 続けて押すキーは aria-keyshortcuts に書けないので、リンクの説明として伝える（目には見せない。NavMenu と同じ） -->
-      <span class="visually-hidden" id="tab-go-{tab.label}"
-        >{t('shortcutGoHint', {
+      <span class="visually-hidden" id="tab-go-{tab.label}">
+        {t('shortcutGoHint', {
           first: GO_KEYS[tab.label]!.split(' ')[0],
           next: GO_KEYS[tab.label]!.split(' ')[1],
-        })}</span
-      >
+        })}
+      </span>
     {/if}
   {/each}
   <!-- 幅を測るための見えない並び。全部のタブと、全部をまとめた件数の「その他」のボタンを、本物と同じ部品で置く -->
@@ -160,8 +163,8 @@
     {#each tabs as tab (tab.label)}
       <span class="route-tab-probe" data-measure-tab data-label={t(tab.label)}>{t(tab.label)}</span>
     {/each}
-    <span class="route-tab-probe" data-measure-more data-label="{t('workspaceTabsMore')} {tabs.length}"
-      >{t('workspaceTabsMore')} <span class="route-tab-count">{tabs.length}</span><Icon name="chevron" /></span
-    >
+    <span class="route-tab-probe" data-measure-more data-label="{t('workspaceTabsMore')} {tabs.length}">
+      {t('workspaceTabsMore')} <span class="route-tab-count">{tabs.length}</span><Icon name="chevron" />
+    </span>
   </div>
 </nav>

@@ -147,8 +147,10 @@
       aria-disabled={busy || reading}
       onclick={() => {
         if (!busy && !reading) picker.click();
-      }}>{t('avatarChoose')}</button
+      }}
     >
+      {t('avatarChoose')}
+    </button>
     {#if uploaded}<button
         class="btn is-quiet"
         type="button"
@@ -156,8 +158,10 @@
         aria-disabled={busy || reading}
         onclick={() => {
           if (!reading) void save(true);
-        }}>{t('avatarRemove')}</button
-      >{/if}
+        }}
+      >
+        {t('avatarRemove')}
+      </button>{/if}
   </div>
   <div role="alert" class:visually-hidden={!error}>
     {#if error}<span class="field-error"><Icon name="alert" />{error}</span>{/if}
@@ -172,8 +176,8 @@
   <span class="visually-hidden" role="status">{busy ? t('avatarSaving') : ''}</span>
   {#snippet footer(close)}
     <button class="btn is-quiet" type="button" aria-disabled={busy} onclick={close}>{t('avatarCancel')}</button>
-    <button class="btn is-primary" type="button" aria-disabled={busy} onclick={() => void save()}
-      >{busy ? t('avatarSaving') : t('avatarUpload')}</button
-    >
+    <button class="btn is-primary" type="button" aria-disabled={busy} onclick={() => void save()}>
+      {busy ? t('avatarSaving') : t('avatarUpload')}
+    </button>
   {/snippet}
 </Dialog>

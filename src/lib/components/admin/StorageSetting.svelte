@@ -44,9 +44,9 @@
     {#if storage !== null}
       <div class="meter" class:is-warn={ratio > 0.8} class:is-full={ratio >= 1}>
         <div class="meter-top">
-          <span class="meter-num"
-            >{usageText(storage.used_bytes)} <small>/ {usageText(storage.quota_bytes)}</small></span
-          >
+          <span class="meter-num">
+            {usageText(storage.used_bytes)} <small>/ {usageText(storage.quota_bytes)}</small>
+          </span>
           <span class="props-note">{t('storageExactBytes', { bytes: formatCount(storage.used_bytes) })}</span>
           {#if ratio >= 1}<span class="chip is-danger"><Icon name="alert" />{t('storageMeterFull')}</span>
           {:else if ratio > 0.8}<span class="chip is-warn"><Icon name="alert" />{t('storageMeterWarning')}</span>{/if}
@@ -78,21 +78,23 @@
         <table class="table is-stacked">
           <thead><tr><th>{t('storageBreakdown')}</th><th class="is-num">{t('storageUsed')}</th></tr></thead>
           <tbody>
-            <tr
-              ><td class="is-name wrap-anywhere">{t('storageOrganizationWiki')}</td><td
+            <tr>
+              <td class="is-name wrap-anywhere">{t('storageOrganizationWiki')}</td><td
                 class="is-num"
-                data-label={t('storageUsed')}>{usageText(storage.organization_wiki_bytes)}</td
-              ></tr
-            >
+                data-label={t('storageUsed')}
+              >
+                {usageText(storage.organization_wiki_bytes)}
+              </td>
+            </tr>
             {#each storage.workspaces as workspace (workspace.id)}
-              <tr
-                ><td class="is-name wrap-anywhere"
-                  >{workspace.name}{#if workspace.deleted_at !== null}
+              <tr>
+                <td class="is-name wrap-anywhere">
+                  {workspace.name}{#if workspace.deleted_at !== null}
                     <span class="chip">{t('storageWorkspaceDeleted')}</span>
                   {:else if workspace.closed_at !== null}
-                    <span class="chip">{t('storageWorkspaceClosed')}</span>{/if}</td
-                ><td class="is-num" data-label={t('storageUsed')}>{usageText(workspace.used_bytes)}</td></tr
-              >
+                    <span class="chip">{t('storageWorkspaceClosed')}</span>{/if}
+                </td><td class="is-num" data-label={t('storageUsed')}>{usageText(workspace.used_bytes)}</td>
+              </tr>
             {/each}
           </tbody>
         </table>

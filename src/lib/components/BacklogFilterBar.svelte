@@ -223,18 +223,18 @@
         {/each}
         {#if selected[select.key] !== '' && !select.options.some((option) => option.value === selected[select.key])}
           <!-- 一覧を読めなかった区分とリポジトリは、消えたかどうか分からないので「選んでいる値」で残す -->
-          <option value={selected[select.key]}
-            >{select.unloaded ? t('filterSelectedUnloaded') : t('filterUnknown')}</option
-          >
+          <option value={selected[select.key]}>
+            {select.unloaded ? t('filterSelectedUnloaded') : t('filterUnknown')}
+          </option>
         {/if}
       </select>
     {/each}
   </NarrowDisclosure>
   {#if filtering}
     <span class="toolbar-end">
-      <button class="btn is-sm is-quiet" type="button" onclick={clearAndFocus}
-        ><Icon name="x" />{t('filterClear')}</button
-      >
+      <button class="btn is-sm is-quiet" type="button" onclick={clearAndFocus}>
+        <Icon name="x" />{t('filterClear')}
+      </button>
     </span>
   {/if}
   {#if problem !== null}

@@ -115,8 +115,10 @@
         aria-label={t('createSheet')}
         aria-haspopup="dialog"
         aria-controls={createSheetId}
-        onclick={(event) => oncreate?.(event.currentTarget)}><Icon name="plus" /></button
+        onclick={(event) => oncreate?.(event.currentTarget)}
       >
+        <Icon name="plus" />
+      </button>
     {/if}
   </div>
 </div>

@@ -307,9 +307,9 @@
   <PageHead title={t('plan')} narrowEyebrow={workspace.name} tallies={isBlank ? [] : tallies} focusable>
     {#snippet actions()}
       {#if canLead}
-        <button class="btn is-primary" type="button" onclick={openCreate}
-          ><Icon name="plus" />{t('sprintCreate', sprintWords)}</button
-        >
+        <button class="btn is-primary" type="button" onclick={openCreate}>
+          <Icon name="plus" />{t('sprintCreate', sprintWords)}
+        </button>
       {/if}
     {/snippet}
   </PageHead>
@@ -337,9 +337,9 @@
         <Icon name="alert" />
         <span>{t('planSummaryFailed', { velocity: t('velocity'), epic: t('epic') })}</span>
         <div class="callout-actions">
-          <button class="btn is-sm" type="button" aria-disabled={retryingSummary} onclick={() => void retrySummary()}
-            >{t('retry')}</button
-          >
+          <button class="btn is-sm" type="button" aria-disabled={retryingSummary} onclick={() => void retrySummary()}>
+            {t('retry')}
+          </button>
         </div>
       </div>
     {/if}
@@ -381,24 +381,28 @@
             {#each sprint.tasks as task (task.id)}
               <div class="lane-row" class:is-done={task.completed_at !== null} data-row-id={task.id}>
                 {#if task.points === null}
-                  <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}
-                    >{t('pointsUnsetMark')}</span
-                  >
+                  <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
+                    {t('pointsUnsetMark')}
+                  </span>
                 {:else}
                   <span
                     class="pts"
                     role="img"
                     aria-label={t('pointsLabel', { points: t('points'), value: task.points })}
-                    title={t('pointsLabel', { points: t('points'), value: task.points })}>{task.points}</span
+                    title={t('pointsLabel', { points: t('points'), value: task.points })}
                   >
+                    {task.points}
+                  </span>
                 {/if}
                 <!-- 横と真ん中のときは、押しても、フォーカスとスクロールの位置は動かさない（引き出しが閉じたとき、data-task-id で探してフォーカスを戻す）。ページ全体の既定では taskLinkAttrs が reset を外し、先頭から表示する -->
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- href は resolve した経路に ?task=<ID> を足したもの、またはその詳細ページ -->
                 <a
                   href={taskDetailHref(`${planHref}?task=${encodeURIComponent(task.id)}`)}
                   data-task-id={task.id}
-                  {...taskLinkAttrs()}>{task.title}</a
+                  {...taskLinkAttrs()}
                 >
+                  {task.title}
+                </a>
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 <span class="lane-row-end">
                   {#if task.completed_at !== null}
@@ -407,8 +411,9 @@
                       class="hanko"
                       role="img"
                       aria-label={t('doneMarkLabel', { title: task.title, done: t('done') })}
-                      ><Icon name="check" /></span
                     >
+                      <Icon name="check" />
+                    </span>
                   {/if}
                   {#if task.assignee === null}
                     <Avatar userId={null} />
@@ -422,8 +427,10 @@
                       aria-label={t('sprintTaskRemoveLabel', { title: task.title })}
                       title={t('sprintTaskRemove')}
                       aria-disabled={removingId !== null}
-                      onclick={() => void removeTask(sprint, task)}><Icon name="x" /></button
+                      onclick={() => void removeTask(sprint, task)}
                     >
+                      <Icon name="x" />
+                    </button>
                   {:else if canWrite}
                     <!-- 外す口の無い行（完了したタスク）も、同じ幅を空けて担当の位置をそろえる -->
                     <span class="lane-row-slot" aria-hidden="true"></span>
@@ -444,8 +451,9 @@
                   label: labelOf(sprint),
                 })}
                 onclick={(event) => openPicker(event, sprint)}
-                ><Icon name="plus" />{t('sprintTaskAddOpen', { backlog: t('backlog') })}</button
               >
+                <Icon name="plus" />{t('sprintTaskAddOpen', { backlog: t('backlog') })}
+              </button>
             {/if}
             {#if canLead && sprint.status === 'planned'}
               <div class="form-actions">
@@ -455,23 +463,27 @@
                   aria-label={t('sprintStartLabel', { sprint: t('sprint'), label: labelOf(sprint) })}
                   aria-disabled={deleting}
                   onclick={(event) => !deleting && openStart(event, sprint)}
-                  ><Icon name="play" />{t('sprintStartAction')}</button
                 >
+                  <Icon name="play" />{t('sprintStartAction')}
+                </button>
                 <button
                   class="btn is-sm"
                   type="button"
                   aria-label={t('sprintEditLabel', { sprint: t('sprint'), label: labelOf(sprint) })}
                   aria-disabled={deleting}
                   onclick={(event) => !deleting && openEdit(event, sprint)}
-                  ><Icon name="pen" />{t('sprintEditAction')}</button
                 >
+                  <Icon name="pen" />{t('sprintEditAction')}
+                </button>
                 <button
                   class="btn is-sm is-quiet is-danger"
                   type="button"
                   aria-label={t('sprintDeleteLabel', { sprint: t('sprint'), label: labelOf(sprint) })}
                   aria-disabled={deleting}
-                  onclick={(event) => void remove(event, sprint)}><Icon name="trash" />{t('sprintDeleteAction')}</button
+                  onclick={(event) => void remove(event, sprint)}
                 >
+                  <Icon name="trash" />{t('sprintDeleteAction')}
+                </button>
               </div>
             {/if}
           </section>

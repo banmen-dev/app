@@ -271,14 +271,14 @@
             <label class="choice">
               <input type="radio" name="{ids}-plan" {value} bind:group={plan} onchange={choose} />
               <div>
-                <b>{planNames[value]}</b><span
-                  >{value === 'custom'
+                <b>{planNames[value]}</b><span>
+                  {value === 'custom'
                     ? t('operatorPlanCustomHint')
                     : t('operatorQuotaTierValue', {
                         members: PLAN_LIMITS[value].member_limit,
                         quota: sizeText(PLAN_LIMITS[value].attachment_quota_bytes),
-                      })}</span
-                >
+                      })}
+                </span>
               </div>
             </label>
           {/each}
@@ -305,12 +305,12 @@
               aria-invalid={errors.members !== undefined}
               aria-describedby={`${fieldIds.members}-hint${errors.members ? ` ${fieldIds.members}-error` : ''}`}
             />
-            <span class="field-hint" id="{fieldIds.members}-hint"
-              >{t('operatorPlanCustomMembersHint', { max: formatCount(MEMBER_LIMIT_MAX) })}</span
-            >
-            {#if errors.members}<span class="field-error" id="{fieldIds.members}-error" role="alert"
-                ><Icon name="alert" />{errors.members}</span
-              >{/if}
+            <span class="field-hint" id="{fieldIds.members}-hint">
+              {t('operatorPlanCustomMembersHint', { max: formatCount(MEMBER_LIMIT_MAX) })}
+            </span>
+            {#if errors.members}<span class="field-error" id="{fieldIds.members}-error" role="alert">
+                <Icon name="alert" />{errors.members}
+              </span>{/if}
           </div>
           <div class="field" class:is-invalid={errors.size !== undefined}>
             <label class="field-label" for={fieldIds.size}>{t('operatorPlanCustomSizeLabel')}</label>
@@ -331,12 +331,12 @@
               aria-invalid={errors.size !== undefined}
               aria-describedby={`${fieldIds.size}-hint${errors.size ? ` ${fieldIds.size}-error` : ''}`}
             />
-            <span class="field-hint" id="{fieldIds.size}-hint"
-              >{t('operatorPlanCustomSizeHint', { max: formatCount(SIZE_MAX_GB) })}</span
-            >
-            {#if errors.size}<span class="field-error" id="{fieldIds.size}-error" role="alert"
-                ><Icon name="alert" />{errors.size}</span
-              >{/if}
+            <span class="field-hint" id="{fieldIds.size}-hint">
+              {t('operatorPlanCustomSizeHint', { max: formatCount(SIZE_MAX_GB) })}
+            </span>
+            {#if errors.size}<span class="field-error" id="{fieldIds.size}-error" role="alert">
+                <Icon name="alert" />{errors.size}
+              </span>{/if}
           </div>
         </div>
       {/if}
@@ -363,19 +363,19 @@
         {/if}
         {#if target !== null && next !== null && (target.contract === null || target.contract.plan === plan) && (next.member_limit < target.member_limit || next.attachment_quota_bytes < target.attachment_quota_bytes)}
           <div class="callout is-warn">
-            <Icon name="alert" /><span
-              >{t(target.contract === null ? 'operatorPlanLimitsLower' : 'operatorPlanCurrentLimitsLower', {
+            <Icon name="alert" /><span>
+              {t(target.contract === null ? 'operatorPlanLimitsLower' : 'operatorPlanCurrentLimitsLower', {
                 members: target.member_limit,
                 quota: sizeText(target.attachment_quota_bytes),
-              })}</span
-            >
+              })}
+            </span>
           </div>
         {/if}
         {#if target !== null && next !== null && !unchanged && target.used > next.member_limit}
           <div class="callout is-warn">
-            <Icon name="alert" /><span
-              >{t('operatorPlanSeatsOver', { used: target.used, limit: next.member_limit })}</span
-            >
+            <Icon name="alert" /><span>
+              {t('operatorPlanSeatsOver', { used: target.used, limit: next.member_limit })}
+            </span>
           </div>
         {/if}
         {#if target !== null && next !== null && !unchanged && next.attachment_quota_bytes < target.attachment_used_bytes}

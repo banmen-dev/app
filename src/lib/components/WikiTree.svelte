@@ -188,23 +188,29 @@
             aria-label={t(expanded.has(item.id) ? 'wikiCollapse' : 'wikiExpand', { title: item.title })}
             aria-expanded={expanded.has(item.id)}
             aria-controls={`wiki-branch-${item.id}`}
-            onclick={() => toggle(item.id)}>{expanded.has(item.id) ? '▾' : '▸'}</button
+            onclick={() => toggle(item.id)}
           >
+            {expanded.has(item.id) ? '▾' : '▸'}
+          </button>
         {:else}<span class="wiki-slot"></span>{/if}
         <a
           id={`${treeId}-${item.id}`}
           class="wiki-link"
           href={wiki.pageHref(item.id)}
-          aria-current={currentId === item.id ? 'page' : undefined}>{item.title}</a
+          aria-current={currentId === item.id ? 'page' : undefined}
         >
+          {item.title}
+        </a>
         <span
           hidden={!canWrite || !ordering}
           class="grip"
           class:is-off={busy}
           data-wiki-handle
           aria-hidden="true"
-          title={t('wikiDragHint')}><Icon name="grip" /></span
+          title={t('wikiDragHint')}
         >
+          <Icon name="grip" />
+        </span>
       </div>
       {#if canWrite && ordering}
         {@const siblings = childrenByParent.get(item.parent_id) ?? []}
@@ -215,16 +221,20 @@
             id={`${treeId}-${item.id}-up`}
             aria-disabled={busy || siblings[0]?.id === item.id}
             aria-label={t('moveUpLabel', { title: item.title })}
-            onclick={() => reorder(item, -1)}>{t('moveUp')}</button
+            onclick={() => reorder(item, -1)}
           >
+            {t('moveUp')}
+          </button>
           <button
             class="btn is-quiet"
             type="button"
             id={`${treeId}-${item.id}-down`}
             aria-disabled={busy || siblings.at(-1)?.id === item.id}
             aria-label={t('moveDownLabel', { title: item.title })}
-            onclick={() => reorder(item, 1)}>{t('moveDown')}</button
+            onclick={() => reorder(item, 1)}
           >
+            {t('moveDown')}
+          </button>
           <button
             class="btn is-quiet"
             type="button"
@@ -233,8 +243,10 @@
             aria-label={t('moveParentLabel', { title: item.title })}
             onclick={(event) => {
               showMove(event.currentTarget, item);
-            }}>{t('moveParent')}</button
+            }}
           >
+            {t('moveParent')}
+          </button>
         </div>
       {/if}
       {#if children}<ul id={`wiki-branch-${item.id}`} hidden={!expanded.has(item.id)}>
@@ -253,8 +265,10 @@
       class:is-on={ordering}
       onclick={() => {
         ordering = !ordering;
-      }}>{t('wikiReorder')}</button
-    >{/if}
+      }}
+    >
+      {t('wikiReorder')}
+    </button>{/if}
   <p class="field-hint" class:callout={failed} class:is-warn={failed}>{feedback}</p>
   <nav aria-label={t(wiki.treeLabel)}>
     <ul class="wiki-tree panel">{@render branch(null, 1)}</ul>

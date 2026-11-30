@@ -316,8 +316,9 @@
       {#snippet actions()}<a
           class="btn is-sm"
           href={resolve('/[slug]/w/[id]', { slug: data.slug, id: firstWorkspace.id })}
-          >{t('todayEmptyAction', { backlog: t('backlog') })}</a
-        >{/snippet}
+        >
+          {t('todayEmptyAction', { backlog: t('backlog') })}
+        </a>{/snippet}
     </EmptyState>
   {:else}
     <!-- 組織の情報を読めなかった（unknown）ときは所属の有無が分からないので、所属に触れない文にし、ボタンも置かない -->
@@ -361,8 +362,9 @@
             class="btn is-sm"
             type="button"
             onclick={(event) => createDialog?.show(event.currentTarget)}
-            ><Icon name="plus" />{t('workspaceCreateAction', { workspace: t('workspace') })}</button
-          >{/snippet}
+          >
+            <Icon name="plus" />{t('workspaceCreateAction', { workspace: t('workspace') })}
+          </button>{/snippet}
       </EmptyState>
     {:else}
       <EmptyState

@@ -15,7 +15,9 @@
     type="button"
     aria-expanded={open}
     aria-controls={id}
-    onclick={() => (open = !open)}><Icon name="chevron" /><span>{label}</span></button
+    onclick={() => (open = !open)}
   >
+    <Icon name="chevron" /><span>{label}</span>
+  </button>
   <div class="narrow-disclosure-body" {id}>{@render children()}</div>
 </div>

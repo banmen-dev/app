@@ -130,16 +130,18 @@
         data-sveltekit-reload
         aria-disabled={externalAuth.moving !== null}
         onclick={(event) => externalAuth.start(event, 'github')}
-        ><GithubMark />{externalAuth.moving === 'github' ? t('authMoving') : t('loginWithGithub')}</a
       >
+        <GithubMark />{externalAuth.moving === 'github' ? t('authMoving') : t('loginWithGithub')}
+      </a>
       <a
         class="btn is-wide is-google"
         href={googleStartHref}
         data-sveltekit-reload
         aria-disabled={externalAuth.moving !== null}
         onclick={(event) => externalAuth.start(event, 'google')}
-        ><GoogleMark />{externalAuth.moving === 'google' ? t('authMoving') : t('loginWithGoogle')}</a
       >
+        <GoogleMark />{externalAuth.moving === 'google' ? t('authMoving') : t('loginWithGoogle')}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {#if errorKey === 'loginErrorDenied' && !formError}
         <p class="gate-note" id={deniedHintId}>{t('loginErrorDeniedHint', words)}</p>

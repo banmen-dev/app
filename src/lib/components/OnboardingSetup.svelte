@@ -370,9 +370,9 @@
               </p>
             </div>
             <div class="onboarding-actions">
-              <button class="btn is-primary" type="submit" aria-disabled={busy}
-                >{t(busy ? 'onboardingSaving' : 'onboardingContinue')}</button
-              >
+              <button class="btn is-primary" type="submit" aria-disabled={busy}>
+                {t(busy ? 'onboardingSaving' : 'onboardingContinue')}
+              </button>
             </div>
           </form>
         {:else if step === 2}
@@ -380,17 +380,19 @@
             <p>{t('onboardingInviteChoiceLiveNote')}</p>
             <div class="onboarding-actions">
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- finishHref は resolve() または safeReturnTo で確かめたサイト内のパス -->
-              <a class="btn is-quiet" href={returnTo !== '/' ? returnTo : personalHref}
-                >{t('onboardingStartPersonal')}</a
-              >
+              <a class="btn is-quiet" href={returnTo !== '/' ? returnTo : personalHref}>
+                {t('onboardingStartPersonal')}
+              </a>
               <button
                 class="btn is-primary"
                 type="button"
                 onclick={() => {
                   withTeam = true;
                   void move(3);
-                }}>{t('onboardingAddTeam')}</button
+                }}
               >
+                {t('onboardingAddTeam')}
+              </button>
             </div>
           </div>
         {:else if step === 3}
@@ -424,9 +426,9 @@
             </div>
             <p class="field-hint">{t('onboardingTeamCreateNote', words)}</p>
             <div class="onboarding-actions">
-              <button class="btn is-primary" type="submit" aria-disabled={busy}
-                >{t(busy ? 'onboardingSaving' : teamCreated ? 'retry' : 'onboardingCreateTeam')}</button
-              >
+              <button class="btn is-primary" type="submit" aria-disabled={busy}>
+                {t(busy ? 'onboardingSaving' : teamCreated ? 'retry' : 'onboardingCreateTeam')}
+              </button>
             </div>
           </form>
         {:else if step === 4}
@@ -443,9 +445,9 @@
               <p class="field-hint" id="setup-invitation-hint">{t('onboardingInviteLiveNote')}</p>
             </div>
             <div class="onboarding-actions">
-              <button class="btn is-primary" type="submit" aria-disabled={busy}
-                >{t(busy ? 'onboardingSaving' : 'onboardingCreateInvites')}</button
-              >
+              <button class="btn is-primary" type="submit" aria-disabled={busy}>
+                {t(busy ? 'onboardingSaving' : 'onboardingCreateInvites')}
+              </button>
             </div>
           </form>
           {#if links.length > 0}<div class="onboarding-fields">
@@ -454,14 +456,16 @@
                   role={row.url === null ? 'group' : undefined}
                   aria-label={row.url === null ? row.email : undefined}
                 >
-                  {#if row.url !== null}<label class="field-label" for={`invite-${links.indexOf(row)}`}
-                      >{row.email}</label
-                    ><input class="input" id={`invite-${links.indexOf(row)}`} value={row.url} readonly /><button
+                  {#if row.url !== null}<label class="field-label" for={`invite-${links.indexOf(row)}`}>
+                      {row.email}
+                    </label><input class="input" id={`invite-${links.indexOf(row)}`} value={row.url} readonly /><button
                       class="btn"
                       type="button"
                       aria-label={`${t('onboardingCopyLink')} ${row.email}`}
-                      onclick={() => copyLink(row.email, row.url!)}>{t('onboardingCopyLink')}</button
+                      onclick={() => copyLink(row.email, row.url!)}
                     >
+                      {t('onboardingCopyLink')}
+                    </button>
                   {:else}<p class="field-label">{row.email}</p>
                     <p class="field-hint">
                       {t(row.failed ? 'onboardingInvitationFailed' : 'onboardingSaving')}
@@ -471,17 +475,17 @@
             </div>{/if}
           <div class="onboarding-actions">
             <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 上の finishHref の説明と同じ -->
-            <a class="btn is-quiet" class:is-disabled={busy} aria-disabled={busy} href={busy ? undefined : finishHref}
-              >{t('onboardingStartTeam')}</a
-            >
+            <a class="btn is-quiet" class:is-disabled={busy} aria-disabled={busy} href={busy ? undefined : finishHref}>
+              {t('onboardingStartTeam')}
+            </a>
           </div>
         {/if}
-        {#if error && teamCreated}<a class="btn is-quiet" href={resolve('/[slug]', { slug: teamSlug })}
-            >{t('onboardingOpenTeam')}</a
-          >{/if}
-        {#if step > 1 && !busy}<button class="btn is-quiet" type="button" onclick={() => move(step - 1)}
-            >{t('onboardingBack')}</button
-          >{/if}
+        {#if error && teamCreated}<a class="btn is-quiet" href={resolve('/[slug]', { slug: teamSlug })}>
+            {t('onboardingOpenTeam')}
+          </a>{/if}
+        {#if step > 1 && !busy}<button class="btn is-quiet" type="button" onclick={() => move(step - 1)}>
+            {t('onboardingBack')}
+          </button>{/if}
       {/if}
       <p class="onboarding-notice wrap-anywhere" role="status">
         {busy ? t('onboardingSaving') : copied ? t('onboardingCopied', { email: copied }) : ''}
@@ -491,9 +495,10 @@
   {#if !blocked}<footer class="onboarding-footer">
       <ol class="onboarding-progress" aria-label={t('onboardingProgress')}>
         {#each titles as item, index (item)}<li aria-current={index === step ? 'step' : undefined}>
-            <span class="onboarding-dot" aria-hidden="true"></span><span class="visually-hidden"
-              >{t('onboardingStep', { current: index + 1, total: titles.length })} {t(item, words)}</span
-            >
+            <span class="onboarding-dot" aria-hidden="true"></span><span class="visually-hidden">
+              {t('onboardingStep', { current: index + 1, total: titles.length })}
+              {t(item, words)}
+            </span>
           </li>{/each}
       </ol>
     </footer>{/if}

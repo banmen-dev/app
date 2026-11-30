@@ -155,9 +155,9 @@
   <section class="token-notice" aria-label={t('tokenNoticeLabel')}>
     <div class="token-notice-body"><p role="alert">{t('tokenNoticeLoadFailed')}</p></div>
     <div class="token-notice-actions">
-      <button class="btn" type="button" aria-disabled={retrying} onclick={retry}
-        >{t(retrying ? 'retrying' : 'retry')}</button
-      >
+      <button class="btn" type="button" aria-disabled={retrying} onclick={retry}>
+        {t(retrying ? 'retrying' : 'retry')}
+      </button>
     </div>
   </section>
 {:else if visible || updateFailed}
@@ -183,14 +183,14 @@
     <div class="token-notice-actions">
       <a class="btn" href={resolve('/[slug]/me#api-tokens', { slug })}>{t('tokenNoticeSettings')}</a>
       {#if visible}
-        <button class="btn" type="button" bind:this={confirmButton} aria-disabled={saving} onclick={confirm}
-          >{t(saving ? 'tokenNoticeSaving' : 'tokenNoticeSeen')}</button
-        >
+        <button class="btn" type="button" bind:this={confirmButton} aria-disabled={saving} onclick={confirm}>
+          {t(saving ? 'tokenNoticeSaving' : 'tokenNoticeSeen')}
+        </button>
       {/if}
       {#if updateFailed}
-        <button class="btn" type="button" aria-disabled={retrying} onclick={retry}
-          >{t(retrying ? 'retrying' : 'retry')}</button
-        >
+        <button class="btn" type="button" aria-disabled={retrying} onclick={retry}>
+          {t(retrying ? 'retrying' : 'retry')}
+        </button>
       {/if}
     </div>
   </section>

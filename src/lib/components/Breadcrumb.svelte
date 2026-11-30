@@ -17,8 +17,10 @@
             class="breadcrumb-item"
             href={crumb.href}
             aria-current={crumb.current ? 'page' : undefined}
-            title={crumb.label}>{crumb.label}</a
+            title={crumb.label}
           >
+            {crumb.label}
+          </a>
           <!-- eslint-enable svelte/no-navigation-without-resolve -->
         {:else if crumb.current}
           <span class="breadcrumb-item" aria-current="page" title={crumb.label}>{crumb.label}</span>

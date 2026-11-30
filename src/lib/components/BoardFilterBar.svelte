@@ -180,8 +180,9 @@
             aria-label={person.label}
             title={person.label}
             onclick={() => toggle('assignee', person.id)}
-            ><Avatar userId={person.id} name={person.label} decorative /></button
           >
+            <Avatar userId={person.id} name={person.label} decorative />
+          </button>
         {/each}
         {#if hasUnassigned}
           <button
@@ -190,15 +191,17 @@
             aria-pressed={filter.assignee.includes(BOARD_FILTER_NONE)}
             aria-label={t('unassigned')}
             title={t('unassigned')}
-            onclick={() => toggle('assignee', BOARD_FILTER_NONE)}><Avatar userId={null} decorative /></button
+            onclick={() => toggle('assignee', BOARD_FILTER_NONE)}
           >
+            <Avatar userId={null} decorative />
+          </button>
         {/if}
         {#if named.length > avatars.length}
-          <span class="avatar-filter-more" title={t('boardAssigneeMore', { count: named.length - avatars.length })}
-            ><span aria-hidden="true">+{named.length - avatars.length}</span><span class="visually-hidden"
-              >{t('boardAssigneeMore', { count: named.length - avatars.length })}</span
-            ></span
-          >
+          <span class="avatar-filter-more" title={t('boardAssigneeMore', { count: named.length - avatars.length })}>
+            <span aria-hidden="true">+{named.length - avatars.length}</span><span class="visually-hidden">
+              {t('boardAssigneeMore', { count: named.length - avatars.length })}
+            </span>
+          </span>
         {/if}
       </div>
     {/if}
@@ -224,14 +227,14 @@
                     checked={filter[group.key].includes(choice.id)}
                     onchange={() => toggle(group.key, choice.id)}
                   />
-                  <span class="filter-option-text"
-                    >{choice.id === BOARD_FILTER_NONE ? noneLabels[group.key] : choice.label}</span
-                  >
-                  <span class="filter-option-n"
-                    ><span aria-hidden="true">{choice.count}</span><span class="visually-hidden"
-                      >{t('boardFilterOptionCount', { count: choice.count })}</span
-                    ></span
-                  >
+                  <span class="filter-option-text">
+                    {choice.id === BOARD_FILTER_NONE ? noneLabels[group.key] : choice.label}
+                  </span>
+                  <span class="filter-option-n">
+                    <span aria-hidden="true">{choice.count}</span><span class="visually-hidden">
+                      {t('boardFilterOptionCount', { count: choice.count })}
+                    </span>
+                  </span>
                 </label>
               {/each}
             </fieldset>
@@ -253,9 +256,9 @@
       </select>
     </label>
     {#if filtering}
-      <button class="btn is-sm is-quiet" type="button" onclick={clear}
-        ><Icon name="x" />{t('boardFilterClearAll')}</button
-      >
+      <button class="btn is-sm is-quiet" type="button" onclick={clear}>
+        <Icon name="x" />{t('boardFilterClearAll')}
+      </button>
     {/if}
   </div>
   <div class="toolbar-end">{@render end()}</div>

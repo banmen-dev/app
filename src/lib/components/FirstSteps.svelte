@@ -191,25 +191,27 @@
         use:firstStepMotion={{ key: `${slug}/${memberId}/${role}/${row.key}`, done: row.done }}
       >
         <div class="step-body">
-          <span class="step-title"
-            >{#if row.done}<span class="visually-hidden">{t('firstStepDone')}: </span>{/if}{row.title}{#if row.optional}
-              <span class="chip">{t('firstStepOptional')}</span>{/if}</span
-          >
+          <span class="step-title">
+            {#if row.done}<span class="visually-hidden">{t('firstStepDone')}: </span>{/if}{row.title}{#if row.optional}
+              <span class="chip">{t('firstStepOptional')}</span>{/if}
+          </span>
           <span class="action-note">{row.note}</span>
           {#if !row.done && row.action !== null}
             <div class="form-actions">
               {#if row.action.href !== undefined}
                 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href は rowOf が resolve した経路 -->
-                <a class="btn is-sm" class:is-primary={index === nextIndex} href={row.action.href}>{row.action.label}</a
-                >
+                <a class="btn is-sm" class:is-primary={index === nextIndex} href={row.action.href}>
+                  {row.action.label}
+                </a>
               {:else}
                 <button
                   class="btn is-sm"
                   class:is-primary={index === nextIndex}
                   type="button"
                   onclick={(event) => row.action?.click?.(event.currentTarget)}
-                  >{#if row.action.plus}<Icon name="plus" />{/if}{row.action.label}</button
                 >
+                  {#if row.action.plus}<Icon name="plus" />{/if}{row.action.label}
+                </button>
               {/if}
             </div>
           {/if}

@@ -1061,8 +1061,10 @@
                 class="link-btn"
                 type="button"
                 aria-label={t('startClearLabel', { start: t('start') })}
-                onclick={clearStart}>{t('startClear')}</button
+                onclick={clearStart}
               >
+                {t('startClear')}
+              </button>
             {/if}
           {:else}
             <!-- 読み取り専用では、入力欄にせず文字で出す（空は「—」） -->
@@ -1127,9 +1129,9 @@
                 .filter((id) => id !== null)
                 .join(' ') || undefined}
             >
-              <option value="" selected={categoryShownId === ''}
-                >{t('categoryNone', { category: t('category') })}</option
-              >
+              <option value="" selected={categoryShownId === ''}>
+                {t('categoryNone', { category: t('category') })}
+              </option>
               {#each categoryOptions as option (option.id)}
                 <option value={option.id} selected={option.id === categoryShownId}>{option.name}</option>
               {/each}
@@ -1139,9 +1141,9 @@
               <span class="props-note" role="status">{t('loading')}</span>
             {/if}
             {#if definitionsFailed}
-              <span class="props-note" id={definitionsNoteId}
-                >{t('definitionsLoadFailed', { category: t('category') })}</span
-              >
+              <span class="props-note" id={definitionsNoteId}>
+                {t('definitionsLoadFailed', { category: t('category') })}
+              </span>
               <button
                 class="btn is-sm is-quiet"
                 type="button"
@@ -1194,8 +1196,10 @@
                     href={epic.link_url}
                     target="_blank"
                     rel="external noopener noreferrer"
-                    aria-label={t('epicLinkOpenLabel')}>{t('epicLinkOpen')}</a
+                    aria-label={t('epicLinkOpenLabel')}
                   >
+                    {t('epicLinkOpen')}
+                  </a>
                 {/if}
               {/snippet}
             </AutoSaveEdit>
@@ -1206,8 +1210,10 @@
               href={epic.link_url}
               target="_blank"
               rel="external noopener noreferrer"
-              aria-label={t('epicLinkOpenLabel')}>{t('epicLinkOpen')}</a
+              aria-label={t('epicLinkOpenLabel')}
             >
+              {t('epicLinkOpen')}
+            </a>
           {:else}
             —
           {/if}
@@ -1232,9 +1238,9 @@
             <span class="field-label">{t('fieldBody')}</span>
             <!-- 描いた文そのものを押せば書ける。面いっぱいに透明なボタンを敷き、キーボードと読み上げの入口にする（中のリンクは上に重なり、押せるまま） -->
             <div class="edit-surface" onclick={(event) => beginFromSurface(event, begin)} role="presentation">
-              <button class="edit-surface-button" type="button" onclick={begin}
-                >{t('bodyEditLabel', { field: t('fieldBody') })}</button
-              >
+              <button class="edit-surface-button" type="button" onclick={begin}>
+                {t('bodyEditLabel', { field: t('fieldBody') })}
+              </button>
               <div class="edit-surface-body">{@render textView(epic?.body_md ?? '')}</div>
             </div>
           {/snippet}

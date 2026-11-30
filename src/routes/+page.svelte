@@ -119,16 +119,18 @@
     class:is-primary={primary}
     class:is-sm={!primary}
     type="button"
-    onclick={(event) => createDialog?.show(event.currentTarget)}>{t('createMyOrganizationAction')}</button
+    onclick={(event) => createDialog?.show(event.currentTarget)}
   >
+    {t('createMyOrganizationAction')}
+  </button>
 {/snippet}
 
 <!-- 自分用の組織を作る入口。主ボタンにはせず、「組織を作る」と同じ静かな大きさで隣に並べる。自分用を持つ人には出さない -->
 {#snippet createPersonalAction()}
   {#if canCreatePersonal}
-    <button class="btn is-sm" type="button" onclick={(event) => personalDialog?.show(event.currentTarget)}
-      >{t('createPersonalOrganizationAction')}</button
-    >
+    <button class="btn is-sm" type="button" onclick={(event) => personalDialog?.show(event.currentTarget)}>
+      {t('createPersonalOrganizationAction')}
+    </button>
   {/if}
 {/snippet}
 
@@ -155,16 +157,16 @@
   <span class="visually-hidden" role="status">{workspacesLoading && workspaces !== undefined ? t('loading') : ''}</span>
   {#if workspacesError}
     <div class="callout is-warn">
-      <Icon name="alert" /><span role="alert"
-        >{t(workspaces === undefined ? 'dashboardWorkspacesLoadFailed' : 'dashboardWorkspacesRefreshFailed', {
+      <Icon name="alert" /><span role="alert">
+        {t(workspaces === undefined ? 'dashboardWorkspacesLoadFailed' : 'dashboardWorkspacesRefreshFailed', {
           workspace: t('workspace'),
-        })}</span
-      >
+        })}
+      </span>
     </div>
     <div class="form-actions">
-      <button class="btn is-sm" type="button" aria-disabled={workspacesRetrying} onclick={() => void retryWorkspaces()}
-        >{t('retry')}</button
-      >
+      <button class="btn is-sm" type="button" aria-disabled={workspacesRetrying} onclick={() => void retryWorkspaces()}>
+        {t('retry')}
+      </button>
       <span class="field-hint" role="status">{workspacesRetrying ? t('retrying') : ''}</span>
     </div>
   {/if}
@@ -246,8 +248,9 @@
                       class="btn is-sm"
                       type="button"
                       onclick={(event) => workspaceDialog?.show(event.currentTarget)}
-                      ><Icon name="plus" />{t('workspaceCreateAction', { workspace: t('workspace') })}</button
                     >
+                      <Icon name="plus" />{t('workspaceCreateAction', { workspace: t('workspace') })}
+                    </button>
                   </div>
                 {/if}
               {:else}

@@ -1517,9 +1517,9 @@
 {#if workspace && tree === null}
   <!-- 絞っている間に読めなかったときは、絞り込みを外す操作も添える（絞り込みが原因でも抜け出せるように） -->
   {#snippet clearOnFailure()}
-    <button class="btn is-sm is-quiet" type="button" onclick={() => void applyFilter(emptyFilter)}
-      ><Icon name="x" />{t('filterClear')}</button
-    >
+    <button class="btn is-sm is-quiet" type="button" onclick={() => void applyFilter(emptyFilter)}>
+      <Icon name="x" />{t('filterClear')}
+    </button>
   {/snippet}
   <LoadFailed
     inShell
@@ -1590,9 +1590,9 @@
         <!-- 絞り込みに当たるものが無い。木の代わりに、無いことと、絞り込みを外す操作を出す -->
         <EmptyState icon="search" title={t('backlogNoMatchTitle')} text={t('backlogNoMatchText')}>
           {#snippet actions()}
-            <button class="btn is-sm" type="button" onclick={() => void clearFilter()}
-              ><Icon name="x" />{t('filterClear')}</button
-            >
+            <button class="btn is-sm" type="button" onclick={() => void clearFilter()}>
+              <Icon name="x" />{t('filterClear')}
+            </button>
           {/snippet}
         </EmptyState>
       {:else}

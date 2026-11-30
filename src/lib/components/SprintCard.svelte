@@ -443,8 +443,10 @@
       data-task-id={task.id}
       hidden={editingTitle}
       {...taskLinkAttrs()}
-      draggable="false">{titleShown}</a
+      draggable="false"
     >
+      {titleShown}
+    </a>
     {#if editingTitle}
       <input
         class="input"
@@ -465,8 +467,10 @@
         title={titleLockedReason ?? t('cardTitleEditLabel', { title: titleShown })}
         aria-disabled={titleLockedReason !== undefined || titleSending !== null ? 'true' : undefined}
         aria-describedby={titleLockedReason !== undefined ? `${titleId}-locked` : undefined}
-        onclick={() => void beginTitle()}><Icon name="pen" /></button
+        onclick={() => void beginTitle()}
       >
+        <Icon name="pen" />
+      </button>
       {#if titleLockedReason !== undefined}
         <span class="visually-hidden" id="{titleId}-locked">{titleLockedReason}</span>
       {/if}
@@ -491,8 +495,11 @@
         title={task.story.title}
         onfocus={() => onstoryfocus?.(task.story!.id)}
         onblur={() => onstoryfocus?.(null)}
-        onclick={() => onstoryfilter?.(task.story!.id)}><Icon name="flag" /> {task.story.title}</button
+        onclick={() => onstoryfilter?.(task.story!.id)}
       >
+        <Icon name="flag" />
+        {task.story.title}
+      </button>
     {/if}
     <span class="card-end">
       {#if attrs !== undefined}
@@ -531,16 +538,18 @@
           {/snippet}
         </AttrChip>
       {:else if task.points === null}
-        <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}
-          >{t('pointsUnsetMark')}</span
-        >
+        <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
+          {t('pointsUnsetMark')}
+        </span>
       {:else}
         <span
           class="pts"
           role="img"
           aria-label={t('pointsLabel', { points: t('points'), value: task.points })}
-          title={t('pointsLabel', { points: t('points'), value: task.points })}>{task.points}</span
+          title={t('pointsLabel', { points: t('points'), value: task.points })}
         >
+          {task.points}
+        </span>
       {/if}
       {#if attrs !== undefined}
         <!-- 担当は、上のチップが出している -->
@@ -551,9 +560,9 @@
       {/if}
       {#if menuItems.length > 0}<RowMenu title={task.title} items={menuItems} />{/if}
       {#if done}
-        <span class="hanko" role="img" aria-label={t('doneMarkLabel', { title: task.title, done: t('done') })}
-          ><Icon name="check" /></span
-        >
+        <span class="hanko" role="img" aria-label={t('doneMarkLabel', { title: task.title, done: t('done') })}>
+          <Icon name="check" />
+        </span>
       {/if}
     </span>
   </div>

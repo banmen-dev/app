@@ -72,9 +72,9 @@
           <option value={column.id}>{nameOf(column)}</option>
         {/each}
       </select>
-      <span class="field-hint" id={hintId}
-        >{t('cardColumnChangeHint', { column: t('column'), done: t('done'), task: t('task') })}</span
-      >
+      <span class="field-hint" id={hintId}>
+        {t('cardColumnChangeHint', { column: t('column'), done: t('done'), task: t('task') })}
+      </span>
     </div>
   </form>
   {#snippet footer(close)}

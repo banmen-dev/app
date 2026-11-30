@@ -110,8 +110,10 @@
     onclick={() => (open ? close(true) : void show())}
   >
     {#if icon}<Icon name={icon} />{/if}<span class="popover-btn-text">{text}</span>{#if note}<span
-        class="popover-btn-note">&#32;{note}</span
-      >{/if}<Icon name="chevron" />
+        class="popover-btn-note"
+      >
+        &#32;{note}
+      </span>{/if}<Icon name="chevron" />
   </button>
   {#if open && button}
     <div class="popover-panel" role="dialog" aria-label={dialogLabel} tabindex="-1" bind:this={panel}>

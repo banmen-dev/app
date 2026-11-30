@@ -159,16 +159,18 @@
       aria-disabled={busy}
       onclick={() => {
         if (!busy) onclose();
-      }}>{t('wikiBackToPage')}</button
+      }}
     >
+      {t('wikiBackToPage')}
+    </button>
   </div>
 </div>
 <p class="field-hint">{t('wikiHistoryHint')}</p>
 <p role="status">{loading ? t('wikiHistoryLoading') : saving ? t('wikiSaving') : ''}</p>
 {#if failure}<p class="callout is-warn" role="alert">{failure}</p>
-  {#if !restoreFailure && !blocked}<button class="btn" type="button" aria-disabled={busy} onclick={load}
-      >{t('wikiHistoryRetry')}</button
-    >{/if}
+  {#if !restoreFailure && !blocked}<button class="btn" type="button" aria-disabled={busy} onclick={load}>
+      {t('wikiHistoryRetry')}
+    </button>{/if}
 {/if}
 {#if stale && !failure}<p class="callout is-warn" role="alert">
     <Icon name="alert" /><span>{t('wikiHistoryChanged')}</span>
@@ -184,50 +186,53 @@
           class="btn is-primary"
           type="button"
           aria-disabled={busy}
-          onclick={(event) => restore(event.currentTarget)}>{t('wikiRestore')}</button
-        >{/if}
-      {#if !blocked}<button class="btn" type="button" aria-disabled={busy} onclick={load}
-          >{t('wikiBackToHistory')}</button
-        >{/if}
+          onclick={(event) => restore(event.currentTarget)}
+        >
+          {t('wikiRestore')}
+        </button>{/if}
+      {#if !blocked}<button class="btn" type="button" aria-disabled={busy} onclick={load}>
+          {t('wikiBackToHistory')}
+        </button>{/if}
     </div>
   </div>
   <WikiContent source={selected.body_md} {internalLinkPrefix} />
 {:else if !loading && !failure}
   <div class="table-wrap">
     <table class="table is-stacked">
-      <thead
-        ><tr
-          ><th scope="col">{t('wikiRevision')}</th><th scope="col">{t('wikiTitle')}</th><th scope="col"
-            >{t('wikiSavedBy')}</th
-          ><th scope="col">{t('wikiSavedAt')}</th><th scope="col" class="is-actions"
-            ><span class="visually-hidden">{t('wikiActions')}</span></th
-          ></tr
-        ></thead
-      >
-      <tbody
-        >{#each revisions as revision (revision.version)}<tr>
-            <td data-label={t('wikiRevision')}
-              >{t('wikiRevisionNumber', { version: revision.version })}{#if revision.version === listedVersion}
-                <span class="chip is-ok">{t('wikiCurrentRevision')}</span>{/if}</td
-            >
+      <thead>
+        <tr>
+          <th scope="col">{t('wikiRevision')}</th><th scope="col">{t('wikiTitle')}</th><th scope="col">
+            {t('wikiSavedBy')}
+          </th><th scope="col">{t('wikiSavedAt')}</th><th scope="col" class="is-actions">
+            <span class="visually-hidden">{t('wikiActions')}</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each revisions as revision (revision.version)}<tr>
+            <td data-label={t('wikiRevision')}>
+              {t('wikiRevisionNumber', { version: revision.version })}{#if revision.version === listedVersion}
+                <span class="chip is-ok">{t('wikiCurrentRevision')}</span>{/if}
+            </td>
             <td class="is-wrap wrap-anywhere" data-label={t('wikiTitle')}>{revision.title}</td>
             <td class="is-wrap wrap-anywhere" data-label={t('wikiSavedBy')}>{revision.saved_by_name}</td>
-            <td data-label={t('wikiSavedAt')}
-              ><time datetime={revision.saved_at}>{formatDateTime(revision.saved_at)}</time></td
-            >
-            <td class="is-actions"
-              ><button
+            <td data-label={t('wikiSavedAt')}>
+              <time datetime={revision.saved_at}>{formatDateTime(revision.saved_at)}</time>
+            </td>
+            <td class="is-actions">
+              <button
                 class="btn is-sm"
                 type="button"
                 aria-label={t(revision.version === listedVersion ? 'wikiOpenRevisionLabel' : 'wikiViewRevision', {
                   version: revision.version,
                 })}
                 onclick={() => open(revision.version)}
-                >{t(revision.version === listedVersion ? 'wikiOpenRevision' : 'wikiViewPast')}</button
-              ></td
-            >
-          </tr>{/each}</tbody
-      >
+              >
+                {t(revision.version === listedVersion ? 'wikiOpenRevision' : 'wikiViewPast')}
+              </button>
+            </td>
+          </tr>{/each}
+      </tbody>
     </table>
   </div>
   <p class="field-hint">{t('wikiHistoryRestoreHint')}</p>

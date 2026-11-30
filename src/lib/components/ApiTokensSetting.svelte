@@ -377,11 +377,13 @@
     type="button"
     aria-label={t('retrySection', { section: t('apiTokenTitle') })}
     aria-disabled={retry === 'retrying'}
-    onclick={retryLoad}>{t('retry')}</button
+    onclick={retryLoad}
   >
-  <span class="field-hint" role="status"
-    >{retry === 'retrying' ? t('retrying') : retry === 'failed' ? t('retryFailed') : ''}</span
-  >
+    {t('retry')}
+  </button>
+  <span class="field-hint" role="status">
+    {retry === 'retrying' ? t('retrying') : retry === 'failed' ? t('retryFailed') : ''}
+  </span>
 {/snippet}
 
 <!-- 5列の表を持つので、.setting（見出しの列 260px）には入れず、Section で全幅に出す -->
@@ -399,8 +401,10 @@
           href={reauthUrl}
           aria-describedby={reauthHintId}
           data-sveltekit-reload
-          bind:this={reauthLink}>{t('apiTokenReauth')}</a
+          bind:this={reauthLink}
         >
+          {t('apiTokenReauth')}
+        </a>
         <!-- eslint-enable svelte/no-navigation-without-resolve -->
       </div>
     </div>
@@ -420,9 +424,9 @@
             aria-describedby={describedBy(nameHintId, fieldError?.field === 'name' ? nameErrorId : null)}
             oninput={() => (fieldError = fieldError?.field === 'name' ? null : fieldError)}
           />
-          <span class="field-hint" id={nameHintId}
-            >{t('apiTokenNameHint', { max: String(API_TOKEN_NAME_MAX_LENGTH) })}</span
-          >
+          <span class="field-hint" id={nameHintId}>
+            {t('apiTokenNameHint', { max: String(API_TOKEN_NAME_MAX_LENGTH) })}
+          </span>
           {#if fieldError?.field === 'name'}
             <span class="field-error" id={nameErrorId} role="alert"><Icon name="alert" />{fieldError.text}</span>
           {/if}
@@ -473,9 +477,9 @@
             aria-describedby={describedBy(lifetimeHintId, fieldError?.field === 'lifetime' ? lifetimeErrorId : null)}
             oninput={() => (fieldError = fieldError?.field === 'lifetime' ? null : fieldError)}
           />
-          <span class="field-hint" id={lifetimeHintId}
-            >{t('apiTokenLifetimeHint', { max: String(API_TOKEN_MAX_LIFETIME_DAYS) })}</span
-          >
+          <span class="field-hint" id={lifetimeHintId}>
+            {t('apiTokenLifetimeHint', { max: String(API_TOKEN_MAX_LIFETIME_DAYS) })}
+          </span>
           {#if fieldError?.field === 'lifetime'}
             <span class="field-error" id={lifetimeErrorId} role="alert"><Icon name="alert" />{fieldError.text}</span>
           {/if}
@@ -536,8 +540,10 @@
                     type="button"
                     aria-disabled={busy !== null}
                     aria-label={t('apiTokenRevokeLabel', { name: token.name })}
-                    onclick={(event) => void revoke(token, event.currentTarget)}>{t('apiTokenRevoke')}</button
+                    onclick={(event) => void revoke(token, event.currentTarget)}
                   >
+                    {t('apiTokenRevoke')}
+                  </button>
                 </td>
               </tr>
             {/each}
@@ -556,9 +562,9 @@
     <div class="callout-actions">
       <!-- 全失効の注意からも、発行可否に関係なく同じ安全な戻り先でログインし直せる。 -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -->
-      <a class="btn" href={reauthUrl} aria-describedby={revokeAllHintId} data-sveltekit-reload
-        >{t('apiTokenRevokeAllReauth')}</a
-      >
+      <a class="btn" href={reauthUrl} aria-describedby={revokeAllHintId} data-sveltekit-reload>
+        {t('apiTokenRevokeAllReauth')}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     </div>
   </div>
@@ -567,8 +573,10 @@
       class="btn is-danger"
       type="button"
       aria-disabled={busy !== null}
-      onclick={(event) => void revokeAll(event.currentTarget)}>{t('apiTokenRevokeAll')}</button
+      onclick={(event) => void revokeAll(event.currentTarget)}
     >
+      {t('apiTokenRevokeAll')}
+    </button>
   </div>
 </Section>
 

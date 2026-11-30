@@ -61,11 +61,11 @@
         </div>
         <div class="bars-labels">
           {#each velocity.sprints as item (item.id)}
-            <span
-              >{sprintLabel(item, t)}{#if !item.counted}<small
-                  >{t('velocityExcludedLabel', { days: item.extended_days })}</small
-                >{/if}</span
-            >
+            <span>
+              {sprintLabel(item, t)}{#if !item.counted}<small>
+                  {t('velocityExcludedLabel', { days: item.extended_days })}
+                </small>{/if}
+            </span>
           {/each}
         </div>
         {#if velocity.average !== null}

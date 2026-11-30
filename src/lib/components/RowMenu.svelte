@@ -179,8 +179,10 @@
     aria-label={label}
     title={t('rowMenuTitle')}
     bind:this={button}
-    onclick={toggle}><Icon name="more" /></button
+    onclick={toggle}
   >
+    <Icon name="more" />
+  </button>
   <ul class="account-menu-list row-menu-list" role="menu" aria-label={label} hidden={!open} bind:this={list}>
     {#each items as item (item.key)}
       <li role="none">
@@ -195,10 +197,12 @@
             .join(' ') || undefined}
           title={item.reason}
           onclick={(event) => select(item, event.detail === 0)}
-          ><Icon name={item.icon} /><span>{item.label}</span></button
         >
-        {#if item.reason !== undefined}<span class="visually-hidden" id="{ids}-{item.key}-reason">{item.reason}</span
-          >{/if}
+          <Icon name={item.icon} /><span>{item.label}</span>
+        </button>
+        {#if item.reason !== undefined}<span class="visually-hidden" id="{ids}-{item.key}-reason">
+            {item.reason}
+          </span>{/if}
       </li>
     {/each}
   </ul>

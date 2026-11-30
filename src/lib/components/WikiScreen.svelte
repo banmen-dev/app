@@ -414,14 +414,14 @@
   }
 </script>
 
-<svelte:head
-  ><title
+<svelte:head>
+  <title
     >{t('pageTitle', {
       page: name ? `${current?.title ?? t('wiki')}・${name}` : (current?.title ?? t('wiki')),
       app: t('appName'),
     })}</title
-  ></svelte:head
->
+  >
+</svelte:head>
 
 <!-- ワークスペースの Wiki のワークスペース名は、761px 以上ではパンくずが見出しの上に出すので 760px 以下だけに出す。組織の Wiki の組織名はどの幅でも出す -->
 <PageHead
@@ -436,13 +436,17 @@
           onclick={(event) => {
             if (!historyBusy && !uploadBusy && !deleteBlocked)
               uploadDialog?.show(event.currentTarget, current?.id ?? null);
-          }}>{t('wikiUpload')}</button
-        >{/if}<button
+          }}
+        >
+          {t('wikiUpload')}
+        </button>{/if}<button
         class="btn is-primary"
         type="button"
         aria-disabled={historyBusy || uploadBusy || deleteBlocked}
-        onclick={() => begin(true)}>{t('wikiAdd')}</button
-      >{/if}{/snippet}
+        onclick={() => begin(true)}
+      >
+        {t('wikiAdd')}
+      </button>{/if}{/snippet}
   {#snippet meta()}{#if data.wikiPages !== null && !data.wikiNotFound && canWrite}<p class="props-note">
         {t(wiki.accessLabel)}
       </p>{/if}{/snippet}
@@ -458,8 +462,10 @@
         class="btn"
         type="button"
         aria-disabled={recovery.busy || deletePending}
-        onclick={recoverDeletion}>{t('wikiReload')}</button
+        onclick={recoverDeletion}
       >
+        {t('wikiReload')}
+      </button>
     </div>
   </div>
 {/if}
@@ -578,9 +584,9 @@
           {#if mode === 'edit'}<p class="field-hint">{t('wikiVersionHint', { version })}</p>{/if}
           <details><summary>{t('wikiPreview')}</summary><WikiContent source={body} /></details>
           <div class="form-actions">
-            <button class="btn is-primary" type="submit" aria-disabled={saving}
-              >{t(saving ? 'wikiSaving' : 'wikiSave')}</button
-            ><button class="btn" type="button" aria-disabled={saving} onclick={cancel}>{t('cancel')}</button>
+            <button class="btn is-primary" type="submit" aria-disabled={saving}>
+              {t(saving ? 'wikiSaving' : 'wikiSave')}
+            </button><button class="btn" type="button" aria-disabled={saving} onclick={cancel}>{t('cancel')}</button>
           </div>
           <span role="status">{saving ? t('wikiSaving') : ''}</span>
         </form>
@@ -629,20 +635,24 @@
             aria-disabled={deleteBlocked}
             onclick={() => {
               if (!deleteBlocked) download();
-            }}>{t('wikiDownload')}</button
+            }}
           >
+            {t('wikiDownload')}
+          </button>
           <button
             class="btn"
             type="button"
             aria-disabled={deleteBlocked}
             onclick={() => {
               if (!deleteBlocked) historyPage = current.id;
-            }}>{t('wikiHistory')}</button
+            }}
           >
+            {t('wikiHistory')}
+          </button>
           {#if canWrite && current.id !== deletedPageId}
-            <button class="btn" type="button" aria-disabled={deleteBlocked} onclick={() => begin(false)}
-              >{t('wikiEdit')}</button
-            >
+            <button class="btn" type="button" aria-disabled={deleteBlocked} onclick={() => begin(false)}>
+              {t('wikiEdit')}
+            </button>
             <button
               class="btn"
               type="button"
@@ -650,20 +660,26 @@
               aria-disabled={deleteBlocked}
               onclick={(event) => {
                 if (!deleteBlocked) wikiTree?.showMove(event.currentTarget, current);
-              }}>{t('moveParent')}</button
-            >{#if depth < 10}<button
+              }}
+            >
+              {t('moveParent')}
+            </button>{#if depth < 10}<button
                 class="btn"
                 type="button"
                 aria-disabled={deleteBlocked}
-                onclick={() => begin(true, current.id)}>{t('wikiAddChild')}</button
-              >{:else}<p class="field-hint">{t('wikiDepth')}</p>{/if}
+                onclick={() => begin(true, current.id)}
+              >
+                {t('wikiAddChild')}
+              </button>{:else}<p class="field-hint">{t('wikiDepth')}</p>{/if}
           {/if}
           {#if canDelete}<button
               class="btn is-danger"
               type="button"
               aria-disabled={deleteBlocked || uploadBusy || historyBusy}
-              onclick={(event) => removePage(event.currentTarget)}>{t('wikiDelete')}</button
-            >{/if}
+              onclick={(event) => removePage(event.currentTarget)}
+            >
+              {t('wikiDelete')}
+            </button>{/if}
         </div>
         <WikiContent source={current.body_md} internalLinkPrefix={`${page.url.origin}${wiki.rootHref}/`} />
       {:else if pages.length}
@@ -696,8 +712,10 @@
   title={t('wikiDiscardTitle')}
   confirmLabel={t('wikiDiscard')}
   cancelLabel={t('wikiKeepWriting')}
-  danger><p>{t('wikiDiscardText')}</p></ConfirmDialog
+  danger
 >
+  <p>{t('wikiDiscardText')}</p>
+</ConfirmDialog>
 {#key wiki.rootHref}
   <WikiUploadDialog
     bind:this={uploadDialog}

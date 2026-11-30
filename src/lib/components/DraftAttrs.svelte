@@ -191,8 +191,10 @@
             onclick={() => {
               due = null;
               close();
-            }}>{t('dueClear')}</button
+            }}
           >
+            {t('dueClear')}
+          </button>
         {/if}
       </div>
     {/snippet}

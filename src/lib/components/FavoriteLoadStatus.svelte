@@ -20,7 +20,7 @@
     <span {id} class="field-error">{t('favoriteLoadFailed')}</span>
     <button class="btn is-sm" type="button" aria-disabled={favorites.loading} onclick={retry}>{t('retry')}</button>
   {/if}
-  <span class="field-hint" role="status"
-    >{favorites.loading ? t('retrying') : favorites.retryFailed ? t('retryFailed') : ''}</span
-  >
+  <span class="field-hint" role="status">
+    {favorites.loading ? t('retrying') : favorites.retryFailed ? t('retryFailed') : ''}
+  </span>
 {/if}

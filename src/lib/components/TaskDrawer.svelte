@@ -1722,14 +1722,14 @@
 
   {#if loadState === 'loading'}
     <!-- 読み上げは下の role="status" が伝えるので、見える文字だけにする -->
-    <svelte:element this={titleTag} class="drawer-title" tabindex="-1" bind:this={heading}
-      ><span id={titleLabelId}>{t('task')}</span></svelte:element
-    >
+    <svelte:element this={titleTag} class="drawer-title" tabindex="-1" bind:this={heading}>
+      <span id={titleLabelId}>{t('task')}</span>
+    </svelte:element>
     <p class="field-hint" aria-hidden="true">{t('loading')}</p>
   {:else if loadState === 'failed'}
-    <svelte:element this={titleTag} class="drawer-title" tabindex="-1" bind:this={heading}
-      ><span id={titleLabelId}>{t('task')}</span></svelte:element
-    >
+    <svelte:element this={titleTag} class="drawer-title" tabindex="-1" bind:this={heading}>
+      <span id={titleLabelId}>{t('task')}</span>
+    </svelte:element>
     <div class="callout is-danger" role="alert">
       <Icon name="alert" /><span>{t('taskDrawerLoadFailed', { task: t('task') })}</span>
     </div>
@@ -1781,9 +1781,9 @@
           {#snippet view(begin)}
             <!-- 描いた本文そのものを押せば書ける。面いっぱいに透明なボタンを敷き、キーボードと読み上げの入口にする（本文の中のリンクは上に重なり、押せるまま） -->
             <div class="edit-surface" onclick={(event) => beginFromSurface(event, begin)} role="presentation">
-              <button class="edit-surface-button" type="button" onclick={begin}
-                >{t('bodyEditLabel', { field: t('fieldBody') })}</button
-              >
+              <button class="edit-surface-button" type="button" onclick={begin}>
+                {t('bodyEditLabel', { field: t('fieldBody') })}
+              </button>
               <div class="edit-surface-body">
                 <span class="field-label"><Icon name="pen" /> {t('fieldBody')}</span>
                 {@render bodyView()}
@@ -1801,9 +1801,9 @@
       <div>
         <dt>{t('column')}</dt>
         <dd>
-          {#if taskContext.column}<span class="status-dot is-wrap"
-              >{taskContext.column.is_done ? t('done') : taskContext.column.name}</span
-            >{:else}—{/if}
+          {#if taskContext.column}<span class="status-dot is-wrap">
+              {taskContext.column.is_done ? t('done') : taskContext.column.name}
+            </span>{:else}—{/if}
         </dd>
       </div>
       <div>
@@ -1835,9 +1835,9 @@
             >
               <option value="" selected={assigneeShownId === ''}>{t('unassigned')}</option>
               {#each assigneeOptions as option (option.id)}
-                <option value={option.id} selected={option.id === assigneeShownId}
-                  >{option.left ? `${option.name}${t('leftMember')}` : option.name}</option
-                >
+                <option value={option.id} selected={option.id === assigneeShownId}>
+                  {option.left ? `${option.name}${t('leftMember')}` : option.name}
+                </option>
               {/each}
             </select>
             {#if candidatesLoading && !candidatesFailed}
@@ -1845,9 +1845,9 @@
               <span class="props-note" role="status">{t('loading')}</span>
             {/if}
             {#if candidatesFailed}
-              <span class="props-note" id={assigneeNoteId}
-                >{t('assigneeCandidatesFailed', { assignee: t('assignee') })}</span
-              >
+              <span class="props-note" id={assigneeNoteId}>
+                {t('assigneeCandidatesFailed', { assignee: t('assignee') })}
+              </span>
               <button
                 class="btn is-sm is-quiet"
                 type="button"
@@ -1858,20 +1858,20 @@
               </button>
             {/if}
           {:else}
-            <span
-              >{task.assignee === null
+            <span>
+              {task.assignee === null
                 ? t('unassigned')
-                : `${task.assignee.name}${task.assignee.left ? t('leftMember') : ''}`}</span
-            >
+                : `${task.assignee.name}${task.assignee.left ? t('leftMember') : ''}`}
+            </span>
           {/if}
           {#if done}
-            <span class="props-note"
-              ><Icon name="lock" />{t('taskAssigneeLocked', {
+            <span class="props-note">
+              <Icon name="lock" />{t('taskAssigneeLocked', {
                 task: t('task'),
                 done: t('done'),
                 assignee: t('assignee'),
-              })}</span
-            >
+              })}
+            </span>
           {/if}
           {#if assigneeError !== null}
             <span class="field-error" id={assigneeErrorId} role="alert"><Icon name="alert" />{assigneeError}</span>
@@ -1934,13 +1934,13 @@
             {/each}
           </div>
           {#if done}
-            <span class="props-note" id={pointsReasonId}
-              ><Icon name="lock" />{t('taskPointsLocked', {
+            <span class="props-note" id={pointsReasonId}>
+              <Icon name="lock" />{t('taskPointsLocked', {
                 task: t('task'),
                 done: t('done'),
                 points: t('points'),
-              })}</span
-            >
+              })}
+            </span>
           {/if}
           {#if pointsError !== null}
             <span class="field-error" id={pointsErrorId} role="alert"><Icon name="alert" />{pointsError}</span>
@@ -1969,8 +1969,10 @@
                 class="link-btn"
                 type="button"
                 aria-label={t('startClearLabel', { start: t('start') })}
-                onclick={clearStart}>{t('startClear')}</button
+                onclick={clearStart}
               >
+                {t('startClear')}
+              </button>
             {/if}
           {:else}
             <!-- 読み取り専用では、入力欄にせず文字で出す（空は「—」） -->
@@ -2065,9 +2067,9 @@
             <span class="props-note" role="status">{t('loading')}</span>
           {/if}
           {#if definitionsFailed}
-            <span class="props-note" id={definitionsNoteId}
-              >{t('definitionsLoadFailed', { category: t('category') })}</span
-            >
+            <span class="props-note" id={definitionsNoteId}>
+              {t('definitionsLoadFailed', { category: t('category') })}
+            </span>
             <button
               class="btn is-sm is-quiet"
               type="button"
@@ -2103,9 +2105,9 @@
                 .filter((id) => id !== null)
                 .join(' ') || undefined}
             >
-              <option value="" selected={categoryShownId === ''}
-                >{t('categoryNone', { category: t('category') })}</option
-              >
+              <option value="" selected={categoryShownId === ''}>
+                {t('categoryNone', { category: t('category') })}
+              </option>
               {#each categoryOptions as option (option.id)}
                 <option value={option.id} selected={option.id === categoryShownId}>{option.name}</option>
               {/each}
@@ -2156,8 +2158,10 @@
                       href={task.link_url}
                       target="_blank"
                       rel="external noopener noreferrer"
-                      aria-label={t('storyLinkOpenLabel')}>{t('storyLinkOpen')}</a
+                      aria-label={t('storyLinkOpenLabel')}
                     >
+                      {t('storyLinkOpen')}
+                    </a>
                   {/if}
                 {/snippet}
               </AutoSaveEdit>
@@ -2168,8 +2172,10 @@
                 href={task.link_url}
                 target="_blank"
                 rel="external noopener noreferrer"
-                aria-label={t('storyLinkOpenLabel')}>{t('storyLinkOpen')}</a
+                aria-label={t('storyLinkOpenLabel')}
               >
+                {t('storyLinkOpen')}
+              </a>
             {:else}
               —
             {/if}
@@ -2187,8 +2193,9 @@
             onclick={toggleToday}
           />
           {#if taskContext.today_on !== null}<span>{t('todayMark')}</span>{/if}
-          {#if todayDisabledReason !== null}<span class="props-note" id={todayReasonId}>{todayDisabledReason}</span
-            >{/if}
+          {#if todayDisabledReason !== null}<span class="props-note" id={todayReasonId}>
+              {todayDisabledReason}
+            </span>{/if}
         </dd>
       </div>
     </dl>
@@ -2229,20 +2236,22 @@
           <!-- 印と日時は .done-bar-done で縦の中心をそろえる（帯は完成の定義に合わせて上端でそろえるため） -->
           <span class="done-bar-done">
             <!-- tabindex="-1" は、完了にした後にフォーカスを置くため（キーボードの Tab 順には入らない） -->
-            <span class="hanko" role="img" aria-label={t('done')} tabindex="-1" bind:this={doneMark}
-              ><Icon name="check" /></span
-            >
-            <time datetime={task.completed_at}
-              >{t('taskCompletedAt', { done: t('done'), at: formatDateTime(task.completed_at) })}</time
-            >
+            <span class="hanko" role="img" aria-label={t('done')} tabindex="-1" bind:this={doneMark}>
+              <Icon name="check" />
+            </span>
+            <time datetime={task.completed_at}>
+              {t('taskCompletedAt', { done: t('done'), at: formatDateTime(task.completed_at) })}
+            </time>
             {#if canWrite && task.reopenable}
               <button
                 class="link-btn"
                 type="button"
                 aria-label={t('taskReopenLabel', { done: t('done'), title: task.title })}
                 aria-disabled={reopening}
-                onclick={() => void reopen()}>{t('taskReopen')}</button
+                onclick={() => void reopen()}
               >
+                {t('taskReopen')}
+              </button>
             {/if}
           </span>
         {:else if canWrite}
@@ -2284,8 +2293,9 @@
           tabindex={tab === 'comments' ? 0 : -1}
           onclick={() => selectTab('comments')}
           onkeydown={(event) => void onTabKeydown(event)}
-          >{commentCount === null ? t('commentField') : t('commentsTab', { count: commentCount })}</button
         >
+          {commentCount === null ? t('commentField') : t('commentsTab', { count: commentCount })}
+        </button>
         <button
           class="tab"
           type="button"
@@ -2295,8 +2305,10 @@
           aria-selected={tab === 'history'}
           tabindex={tab === 'history' ? 0 : -1}
           onclick={() => selectTab('history')}
-          onkeydown={(event) => void onTabKeydown(event)}>{t('historyTitle')}</button
+          onkeydown={(event) => void onTabKeydown(event)}
         >
+          {t('historyTitle')}
+        </button>
       </div>
       <div role="tabpanel" id={commentsPanelId} aria-labelledby={commentsTabId} hidden={tab !== 'comments'}>
         <TaskComments

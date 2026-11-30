@@ -30,8 +30,10 @@
     role={decorative ? undefined : 'img'}
     aria-label={decorative ? undefined : label}
     aria-hidden={decorative ? 'true' : undefined}
-    title={label}>{initial}</span
+    title={label}
   >
+    {initial}
+  </span>
 {:else}
   <span
     class="avatar"

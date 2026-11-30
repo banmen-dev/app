@@ -583,8 +583,10 @@
           disabled={readonly}
           onmousedown={(event) => event.preventDefault()}
           onpointerdown={(event) => event.preventDefault()}
-          onclick={() => formatBody(format.key)}><Icon name={format.icon} /></button
+          onclick={() => formatBody(format.key)}
         >
+          <Icon name={format.icon} />
+        </button>
       {/each}
     </div>
   {/if}
@@ -612,9 +614,9 @@
           event.currentTarget.value = '';
         }}
       />
-      <button type="button" class="btn is-sm" disabled={readonly || quota} onclick={() => picker?.click()}
-        >{t('attachmentChoose')}</button
-      >
+      <button type="button" class="btn is-sm" disabled={readonly || quota} onclick={() => picker?.click()}>
+        {t('attachmentChoose')}
+      </button>
     </div>
   {/if}
   {#if quota}<p class="field-error" id={quotaId} role="alert"><Icon name="alert" />{t('attachmentQuota')}</p>{/if}
@@ -641,8 +643,10 @@
             class="btn is-sm is-quiet"
             disabled={readonly}
             aria-label={t('attachmentRemoveLabel', { name: file.file.name })}
-            onclick={() => void remove(file)}>{t('attachmentRemove')}</button
+            onclick={() => void remove(file)}
           >
+            {t('attachmentRemove')}
+          </button>
         </div>
       {:else}
         <div class="file-actions">
@@ -650,8 +654,10 @@
             type="button"
             class="btn is-sm is-quiet"
             aria-label={t(file.error ? 'attachmentErrorCloseLabel' : 'attachmentCancelLabel', { name: file.file.name })}
-            onclick={() => void cancel(file)}>{t(file.error ? 'attachmentDismiss' : 'attachmentCancel')}</button
+            onclick={() => void cancel(file)}
           >
+            {t(file.error ? 'attachmentDismiss' : 'attachmentCancel')}
+          </button>
         </div>
       {/if}
     </div>

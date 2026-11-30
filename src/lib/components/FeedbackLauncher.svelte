@@ -343,12 +343,12 @@
     <form class="form" id="{ids}-form" onsubmit={submit} onpaste={paste} novalidate>
       <div class="callout is-info" id={publicId}>
         <Icon name="alert" />
-        <span
-          >{t('feedbackPublic')}
-          <a href={resolve('/privacy')} target="_blank" rel="noopener noreferrer"
-            >{t('feedbackPrivacy')}<Icon name="external" /><span class="visually-hidden">{t('markdownNewTab')}</span></a
-          ></span
-        >
+        <span>
+          {t('feedbackPublic')}
+          <a href={resolve('/privacy')} target="_blank" rel="noopener noreferrer">
+            {t('feedbackPrivacy')}<Icon name="external" /><span class="visually-hidden">{t('markdownNewTab')}</span>
+          </a>
+        </span>
       </div>
       <div class="field" class:is-invalid={error !== null}>
         <label class="field-label" for={fieldId}>{t('feedbackField')}</label>
@@ -366,9 +366,9 @@
         {#if feedbackDraft.sending && feedbackDraft.stalled}<div class="callout is-warn">
             <Icon name="alert" /><span>{t('feedbackStalled')}</span>
           </div>{/if}
-        {#if error !== null}<span class="field-error" id={errorId} role="alert"
-            ><Icon name="alert" />{t(error, params)}</span
-          >{/if}
+        {#if error !== null}<span class="field-error" id={errorId} role="alert">
+            <Icon name="alert" />{t(error, params)}
+          </span>{/if}
       </div>
       <div
         class="field"
@@ -392,8 +392,10 @@
                     type="button"
                     disabled={waiting}
                     aria-label={t('feedbackImageRemoveLabel', { name: file.name })}
-                    onclick={() => removeImage(file)}>{t('feedbackImageRemove')}</button
+                    onclick={() => removeImage(file)}
                   >
+                    {t('feedbackImageRemove')}
+                  </button>
                 </div>
               </li>
             {/each}
@@ -402,26 +404,28 @@
         {#if imagesFull}
           <div class="dropzone is-disabled">
             <Icon name="alert" />
-            <span class="dropzone-text"
-              ><b>{t('feedbackImageFull', params)}</b><span id={imageHintId}>{t('feedbackImageFullHint')}</span></span
-            >
+            <span class="dropzone-text">
+              <b>{t('feedbackImageFull', params)}</b><span id={imageHintId}>{t('feedbackImageFullHint')}</span>
+            </span>
           </div>
         {:else}
           <div class="dropzone" class:is-over={over}>
             <Icon name="upload" />
-            <span class="dropzone-text"
-              ><b>{over ? t('feedbackImageDropOver') : t('feedbackImageDrop')}</b><span id={imageHintId}
-                >{t('feedbackImageHint', params)}</span
-              ></span
-            >
+            <span class="dropzone-text">
+              <b>{over ? t('feedbackImageDropOver') : t('feedbackImageDrop')}</b><span id={imageHintId}>
+                {t('feedbackImageHint', params)}
+              </span>
+            </span>
             <button
               class="btn is-sm"
               type="button"
               bind:this={chooseButton}
               disabled={waiting}
               aria-describedby={imageHintId}
-              onclick={() => picker?.click()}><Icon name="clip" />{t('feedbackImageChoose')}</button
+              onclick={() => picker?.click()}
             >
+              <Icon name="clip" />{t('feedbackImageChoose')}
+            </button>
           </div>
         {/if}
         <input
@@ -437,24 +441,24 @@
         />
         {#if imageBusy}<p class="field-hint">{t('feedbackImageBusy')}</p>{/if}
         {#each feedbackDraft.imageProblems as problem, index (index)}
-          <span class="field-error" role="alert"
-            ><Icon name="alert" />{problem.name === ''
+          <span class="field-error" role="alert">
+            <Icon name="alert" />{problem.name === ''
               ? t(problem.reason, params)
-              : t('feedbackImageRejected', { name: problem.name, reason: t(problem.reason, params) })}</span
-          >
+              : t('feedbackImageRejected', { name: problem.name, reason: t(problem.reason, params) })}
+          </span>
         {/each}
       </div>
       <!-- 送っている間と詰まったときは、目にはボタンの文言と欄の下の囲みで、読み上げには常に置いたこの領域で伝える -->
-      <span class="visually-hidden" role="status"
-        >{waiting ? t('feedbackSending') : feedbackDraft.sending ? t('feedbackStalled') : ''}</span
-      >
+      <span class="visually-hidden" role="status">
+        {waiting ? t('feedbackSending') : feedbackDraft.sending ? t('feedbackStalled') : ''}
+      </span>
       <span class="visually-hidden" role="status">{imageStatus}</span>
     </form>
   {/if}
   {#snippet footer(close)}
     <button class="btn is-quiet" type="button" onclick={close}>{t('cancel')}</button>
-    <button class="btn is-primary" type="submit" form="{ids}-form" aria-disabled={waiting}
-      >{waiting ? t('feedbackSending') : t('feedbackSend')}</button
-    >
+    <button class="btn is-primary" type="submit" form="{ids}-form" aria-disabled={waiting}>
+      {waiting ? t('feedbackSending') : t('feedbackSend')}
+    </button>
   {/snippet}
 </Dialog>

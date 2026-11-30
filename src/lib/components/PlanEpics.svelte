@@ -38,9 +38,9 @@
           {#each epics as epic (epic.id)}
             <tr data-plan-epic={epic.id}>
               <td class="is-name">
-                <a href={resolve('/[slug]/w/[id]/epics/[epicId]', { slug, id: workspaceId, epicId: epic.id })}
-                  >{epic.title}</a
-                >
+                <a href={resolve('/[slug]/w/[id]/epics/[epicId]', { slug, id: workspaceId, epicId: epic.id })}>
+                  {epic.title}
+                </a>
               </td>
               <td class="is-num" data-label={t('planEpicRemaining')}>{epicRemaining(epic)}</td>
               <td data-label={t('planEpicProgress')}><Progress done={epic.points_done} all={epic.points_all} /></td>

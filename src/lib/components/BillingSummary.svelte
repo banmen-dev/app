@@ -52,12 +52,12 @@
     <dt>{t('billingStateLabel')}</dt>
     <dd>
       <span class="chip" class:is-warn={summary.state !== 'active'}>{t(billingStateKeys[summary.state])}</span>
-      {#if summary.purge_on !== null && summary.purge_due}<span class="chip is-danger is-name"
-          ><Icon name="alert" />{t('billingPurgeDue', { date: summary.purge_on })}</span
-        >
-      {:else if summary.purge_on !== null}<span class="props-note"
-          >{t('billingPurgeOn', { date: summary.purge_on })}</span
-        >{/if}
+      {#if summary.purge_on !== null && summary.purge_due}<span class="chip is-danger is-name">
+          <Icon name="alert" />{t('billingPurgeDue', { date: summary.purge_on })}
+        </span>
+      {:else if summary.purge_on !== null}<span class="props-note">
+          {t('billingPurgeOn', { date: summary.purge_on })}
+        </span>{/if}
     </dd>
   </div>
   {#if showTrial && summary.trial_ends_on !== null}

@@ -130,9 +130,9 @@
                 <td data-label={t('orgHistoryColumnActor')}>
                   <!-- 名前の分からない人には、仮の頭文字のアバターを出さない -->
                   {#if entry.actor.kind === 'user' && entry.actor.name !== null}
-                    <span class="person is-wrap"
-                      ><Avatar userId={entry.actor.id} name={actorName} decorative />{actorName}</span
-                    >
+                    <span class="person is-wrap">
+                      <Avatar userId={entry.actor.id} name={actorName} decorative />{actorName}
+                    </span>
                   {:else}
                     <span class="props-note">{actorName}</span>
                   {/if}
@@ -162,17 +162,12 @@
             <!-- tabindex="-1" は、最後まで読んでボタンが消えたときに、プログラムからフォーカスを置くため -->
             <span class="props-note" tabindex="-1" bind:this={endNote}>{t('orgHistoryEnd')}</span>
           {/if}
-          <span class="field-hint" role="status"
-            >{loadingMore
-              ? t('loading')
-              : loadedCount !== null
-                ? t('orgHistoryLoadedMore', { count: loadedCount })
-                : ''}</span
-          >
-          <span role="alert"
-            >{#if moreFailed}<span class="field-error"><Icon name="alert" />{t('orgHistoryMoreFailed')}</span
-              >{/if}</span
-          >
+          <span class="field-hint" role="status">
+            {loadingMore ? t('loading') : loadedCount !== null ? t('orgHistoryLoadedMore', { count: loadedCount }) : ''}
+          </span>
+          <span role="alert">
+            {#if moreFailed}<span class="field-error"><Icon name="alert" />{t('orgHistoryMoreFailed')}</span>{/if}
+          </span>
         </div>
       {/if}
     {/if}

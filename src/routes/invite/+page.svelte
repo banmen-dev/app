@@ -104,9 +104,9 @@
         <form method="POST" action="/api/auth/google/start" bind:this={form} data-sveltekit-reload hidden>
           <input type="hidden" name={CLAIM_TOKEN_FIELD} bind:this={field} />
         </form>
-        <button class="btn is-wide is-google" type="button" aria-disabled={moving ? 'true' : undefined} onclick={start}
-          ><GoogleMark />{moving ? t('inviteMoving') : t('loginWithGoogle')}</button
-        >
+        <button class="btn is-wide is-google" type="button" aria-disabled={moving ? 'true' : undefined} onclick={start}>
+          <GoogleMark />{moving ? t('inviteMoving') : t('loginWithGoogle')}
+        </button>
         <p class="gate-note">{t('inviteNote')}</p>
       {/if}
       <!-- 秘密を持つ画面なので、離れても秘密が消えないよう新しいタブで開く（別の画面へ移ると秘密を消し、戻ると使えなくなる） -->

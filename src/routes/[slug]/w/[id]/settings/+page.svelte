@@ -209,9 +209,9 @@
     text={t('settingsForbiddenText', { settings: t('pageSettings'), leader: t('leader'), admin: t('admin') })}
   >
     {#snippet actions()}
-      <a class="btn is-sm" href={resolve('/[slug]/w/[id]', { slug, id: workspace.id })}
-        >{t('settingsBackToBacklog', { backlog: t('backlog') })}</a
-      >
+      <a class="btn is-sm" href={resolve('/[slug]/w/[id]', { slug, id: workspace.id })}>
+        {t('settingsBackToBacklog', { backlog: t('backlog') })}
+      </a>
     {/snippet}
   </EmptyState>
 {:else if workspace}
@@ -233,9 +233,9 @@
     <div class="callout is-warn">
       <Icon name="alert" /><span role="alert">{t('settingsRefreshFailed')}</span>
       <div class="callout-actions">
-        <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={() => void retry()}
-          >{t('retry')}</button
-        >
+        <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={() => void retry()}>
+          {t('retry')}
+        </button>
         <span class="field-hint" role="status">{retrying ? t('retrying') : retryFailed ? t('retryFailed') : ''}</span>
       </div>
     </div>
@@ -278,12 +278,12 @@
               description={t('sprintNamingDesc', { sprint: t('sprint') })}
             >
               <p class="field-error" role="alert"><Icon name="alert" />{t('sprintNamingLoadFailed')}</p>
-              <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={() => void retry()}
-                >{t('retry')}</button
-              >
-              <span class="field-hint" role="status"
-                >{retrying ? t('retrying') : retryFailed ? t('retryFailed') : ''}</span
-              >
+              <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={() => void retry()}>
+                {t('retry')}
+              </button>
+              <span class="field-hint" role="status">
+                {retrying ? t('retrying') : retryFailed ? t('retryFailed') : ''}
+              </span>
             </Setting>
           {:else}
             <SprintNamingSetting

@@ -115,9 +115,9 @@
   {#snippet account(narrow = false)}
     <!-- 所属していない管理者がワークスペースの画面を開いているときの印。所属していないことを、画面のどこからでも見て分かるようにする -->
     {#if !narrow && openWorkspace?.role === null}
-      <span class="chip" title={t('notMemberAdminChip', { admin: t('admin') })}
-        >{t('notMemberAdminChip', { admin: t('admin') })}</span
-      >
+      <span class="chip" title={t('notMemberAdminChip', { admin: t('admin') })}>
+        {t('notMemberAdminChip', { admin: t('admin') })}
+      </span>
     {/if}
     <AccountMenu
       userId={organization.me.id}
@@ -141,8 +141,10 @@
                 class="btn is-sm"
                 type="button"
                 aria-disabled={invitations.loading}
-                onclick={() => invitations.retry()}>{t(invitations.loading ? 'retrying' : 'retry')}</button
+                onclick={() => invitations.retry()}
               >
+                {t(invitations.loading ? 'retrying' : 'retry')}
+              </button>
             {/if}
           </li>
         {/if}

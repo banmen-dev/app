@@ -122,16 +122,18 @@
               class="btn is-sm is-danger"
               type="button"
               aria-disabled={busy}
-              onclick={(event) => change(row, true, event.currentTarget)}>{t('delegateeRemove')}</button
+              onclick={(event) => change(row, true, event.currentTarget)}
             >
+              {t('delegateeRemove')}
+            </button>
           </div>
         </form>
       {/each}
     </div>
   </SectionBoundary>
-  <span id={`${ids}-error`} role="alert"
-    >{#if error}<span class="field-error"><Icon name="alert" />{error}</span>{/if}</span
-  >
+  <span id={`${ids}-error`} role="alert">
+    {#if error}<span class="field-error"><Icon name="alert" />{error}</span>{/if}
+  </span>
   <span role="status" class="visually-hidden">{busy ? t('delegateeBusy') : ''}</span>
 </Setting>
 <ConfirmDialog

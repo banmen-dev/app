@@ -229,8 +229,10 @@
                 href={epic.link_url}
                 target="_blank"
                 rel="external noopener noreferrer"
-                aria-label={t('epicLinkOpenLabel')}>{t('epicLinkOpen')}</a
+                aria-label={t('epicLinkOpenLabel')}
               >
+                {t('epicLinkOpen')}
+              </a>
             </div>
           {/if}
         </section>
@@ -337,11 +339,9 @@
               </button>
             {/if}
           </div>
-          <span class="visually-hidden" role="status"
-            >{clearBusy
-              ? t(showReopen ? 'epicReopening' : 'epicClearing', { epic: t('epic'), done: t('done') })
-              : ''}</span
-          >
+          <span class="visually-hidden" role="status">
+            {clearBusy ? t(showReopen ? 'epicReopening' : 'epicClearing', { epic: t('epic'), done: t('done') }) : ''}
+          </span>
         </section>
       {/if}
     </aside>

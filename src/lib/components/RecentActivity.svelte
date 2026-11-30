@@ -294,9 +294,9 @@
     {/if}
     {#if next !== null}
       <div class="form-actions activity-actions">
-        <button class="btn" type="button" aria-disabled={loadingMore} onclick={() => void loadMore()}
-          >{t('activityMore')}</button
-        >
+        <button class="btn" type="button" aria-disabled={loadingMore} onclick={() => void loadMore()}>
+          {t('activityMore')}
+        </button>
       </div>
     {/if}
   {/if}

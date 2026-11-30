@@ -119,19 +119,17 @@
       <label class="choice">
         <input type="radio" name="{ids}-kind" value="temporary" bind:group={kind} />
         <div>
-          <b>{t('operatorSuspendTemporary')}</b><span
-            >{changing ? t('operatorChangeTemporaryHint') : t('operatorSuspendTemporaryHint')}</span
-          >
+          <b>{t('operatorSuspendTemporary')}</b><span>
+            {changing ? t('operatorChangeTemporaryHint') : t('operatorSuspendTemporaryHint')}
+          </span>
         </div>
       </label>
       <label class="choice">
         <input type="radio" name="{ids}-kind" value="cancellation" bind:group={kind} />
         <div>
-          <b>{t('operatorSuspendCancellation')}</b><span
-            >{changing
-              ? t('operatorChangeCancellationHint', { days })
-              : t('operatorSuspendCancellationHint', { days })}</span
-          >
+          <b>{t('operatorSuspendCancellation')}</b><span>
+            {changing ? t('operatorChangeCancellationHint', { days }) : t('operatorSuspendCancellationHint', { days })}
+          </span>
         </div>
       </label>
     </div>

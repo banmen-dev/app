@@ -115,9 +115,9 @@
     {@attach dnd?.target(dropRow)}
   >
     {#if hasGrip}
-      <span class="grip" aria-hidden="true" {@attach dnd?.handle({ kind: 'epic', id: epic.id })}
-        ><Icon name="grip" /></span
-      >
+      <span class="grip" aria-hidden="true" {@attach dnd?.handle({ kind: 'epic', id: epic.id })}>
+        <Icon name="grip" />
+      </span>
     {/if}
     <button
       class="tree-caret"
@@ -147,9 +147,9 @@
       {/if}
     </span>
     <span class="tree-end">
-      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}
-        >{t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}</span
-      >
+      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
+        {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
+      </span>
       {#if onMove !== undefined}
         <RowMenu title={epic.title} items={menuItems} />
       {/if}

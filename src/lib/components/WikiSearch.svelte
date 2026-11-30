@@ -154,10 +154,11 @@
               ? resolve('/[slug]/w/[id]/wiki/[pageId]', { slug, id: workspaceId, pageId: item.id })
               : resolve('/[slug]/wiki/[pageId]', { slug, pageId: item.id })}
             aria-current={currentId === item.id ? 'page' : undefined}
-            >{item.title}<span class="props-note">{pathOf(item.id)}</span><span class="props-note"
-              >{t(item.matched_in === 'title' ? 'wikiSearchTitleHit' : 'wikiSearchBodyHit')}</span
-            ></a
           >
+            {item.title}<span class="props-note">{pathOf(item.id)}</span><span class="props-note">
+              {t(item.matched_in === 'title' ? 'wikiSearchTitleHit' : 'wikiSearchBodyHit')}
+            </span>
+          </a>
         </li>
       {/each}
     </ul>

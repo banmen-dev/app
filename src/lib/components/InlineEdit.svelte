@@ -190,8 +190,9 @@
     </div>
     <div class="edit-actions">
       <button class="btn is-primary is-sm" type="submit" aria-disabled={saving || uploading}>{t('editSave')}</button>
-      <button class="btn is-sm is-quiet" type="button" aria-disabled={saving} onclick={cancel}>{t('editCancel')}</button
-      >
+      <button class="btn is-sm is-quiet" type="button" aria-disabled={saving} onclick={cancel}>
+        {t('editCancel')}
+      </button>
     </div>
     <span class="visually-hidden" role="status">{saving ? t('taskSaving') : ''}</span>
   </form>

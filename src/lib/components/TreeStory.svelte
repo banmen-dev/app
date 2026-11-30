@@ -191,9 +191,9 @@
     {@attach dnd?.target(dropRow)}
   >
     {#if hasGrip}
-      <span class="grip" aria-hidden="true" {@attach dnd?.handle({ kind: 'story', id: story.id })}
-        ><Icon name="grip" /></span
-      >
+      <span class="grip" aria-hidden="true" {@attach dnd?.handle({ kind: 'story', id: story.id })}>
+        <Icon name="grip" />
+      </span>
     {/if}
     <button
       class="tree-caret"
@@ -220,9 +220,9 @@
       {/if}
     </span>
     <span class="tree-end">
-      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}
-        >{t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}</span
-      >
+      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
+        {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
+      </span>
       {#if finished}
         <!-- tabindex="-1" は、取り消せないとき（閉じたワークスペース）に、完了にした後のフォーカスを置くため -->
         <span
@@ -236,9 +236,9 @@
         </span>
         {#if onReopen !== undefined}
           {#if parentFinished}
-            <span class="tree-note" id={blockedId}
-              >{t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}</span
-            >
+            <span class="tree-note" id={blockedId}>
+              {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+            </span>
           {/if}
           <button
             class="btn is-sm is-quiet"
@@ -249,14 +249,16 @@
             bind:this={reopenButton}
             onclick={() => {
               if (!pending && !parentFinished) onReopen(story);
-            }}>{t('storyReopen')}</button
+            }}
           >
+            {t('storyReopen')}
+          </button>
         {/if}
       {:else if onComplete !== undefined}
         {#if parentFinished}
-          <span class="tree-note" id={blockedId}
-            >{t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}</span
-          >
+          <span class="tree-note" id={blockedId}>
+            {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+          </span>
         {:else if remaining > 0}
           <span class="tree-note" id={remainingId}>{t('storyRemaining', { count: remaining, task: t('task') })}</span>
         {/if}

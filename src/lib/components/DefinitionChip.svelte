@@ -18,9 +18,10 @@
   );
 </script>
 
-<span class="chip is-name"
-  ><Icon name={icon} /><span
-    ><span class="visually-hidden">{t('chipPrefix', { kind: kindName })}</span>{#if mono}<span class="mono">{name}</span
-      >{:else}{name}{/if}</span
-  ></span
->
+<span class="chip is-name">
+  <Icon name={icon} /><span>
+    <span class="visually-hidden">{t('chipPrefix', { kind: kindName })}</span>{#if mono}<span class="mono">
+        {name}
+      </span>{:else}{name}{/if}
+  </span>
+</span>
