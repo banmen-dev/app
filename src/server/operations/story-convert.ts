@@ -40,6 +40,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, storyId: stri
           'stories.acceptance_criteria_md',
           'stories.body_md',
           'stories.due_on',
+          'stories.start_on',
           'stories.link_url',
           'stories.created_by',
           'stories.category_id',
@@ -127,6 +128,7 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
   const created: Record<string, [null, unknown]> = { title: [null, source.title] };
   if (body !== null) created.body_md = [null, body];
   if (source.due_on !== null) created.due_on = [null, source.due_on];
+  if (source.start_on !== null) created.start_on = [null, source.start_on];
   if (source.link_url !== null) created.link_url = [null, source.link_url];
   if (category !== null && category !== undefined) created.category = [null, { id: category.id, name: category.name }];
 
@@ -147,6 +149,7 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
             sameValue('stories.acceptance_criteria_md', source.acceptance_criteria_md),
             sameValue('stories.body_md', source.body_md),
             sameValue('stories.due_on', source.due_on),
+            sameValue('stories.start_on', source.start_on),
             sameValue('stories.link_url', source.link_url),
             sameValue('stories.created_by', source.created_by),
             sameValue('stories.category_id', source.category_id),
@@ -198,6 +201,7 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
       title: source.title,
       bodyMd: body,
       dueOn: source.due_on,
+      startOn: source.start_on,
       linkUrl: source.link_url,
       categoryId,
       createdBy: source.created_by,

@@ -451,6 +451,8 @@ describe('0049_make_epics_reward_tier_nullable', () => {
       'deleted_at',
       'created_at',
       'updated_at',
+      // 0050（#1741）が足した列
+      'start_on',
     ]);
     const { results: indexes } = await env.DB.prepare(
       `SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'epics' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
@@ -506,6 +508,8 @@ describe('0049_make_epics_reward_tier_nullable', () => {
     const countBefore = await env.DB.prepare('SELECT count(*) AS n FROM epics').first<{ n: number }>();
 
     await env.DB.batch(migration!.queries.map((query) => env.DB.prepare(query)));
+    // 0049 は作り直す表の列を明示して写すので、後の 0050 が足した start_on は落ちる。同じファイルの後のテストのために、足し直す
+    await env.DB.prepare('ALTER TABLE epics ADD COLUMN start_on TEXT CHECK (start_on IS date(start_on))').run();
 
     expect(await read()).toEqual(before);
     expect(await env.DB.prepare('SELECT count(*) AS n FROM epics').first()).toEqual(countBefore);

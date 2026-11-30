@@ -110,6 +110,7 @@ describe('story-create', () => {
       // 先頭の字下げは残し、前後の空行と末尾の空白を落とす。リンクは URL を解釈した形にそろえる
       body_md: '  本文',
       due_on: '2026-10-30',
+      start_on: null,
       link_url: 'https://example.com/spec',
     });
 
@@ -906,6 +907,7 @@ describe('story-get', () => {
       acceptance_criteria_md: '- 基準',
       body_md: '本文',
       due_on: '2026-10-30',
+      start_on: null,
       link_url: 'https://example.com/a',
       epic_id: null,
       category: null,

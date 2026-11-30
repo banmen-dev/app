@@ -28,6 +28,7 @@ export type HistoryEntryView = {
 const FIELD_LABELS: ReadonlyMap<string, (t: Translate) => string> = new Map([
   ['title', (t: Translate) => t('fieldTitle')],
   ['points', (t: Translate) => t('points')],
+  ['start_on', (t: Translate) => t('start')],
   ['due_on', (t: Translate) => t('due')],
   ['link_url', (t: Translate) => t('fieldLink')],
   ['body_md', (t: Translate) => t('fieldBody')],

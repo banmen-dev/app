@@ -579,6 +579,7 @@ export const dictionary = defineDictionary({
   detail: '詳細',
   ac: '受け入れ基準',
   due: '期日',
+  start: '開始日',
   points: 'ポイント',
   assignee: '担当',
   category: '区分',
@@ -999,8 +1000,12 @@ export const dictionary = defineDictionary({
   storyBadRequest: '入力を受け付けられませんでした。内容を確かめて、もう一度試してください。',
   storyLoadFailed: 'この{story}を読み込めませんでした。もう一度試してください。',
   dueInvalid: '{due}は正しい日付で入れてください',
+  startInvalid: '{start}は正しい日付で入れてください',
+  // 開始日が期日より後になる保存を、サーバーが 400（start_after_due）で断ったとき。開始日の欄の近くに出す（期日を直して食い違ったときも）
+  startAfterDue: '{start}は{due}以前にしてください',
   // ほかの人が先に直した期日が未設定だったとき、「今の内容は「…」です」に入れる言葉
   dueUnset: '{due}なし',
+  startUnset: '{start}なし',
   storyLinkOpen: '開く',
   storyLinkOpenLabel: 'リンクを新しいタブで開く',
   // 木の行の開閉のボタンの読み上げの名前。{title} はストーリーの題
@@ -2263,6 +2268,9 @@ export const dictionary = defineDictionary({
   bodyEmpty: 'まだ書かれていません。',
   bodyEditHint: 'Markdown で書けます。見出しは # が小見出しの大きさから始まります。',
   dueClear: 'クリア',
+  startClear: 'クリア',
+  // 開始日の「クリア」の読み上げの名前。期日の「クリア」と並んでも見分けられる（見える文字を含む）
+  startClearLabel: '{start}をクリア',
   // 完了したタスクのポイントは直せない（スプリントの集計が、完了の記録の値を使うため）
   taskPointsLocked: '{done}した{task}の{points}は直せません',
   // 取り込んだタスクは、タイトルとリンクを直せず、削除でなくアーカイブで外す（取り込み元のキーと期限は、取り込みの Issue で足す）
@@ -2388,7 +2396,7 @@ export const dictionary = defineDictionary({
   convertKindDone: '{from}を{to}に変えました',
   convertKindChanged: '別の人が先に変えていました。変えた先を開きます',
   convertKindCarried: '引き継ぐもの',
-  convertKindCarriedValue: '題、本文、{due}、リンク、{requester}、{category}',
+  convertKindCarriedValue: '題、本文、{start}、{due}、リンク、{requester}、{category}',
   convertKindLost: '引き継がれないもの',
   convertKindLostTask: '{points}、{assignee}、{delegatee}、{repository}、{todayMark}の印',
   convertKindLostStory: '受け入れ基準の欄（本文の末尾に写すので、内容は残ります）',

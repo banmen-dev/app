@@ -88,7 +88,12 @@ export function lostLines(from: ItemKind, to: ItemKind): string[] {
 
 // 引き継ぐものの文
 export function carriedText(): string {
-  return t('convertKindCarriedValue', { due: t('due'), requester: t('requester'), category: t('category') });
+  return t('convertKindCarriedValue', {
+    start: t('start'),
+    due: t('due'),
+    requester: t('requester'),
+    category: t('category'),
+  });
 }
 
 // 読んだ詳細。変える前に分かる、変えられない理由と、削除できる（＝変えられる）人かを決める材料

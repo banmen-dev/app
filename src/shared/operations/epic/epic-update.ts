@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { epicTitleSchema } from '../../epic.ts';
 import { idSchema } from '../../id.ts';
-import { dueOnSchema, linkUrlSchema, longTextSchema } from '../../story.ts';
+import { dueOnSchema, linkUrlSchema, longTextSchema, startOnSchema } from '../../story.ts';
 import { defineOperation } from '../define.ts';
 import { epicDetailSchema } from './epic.ts';
 
@@ -12,12 +12,13 @@ import { epicDetailSchema } from './epic.ts';
 // 添えない呼び出し（CLI、MCP）は今のまま、後の保存が勝つ。
 // 続けて直した分は履歴を1行にまとめる: 同じ人が、直前の履歴の行（同じ欄だけを直した行）の数分以内に、同じ欄だけを直すと、行を足さずに「後」の値を書き換える（「前」は最初の行のまま）。
 // 変わる欄が無ければ何も書かない（履歴も残さない）。無いエピック（別の組織・別のワークスペース・削除済みを含む）は 404。
+// 開始日（start_on）は期日（due_on）以前。変更の後の開始日が期日より後になるときは、何も書かず 400 の invalid_input（details の path は start_on）で断る（#1741）。
 // 区分（category_id）は、同じワークスペースの削除していない区分でなければ 404。区分の履歴は {"category": [{id, name}, {id, name}]}。
 // 返すのは、書いた後に読み直した値
 export const epicUpdate = defineOperation({
   name: 'epic-update',
   description:
-    'エピックのタイトル、本文、期日、リンク、区分のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
+    'エピックのタイトル、本文、期日、開始日（期日以前）、リンク、区分のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
   mode: 'write',
   permission: 'member',
   workspace: true,
@@ -29,12 +30,14 @@ export const epicUpdate = defineOperation({
         title: epicTitleSchema.optional(),
         body_md: longTextSchema.optional(),
         due_on: dueOnSchema.optional(),
+        start_on: startOnSchema.optional(),
         link_url: linkUrlSchema.optional(),
       })
       .optional(),
     title: epicTitleSchema.optional(),
     body_md: longTextSchema.optional(),
     due_on: dueOnSchema.optional(),
+    start_on: startOnSchema.optional(),
     link_url: linkUrlSchema.optional(),
     category_id: idSchema.nullable().optional(),
   }),

@@ -27,11 +27,12 @@ import {
   type MovePlan,
   type Positioned,
 } from './move-position.ts';
+import { afterUpdate, assertStartNotAfterDueOpen } from './start-on.ts';
 import { epicDeletion } from './tree-delete.ts';
 import { actorUserIdOf, changeLogColumns, openWorkspace, throwIfClosed } from './write-guards.ts';
 
 // エピックのダイアログの欄。作るときの履歴に使う
-const EDITABLE_FIELDS = ['title', 'body_md', 'due_on', 'link_url'] as const;
+const EDITABLE_FIELDS = ['title', 'body_md', 'due_on', 'start_on', 'link_url'] as const;
 
 // 同時の更新に負けたときにやり直す回数の上限。超えたら 409 の conflict（story-update と同じ）
 const MAX_UPDATE_ATTEMPTS = 3;
@@ -59,6 +60,7 @@ async function readEpic(db: OrganizationDb, workspaceId: string, epicId: string)
           'epics.title',
           'epics.body_md',
           'epics.due_on',
+          'epics.start_on',
           'epics.link_url',
           'epics.category_id',
           'epics.created_by',
@@ -79,6 +81,7 @@ function detailOf(row: EpicRow): EpicDetail {
     title: row.title,
     body_md: row.body_md,
     due_on: row.due_on,
+    start_on: row.start_on,
     link_url: row.link_url,
     category_id: row.category_id,
   };
@@ -105,6 +108,9 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
   const actorUserId = actorUserIdOf(actor);
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
+
+  // 開始日は期日以前（違えば 400 の invalid_input。閉じたワークスペースは 409 が先）
+  await assertStartNotAfterDueOpen(db, workspaceId, input.start_on, input.due_on);
 
   // 区分は、同じワークスペースの削除していない区分だけ。読んで名前を履歴に残し、書く文にも同じ条件を入れる
   const category = input.category_id === null ? null : await readCategoryRef(db, workspaceId, input.category_id);
@@ -142,6 +148,7 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
           'title',
           'body_md',
           'due_on',
+          'start_on',
           'link_url',
           'category_id',
           'requester_user_id',
@@ -158,6 +165,7 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
               eb.val(input.title).as('title'),
               eb.val(input.body_md).as('body_md'),
               eb.val(input.due_on).as('due_on'),
+              eb.val(input.start_on).as('start_on'),
               eb.val(input.link_url).as('link_url'),
               eb.val(category?.id ?? null).as('category_id'),
               // 依頼主は作った人。変える操作は #65 で足す
@@ -215,6 +223,7 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
       title: input.title,
       body_md: input.body_md,
       due_on: input.due_on,
+      start_on: input.start_on,
       link_url: input.link_url,
       category_id: category?.id ?? null,
     },
@@ -226,6 +235,7 @@ type UpdatedFields = {
   title?: string;
   body_md?: string | null;
   due_on?: string | null;
+  start_on?: string | null;
   link_url?: string | null;
   category_id?: string | null;
 };
@@ -239,7 +249,7 @@ function diffOf(current: EpicRow, input: UpdatedFields, nextCategory: { id: stri
     values.title = input.title;
     changes.title = [current.title, input.title];
   }
-  for (const field of ['body_md', 'due_on', 'link_url'] as const) {
+  for (const field of ['body_md', 'due_on', 'start_on', 'link_url'] as const) {
     const next = input[field];
     if (next === undefined || next === current[field]) continue;
     values[field] = next;
@@ -257,6 +267,7 @@ const MERGE_FIELDS = {
   title: trimmed,
   body_md: longText,
   due_on: asIs,
+  start_on: asIs,
   link_url: linkUrl,
 } satisfies MergeFields<(typeof EDITABLE_FIELDS)[number]>;
 
@@ -293,6 +304,9 @@ export const epicUpdateOperation = implement(epicUpdate, async ({ db, actor, wor
       await throwIfClosed(db, workspaceId);
       throw new ApiError(409, 'conflict', { reason: 'stale', current: stale });
     }
+    // 変更の後の開始日が期日より後なら断る（閉じたワークスペースは workspace_closed が先）
+    const after = afterUpdate(current, values);
+    await assertStartNotAfterDueOpen(db, workspaceId, after.startOn, after.dueOn);
 
     const at = now();
     const updatedAt = at.toISOString();
@@ -313,7 +327,10 @@ export const epicUpdateOperation = implement(epicUpdate, async ({ db, actor, wor
               // 書く欄が、読んだときの値のまま
               ...(values.title === undefined ? [] : [eb('title', 'is', current.title)]),
               ...(values.body_md === undefined ? [] : [eb('body_md', 'is', current.body_md)]),
-              ...(values.due_on === undefined ? [] : [eb('due_on', 'is', current.due_on)]),
+              // 開始日と期日は、どちらかを書くなら両方が読んだときの値のまま（開始日が期日以前であることを、書く文の条件にも入れる）
+              ...(values.due_on === undefined && values.start_on === undefined
+                ? []
+                : [eb('due_on', 'is', current.due_on), eb('start_on', 'is', current.start_on)]),
               ...(values.link_url === undefined ? [] : [eb('link_url', 'is', current.link_url)]),
               ...(values.category_id === undefined ? [] : [eb('category_id', 'is', current.category_id)]),
               ...(nextCategory === null

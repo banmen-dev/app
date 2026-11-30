@@ -24,7 +24,7 @@ pnpm db:seed
 | 日付 | 基準 |
 | --- | --- |
 | スプリントの期間、`started_at`、`closed_at`、`sprint_entries` の `added_at`・`ended_at`、`completions` と完了したタスクの `completed_at`、組織の休日 | 流した日の週の月曜（Asia/Tokyo）。7 日単位で動くので、曜日と月曜始まりの週は変わらない |
-| タスク・ストーリー・エピックの `due_on` | 流した日（Asia/Tokyo）。期日切れと今週は今日との差で決まる |
+| タスク・ストーリー・エピックの `due_on` と `start_on` | 流した日（Asia/Tokyo）。期日切れと今週は今日との差で決まる。開始日は期日以前か、期日のない行に置く |
 
 `data.sql` には引用符の外の印で書き、`scripts/seed-dates.ts` の `fillSeedDates` が埋める。印は二重の波括弧で囲み、`W+14`（週の月曜から 14 日の日付）、`T-3`（流した日の 3 日前）、`W+1 00:30`（週の月曜の翌日の UTC 00:30。流した日時より後なら流した日時）と書く。印を書いたときの基準は W が 2026-10-19、T が 2026-10-20 で、その日に流すと前の固定の値と同じ行になる。埋めずに流すと SQL の構文エラーで、読めない印は `fillSeedDates` が止める。`data.sql` を直に読むスクリプトとテストも `fillSeedDates` を通す。`scripts/seed-dates.test.ts` が、流した日を1年分ずらして関係を確かめる。
 

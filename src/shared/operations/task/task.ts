@@ -11,6 +11,8 @@ export const taskDetailSchema = z.object({
   body_md: z.string().nullable(),
   points: taskPointsSchema.nullable(),
   due_on: z.string().nullable(),
+  // 開始日（YYYY-MM-DD）。期日の隣に出す。空なら null
+  start_on: z.string().nullable(),
   link_url: z.string().nullable(),
   // 担当。いなければ null。left は、今そのワークスペースに所属していない（抜けた、無効にされた）こと。
   // 抜けた人でも名前を残し、画面は「（離脱済み）」を添える

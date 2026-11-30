@@ -129,6 +129,7 @@ describe('task-detail', () => {
       body_md: '## 手順\n- 送る',
       points: 5,
       due_on: '2026-10-30',
+      start_on: null,
       link_url: 'https://example.com/spec',
       assignee: null,
       delegatee: null,
@@ -591,6 +592,29 @@ describe('task-update', () => {
     expect(results.map((res) => res.status)).toEqual([200, 200]);
     expect(await rowOf(target, task.id)).toMatchObject({ title: 'Aのタイトル', due_on: '2026-12-01' });
     expect(await logsOf(target, task.id)).toHaveLength(2);
+  });
+
+  test('開始日を読んだ後に別の要求が期日を前へ動かしたら、書く文が止まり、読み直して 400 で断る', async () => {
+    const target = await createTarget();
+    const task = await createTask(target.organization, target.workspace.id, target.admin.userId!, {
+      title: '競合',
+      due_on: '2026-11-20',
+    });
+    // 要求 A は期日 11-20 を読み、開始日を 11-10 にしようとする。書く前に、要求 B が期日を 11-05 へ動かす。
+    // A の書く文は期日が読んだ値のままであることも条件にするので通らず、読み直した期日 11-05 より後の開始日は 400
+    await expect(
+      runWithRace(
+        target,
+        target.member,
+        taskUpdateOperation,
+        { task_id: task.id, start_on: '2026-11-10' },
+        async (n) => {
+          if (n === 1)
+            expect((await update(target, task.id, { due_on: '2026-11-05' }, target.leader)).status).toBe(200);
+        },
+      ),
+    ).rejects.toMatchObject({ status: 400, code: 'invalid_input' });
+    expect(await rowOf(target, task.id)).toMatchObject({ start_on: null, due_on: '2026-11-05' });
   });
 
   test('別の組織・別のワークスペース・削除済み・存在しないタスクは 404 で、何も書かない', async () => {

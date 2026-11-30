@@ -892,6 +892,7 @@ describe('task-create の入れ先（スプリントの列の末尾の空の行�
     points: null,
     assignee_user_id: null,
     due_on: null,
+    start_on: null,
     story_id: null,
     repository_id: null,
     category_id: null,

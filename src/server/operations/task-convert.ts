@@ -41,6 +41,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, taskId: strin
           'tasks.title',
           'tasks.body_md',
           'tasks.due_on',
+          'tasks.start_on',
           'tasks.link_url',
           'tasks.created_by',
           'tasks.category_id',
@@ -153,6 +154,7 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
   const created: Record<string, [null, unknown]> = { title: [null, source.title] };
   if (source.body_md !== null) created.body_md = [null, source.body_md];
   if (source.due_on !== null) created.due_on = [null, source.due_on];
+  if (source.start_on !== null) created.start_on = [null, source.start_on];
   if (source.link_url !== null) created.link_url = [null, source.link_url];
   if (category !== null && category !== undefined) created.category = [null, { id: category.id, name: category.name }];
   if (parentEpicId !== null) created.epic = [null, { id: parentEpicId, title: source.epic_title ?? '' }];
@@ -175,6 +177,7 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
             eb('tasks.title', '=', source.title),
             sameValue('tasks.body_md', source.body_md),
             sameValue('tasks.due_on', source.due_on),
+            sameValue('tasks.start_on', source.start_on),
             sameValue('tasks.link_url', source.link_url),
             sameValue('tasks.created_by', source.created_by),
             sameValue('tasks.category_id', source.category_id),
@@ -258,6 +261,7 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
       title: source.title,
       bodyMd: source.body_md,
       dueOn: source.due_on,
+      startOn: source.start_on,
       linkUrl: source.link_url,
       categoryId,
       createdBy,
