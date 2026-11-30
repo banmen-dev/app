@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
-import { ganttView, type GanttView } from '../src/shared/operations/task/index.ts';
+import { GANTT_UNDATED_LIMIT, ganttView, type GanttView } from '../src/shared/operations/task/gantt-view.ts';
 import {
   createBoardColumn,
   createConnection,
@@ -10,6 +10,7 @@ import {
   createStory,
   createTask,
   createTaskSource,
+  uuidv7,
 } from './factories.ts';
 import { post } from './operations/harness.ts';
 import { createTarget, testEnv, type Target } from './operations/world.ts';
@@ -80,9 +81,12 @@ test('閉じたワークスペースから、完了分も含めて日付と木�
     end_on: '2026-11-29',
   });
 
-  const response = await read(target, '2026-11-09', '2026-11-09');
+  const response = await read(target, '2026-11-09', '2026-11-09', true);
   expect(response.status).toBe(200);
   const view = (await response.json()) as GanttView;
+  expect(view.parent_choices).toBeUndefined();
+  expect(view.epics[0]?.previous_id).toBeUndefined();
+  expect(view.epics[0]?.can_delete).toBeUndefined();
   const parentPeriod = {
     start: { on: '2026-10-28', source: 'descendants' },
     end: { on: '2026-11-15', source: 'descendants' },
@@ -181,6 +185,33 @@ test('日付なしを含めると、期間外の親の下でも日付なしの�
   );
   expect(result.stories.some(({ id }) => id === laterParent.id)).toBe(false);
   expect(result.undated_count).toBe(4);
+});
+
+test('日付なしが表示上限を超えても、最近の起票と親を残し全件を数える', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member } = target;
+  const userId = member.userId!;
+  const old = await createTask(organization, workspace.id, userId, { created_at: '2026-11-01T00:00:00.000Z' });
+  const parent = await createStory(organization, workspace.id, userId, { due_on: '2026-10-02' });
+  const newest = await createTask(organization, workspace.id, userId, {
+    story_id: parent.id,
+    created_at: '2026-11-11T00:00:00.000Z',
+  });
+  const db = orgDb(testEnv, organization.verified);
+  const batchSize = 50;
+  for (let i = 0; i < GANTT_UNDATED_LIMIT; i += batchSize) {
+    const batch = Array.from({ length: Math.min(batchSize, GANTT_UNDATED_LIMIT - i) }, () => {
+      const id = uuidv7();
+      return db.statement((q) => q.insertInto('tasks').values({ ...old, id, created_at: at }));
+    });
+    await db.batch(batch);
+  }
+
+  const result: GanttView = await (await read(target, '2026-11-01', '2026-11-30', true)).json();
+  expect(result.undated_count).toBe(GANTT_UNDATED_LIMIT + 2);
+  expect(result.tasks).toHaveLength(GANTT_UNDATED_LIMIT - 1);
+  expect(result.tasks.some(({ id }) => id === old.id)).toBe(false);
+  expect(result.stories).toMatchObject([{ id: parent.id, tasks: [{ id: newest.id, period: null }] }]);
 });
 
 test('日付が期間外の親も、当たった子の道筋として残す。期日は取り込み元より自分で振った値を優先する', async () => {

@@ -12,8 +12,12 @@
   $effect(() =>
     session.attach({
       stale: () => edit.onstale(),
-      rejected: (_, reason) => (reason === 'completed' || reason === 'gone' ? edit.reload() : undefined),
-      saved: () => edit.reload(),
+      rejected: async (_, reason) => {
+        if (reason === 'completed' || reason === 'gone') await edit.reload();
+      },
+      saved: async () => {
+        await edit.reload();
+      },
     }),
   );
   $effect(() => {
@@ -51,13 +55,17 @@
   unset={selected === ''}
   {options}
   current={selected}
-  onselect={(value) => session.assignee.choose(value, true)}
+  onselect={(value) => {
+    if (!edit.stale) session.assignee.choose(value, true);
+  }}
   onopen={load}
   retry={session.candidatesFailed ? load : undefined}
   retrying={session.candidatesLoading}
   failedNote={t('assigneeCandidatesFailed', { assignee: t('assignee') })}
   busy={session.candidatesLoading}
-  locked={row.completed_at === null
-    ? undefined
-    : t('taskAssigneeDone', { task: t('task'), done: t('done'), assignee: t('assignee') })}
+  locked={edit.stale
+    ? t('ganttRefreshFailed')
+    : row.completed_at === null
+      ? undefined
+      : t('taskAssigneeDone', { task: t('task'), done: t('done'), assignee: t('assignee') })}
 />

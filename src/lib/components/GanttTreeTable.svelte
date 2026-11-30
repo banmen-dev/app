@@ -59,6 +59,8 @@
   }
 
   const narrow = new MediaQuery('(max-width: 760px)');
+  const medium = new MediaQuery('(max-width: 1000px)');
+  const compact = $derived(narrow.current || (edit !== undefined && medium.current));
   let rootKind = $state(readDraftKind());
   const rootDraft = new DraftRowState();
   // 折り畳みで行を外しても入力と送信状態を残す。入れ物の変更を描画の依存にはしない。
@@ -73,6 +75,12 @@
     }
     return draft;
   }
+  function chooseKind(kind: GanttRow['kind']) {
+    rootKind = kind;
+    rootDraft.error = null;
+    writeDraftKind(kind);
+  }
+
   const draftLabels = { epic: 'treeAddEpic', story: 'treeAddStory', task: 'treeAddTask' } as const;
   let moving = $state(false);
   let readingDelete = false;
@@ -219,7 +227,17 @@
   }
 
   function menuItems(row: GanttRow): RowMenuItem[] {
+    if (edit?.stale) return [];
     const items: RowMenuItem[] = [];
+    if (row.kind === 'story' && row.completed_at !== null) {
+      items.push({
+        key: 'add-task',
+        label: t('treeAddTask', { task: t('task') }),
+        icon: 'plus',
+        reason: storyCreateReason(),
+        onselect: () => {},
+      });
+    }
     if (edit?.canMove && (row.kind !== 'task' || row.completed_at === null)) {
       const siblings = siblingsOf(row);
       const at = siblings.indexOf(row.id);
@@ -274,10 +292,11 @@
   async function add(kind: GanttRow['kind'], title: string, storyId: string | null = null) {
     const editing = edit;
     if (!editing) return t(`${kind}CreateFailed`);
+    if (editing.stale) return t('ganttRefreshFailed');
     const result = await createGanttRow(editing, kind, title, storyId);
     if (!alive) return null;
     if (result.ok) {
-      await editing.reload();
+      if (!(await editing.reload()) && alive) showToast(t('ganttCreateReloadFailed'), 'alert');
       return null;
     }
     if (result.status === 401) editing.onstale();
@@ -296,7 +315,7 @@
 
   async function remove(row: GanttRow, trigger: HTMLElement, keyboard: boolean) {
     const editing = edit;
-    if (!editing || readingDelete) return;
+    if (!editing || editing.stale || readingDelete) return;
     const options = { slug: editing.slug };
     const workspace_id = editing.workspaceId;
     readingDelete = true;
@@ -308,7 +327,9 @@
           taskId: row.id,
           title: row.title,
           keyboard,
-          reload: editing.reload,
+          reload: async () => {
+            await editing.reload();
+          },
           onstale: editing.onstale,
           onskipped: focusSkipped,
           onrestored: async (id, focus) => {
@@ -401,25 +422,23 @@
     {#each displayed as row (row.id)}
       {#if row.kind === 'draft'}
         <tr class="gantt-draft" {@attach measureDraft(row.id)}>
-          <td colspan={narrow.current ? 1 : 3} style:--row-indent={`calc(${row.story.depth + 1} * var(--space-4))`}>
-            {#if row.story.done}
-              <p class="field-hint">{storyCreateReason()}</p>
-            {:else}
-              <DraftRow
-                draft={storyDraft(row.story.id)}
-                label={t('treeAddTask', { task: t('task') })}
-                name={t('treeAddTaskUnder', { task: t('task'), title: row.story.title })}
-                placeholder={narrow.current ? t('ganttDraftPlaceholder') : undefined}
-                problem={(title) => ganttTitleProblem('task', title)}
-                create={(title) => add('task', title, row.story.id)}
-              />
-            {/if}
+          <td colspan={compact ? 1 : 3} style:--row-indent={`calc(${row.story.depth + 1} * var(--space-4))`}>
+            <DraftRow
+              draft={storyDraft(row.story.id)}
+              inactive={edit?.stale}
+              label={t('treeAddTask', { task: t('task') })}
+              name={t('treeAddTaskUnder', { task: t('task'), title: row.story.title })}
+              placeholder={compact ? t('ganttDraftPlaceholder') : undefined}
+              problem={(title) => ganttTitleProblem('task', title)}
+              create={(title) => add('task', title, row.story.id)}
+            />
           </td>
         </tr>
       {:else}
         <tr
           class:is-dragging={dnd.isDragging(row.kind, row.id)}
           data-row-id={row.id}
+          style:--row-indent={`calc(${row.depth} * var(--space-4) + var(--space-2))`}
           data-drop={dnd.markOf(row)}
           {@attach edit?.canMove ? dnd.target(row) : undefined}
         >
@@ -428,7 +447,7 @@
               {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
                 <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>
               {/if}
-              {#if row.hasChildren || (edit && row.kind === 'story')}
+              {#if row.hasChildren || (edit && row.kind === 'story' && !row.done)}
                 <button
                   class="tree-caret"
                   type="button"
@@ -459,13 +478,13 @@
                 <span>{row.title}</span>
               </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
-              {#if !narrow.current}{@render menu(row)}{/if}
+              {#if !compact}{@render menu(row)}{/if}
             </span>
-            {#if narrow.current}
+            {#if compact}
               <span class="gantt-compact-meta">
-                {@render assignee(row)}
-                {@render state(row.done, row.overdue)}
-                {@render menu(row)}
+                <span class="gantt-compact-assignee">{@render assignee(row)}</span>
+                <span class="gantt-compact-state">{@render state(row.done, row.overdue)}</span>
+                <span class="gantt-compact-menu">{@render menu(row)}</span>
               </span>
             {/if}
             <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
@@ -475,7 +494,7 @@
             </span>
           </th>
           <td class="gantt-who">
-            {#if !narrow.current}{@render assignee(row)}{/if}
+            {#if !compact}{@render assignee(row)}{/if}
           </td>
           <td class="gantt-state">{@render state(row.done, row.overdue)}</td>
         </tr>
@@ -490,32 +509,48 @@
         {@attach measureDraft(GANTT_ROOT_DRAFT_ID)}
         {@attach rootDrop ? dnd.target(rootDrop) : undefined}
       >
-        <td colspan={narrow.current ? 1 : 3}>
+        <td colspan={compact ? 1 : 3}>
           <DraftRow
             draft={rootDraft}
+            inactive={edit.stale}
             label={t(draftLabels[rootKind], { [rootKind]: t(rootKind) })}
-            placeholder={narrow.current ? t('ganttDraftPlaceholder') : undefined}
+            placeholder={compact ? t('ganttDraftPlaceholder') : undefined}
             problem={(title) => ganttTitleProblem(rootKind, title)}
             create={(title) => add(rootKind, title)}
           >
             {#snippet lead(sending)}
-              <select
-                class="select"
-                aria-label={t('treeAddKind')}
-                value={rootKind}
-                disabled={sending}
-                onchange={(event) => {
-                  const kind = event.currentTarget.value;
-                  if (!isDraftKind(kind)) return;
-                  rootKind = kind;
-                  rootDraft.error = null;
-                  writeDraftKind(kind);
-                }}
-              >
-                {#each draftKinds as kind (kind)}
-                  <option value={kind}>{t(kind)}</option>
-                {/each}
-              </select>
+              {#if compact}
+                <select
+                  class="select"
+                  aria-label={t('treeAddKind')}
+                  value={rootKind}
+                  disabled={sending}
+                  onchange={(event) => {
+                    const kind = event.currentTarget.value;
+                    if (isDraftKind(kind)) chooseKind(kind);
+                  }}
+                >
+                  {#each draftKinds as kind (kind)}
+                    <option value={kind}>{t(kind)}</option>
+                  {/each}
+                </select>
+              {:else}
+                <div class="segmented" role="radiogroup" aria-label={t('treeAddKind')}>
+                  {#each draftKinds as kind (kind)}
+                    <label>
+                      <input
+                        type="radio"
+                        name={`${descriptionId}-draft-kind`}
+                        value={kind}
+                        checked={rootKind === kind}
+                        disabled={sending}
+                        onchange={() => chooseKind(kind)}
+                      />
+                      <span>{t(kind)}</span>
+                    </label>
+                  {/each}
+                </div>
+              {/if}
             {/snippet}
           </DraftRow>
         </td>
@@ -528,6 +563,7 @@
   {#if edit.canMove}
     <MoveParentDialog
       bind:this={taskParentDialog}
+      lazyOptions
       parents={openStories}
       restriction={storyChoices.length > openStories.length ? completedStoryReason() : undefined}
       onmove={(row, parent) =>
@@ -540,6 +576,7 @@
     />
     <MoveParentDialog
       bind:this={storyParentDialog}
+      lazyOptions
       parents={openEpics}
       restriction={openEpics.length < epicChoices.length ? completedEpicReason() : undefined}
       onmove={(row, parent) =>

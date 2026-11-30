@@ -18,7 +18,8 @@ export type GanttEditing = {
   workspaceId: string;
   loadedAt: number;
   canMove: boolean;
-  reload: () => Promise<void>;
+  stale: boolean;
+  reload: () => Promise<boolean>;
   onstale: () => void;
 };
 
@@ -57,7 +58,7 @@ export function withStoryDrafts<T extends GanttRow>(
       story = undefined;
     }
     output.push(row);
-    if (row.kind === 'story' && !collapsed.has(row.id)) story = row;
+    if (row.kind === 'story' && row.completed_at === null && !collapsed.has(row.id)) story = row;
   }
   if (story) output.push({ kind: 'draft', id: `draft:${story.id}`, story });
   return output;

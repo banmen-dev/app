@@ -25,7 +25,8 @@
           slug: page.params.slug ?? '',
           workspaceId: data.workspace.id,
           loadedAt: data.gantt.loadedAt,
-          // ガントの絞り込みやグループ化を加える画面は、木のすべての行を対象にするときだけ許す。
+          stale: data.ganttStale,
+          // この画面は絞り込み・グループ化の無い木を出す。再取得に失敗している間は並べ替えを止める。
           canMove: !data.ganttStale,
           reload: reloadTree,
           onstale: () => void invalidateAll(),
@@ -36,8 +37,10 @@
   async function reloadTree() {
     try {
       await invalidate('app:backlog-tree');
+      return data.gantt !== null && !data.ganttStale;
     } catch {
       showToast(t('taskListReloadFailed'), 'alert');
+      return false;
     }
   }
 

@@ -2,7 +2,7 @@
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { daysBetween } from '../../shared/due.ts';
   import type { GanttEndpoint, GanttPeriod } from '../../shared/gantt.ts';
-  import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
+  import { GANTT_UNDATED_LIMIT, type GanttView } from '../../shared/operations/task/gantt-view.ts';
   import { DAYS_PER_WEEK, ganttAxis, ganttPlacement, ganttRows, type GanttWindow } from '../gantt-display.ts';
   import { GANTT_ROOT_DRAFT_ID, withStoryDrafts, type GanttEditing } from '../gantt-edit.ts';
   import { t } from '../vocabulary.svelte.ts';
@@ -172,7 +172,15 @@
 {#if rows.length === 0}
   <p class="gantt-undated">{t('ganttEmpty')}</p>
 {/if}
-<p class="gantt-undated">{t('ganttUndated', { count: String(view.undated_count) })}</p>
+<p class="gantt-undated">
+  {view.undated_count > GANTT_UNDATED_LIMIT
+    ? t('ganttUndatedCapped', {
+        count: String(view.undated_count),
+        limit: String(GANTT_UNDATED_LIMIT),
+        backlog: t('backlog'),
+      })
+    : t('ganttUndated', { count: String(view.undated_count) })}
+</p>
 <ul class="gantt-legend">
   <li><span class="gantt-key is-start-filled" aria-hidden="true"></span>{t('ganttFilledKey')}</li>
   <li><span class="gantt-key is-mark" aria-hidden="true"></span>{t('ganttPointKey')}</li>

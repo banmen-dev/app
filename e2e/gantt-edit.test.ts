@@ -1,10 +1,14 @@
+import { addDays } from '../src/shared/due.ts';
 import { storyComplete } from '../src/shared/operations/story/story-complete.ts';
+import { ganttView } from '../src/shared/operations/task/gantt-view.ts';
+import { taskUpdate } from '../src/shared/operations/task/task-update.ts';
 import { taskDetail } from '../src/shared/operations/task/task-detail.ts';
 import { storyCreate } from '../src/shared/operations/story/story-create.ts';
 import { workspaceClose } from '../src/shared/operations/workspace/workspace-close.ts';
 import { workspaceCreate } from '../src/shared/operations/workspace/workspace-create.ts';
 import { expect, test } from './fixtures.ts';
 import { dragTo, rowMenuItem, rowMenuToggle, signIn, waitForResponses } from './helpers.ts';
+import { failOperation } from './operations.ts';
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -39,7 +43,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   const root = page.locator('.gantt-root-draft');
 
   async function addRoot(kind: string, title: string) {
-    await root.getByRole('combobox', { name: '足す種類' }).selectOption({ label: kind });
+    await root.getByRole('radio', { name: kind }).check();
     const input = root.getByRole('textbox', { name: `${kind}を足す` });
     await input.fill(title);
     await input.press('Enter');
@@ -62,7 +66,11 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await expect(link(second)).toBeVisible();
   await expect(childDraft).toHaveValue('');
   await expect(table.getByRole('textbox', { name: 'タスクを足す: 受け付けを終える' })).toHaveCount(0);
-  await expect(table.getByText('このストーリーは完了したため、タスクを足せません。')).toBeVisible();
+  await rowMenuToggle(table, closed.title).press('Enter');
+  const blockedCreate = rowMenuItem(table, closed.title, 'タスクを足す');
+  await expect(blockedCreate).toBeDisabled();
+  await expect(blockedCreate).toHaveAccessibleDescription('このストーリーは完了したため、タスクを足せません。');
+  await blockedCreate.press('Escape');
 
   await row(first).getByRole('button', { name: '担当: 未設定' }).click();
   const assigned = waitForResponses(page, '/task-assign');
@@ -120,10 +128,22 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   expect(details.story).toBeNull();
   await expect(row(second).locator('.gantt-title-in')).toHaveCSS('padding-inline-start', '0px');
 
+  const { today } = ganttView.output.parse(
+    await post(ganttView.name, { workspace_id, from: '2026-11-30', to: '2026-11-30' }),
+  );
+  const firstId = await link(first).getAttribute('data-task-id');
+  await post(taskUpdate.name, { workspace_id, task_id: firstId, due_on: addDays(today, -1) });
+  await page.reload();
   await page.setViewportSize({ width: 800, height: 844 });
   await expect.poll(async () => (await page.locator('.gantt-scroll').boundingBox())?.width ?? 0).toBeGreaterThan(100);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(row(first).getByRole('button', { name: '担当: ミナト' })).toBeVisible();
+  const compactAssignee = row(first).getByRole('button', { name: '担当: ミナト' });
+  await expect(row(first).getByText('期日切れ')).toBeVisible();
+  await expect(compactAssignee).toBeVisible();
+  await expect.poll(async () => (await compactAssignee.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await compactAssignee.click();
+  await expect(page.getByRole('menu', { name: '担当を選ぶ' })).toBeVisible();
+  await page.keyboard.press('Escape');
   await expect(grip).toBeHidden();
   await childDraft.fill('あ'.repeat(201));
   await childDraft.press('Enter');
@@ -143,6 +163,20 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
       }),
     )
     .toBe(true);
+
+  // 書き込みと再取得の結果を別々に扱い、書き直して二重に作ることを防ぐ。
+  const rootInput = root.getByRole('textbox', { name: 'タスクを足す' });
+  const restoreGanttView = await failOperation(page, ganttView, { slug: 'aoba' }, 503, 'unavailable');
+  const afterRetry = '帳票を照合する';
+  await rootInput.fill(afterRetry);
+  await rootInput.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: '作成しました。ガントチャートを読み直すと' })).toBeVisible();
+  await expect(rootInput).toHaveAttribute('readonly', '');
+  await expect(childDraft).toHaveValue('あ'.repeat(201));
+  await restoreGanttView();
+  await page.getByRole('button', { name: 'もう一度試す', exact: true }).press('Enter');
+  await expect(link(afterRetry)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ガントチャート', level: 1 })).toBeFocused();
 
   await post(workspaceClose.name, { workspace_id });
   await page.goto(`${workspace}/gantt`);

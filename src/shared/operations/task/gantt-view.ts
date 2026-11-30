@@ -4,6 +4,9 @@ import { idSchema } from '../../id.ts';
 import { defineOperation } from '../define.ts';
 import { sprintRefSchema } from '../sprint/sprint.ts';
 
+// 日付のない行は最近作ったものから表示し、残りはバックログで読む。
+export const GANTT_UNDATED_LIMIT = 1000;
+
 const endpointSchema = z.object({
   on: z.string(),
   source: z.enum(['own', 'sprint', 'descendants']),

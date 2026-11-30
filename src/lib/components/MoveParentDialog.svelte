@@ -13,9 +13,11 @@
     parents,
     onmove,
     restriction,
+    lazyOptions = false,
   }: {
     parents: readonly ParentOption[];
     restriction?: string;
+    lazyOptions?: boolean;
     onmove: (item: T, parentId: string | null) => void;
   } = $props();
 
@@ -71,21 +73,25 @@
         {#if current !== null}
           <option value={NONE}>{t('moveParentNone')}</option>
         {/if}
-        {#each candidateGroups.groups as group, index (index)}
-          {#if candidateGroups.grouped}
-            <optgroup label={group.label ?? t('parentRootGroup', { story: t('story') })}>
+        {#if !lazyOptions || open}
+          {#each candidateGroups.groups as group, index (index)}
+            {#if candidateGroups.grouped}
+              <optgroup label={group.label ?? t('parentRootGroup', { story: t('story') })}>
+                {#each group.options as option (option.id)}
+                  <option value={option.id}>{option.title}</option>
+                {/each}
+              </optgroup>
+            {:else}
               {#each group.options as option (option.id)}
                 <option value={option.id}>{option.title}</option>
               {/each}
-            </optgroup>
-          {:else}
-            {#each group.options as option (option.id)}
-              <option value={option.id}>{option.title}</option>
-            {/each}
-          {/if}
-        {/each}
+            {/if}
+          {/each}
+        {/if}
       </select>
-      <span class="field-hint" id={hintId}>{t('moveParentHint')} {restriction ?? ''}</span>
+      <span class="field-hint" id={hintId}>
+        {restriction === undefined ? t('moveParentHint') : `${t('moveParentHint')} ${restriction}`}
+      </span>
     </div>
   </form>
   {#snippet footer(close)}
