@@ -3923,6 +3923,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     ["backlog", "board", () => t("backlog"), "backlog.html"],
     ["sprint", "columns", () => t("board"), "sprint.html"],
     ["plan", "calendar", () => t("plan"), "plan.html"],
+    ["gantt", "calendar", () => "ガント", "gantt.html"],
     ["epic", "flag", () => t("epic"), "epic.html"],
     ["wiki", "file", () => "Wiki", "wiki.html"],
     "記録",
@@ -3957,7 +3958,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   // ワークスペースの画面の上のタブ（どの幅でも出す。本番の WorkspaceTabs.svelte と同じ並びと印。g b・g s の見えない案内は本番だけ）。本番に画面のある機能だけを、本番と同じ並びで出す。
   // 設定は対象のリーダーと管理者にだけ出す（見本の「最初の日・一般」では出さない）。見本だけの画面（エピック、積載量、記録など）ではどれも選ばない。
   // 幅が足りなければ、入るだけを前から並べ、残りを「その他 <件数>」にまとめる（fitRouteTabs。data-fit の nav に掛かる）
-  const WORKSPACE_TABS = ["inbox", "backlog", "sprint", "plan", "wiki", "connection", "members", "settings"];
+  const WORKSPACE_TABS = ["inbox", "backlog", "sprint", "plan", "gantt", "wiki", "connection", "members", "settings"];
   function workspaceTabsHtml(current) {
     // タスクのページ全体（task.html。枠はバックログの見本で組む）では、本番と同じくどのタブも選ばない
     if (location.pathname.endsWith("/task.html")) current = null;

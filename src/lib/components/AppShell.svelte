@@ -228,6 +228,7 @@
           href,
           // ボードは #1497 でスプリントの画面から改名した。「スプリント」と打っても候補に出す
           ...(item.label === 'board' ? { aliases: [t('sprint')] } : {}),
+          ...(item.label === 'ganttTab' ? { aliases: [t('ganttTitle')] } : {}),
         });
       }
     }

@@ -1,0 +1,111 @@
+import { addDays } from '../src/shared/due.ts';
+import { epicCreate } from '../src/shared/operations/epic/epic-create.ts';
+import { storyCreate } from '../src/shared/operations/story/story-create.ts';
+import { ganttView } from '../src/shared/operations/task/gantt-view.ts';
+import { taskCreate } from '../src/shared/operations/task/task-create.ts';
+import { taskUpdate } from '../src/shared/operations/task/task-update.ts';
+import { workspaceClose } from '../src/shared/operations/workspace/workspace-close.ts';
+import { workspaceCreate } from '../src/shared/operations/workspace/workspace-create.ts';
+import { expect, test } from './fixtures.ts';
+import { signIn } from './helpers.ts';
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+test('タブから計画の木と期間を読み、引き出しで期日を直す', async ({ page, context, baseURL }) => {
+  if (baseURL === undefined) throw new Error('baseURL が無い');
+  await signIn(context, baseURL, 'admin');
+  const headers = { Origin: new URL(baseURL).origin };
+  async function post(name: string, data: object): Promise<unknown> {
+    const response = await page.request.post(`/api/aoba/${name}`, { headers, data });
+    expect(response.status(), name).toBe(200);
+    return response.json();
+  }
+  const { workspace_id } = workspaceCreate.output.parse(
+    await post(workspaceCreate.name, {
+      name: 'ガントの画面を確かめる',
+      timezone: 'Asia/Tokyo',
+      leader_user_id: '019a0000-0000-7000-8000-000000000301',
+    }),
+  );
+  const probe = '2026-11-30';
+  const { today } = ganttView.output.parse(await post(ganttView.name, { workspace_id, from: probe, to: probe }));
+  const { epic } = epicCreate.output.parse(await post(epicCreate.name, { workspace_id, title: '提供の準備' }));
+  const { story } = storyCreate.output.parse(
+    await post(storyCreate.name, {
+      workspace_id,
+      epic_id: epic.id,
+      title: '提供日程を整える',
+      start_on: addDays(today, 1),
+      due_on: addDays(today, 1),
+    }),
+  );
+  const title = '見積もりを送る';
+  const dueOn = addDays(today, 2);
+  await post(taskCreate.name, { workspace_id, story_id: story.id, title, start_on: today, due_on: dueOn });
+  await post(taskCreate.name, { workspace_id, title: '連絡する日', due_on: addDays(today, -1) });
+  await post(taskCreate.name, { workspace_id, title: '日付のない行' });
+
+  const workspace = `/aoba/w/${workspace_id}`;
+  await page.goto(workspace);
+  await page
+    .getByRole('navigation', { name: 'ワークスペースの画面' })
+    .getByRole('link', { name: 'ガント', exact: true })
+    .click();
+  await expect(page.getByRole('heading', { level: 1, name: 'ガントチャート' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'パンくず' }).locator('[aria-current="page"]')).toHaveText(
+    'ガント',
+  );
+  const table = page.getByRole('table', { name: 'ガントチャート' });
+  const taskLink = table.getByRole('link', { name: title, exact: true });
+  const bar = page.locator('.gantt-bar.is-task');
+  await expect(taskLink).toHaveAccessibleDescription(`${today}から${dueOn}`);
+  await expect(bar).toHaveAttribute('title', `${today}から${dueOn}`);
+  await expect(page.locator('.gantt-bar.is-epic.is-start-filled.is-end-filled')).toHaveAttribute(
+    'title',
+    `${today}（配下から補完）から${dueOn}（配下から補完）`,
+  );
+  await expect(page.locator('.gantt-bar.is-story')).not.toHaveClass(/is-start-filled|is-end-filled/);
+  await expect(page.locator('.gantt-mark.is-end.is-overdue')).toHaveCount(1);
+  await expect(page.getByText('日付なし 1 件')).toBeVisible();
+  await expect(page.locator('.gantt-today-label')).toHaveAttribute('title', today);
+
+  await table.getByRole('button', { name: '提供の準備の配下を閉じる' }).press('Enter');
+  await expect(taskLink).toHaveCount(0);
+  await table.getByRole('button', { name: '提供の準備の配下を開く' }).press('Enter');
+  await taskLink.press('Enter');
+  const drawer = page.getByRole('dialog', { name: title });
+  const due = drawer.getByLabel('期日', { exact: true });
+  const newDue = addDays(today, 4);
+  const saved = page.waitForResponse((response) => response.url().endsWith(`/${taskUpdate.name}`) && response.ok());
+  await due.fill(newDue);
+  await due.press('Enter');
+  await saved;
+  await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(taskLink).toBeFocused();
+  await expect(bar).toHaveAttribute('title', `${today}から${newDue}`);
+  await expect(bar).toHaveCSS('width', '80px');
+
+  await page.getByRole('link', { name: '次の週へ' }).click();
+  await expect(page).toHaveURL(`${workspace}/gantt?week=${addDays(today, 7)}`);
+  await page.getByRole('button', { name: '今日', exact: true }).click();
+  await expect(page).toHaveURL(`${workspace}/gantt`);
+  await expect(page.locator('.gantt-today-label')).toBeInViewport();
+
+  await post(workspaceClose.name, { workspace_id });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(bar).toHaveAttribute('title', `${today}から${newDue}`);
+  await expect
+    .poll(() =>
+      page.locator('.gantt').evaluate((chart) => {
+        const rows = Array.from(chart.querySelectorAll('tbody tr'), (row) => row.getBoundingClientRect().top);
+        const lanes = Array.from(chart.querySelectorAll('.gantt-lane'), (lane) => lane.getBoundingClientRect().top);
+        return (
+          rows.length > 0 &&
+          rows.length === lanes.length &&
+          rows.every((top, index) => Math.abs(top - lanes[index]!) < 1)
+        );
+      }),
+    )
+    .toBe(true);
+});

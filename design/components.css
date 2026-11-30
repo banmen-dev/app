@@ -3014,3 +3014,29 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-mark { min-height: var(--gantt-row); }
   .gantt-toolbar .btn { min-height: 44px; }
 }
+
+/* 週の表示。目盛りを二段にし、狭い幅では題の下に担当と状態を残す。 */
+.gantt.is-weekly .gantt-axis,
+.gantt.is-weekly .gantt-table thead th { height: calc(2 * var(--gantt-axis)); }
+.gantt.is-weekly .gantt-cell { overflow: clip; }
+.gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); }
+.gantt.is-weekly .gantt-col { box-sizing: border-box; border-inline-start: 1px solid var(--color-rule); }
+.gantt.is-weekly .gantt-bar.is-single-day { padding-inline: 0; justify-content: center; }
+.gantt.is-weekly .gantt-bar.is-done { color: var(--color-muted); background: var(--color-sunken); border-color: var(--color-muted); }
+.gantt.is-weekly .gantt-table { align-self: start; }
+.gantt.is-weekly .gantt-body { overflow: hidden; }
+.gantt.is-weekly .gantt-title-in a { flex: 1; }
+.gantt.is-weekly .tree-caret:focus-visible { outline-offset: 0; }
+.gantt.is-weekly .gantt-title-in a:focus-visible { outline-offset: calc(-1 * var(--space-half)); }
+.gantt-compact-meta { display: none; }
+@media (max-width: 760px) {
+  .gantt.is-weekly { --gantt-row: calc(2 * var(--space-8) + var(--space-1)); }
+  .gantt.is-weekly .gantt-title-in a { min-height: calc(var(--space-10) + var(--space-1)); }
+  .gantt.is-weekly .gantt-title-in a > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: var(--leading-tight); }
+  .gantt-compact-meta { display: flex; align-items: center; gap: var(--space-1); min-height: var(--space-5); font-size: var(--text-xs); color: var(--color-muted); }
+  .gantt-compact-meta .avatar { width: var(--space-4); height: var(--space-4); }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .gantt.is-weekly .tree-caret { width: calc(var(--space-10) + var(--space-1)); height: calc(var(--space-10) + var(--space-1)); transform: none; }
+  .gantt.is-weekly .tree-caret[aria-expanded="true"] .ico { transform: rotate(90deg); }
+}

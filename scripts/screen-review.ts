@@ -12,6 +12,10 @@ import {
   NARROW_VIEWPORT,
   setSeedTheme,
 } from '../e2e/screen-capture.ts';
+import { addDays } from '../src/shared/due.ts';
+import { epicCreate } from '../src/shared/operations/epic/epic-create.ts';
+import { storyCreate } from '../src/shared/operations/story/story-create.ts';
+import { taskCreate } from '../src/shared/operations/task/task-create.ts';
 import { word } from '../src/shared/vocabulary.ts';
 import { extractDesignRules } from './screen-review-design.ts';
 import {
@@ -58,7 +62,78 @@ async function prepareToday(browser: Browser, origin: string, fixedTime: Date) {
   }
 }
 
-async function captureToday(
+const GANTT_WORKSPACE = '019a0000-0000-7000-8000-000000000401';
+const GANTT_TASK = '見積もりを送る';
+
+async function prepareGantt(browser: Browser, origin: string, fixedTime: Date) {
+  const context = await browser.newContext({ ...STATIC_OPTIONS, viewport: DESKTOP_VIEWPORT });
+  try {
+    await addSeedSessionCookie(context, origin, 'admin');
+    async function post(name: string, fields: object): Promise<unknown> {
+      const response = await context.request.post(`${origin}/api/aoba/${name}`, {
+        headers: { Origin: origin },
+        data: { ...fields, workspace_id: GANTT_WORKSPACE },
+      });
+      if (!response.ok()) throw new Error(`${name} に失敗しました（${response.status()}）`);
+      return response.json();
+    }
+
+    const date = fixedTime.toISOString().slice(0, 10);
+    const { epic } = epicCreate.output.parse(await post(epicCreate.name, { title: '提供の準備' }));
+    const { story } = storyCreate.output.parse(
+      await post(storyCreate.name, {
+        title: '提供日程を整える',
+        epic_id: epic.id,
+      }),
+    );
+    await post(taskCreate.name, {
+      title: GANTT_TASK,
+      story_id: story.id,
+      start_on: addDays(date, -3),
+      due_on: addDays(date, 9),
+      assignee_user_id: '019a0000-0000-7000-8000-000000000301',
+    });
+    await post(taskCreate.name, { title: '連絡する日', due_on: addDays(date, -1) });
+    await post(taskCreate.name, { title: '公開手順を書く' });
+  } finally {
+    await context.close();
+  }
+}
+
+async function appGantt(page: Page, origin: string, fixedTime: Date) {
+  await page.clock.setFixedTime(fixedTime);
+  await page.goto(`${origin}/aoba/w/${GANTT_WORKSPACE}/gantt`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('heading', { level: 1, name: word('ganttTitle'), exact: true }).waitFor();
+  await page.getByRole('link', { name: GANTT_TASK, exact: true }).waitFor();
+  await page.locator('.gantt-today-label').waitFor();
+}
+
+const screens = {
+  today: {
+    prepare: prepareToday,
+    async app(page: Page, origin: string, time: Date) {
+      const list = await appToday(page, origin, time);
+      await list.getByText(PIN_TITLE, { exact: true }).waitFor();
+    },
+    async reference(page: Page, origin: string) {
+      await page.goto(`${origin}/today.html`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('heading', { level: 1, name: '今日やること', exact: true }).waitFor();
+      await page.getByRole('heading', { level: 3, name: PINNED_LIST }).waitFor();
+    },
+  },
+  gantt: {
+    prepare: prepareGantt,
+    app: appGantt,
+    async reference(page: Page, origin: string) {
+      await page.goto(`${origin}/gantt.html`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('heading', { level: 1, name: 'ガントチャート', exact: true }).waitFor();
+      await page.locator('.gantt-bar').first().waitFor();
+    },
+  },
+};
+
+async function captureList(
+  screen: (typeof screens)[keyof typeof screens],
   browser: Browser,
   appOrigin: string,
   referenceOrigin: string,
@@ -68,7 +143,7 @@ async function captureToday(
   const originals = join(directory, 'originals');
   const pairs = join(directory, 'pairs');
   await Promise.all([mkdir(originals), mkdir(pairs)]);
-  await prepareToday(browser, appOrigin, fixedTime);
+  await screen.prepare(browser, appOrigin, fixedTime);
   const comparison = await browser.newPage();
   const results = [];
   try {
@@ -84,8 +159,7 @@ async function captureToday(
           await addSeedSessionCookie(appContext, appOrigin, 'admin');
           await setSeedTheme(appContext, appOrigin, theme);
           const app = await appContext.newPage();
-          const list = await appToday(app, appOrigin, fixedTime);
-          await list.getByText(PIN_TITLE, { exact: true }).waitFor();
+          await screen.app(app, appOrigin, fixedTime);
           await captureScreen(app, viewport, theme, appPath);
           if (await app.evaluate(() => Array.from(document.fonts).some((font) => font.status === 'error')))
             throw new Error(`実装のフォントを読み込めません（${label}）`);
@@ -98,9 +172,7 @@ async function captureToday(
           reference.on('requestfailed', (request) => recordFontFailure(request.url()));
           reference.on('response', (response) => recordFontFailure(response.url(), response.status()));
           await reference.addInitScript((value) => localStorage.setItem('sq-design-theme', value), theme);
-          await reference.goto(`${referenceOrigin}/today.html`, { waitUntil: 'domcontentloaded' });
-          await reference.getByRole('heading', { level: 1, name: '今日やること', exact: true }).waitFor();
-          await reference.getByRole('heading', { level: 3, name: PINNED_LIST }).waitFor();
+          await screen.reference(reference, referenceOrigin);
           await reference
             .locator('img:visible')
             .evaluateAll((images) => Promise.all(images.map((image) => (image as HTMLImageElement).decode())));
@@ -207,18 +279,29 @@ async function main() {
     browser = await launchChromium(runtime.options);
     await runtime.resetSeed();
     await runtime.start();
-    const images = await captureToday(browser, runtime.origin, reference.origin, staging, fixedTime);
-    await captureReviewMotion({
+    const images = await captureList(
+      screens[options.screen],
       browser,
-      origin: runtime.origin,
+      runtime.origin,
+      reference.origin,
+      staging,
       fixedTime,
-      outputDir: staging,
-      resetSeed: runtime.resetSeed,
-      themes: CAPTURE_THEMES,
-      signIn: addSeedSessionCookie,
-      setTheme: setSeedTheme,
-      composeFrames: frameComposer(browser),
-    });
+    );
+    if (options.screen === 'today') {
+      await captureReviewMotion({
+        browser,
+        origin: runtime.origin,
+        fixedTime,
+        outputDir: staging,
+        resetSeed: runtime.resetSeed,
+        themes: CAPTURE_THEMES,
+        signIn: addSeedSessionCookie,
+        setTheme: setSeedTheme,
+        composeFrames: frameComposer(browser),
+      });
+    } else {
+      await mkdir(join(staging, 'motion'));
+    }
     await writeFile(join(staging, 'design-rules.md'), designRules.text);
     if (exclusions) await writeFile(join(staging, 'exclusions.md'), exclusions);
     else {
@@ -240,7 +323,7 @@ async function main() {
           browser: browser.version(),
           images,
           contactSheet: 'contact-sheet.png',
-          motion: 'motion/results.json',
+          motion: options.screen === 'today' ? 'motion/results.json' : null,
           designRules: 'design-rules.md',
           designRuleHeadings: designRules.headings,
           exclusions: 'exclusions.md',
