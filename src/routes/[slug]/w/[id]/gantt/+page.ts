@@ -33,7 +33,8 @@ export const load: PageLoad = async ({ params, fetch, url, depends }) => {
   if (first === null) return { gantt: null };
   lastWeekStart = { slug: params.slug, id: params.id, day: first.week_start };
   // 目盛りはワークスペースの今日と週の始まりで合わせる。
-  const window = ganttWindow(requested ?? first.today, first.week_start) ?? ganttWindow(first.today, first.week_start)!;
+  const requestedWindow = requested === null ? null : ganttWindow(requested, first.week_start);
+  const window = requestedWindow ?? ganttWindow(first.today, first.week_start)!;
   const view = initial.from === window.from ? first : await read(window);
-  return { gantt: view === null ? null : { view, window, requested } };
+  return { gantt: view === null ? null : { view, window, requested: requestedWindow?.anchor ?? null } };
 };
