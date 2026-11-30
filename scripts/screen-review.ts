@@ -12,10 +12,12 @@ import {
   NARROW_VIEWPORT,
   setSeedTheme,
 } from '../e2e/screen-capture.ts';
+import { todayIn } from '../src/shared/clock.ts';
 import { addDays } from '../src/shared/due.ts';
 import { epicCreate } from '../src/shared/operations/epic/epic-create.ts';
 import { storyCreate } from '../src/shared/operations/story/story-create.ts';
 import { taskCreate } from '../src/shared/operations/task/task-create.ts';
+import { workspaceCreate } from '../src/shared/operations/workspace/workspace-create.ts';
 import { word } from '../src/shared/vocabulary.ts';
 import { extractDesignRules } from './screen-review-design.ts';
 import {
@@ -108,6 +110,39 @@ async function appGantt(page: Page, origin: string, fixedTime: Date) {
   await page.locator('.gantt-today-label').waitFor();
 }
 
+const MY_GANTT_TASK = '公開日程を確かめる';
+
+async function prepareMyGantt(browser: Browser, origin: string, fixedTime: Date) {
+  const context = await browser.newContext(STATIC_OPTIONS);
+  try {
+    await addSeedSessionCookie(context, origin, 'admin');
+    const today = todayIn(STATIC_OPTIONS.timezoneId!, fixedTime);
+    const me = '019a0000-0000-7000-8000-000000000301';
+    async function post(name: string, data: object): Promise<unknown> {
+      const response = await context.request.post(`${origin}/api/aoba/${name}`, { headers: { Origin: origin }, data });
+      if (!response.ok()) throw new Error(`${name} に失敗しました（${response.status()}）`);
+      return response.json();
+    }
+    const { workspace_id } = workspaceCreate.output.parse(
+      await post(workspaceCreate.name, { name: '社内ツール', timezone: 'Asia/Tokyo', leader_user_id: me }),
+    );
+    for (const [id, title] of [
+      [workspace_id, MY_GANTT_TASK],
+      [GANTT_WORKSPACE, GANTT_TASK],
+    ] as const) {
+      await post(taskCreate.name, {
+        workspace_id: id,
+        title,
+        assignee_user_id: me,
+        start_on: addDays(today, -2),
+        due_on: addDays(today, 5),
+      });
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 const screens = {
   today: {
     prepare: prepareToday,
@@ -127,6 +162,21 @@ const screens = {
     async reference(page: Page, origin: string) {
       await page.goto(`${origin}/gantt.html?view=weekly`, { waitUntil: 'domcontentloaded' });
       await page.getByRole('heading', { level: 1, name: 'ガントチャート', exact: true }).waitFor();
+      await page.locator('.gantt-bar').first().waitFor();
+    },
+  },
+  'my-gantt': {
+    prepare: prepareMyGantt,
+    async app(page: Page, origin: string, time: Date) {
+      await page.clock.setFixedTime(time);
+      await page.goto(`${origin}/aoba/gantt`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('heading', { level: 1, name: word('myGanttTitle'), exact: true }).waitFor();
+      await page.getByRole('link', { name: MY_GANTT_TASK, exact: true }).waitFor();
+      await page.locator('.gantt-today-label').waitFor();
+    },
+    async reference(page: Page, origin: string) {
+      await page.goto(`${origin}/gantt.html?view=personal`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('heading', { level: 1, name: word('myGanttTitle'), exact: true }).waitFor();
       await page.locator('.gantt-bar').first().waitFor();
     },
   },

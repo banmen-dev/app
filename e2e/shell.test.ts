@@ -371,13 +371,14 @@ test.describe('高さの低い指で押す画面の左のメニュー', () => {
     }));
   });
 
-  // overflows: お気に入りを9つ並べた列（lengthenNav）は 1024×680 以下で溢れ、1024×768 では余白まで収まる
+  // overflows: お気に入り9つと「自分のガント」がある列は 1024×768 まで溢れ、1024×816 では余白まで収まる
   // （組織の切り替えは列の中ではなく上の帯にあり、ワークスペースの機能はタブにあるので、その分だけ列が短い）。
   for (const viewport of [
     { width: 844, height: 390, overflows: true },
     { width: 1024, height: 600, overflows: true },
     { width: 1024, height: 680, overflows: true },
-    { width: 1024, height: 768, overflows: false },
+    { width: 1024, height: 768, overflows: true },
+    { width: 1024, height: 816, overflows: false },
   ]) {
     test(`${viewport.width}×${viewport.height} の広げた列で最後の項目に届き、帯のマークと開閉のボタンは見えたまま`, async ({
       page,

@@ -7,6 +7,7 @@ import { orgDb } from '../src/server/db/index.ts';
 import { compiledQueryForTest, queryPlanForTest, verifiedOrganizationForTest } from '../src/server/db/testing.ts';
 import { revokeSameEmailStatements } from '../src/server/operations/invitation.ts';
 import { connectionListOperation } from '../src/server/operations/connection.ts';
+import { myGanttOperation } from '../src/server/operations/my-gantt.ts';
 import { todayOperation } from '../src/server/operations/today.ts';
 import {
   createComment,
@@ -674,6 +675,32 @@ describe('外部キー', () => {
           text,
         ).toEqual([]);
       }
+    } finally {
+      batch.mockRestore();
+    }
+  });
+
+  test('自分のガントの未完了と完了は、両方とも担当・削除・完了状態の索引で引く', async () => {
+    const db = orgDb(env, verifiedOrganizationForTest(id()));
+    const batch = vi.spyOn(db, 'batch');
+    try {
+      await myGanttOperation.handler({
+        db,
+        actor: { userId: id() },
+        input: { from: '2026-11-09', to: '2026-11-15' },
+      } as never);
+      const listing = batch.mock.calls[0]?.[0].find((candidate) =>
+        compiledQueryForTest(candidate).sql.includes('union all'),
+      );
+      expect(listing).toBeDefined();
+      const plan = (await queryPlanForTest(env, listing!)).join('\n');
+      expect(plan).toContain(
+        'SEARCH t USING INDEX tasks_assignee_user (assignee_user_id=? AND deleted_at=? AND completed_at=?)',
+      );
+      expect(plan).toContain(
+        'SEARCH t USING INDEX tasks_assignee_user (assignee_user_id=? AND deleted_at=? AND completed_at>?)',
+      );
+      expect(plan).not.toMatch(/^SCAN (tasks|t)\b/m);
     } finally {
       batch.mockRestore();
     }

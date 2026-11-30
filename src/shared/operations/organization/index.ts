@@ -16,6 +16,7 @@ import {
 import { firstSteps } from './first-steps.ts';
 import { meAvatarDelete, meAvatarUpload, userAvatar } from './me-avatar.ts';
 import { meThemeUpdate } from './me-theme-update.ts';
+import { myGantt } from './my-gantt.ts';
 import { myOrganizations } from './my-organizations.ts';
 import { myRecentActivity } from './my-recent-activity.ts';
 import { myToday } from './my-today.ts';
@@ -47,6 +48,7 @@ export {
   myOrganizations,
   myRecentActivity,
   myToday,
+  myGantt,
   myWorkspaces,
   organizationHistory,
   organizationHolidayAdd,
@@ -69,6 +71,7 @@ export const organizationOperations: readonly AnyOperationDefinition[] = [
   delegateeUpdate,
   myOrganizations,
   myToday,
+  myGantt,
   myWorkspaces,
   myRecentActivity,
   createMyOrganization,

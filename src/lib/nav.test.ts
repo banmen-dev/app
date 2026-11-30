@@ -14,7 +14,7 @@ test.each([false, true])(
         }).flatMap((section) => section.items.map((item) => item.label));
         expect(labels).not.toContain('pageMe');
         expect(labels).not.toContain('pageOrgAdmin');
-        if (!hasWorkspaceMenu) expect(labels).toEqual(['pageToday', 'pageNotifications', 'orgWiki']);
+        if (!hasWorkspaceMenu) expect(labels).toEqual(['pageToday', 'myGanttTitle', 'pageNotifications', 'orgWiki']);
       }
     }
   },
@@ -97,6 +97,7 @@ test('画面の検索の候補はタブと同じ定義から作り、左のメ�
   expect(inBinding.map((section) => section.heading)).toEqual([undefined, 'workspace']);
   expect(inBinding.flatMap((section) => section.items).map((item) => item.label)).toEqual([
     'pageToday',
+    'myGanttTitle',
     'pageNotifications',
     'orgWiki',
   ]);

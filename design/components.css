@@ -2940,8 +2940,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-axis-row { position: relative; height: var(--gantt-axis); }
 .gantt-cell { position: absolute; top: 0; bottom: 0; inset-inline-start: calc(var(--from) * var(--gantt-day)); width: calc(var(--span) * var(--gantt-day)); box-sizing: border-box; padding: 0 var(--space-1); border-inline-start: 1px solid var(--color-rule); font-size: var(--text-xs); line-height: var(--gantt-axis); color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gantt-cell b { margin-inline-end: var(--space-half); font-weight: 600; color: var(--color-fg); }
-.gantt-axis-row:nth-child(3) .gantt-cell { text-align: center; padding: 0; }
-.gantt[data-scale="week"] .gantt-axis-row:nth-child(3) .gantt-cell, .gantt[data-scale="month"] .gantt-axis-row:nth-child(3) .gantt-cell { text-align: start; padding: 0 var(--space-1); }
+.gantt-axis-row:last-child .gantt-cell { text-align: center; padding: 0; }
+.gantt[data-scale="week"] .gantt-axis-row:last-child .gantt-cell, .gantt[data-scale="month"] .gantt-axis-row:last-child .gantt-cell { text-align: start; padding: 0 var(--space-1); }
 .gantt-cell.is-weekend { background: var(--color-sunken); }
 .gantt-cell.is-holiday { background: var(--color-gauge); color: var(--color-fg); }
 .gantt-cell.is-today b { color: var(--color-gold); }
@@ -3063,6 +3063,15 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt.has-calendar .gantt-col.is-holiday, .gantt-key.is-holiday { border-block-start: 2px solid var(--color-muted); }
 .gantt-holiday-mark { display: block; inline-size: var(--space-1); block-size: var(--space-1); background: var(--color-muted); rotate: 45deg; }
 .gantt-col .gantt-holiday-mark { margin-inline: auto; }
+.gantt.is-personal { --gantt-w-who: 0px; }
+.gantt.is-weekly.has-calendar.is-personal .gantt-axis,
+.gantt.is-weekly.has-calendar.is-personal .gantt-table thead th { height: calc(2 * var(--gantt-axis)); }
+.gantt.is-personal .gantt-bg,
+.gantt.is-personal .gantt-today { inset-block-start: var(--gantt-axis); }
+.gantt.is-personal .gantt-today-label { inset-block-start: calc(var(--gantt-axis) + var(--space-half)); }
+.gantt.is-personal:has(.gantt-group) .gantt-today-label { inset-block-start: calc(2 * var(--gantt-axis) + var(--space-half)); }
+.gantt.is-personal .gantt-group { background: var(--color-sunken); }
+.gantt.is-personal .gantt-group th { font-weight: 600; }
 .gantt-calendar-details { margin-block-end: var(--space-2); font-size: var(--text-sm); }
 .gantt-calendar-details summary { width: fit-content; }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }

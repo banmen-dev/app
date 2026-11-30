@@ -1618,7 +1618,7 @@
     const notes = [startFilled ? "開始日を補った" : "", endFilled ? "終了日を補った" : ""].filter(Boolean).join("、");
     // 名前は見える文字（状態と期間）から始め、題を続ける（見える文字を名前に含める。WCAG 2.5.3）
     const label = `${state ? `${state} ` : ""}${period}、${ref.title}${notes ? `（${notes}）` : ""}`;
-    const editable = opts.editable && !done && opts.state !== "is-saving";
+    const editable = opts.editable && !opts.readOnly && !done && opts.state !== "is-saving";
     const cls = ["gantt-bar", `is-${row.kind}`, opts.weekly && span === 1 && "is-single-day", done && "is-done", overdue && "is-overdue", (reversed ? endFilled : startFilled) && "is-start-filled", (reversed ? startFilled : endFilled) && "is-end-filled", editable && "is-editable", editable && reversed && "is-resize-only", opts.state].filter(Boolean).join(" ");
     const lead = done ? icon("check") : overdue ? icon("alert") : "";
     const outside = opts.weekly && span < 5;
@@ -1628,10 +1628,12 @@
     const tip = tipText ? `<span class="gantt-tip gantt-drag-tip is-example" style="--from:${from};--span:${span}">${esc(tipText)}</span>` : "";
     const title = editable && reversed ? `${label}。 ${t("ganttDragReversed")}` : label;
     const handles = editable ? `<i class="gantt-bar-edge" data-gantt-edge="start" title="${t("ganttDragStart")}"></i><i class="gantt-bar-edge" data-gantt-edge="end" title="${t("ganttDragEnd")}"></i>` : "";
-    return `<a class="${cls}" ${ganttHref(row)} style="--from:${from};--span:${span}" aria-label="${esc(label)}" title="${esc(title)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}${handles}</a>${shortLabel}${tip}`;
+    const tag = opts.readOnly ? "span" : "a";
+    const link = opts.readOnly ? "" : `${ganttHref(row)} aria-label="${esc(label)}"`;
+    return `<${tag} class="${cls}" ${link} style="--from:${from};--span:${span}" title="${esc(title)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}${handles}</${tag}>${shortLabel}${tip}`;
   }
   // 片方の日付だけの行の印。終了だけは塗った菱形（「まで」）、開始だけは枠の菱形（「から」）
-  function ganttMark(item, g, weekly) {
+  function ganttMark(item, g, weekly, readOnly = false) {
     const { row, ref, start, end } = item;
     const date = end || start;
     const isEnd = Boolean(end);
@@ -1640,22 +1642,24 @@
     const text = `${md(date)} ${isEnd ? "まで" : "から"}${overdue ? `（${t("due")}切れ）` : ""}`;
     const label = `${text}、${ref.title}`;
     const before = weekly && dayIndex(g.end) - dayIndex(date) < 5;
-    return `<a class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}${before ? " is-label-before" : ""}" ${ganttHref(row)} style="--from:${from}" aria-label="${esc(label)}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></a>`;
+    const tag = readOnly ? "span" : "a";
+    const link = readOnly ? "" : `${ganttHref(row)} aria-label="${esc(label)}"`;
+    return `<${tag} class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}${before ? " is-label-before" : ""}" ${link} style="--from:${from}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></${tag}>`;
   }
   // 時間軸の上の帯。月、スプリント、日（週と月の目盛りでは週の頭）の3段
   const ganttSprintStatus = { planned: "予定", active: "進行中", closed: "終了" };
   function ganttSprintDescription(sprint) {
     return `${ganttSprintStatus[sprint.status]} ${sprint.name || t("sprint")} ${sprint.start}から${sprint.end}`;
   }
-  function ganttCalendarDetails(holidays, sprints) {
+  function ganttCalendarDetails(holidays, sprints, personal = false) {
     if (!holidays.length && !sprints.length) return "";
     const list = (label, items) => items.length ? `<span class="field-hint" aria-hidden="true">${label}</span><ul class="wrap-anywhere" aria-label="${label}">${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : "";
-    return `<details class="table-details gantt-calendar-details"><summary>休日と${t("sprint")}の詳細</summary>
+    return `<details class="table-details gantt-calendar-details"><summary>${personal ? "休日" : `休日と${t("sprint")}の詳細`}</summary>
       ${list("休日", holidays.map(([date, name]) => `${date} ${name || "休日"}`))}
       ${list(t("sprint"), sprints.map(ganttSprintDescription))}
     </details>`;
   }
-  function ganttAxis(g, scale, holidays, sprints) {
+  function ganttAxis(g, scale, holidays, sprints, personal = false) {
     const first = dayIndex(g.start), last = dayIndex(g.end), days = last - first + 1;
     const cell = (from, span, inner, cls = "", title = "") => `<span class="gantt-cell ${cls}" style="--from:${from};--span:${span}"${title ? ` title="${esc(title)}"` : ""}>${inner}</span>`;
     let months = "";
@@ -1679,7 +1683,7 @@
     } else {
       for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), scale === "week" ? md(dayDate(first + i)) : `${+dayDate(first + i).slice(8)}`, "is-week");
     }
-    return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div><div class="gantt-axis-row">${bands}</div><div class="gantt-axis-row">${ticks}</div></div>`;
+    return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div>${personal ? "" : `<div class="gantt-axis-row">${bands}</div>`}<div class="gantt-axis-row">${ticks}</div></div>`;
   }
   // g: D.gantt。opts: scale（day、week、month）、collapsed（閉じた行の id の Set）、mark（行の id から、バーの状態のクラス is-selected / is-dragging / is-focus への対応）
   let ganttDraftObserver;
@@ -1698,17 +1702,18 @@
   }
 
   function gantt(g, opts = {}) {
+    const personal = opts.personal === true;
     const editing = opts.editing === true;
-    const weekly = editing || opts.weekly === true, scale = weekly ? "week" : opts.scale || "week";
+    const weekly = personal || editing || opts.weekly === true, scale = !personal && weekly ? "week" : opts.scale || "week";
     if (editing) queueMicrotask(measureGanttExample);
     const collapsed = opts.collapsed || new Set();
     const items = ganttResolve(g);
     const byId = new Map(g.rows.map((r) => [r.id, r]));
     const first = dayIndex(g.start), days = dayIndex(g.end) - first + 1;
-    const shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (x.start || x.end));
+    const shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (personal || x.start || x.end));
     const undated = items.filter((x) => !x.start && !x.end).length + (g.undated ? g.undated.length : 0);
     const holidays = new Map(D.admin.holidays.filter(([date]) => date >= g.start && date <= g.end));
-    const sprints = Object.values(D.sprints).filter((s) => s.ws === D.workspace && s.end >= g.start && s.start <= g.end);
+    const sprints = personal ? [] : Object.values(D.sprints).filter((s) => s.ws === D.workspace && s.end >= g.start && s.start <= g.end);
     let bg = "";
     for (let i = 0; i < days; i++) {
       const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
@@ -1724,11 +1729,11 @@
       return { d: `M${x1} ${y1}H${xm}V${y2}H${x2}`, x2, y2, name: `${A.ref.title} の後に ${B.ref.title}` };
     });
     const deps = paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
-    const head = `<thead><tr><th scope="col" class="gantt-title">題</th><th scope="col" class="gantt-who">担当</th><th scope="col" class="gantt-state">状態</th></tr></thead>`;
+    const head = `<thead><tr><th scope="col" class="gantt-title">題</th>${personal ? "" : '<th scope="col" class="gantt-who">担当</th>'}<th scope="col" class="gantt-state">状態</th></tr></thead>`;
     const body = [], lanes = [];
     const draft = (id, html, depth) => `<tr class="gantt-draft${id === "root" ? " gantt-root-draft" : ""}" data-gantt-draft-row="${id}"><td colspan="3"${id === "root" ? "" : ` style="--row-indent:calc(${depth} * var(--space-4))"`}>${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
     const blankLane = (id) => `<div class="gantt-lane" data-gantt-draft-lane="${id}"></div>`;
-    let draftStory;
+    let draftStory, activeWorkspace;
     function addStoryDraft() {
       const id = draftStory.row.id;
       body.push(draft(id, draftRow("story", id, `${t("task")}を足す: ${draftStory.ref.title}`), draftStory.depth + 1));
@@ -1739,7 +1744,14 @@
       if (draftStory && x.depth <= draftStory.depth) addStoryDraft();
       if (editing && x.row.kind === "story" && !x.done && !collapsed.has(x.row.id)) draftStory = x;
       const { row, ref } = x;
-      const caret = x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
+      if (personal && row.workspace !== activeWorkspace) {
+        if (activeWorkspace) body.push("</tbody><tbody>");
+        activeWorkspace = row.workspace;
+        const name = D.workspaces[activeWorkspace]?.name ?? "";
+        body.push(`<tr class="gantt-group"><th scope="rowgroup" colspan="2" title="${esc(name)}">${esc(name)}</th></tr>`);
+        lanes.push('<div class="gantt-lane gantt-group"></div>');
+      }
+      const caret = personal ? "" : x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
       const kind = row.kind === "epic" ? `<span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>` : row.kind === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : "";
       const who = () => row.kind === "task"
         ? editing && !x.done ? attrChip({ ...ref, id: row.id }, "who") : avatarOf(ref.who)
@@ -1749,20 +1761,20 @@
       const menu = () => editing ? rowMenu(ref.title, moves) : "";
       const compact = editing
         ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span><span class="gantt-compact-menu">${menu()}</span></span>`
-        : weekly ? `<span class="gantt-compact-meta">${who()}${status}</span>` : "";
+        : weekly ? `<span class="gantt-compact-meta">${personal ? "" : who()}${status}</span>` : "";
       const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
-      body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th><td class="gantt-who">${who()}</td><td class="gantt-state">${status}</td></tr>`);
+      body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
       const state = opts.mark && opts.mark[row.id];
-      lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, editable: opts.barEditing === true }) : ganttMark(x, g, weekly)}</div>`);
+      lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
     }
     if (draftStory) addStoryDraft();
     const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";
     if (editing) lanes.push(blankLane("root"));
     const todayFrom = dayIndex(D.today) - first;
-    return `${ganttCalendarDetails([...holidays], sprints)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}">
-      <table class="gantt-table"><colgroup><col class="is-title"><col class="is-who"><col class="is-state"></colgroup>${head}<tbody>${body.join("")}</tbody>${footer}</table>
+    return `${ganttCalendarDetails([...holidays], sprints, personal)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}${personal ? " is-personal" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}${personal ? `;--gantt-min-day:var(--space-${{ day: 8, week: 4, month: 2 }[scale]})` : ""}">
+      <table class="gantt-table"><colgroup><col class="is-title">${personal ? "" : '<col class="is-who">'}<col class="is-state"></colgroup>${head}<tbody>${body.join("")}</tbody>${footer}</table>
       <div class="gantt-scroll" tabindex="0" role="group" aria-label="${t("task")}の期間の時間軸（横に送れる）" data-gantt-scroll data-today="${todayFrom}">
-        <div class="gantt-time"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${ganttAxis(g, scale, holidays, sprints)}
+        <div class="gantt-time"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${ganttAxis(g, scale, holidays, sprints, personal)}
           <div class="gantt-body">${lanes.join("")}${deps}</div>
           <i class="gantt-today" style="--from:${todayFrom}" aria-hidden="true"></i><span class="gantt-today-label" style="--from:${todayFrom}">今日</span>
         </div>
@@ -3988,6 +4000,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   const PAGES = [
     "organization",
     ["today", "sun", () => "今日やること", "today.html"],
+    ["my-gantt", "calendar", () => "自分のガント", "gantt.html?view=personal"],
     ["notifications", "bell", () => "通知", "notifications.html", 3],
     ["orgwiki", "file", () => t("orgWiki").replace("{organization}", esc(orgName(D.organizations.find((k) => k.slug === D.organization) || D.organizations[0]))), "wiki.html?scope=organization"],
     "workspace",
