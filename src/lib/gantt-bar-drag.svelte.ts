@@ -38,7 +38,7 @@ export class GanttBarDrag {
 
   // 行ごとにポインターを監視せず、時間軸の本体でまとめて受ける。
   monitor = (body: HTMLElement) => {
-    const width = matchMedia('(min-width: 761px)');
+    const narrow = matchMedia('(max-width: 760px)');
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
     let drag: {
@@ -72,7 +72,7 @@ export class GanttBarDrag {
     const update = (source: NonNullable<typeof drag>) => {
       const point = position(source.lastClientX);
       const scroller = this.#options.scroller();
-      if (!width.matches || !source.read().enabled || !point || !scroller) return cancel();
+      if (narrow.matches || !source.read().enabled || !point || !scroller) return cancel();
       const { period, before, target } = source.bar;
       const change = ganttBarChange(period, before, source.mode, ganttDragDays(point.x - source.x, point.dayWidth));
       const bounds = scroller.getBoundingClientRect();
@@ -100,7 +100,7 @@ export class GanttBarDrag {
     body.addEventListener(
       'pointerdown',
       (event) => {
-        if (event.button !== 0 || !event.isPrimary || !width.matches || drag !== null) return;
+        if (event.button !== 0 || !event.isPrimary || narrow.matches || drag !== null) return;
         const element = event.target instanceof Element ? event.target : null;
         const node = element?.closest<HTMLElement>('[data-gantt-bar]');
         const read = node && this.#bars.get(node);
@@ -136,7 +136,7 @@ export class GanttBarDrag {
     };
     body.addEventListener('lostpointercapture', lost, options);
     body.addEventListener('pointercancel', lost, options);
-    width.addEventListener('change', cancel, options);
+    narrow.addEventListener('change', cancel, options);
     return () => {
       cancel();
       listeners.abort();
