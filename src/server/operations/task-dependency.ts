@@ -1,13 +1,20 @@
 import { searchWordsOf } from '../../shared/backlog-filter.ts';
 import { now } from '../../shared/clock.ts';
 import {
+  TASK_DEPENDENCY_CANDIDATE_PAGE_SIZE,
   TASK_DEPENDENCY_LIMIT,
   taskDependencyAdd,
   taskDependencyCandidates,
   taskDependencyRemove,
   type TaskDependencies,
 } from '../../shared/operations/task/task-dependency.ts';
-import { titleContainsAll, type OrganizationDb, type OrganizationTables, type QueryCreator } from '../db/index.ts';
+import {
+  backlogTasksInWorkspace,
+  titleContainsAll,
+  type OrganizationDb,
+  type OrganizationTables,
+  type QueryCreator,
+} from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { changeLogStatement } from './change-log-merge.ts';
 import { implement } from './implement.ts';
@@ -15,14 +22,14 @@ import { actorUserIdOf, openWorkspace, throwIfClosed } from './write-guards.ts';
 
 type Queries = QueryCreator<OrganizationTables>;
 
-function backlogTask(q: Queries, workspaceId: string, taskId: string) {
+function taskInWorkspace(q: Queries, workspaceId: string, taskId: string, backlogOnly: boolean) {
   return q
     .selectFrom('tasks')
     .select(['id', 'title'])
     .where('workspace_id', '=', workspaceId)
     .where('id', '=', taskId)
     .where('deleted_at', 'is', null)
-    .where('tray', '=', 'backlog');
+    .$if(backlogOnly, (qb) => qb.where('tray', '=', 'backlog'));
 }
 
 export function dependenciesOf(q: Queries, workspaceId: string, taskId: string) {
@@ -74,19 +81,15 @@ export const taskDependencyCandidatesOperation = implement(
     const workspaceId = workspace.workspaceId;
     const taskId = input.task_id;
     const words = searchWordsOf(input.query);
-    const limit = 30;
+    const limit = TASK_DEPENDENCY_CANDIDATE_PAGE_SIZE;
     const before = input.before;
-    const source = await db.first(db.statement((q) => backlogTask(q, workspaceId, taskId)));
+    const source = await db.first(db.statement((q) => taskInWorkspace(q, workspaceId, taskId, true)));
     if (source === undefined) throw new ApiError(404, 'not_found');
 
     const tasks = await db.rows(
-      db.statement((q) =>
-        q
-          .selectFrom('tasks')
+      db.statement((q) => {
+        const candidates = backlogTasksInWorkspace(q, workspaceId)
           .select(['id', 'title', 'completed_at'])
-          .where('workspace_id', '=', workspaceId)
-          .where('deleted_at', 'is', null)
-          .where('tray', '=', 'backlog')
           .where('id', '!=', taskId)
           .where((eb) =>
             eb.not(
@@ -100,11 +103,10 @@ export const taskDependencyCandidatesOperation = implement(
               ),
             ),
           )
-          .$if(words.length > 0, (qb) => qb.where(titleContainsAll('tasks.title', words)))
-          .$if(before !== undefined, (qb) => qb.where('id', '<', before!))
-          .orderBy('id', 'desc')
-          .limit(limit + 1),
-      ),
+          .$if(words.length > 0, (qb) => qb.where(titleContainsAll('tasks.title', words)));
+        const page = before === undefined ? candidates : candidates.where('id', '<', before);
+        return page.orderBy('id', 'desc').limit(limit + 1);
+      }),
     );
     return { tasks: tasks.slice(0, limit), next: tasks.length > limit ? tasks[limit - 1]!.id : null };
   },
@@ -155,8 +157,8 @@ async function changeDependency(
 ) {
   const organizationId = db.organizationId;
   const [task, prerequisite] = await Promise.all([
-    db.first(db.statement((q) => backlogTask(q, workspaceId, taskId))),
-    db.first(db.statement((q) => backlogTask(q, workspaceId, prerequisiteId))),
+    db.first(db.statement((q) => taskInWorkspace(q, workspaceId, taskId, add))),
+    db.first(db.statement((q) => taskInWorkspace(q, workspaceId, prerequisiteId, add))),
   ]);
   if (task === undefined || prerequisite === undefined) throw new ApiError(404, 'not_found');
   if (add && taskId === prerequisiteId) throw new ApiError(409, 'conflict', { reason: 'self' });
@@ -179,8 +181,8 @@ async function changeDependency(
               .where((eb) =>
                 eb.and([
                   eb.exists(openWorkspace(q, organizationId, workspaceId)),
-                  eb.exists(backlogTask(q, workspaceId, taskId)),
-                  eb.exists(backlogTask(q, workspaceId, prerequisiteId)),
+                  eb.exists(taskInWorkspace(q, workspaceId, taskId, true)),
+                  eb.exists(taskInWorkspace(q, workspaceId, prerequisiteId, true)),
                   eb.not(eb.exists(pairOf(q, workspaceId, taskId, prerequisiteId))),
                   eb.not(eb.exists(atLimit(q, workspaceId, taskId))),
                   eb.not(eb.exists(atLimit(q, workspaceId, prerequisiteId))),
@@ -198,8 +200,8 @@ async function changeDependency(
           .where((eb) =>
             eb.and([
               eb.exists(openWorkspace(q, organizationId, workspaceId)),
-              eb.exists(backlogTask(q, workspaceId, taskId)),
-              eb.exists(backlogTask(q, workspaceId, prerequisiteId)),
+              eb.exists(taskInWorkspace(q, workspaceId, taskId, false)),
+              eb.exists(taskInWorkspace(q, workspaceId, prerequisiteId, false)),
             ]),
           ),
       );
@@ -230,13 +232,17 @@ async function changeDependency(
     db.statement((q) =>
       q.selectNoFrom((eb) => [
         eb
-          .and([eb.exists(backlogTask(q, workspaceId, taskId)), eb.exists(backlogTask(q, workspaceId, prerequisiteId))])
+          .and([
+            eb.exists(taskInWorkspace(q, workspaceId, taskId, add)),
+            eb.exists(taskInWorkspace(q, workspaceId, prerequisiteId, add)),
+          ])
           .as('available'),
         eb.exists(pairOf(q, workspaceId, taskId, prerequisiteId)).as('attached'),
-        eb.exists(cycleFrom(q, workspaceId, taskId, prerequisiteId)).as('cycle'),
-        eb
-          .or([eb.exists(atLimit(q, workspaceId, taskId)), eb.exists(atLimit(q, workspaceId, prerequisiteId))])
-          .as('at_limit'),
+        (add ? eb.exists(cycleFrom(q, workspaceId, taskId, prerequisiteId)) : eb.val(0)).as('cycle'),
+        (add
+          ? eb.or([eb.exists(atLimit(q, workspaceId, taskId)), eb.exists(atLimit(q, workspaceId, prerequisiteId))])
+          : eb.val(0)
+        ).as('at_limit'),
       ]),
     ),
   );

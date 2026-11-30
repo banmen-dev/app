@@ -4,12 +4,12 @@
 // --env-file <file> は Wrangler が使う開発用の値のファイルを指定する。
 // --save-sql <file> は --persist-to と一緒に使い、適用済みの seed SQL を再利用できるよう保存する。
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { SEED_SESSIONS } from '../seed/sessions.ts';
 import { parseDevNow } from '../src/shared/clock.ts';
-import { seedSql } from './seed.ts';
+import { readSeedData, seedSql } from './seed.ts';
 import { retryLocalD1 } from './local-d1-retry.ts';
 
 const persistIndex = process.argv.indexOf('--persist-to');
@@ -74,11 +74,10 @@ const listed = JSON.parse(
 ) as { results: { name: string }[] }[];
 const tables = listed.flatMap((r) => r.results.map((row) => row.name));
 
-const data = readFileSync(new URL('../seed/data.sql', import.meta.url), 'utf8');
 const dir = mkdtempSync(path.join(tmpdir(), 'banmen-seed-'));
 try {
   const file = path.join(dir, 'seed.sql');
-  writeFileSync(file, seedSql(tables, data, Object.values(SEED_SESSIONS), now));
+  writeFileSync(file, seedSql(tables, readSeedData(), Object.values(SEED_SESSIONS), now));
   await wrangler(['execute', 'DB', '--file', file]);
   if (saveSql) copyFileSync(file, saveSql);
 } finally {

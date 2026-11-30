@@ -1,6 +1,6 @@
 // Workers Builds 専用。セッションから実行しない。API とコマンドは deploy-preview.test.ts、手順は preview-deploy.test.ts で確かめる。
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { SEED_SESSIONS } from '../seed/sessions.ts';
@@ -8,7 +8,7 @@ import { PREVIEW_REPOSITORY_ID } from '../src/server/preview-trigger/webhook.ts'
 import { isIsolatedPreviewAccount, isIsolatedPreviewSubdomain } from '../src/shared/preview-cloudflare.ts';
 import { deployPreview, PreviewHttpError, PreviewStepError, type PreviewDatabase } from './preview-deploy.ts';
 import { previewConfig } from './preview-config.ts';
-import { seedSql } from './seed.ts';
+import { readSeedData, seedSql } from './seed.ts';
 
 // JSON 以外のエラー本文や認証情報をログに流さない。
 async function jsonRequest(url: string, init: RequestInit): Promise<unknown> {
@@ -57,10 +57,7 @@ export function publishPreview(
     const seedFile = path.join(directory, 'seed.sql');
     writeFileSync(configFile, JSON.stringify(config));
     // 新規 D1 なので削除対象の表はない。ローカルと同じ seed の生成関数で期限を入れる。
-    writeFileSync(
-      seedFile,
-      seedSql([], readFileSync(path.join(root, 'seed/data.sql'), 'utf8'), Object.values(SEED_SESSIONS), new Date()),
-    );
+    writeFileSync(seedFile, seedSql([], readSeedData(), Object.values(SEED_SESSIONS), new Date()));
     const commands = [
       ['d1', 'migrations', 'apply', 'DB', '--remote'],
       ['d1', 'execute', 'DB', '--remote', '--file', seedFile],

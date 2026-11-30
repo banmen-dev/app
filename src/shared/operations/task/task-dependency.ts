@@ -4,6 +4,7 @@ import { idSchema } from '../../id.ts';
 import { defineOperation } from '../define.ts';
 
 export const TASK_DEPENDENCY_LIMIT = 20;
+export const TASK_DEPENDENCY_CANDIDATE_PAGE_SIZE = 30;
 
 export const taskDependencyTaskSchema = z.object({
   id: z.string(),
@@ -33,7 +34,7 @@ export const taskDependencyAdd = defineOperation({
 
 export const taskDependencyRemove = defineOperation({
   name: 'task-dependency-remove',
-  description: 'バックログのタスクから、先に終えるタスクを外す',
+  description: '先に終えるタスクを外す。アーカイブや受信箱のタスクとの関係も外せる',
   mode: 'write',
   permission: 'member',
   workspace: true,

@@ -129,6 +129,9 @@ window.SQ_DATA = (function () {
       { id: "t16", ws: "wb", title: "有給の残日数を一覧に出す", sprint: "spb", colName: "未着手", who: "u1", pts: null, due: today, fieldsEmpty: true, creator: "u1" },
     ],
 
+    // 先に終えるタスク、待つタスクの順。引き出しの両方向の一覧に使う。
+    taskDependencies: [["t7", "t1"], ["t1", "t3"]],
+
     comments: {
       t1: [
         { who: "u2", at: "10/15 10:12", body: "付与のタイミングは購入の確定時でお願いします。キャンセルされた注文は対象外です。" },

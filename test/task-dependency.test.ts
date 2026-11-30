@@ -12,12 +12,15 @@ import {
   taskRestore,
 } from '../src/shared/operations/task/index.ts';
 import {
+  TASK_DEPENDENCY_CANDIDATE_PAGE_SIZE,
   TASK_DEPENDENCY_LIMIT,
   taskDependencyAdd,
   taskDependencyCandidates,
   taskDependencyRemove,
 } from '../src/shared/operations/task/task-dependency.ts';
-import { createTask } from './factories.ts';
+import { storyDelete } from '../src/shared/operations/story/story-delete.ts';
+import { workspaceClose } from '../src/shared/operations/workspace/workspace-close.ts';
+import { createStory, createTask } from './factories.ts';
 import { post } from './operations/harness.ts';
 import { createTarget, testEnv, type Target } from './operations/world.ts';
 
@@ -144,17 +147,22 @@ test('アーカイブと受信箱では隠れ、バックログへ戻すと見�
   const target = await createTarget();
   const task = await create(target);
   const imported = await create(target, { is_imported: 1 });
+  const otherWaiting = await create(target);
   await expectOk(await call(target, taskDependencyAdd, edge(task.id, imported.id)));
+  await expectOk(await call(target, taskDependencyAdd, edge(otherWaiting.id, imported.id)));
   await expectConflict(await call(target, taskConvert, { task_id: task.id, kind: 'story' }), 'has_dependencies');
 
   await expectOk(await call(target, taskArchive, { task_ids: [imported.id] }));
   expect((await detail(target, task.id)).prerequisites).toEqual([]);
   expect((await detail(target, imported.id)).dependents).toEqual([]);
+  await expectOk(await call(target, taskDependencyRemove, edge(otherWaiting.id, imported.id)));
+  expect((await call(target, taskDependencyAdd, edge(otherWaiting.id, imported.id))).status).toBe(404);
   await expectConflict(await call(target, taskConvert, { task_id: task.id, kind: 'epic' }), 'has_dependencies');
   await expectOk(await call(target, archiveToInbox, { task_ids: [imported.id] }));
   expect((await detail(target, task.id)).prerequisites).toEqual([]);
   await expectOk(await call(target, inboxToBacklog, { items: [{ task_id: imported.id }] }));
   expect((await detail(target, task.id)).prerequisites).toMatchObject([{ id: imported.id }]);
+  expect((await detail(target, otherWaiting.id)).prerequisites).toEqual([]);
 
   await expectOk(await call(target, taskDelete, { task_id: task.id }));
   expect((await detail(target, imported.id)).dependents).toEqual([]);
@@ -177,16 +185,45 @@ test('同じ題の候補が30件を超えても、続きに残る候補を読め
   const target = await createTarget();
   const task = await create(target);
   const matches = [];
-  for (let i = 0; i < 31; i++) matches.push(await create(target, { title: '定例確認' }));
+  for (let i = 0; i <= TASK_DEPENDENCY_CANDIDATE_PAGE_SIZE; i++)
+    matches.push(await create(target, { title: '定例確認' }));
   const input = { task_id: task.id, query: '定例確認' };
   const first = taskDependencyCandidates.output.parse(
     await expectOk(await call(target, taskDependencyCandidates, input)),
   );
-  expect(first.tasks).toHaveLength(30);
+  expect(first.tasks).toHaveLength(TASK_DEPENDENCY_CANDIDATE_PAGE_SIZE);
   const last = taskDependencyCandidates.output.parse(
     await expectOk(await call(target, taskDependencyCandidates, { ...input, before: first.next })),
   );
   expect(last.tasks).toHaveLength(1);
   expect(last.next).toBeNull();
   expect([...first.tasks, ...last.tasks].map((item) => item.id).sort()).toEqual(matches.map((item) => item.id).sort());
+});
+
+test('ストーリーの配下をまとめて削除すると、残るタスクからも関係が消える', async () => {
+  const target = await createTarget();
+  const story = await createStory(target.organization, target.workspace.id, target.admin.userId!);
+  const prerequisite = await create(target, { story_id: story.id });
+  const waiting = await create(target);
+  await expectOk(await call(target, taskDependencyAdd, edge(waiting.id, prerequisite.id)));
+
+  await expectOk(await call(target, storyDelete, { story_id: story.id, children: 'delete' }));
+  expect((await detail(target, waiting.id)).prerequisites).toEqual([]);
+  await expectOk(await call(target, taskRestore, { task_id: prerequisite.id }));
+  expect((await detail(target, waiting.id)).prerequisites).toEqual([]);
+});
+
+test('終了したワークスペースでは関係を読めるが、付け外しは断る', async () => {
+  const target = await createTarget();
+  const waiting = await create(target);
+  const prerequisite = await create(target);
+  const pair = edge(waiting.id, prerequisite.id);
+  await expectOk(await call(target, taskDependencyAdd, pair));
+  await expectOk(await call(target, workspaceClose, {}));
+  for (const operation of [taskDependencyAdd, taskDependencyRemove]) {
+    const response = await call(target, operation, pair);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: 'workspace_closed' } });
+  }
+  expect((await detail(target, waiting.id)).prerequisites).toMatchObject([{ id: prerequisite.id }]);
 });

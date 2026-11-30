@@ -564,6 +564,11 @@
     task: "タスク", archive: "アーカイブ", connection: "接続", sprintGoal: "スプリントゴール", detail: "詳細", ac: "受け入れ基準", due: "期日",
     points: "ポイント", assignee: "担当", category: "区分", capacity: "作業量と基準", over: "超過", done: "完了", column: "列",
     doneToday: "今日の完了", complete: "完了にする", requester: "作成者",
+    taskDependencies: "タスクの前後関係", taskDependencyPrerequisites: "先に終えるタスク", taskDependencyDependents: "このタスクを待つタスク",
+    taskDependencyNone: "なし", taskDependencyChoose: "先に終えるタスクを選ぶ", taskDependencySearch: "タスクの題", taskDependencySearchButton: "探す",
+    taskDependencyCandidate: "候補", taskDependencySelect: "候補を選ぶ", taskDependencyOption: "{title}（{status}）", taskDependencyIncomplete: "未完了",
+    taskDependencyNoCandidates: "候補がありません", taskDependencyAdd: "付ける", taskDependencyRemoveLabel: "「{title}」との関係を外す（{relation}）",
+    taskDependencyCycle: "この関係を付けると、タスクが互いの完了を待つため付けられません。",
     historyCreated: "作成した", historyUpdated: "変更した", clear: "エピックを完了にする", create: "起票", leader: "リーダー",
     member: "メンバー", dod: "完成の定義", organization: "組織", admin: "管理者", assistant: "アシスタント",
     epicPageRequest: "概要", accountMenuLabel: "{name}。アカウントのメニュー", pageToday: "今日やること", pageMe: "マイプロフィール", pageOrgAdmin: "組織の管理", navInvitationsBadge: "招待 {count}", navInvitationsLabel: "、届いた招待 {count}件", logout: "ログアウト", invitationCountLoading: "招待の件数を読み込んでいます", invitationCountFailed: "招待の件数を読み込めませんでした。",
@@ -2186,6 +2191,26 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     renderDrawer(); document.getElementById("drawer-delegatee-new")?.focus();
   });
   // 2つのタブの中身は描いたまま隠す（本番は書きかけのコメントを、タブを切り替えても保つ）。左右の矢印キーでタブを移る
+  const taskDependencyPairs = () => D.taskDependencies || [];
+  const taskDependencyStatus = (x) => t(x.doneAt ? "done" : "taskDependencyIncomplete");
+  function drawerTaskDependencies(x) {
+    const section = (direction, relatedId) => {
+      const title = t(direction);
+      const related = taskDependencyPairs().map(relatedId).filter(Boolean).map(task).filter(Boolean);
+      const rows = related.map((item) => {
+        const label = t("taskDependencyRemoveLabel").replace("{relation}", title).replace("{title}", () => esc(item.title));
+        return `<li><span class="party-list-text">${esc(item.title)}</span><span class="chip">${taskDependencyStatus(item)}</span>
+          ${drawerReadOnly() ? "" : `<button class="icon-btn party-list-end" type="button" aria-label="${label}" title="${label}">${icon("x")}</button>`}</li>`;
+      });
+      return `<h4 class="field-label">${title}</h4>${rows.length ? `<ul class="party-list">${rows.join("")}</ul>` : `<p class="props-note">${t("taskDependencyNone")}</p>`}`;
+    };
+    return `<section aria-label="${t("taskDependencies")}">
+      <h3 class="section-title">${t("taskDependencies")}</h3>
+      ${section("taskDependencyPrerequisites", ([prior, waiting]) => waiting === x.id ? prior : null)}
+      ${section("taskDependencyDependents", ([prior, waiting]) => prior === x.id ? waiting : null)}
+      ${drawerReadOnly() ? "" : `<button class="btn is-sm" type="button" data-dialog="taskDependency" data-dependency-task="${esc(x.id)}">${t("taskDependencyChoose")}</button>`}
+    </section>`;
+  }
   function drawerHtml() {
     if (isEpicDrawer()) return epicDrawerHtml();
     if (isStoryDrawer()) return storyDrawerHtml();
@@ -2235,6 +2260,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
         <span class="field-label">${icon("clip")} 添付ファイル ${filesOf(x.id).filter((f) => !f.state).length || ""}</span>
         ${attachments(x.id)}
       </div>
+      ${drawerTaskDependencies(x)}
       <div class="done-bar">
         ${x.doneAt ? `<span class="done-bar-done"><span class="hanko" role="img" aria-label="${t("done")}">${icon("check")}</span><span>${t("done")} ${esc(x.doneAt)}</span><button class="link-btn" type="button" data-undo="${x.id}" aria-label="${t("done")}を戻す: ${esc(x.title)}" aria-disabled="false">戻す</button></span>`
           : `<button class="btn is-primary" type="button" data-done="${x.id}">${icon("check")}${t("complete")}</button>`}
@@ -3021,7 +3047,53 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
         ? `<button class="btn is-primary" type="button" aria-disabled="true" aria-describedby="d-conv-reason">変える</button>`
         : `<button class="btn is-primary" type="button" data-close-dialog data-toast="${t(kind)}を${t(targets[0])}に変えました">変える</button>`}`);
   }
+  // 実データを変えず、検索で候補を絞ったときと、循環で断られたときのダイアログを見せる。
+  function taskDependencyDialog(trigger) {
+    const waiting = task(trigger?.dataset.dependencyTask || "t1");
+    const query = trigger?.dataset.state === "empty" ? "月次集計" : "";
+    const rejected = trigger?.dataset.state === "cycle" ? "t3" : "";
+    const available = tasksWhere((item) => item.ws === waiting.ws && item.id !== waiting.id &&
+      !taskDependencyPairs().some(([prior, waitingId]) => prior === item.id && waitingId === waiting.id));
+    openDialog(t("taskDependencyChoose"),
+      `<form class="form" id="d-dependency-search">
+        <div class="field"><label class="field-label" for="d-dependency-query">${t("taskDependencySearch")}</label>
+          <input class="input" type="search" id="d-dependency-query" value="${query}"></div>
+        <div class="form-actions"><button class="btn is-sm" type="submit">${t("taskDependencySearchButton")}</button></div>
+      </form>
+      <div id="d-dependency-results"></div>
+      <p class="field-error" id="d-dependency-cycle" role="alert" hidden>${t("taskDependencyCycle")}</p>`,
+      `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button>
+      <button class="btn is-primary" type="button" id="d-dependency-add" aria-disabled="true">${t("taskDependencyAdd")}</button>`);
+    const form = document.getElementById("d-dependency-search"), input = document.getElementById("d-dependency-query");
+    const results = document.getElementById("d-dependency-results"), error = document.getElementById("d-dependency-cycle");
+    const add = document.getElementById("d-dependency-add");
+    const choice = () => document.getElementById("d-dependency-choice");
+    const showError = (visible) => {
+      error.hidden = !visible;
+      if (visible) choice()?.setAttribute("aria-describedby", error.id);
+      else choice()?.removeAttribute("aria-describedby");
+    };
+    const show = (selected = "") => {
+      const words = input.value.toLowerCase().trim().split(/\s+/);
+      const matches = available.filter((item) => words.every((word) => item.title.toLowerCase().includes(word)));
+      results.innerHTML = matches.length ? `<div class="field"><label class="field-label" for="d-dependency-choice">${t("taskDependencyCandidate")}</label>
+        <select class="select" id="d-dependency-choice"><option value="">${t("taskDependencySelect")}</option>${matches.map((item) =>
+          `<option value="${esc(item.id)}"${selected === item.id ? " selected" : ""}>${t("taskDependencyOption").replace("{status}", taskDependencyStatus(item)).replace("{title}", () => esc(item.title))}</option>`).join("")}</select></div>`
+        : `<p class="props-note" role="status">${t("taskDependencyNoCandidates")}</p>`;
+      add.setAttribute("aria-disabled", String(!selected)); showError(Boolean(selected));
+    };
+    show(rejected);
+    form.addEventListener("submit", (event) => { event.preventDefault(); show(); });
+    results.addEventListener("change", () => { add.setAttribute("aria-disabled", String(!choice()?.value)); showError(false); });
+    add.addEventListener("click", () => {
+      const selected = choice()?.value;
+      if (!selected) return;
+      if (taskDependencyPairs().some(([prior, waitingId]) => prior === waiting.id && waitingId === selected)) showError(true);
+      else closeDialog();
+    });
+  }
   const DIALOGS = {
+    taskDependency: taskDependencyDialog,
     // 先のスプリントに入れる（本番の SprintTaskPicker）。計画の画面の「<バックログ>から入れる」から開く。
     // ストーリーを見出しにして配下の未完了のタスクを並べ、見出しのチェックで配下をまとめて選び、1件ずつ外せる（一部だけなら indeterminate）。
     // 親のないタスクは別の見出し。タイトルで絞る検索欄、高さに上限のある一覧、足元に選んだ件数と主ボタン

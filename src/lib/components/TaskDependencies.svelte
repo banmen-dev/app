@@ -10,6 +10,7 @@
   import { callOperation } from '../api.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Dialog from './Dialog.svelte';
+  import Icon from './Icon.svelte';
 
   let {
     slug,
@@ -43,6 +44,7 @@
   let next = $state<string | null>(null);
   const candidatesByTitle = $derived(Map.groupBy(candidates, (candidate) => candidate.title));
   let searchError = $state('');
+  let invalidQuery = $state(false);
   let pickerError = $state('');
   let sectionError = $state('');
 
@@ -64,6 +66,7 @@
     }
     const problem = backlogQueryProblem(submittedQuery);
     pickerError = '';
+    invalidQuery = problem !== null;
     searchError = problem === null ? '' : t('taskDependencyQueryInvalid');
     if (problem !== null) {
       loading = false;
@@ -139,21 +142,23 @@
 <section aria-label={t('taskDependencies')}>
   <h3 class="section-title">{t('taskDependencies')}</h3>
   {#each [{ label: t('taskDependencyPrerequisites'), tasks: dependencies.prerequisites, prerequisite: true }, { label: t('taskDependencyDependents'), tasks: dependencies.dependents, prerequisite: false }] as group (group.label)}
-    <h4>{group.label}</h4>
+    <h4 class="field-label">{group.label}</h4>
     {#if group.tasks.length === 0}
       <p class="props-note">{t('taskDependencyNone')}</p>
     {:else}
       <ul class="party-list">
         {#each group.tasks as item (item.id)}
+          {@const removeLabel = t('taskDependencyRemoveLabel', { title: item.title, relation: group.label })}
           <li>
             <span class="party-list-text">{item.title}</span>
             <span class="chip">{item.completed_at === null ? t('taskDependencyIncomplete') : t('done')}</span>
             {#if writable}
               <button
-                class="btn is-quiet is-sm"
+                class="icon-btn party-list-end"
                 type="button"
                 aria-disabled={busy}
-                aria-label={t('taskDependencyRemoveLabel', { title: item.title })}
+                aria-label={removeLabel}
+                title={removeLabel}
                 onclick={(event) =>
                   void change(
                     false,
@@ -162,7 +167,7 @@
                     event.currentTarget,
                   )}
               >
-                {t('taskDependencyRemove')}
+                <Icon name="x" />
               </button>
             {/if}
           </li>
@@ -199,14 +204,28 @@
   >
     <div class="field">
       <label class="field-label" for={`${ids}-query`}>{t('taskDependencySearch')}</label>
-      <input class="input" id={`${ids}-query`} type="search" bind:value={query} disabled={busy} />
+      <input
+        class="input"
+        id={`${ids}-query`}
+        type="search"
+        bind:value={query}
+        disabled={busy}
+        aria-invalid={invalidQuery}
+        aria-describedby={searchError ? `${ids}-error` : undefined}
+        oninput={() => {
+          if (invalidQuery) {
+            invalidQuery = false;
+            searchError = '';
+          }
+        }}
+      />
     </div>
     <div class="form-actions">
       <button class="btn is-sm" type="submit" disabled={busy}>{t('taskDependencySearchButton')}</button>
     </div>
   </form>
   {#if searchError}
-    <p class="field-error" role="alert">{searchError}</p>
+    <p class="field-error" id={`${ids}-error`} role="alert">{searchError}</p>
   {:else if loading}
     <p class="props-note" role="status">{t('loading')}</p>
   {:else if candidates.length === 0}
@@ -215,7 +234,13 @@
   {#if candidates.length > 0}
     <div class="field">
       <label class="field-label" for={`${ids}-candidate`}>{t('taskDependencyCandidate')}</label>
-      <select class="select" id={`${ids}-candidate`} bind:value={choice} disabled={busy}>
+      <select
+        class="select"
+        id={`${ids}-candidate`}
+        bind:value={choice}
+        disabled={busy}
+        aria-describedby={pickerError ? `${ids}-choice-error` : undefined}
+      >
         <option value="">{t('taskDependencySelect')}</option>
         {#each candidates as candidate (candidate.id)}
           <option value={candidate.id}>
@@ -244,7 +269,7 @@
     </button>
   {/if}
   {#if pickerError}
-    <p class="field-error" role="alert">{pickerError}</p>
+    <p class="field-error" id={`${ids}-choice-error`} role="alert">{pickerError}</p>
   {/if}
   {#snippet footer(close)}
     <button class="btn is-quiet" type="button" onclick={close} disabled={busy}>{t('cancel')}</button>

@@ -2414,7 +2414,8 @@ export const dictionary = defineDictionary({
   convertBlockedInSprint: '{sprint}に入っている{task}は、種類を変えられません。先に{sprint}から外してください',
   convertBlockedHasComments: 'コメントがある{task}は、種類を変えられません。コメントは変えた先へ移せないためです',
   convertBlockedHasAttachments: '添付がある{task}は、種類を変えられません。添付は変えた先へ移せないためです',
-  convertBlockedHasDependencies: '前後の関係がある{task}は、種類を変えられません。先に関係を外してください',
+  convertBlockedHasDependencies:
+    '前後の関係がある{task}は、種類を変えられません。相手がアーカイブや受信箱にある場合は、バックログに戻してから関係を外してください',
   convertBlockedHasFieldValues: '決まった欄に値がある{task}は、種類を変えられません。先に欄の値を消してください',
   convertBlockedParentCompleted: '置く先の{epic}が{done}しているため、{story}に変えられません',
   convertBlockedParentCompletedStory:
@@ -2427,7 +2428,7 @@ export const dictionary = defineDictionary({
   storyDeleteNoChildren: '配下の{task}はありません。',
   epicDeleted: '{epic}を削除しました',
   storyDeleted: '{story}を削除しました',
-  // 変更の履歴（引き出しの「変更の履歴」の節。src/lib/task-history.ts が列の名前と値を文にする）
+  // タスクの引き出しの前後関係と、先に終えるタスクを選ぶダイアログ
   taskDependencies: 'タスクの前後関係',
   taskDependencyPrerequisites: '先に終えるタスク',
   taskDependencyDependents: 'このタスクを待つタスク',
@@ -2443,8 +2444,7 @@ export const dictionary = defineDictionary({
   taskDependencyIncomplete: '未完了',
   taskDependencyNoCandidates: '候補がありません',
   taskDependencyAdd: '付ける',
-  taskDependencyRemove: '外す',
-  taskDependencyRemoveLabel: '「{title}」との関係を外す',
+  taskDependencyRemoveLabel: '「{title}」との関係を外す（{relation}）',
   taskDependencyCycle: 'この関係を付けると、タスクが互いの完了を待つため付けられません。',
   taskDependencySelf: '同じタスクは選べません。',
   taskDependencyLimit: '前後の関係はタスク1件につき20件までです。',
@@ -2453,6 +2453,7 @@ export const dictionary = defineDictionary({
   taskDependencySearchFailed: '候補を読めませんでした。',
   taskDependencySaveFailed: '関係を保存できませんでした。',
   taskDependencyRefreshFailed: '保存しました。関係の一覧を読み直してください。',
+  // 変更の履歴（引き出しの「変更の履歴」の節。src/lib/task-history.ts が列の名前と値を文にする）
   historyTitle: '変更の履歴',
   historyEmpty: 'まだ変更はありません。',
   historyLoadFailed: '変更の履歴を読み込めませんでした。',

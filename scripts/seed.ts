@@ -1,7 +1,15 @@
 // seed（pnpm db:seed）の SQL を組み立てる。流すのは scripts/db-seed.ts
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { SeedSession } from '../seed/sessions.ts';
 import { fillSeedDates } from './seed-dates.ts';
+
+// 旧スキーマを検査するテストは data.sql だけを読む。現行の seed はマイグレーションで足した表の行も続けて流す。
+export function readSeedData(): string {
+  return ['data.sql', 'task-dependencies.sql']
+    .map((file) => readFileSync(new URL(`../seed/${file}`, import.meta.url), 'utf8'))
+    .join('\n');
+}
 
 const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 

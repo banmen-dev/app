@@ -621,6 +621,9 @@ const SECTIONS = [
       <button class="btn" type="button" data-dialog="sprintEnd">${t("sprint")}を終える</button>
       <button class="btn" type="button" data-dialog="createTask">${t("create")}</button>
       <button class="btn" type="button" data-dialog="moveTask">親を移す</button>
+      <button class="btn" type="button" data-dialog="taskDependency">先に終えるタスクを選ぶ</button>
+      <button class="btn" type="button" data-dialog="taskDependency" data-state="empty">先に終えるタスクを選ぶ（候補なし）</button>
+      <button class="btn" type="button" data-dialog="taskDependency" data-state="cycle">先に終えるタスクを選ぶ（循環で断られた）</button>
       <button class="btn" type="button" data-dialog="moveStory">${t("story")}の親を移す</button>
       <button class="btn" type="button" data-dialog="convertKind" data-convert-kind="task" data-convert-id="t1">種類を変える（${t("task")}）</button>
       <button class="btn" type="button" data-dialog="convertKind" data-convert-kind="story" data-convert-id="s1">種類を変える（${t("story")}）</button>
@@ -868,7 +871,8 @@ const SECTIONS = [
     ["スプリントが1つもない月は、余力ありではなく「計画なし」と出す。"], ".mini-cap .is-none .mini-cap-num / .cap.is-mini")],
   ["task-drawer", "引き出し", () => block("task-drawer", "引き出し（タスクの詳細）", "タスクの詳細は上の帯で横、真ん中、ページ全体、新しいタブを選ぶ。端末に既定を覚え、次に開くときも使う。横と真ん中は幕のあるダイアログ。ページ全体は詳細だけを幅 960px までで中央に置く。620px 以下では真ん中を隠し、既定が真ん中なら横で開く。書きかけがあるときは、形を替える前にも捨てるかを確かめる。横と真ん中の上の帯には、開いた画面に今見えているタスクの行の順で前後へ移るボタンがあり（端では押せない）、移る前にも書きかけを確かめる。Esc と閉じるボタンで閉じ、最後に表示したタスクの行へフォーカスを戻す。コメントの書きかけは、コメントと変更の履歴のタブを切り替えても、引き出しを作り直しても（幅の切り替えなど）残る（タブの切り替えは引き出し全体を作り直さない）。別のタスクを開くか閉じると捨てる。ページ全体を直接開いたときの閉じる先はバックログ。",
     `<div class="grid-2">
-      <div class="field"><span class="field-label">ふだんの形</span>${drawerDemo("a", "t1")}</div>
+      <div class="field"><span class="field-label">ふだんの形（タスクの前後関係がある）</span>${drawerDemo("a", "t1")}</div>
+      <div class="field"><span class="field-label">タスクの前後関係がない</span>${drawerDemo("dependencies-none", "t9")}</div>
       <div class="field"><span class="field-label">真ん中の形（幕のあるダイアログ。中央に幅 960px まで。620px 以下では真ん中のボタンを出さず、横で開く）</span>${drawerDemo("r", "t1", [], { shape: "center" })}</div>
       <div class="field"><span class="field-label">ページ全体の形（幕も外側を操作できなくする指定も無い通常の領域。幅 960px までで中央に置く）</span>${drawerDemo("s", "t1", [], { shape: "page" })}</div>
       <div class="field"><span class="field-label">一覧の先頭のタスク（「前の${t("task")}」は押せない。端で止まる）</span>${drawerDemo("u", "t1", [], { adjacent: { prev: null, next: "t2" } })}</div>
@@ -894,6 +898,7 @@ const SECTIONS = [
       "タイトル、リンク、本文、決まった欄は、いつも入力欄（<code>.input.is-inline</code>、<code>.textarea.is-inline</code>）で、押せば書ける。「編集」「保存」「取り消し」のボタンは無い。手を止めて 1.5 秒たつか、欄を離れるか、1 行の欄で Enter を押すと自動で保存し、欄の横に保存の状態（<code>.save-state</code>）を出す。Esc は保存していない書きかけを保存した値に戻す。" + `${t("points")}と${t("due")}は選んだら保存する。保存した欄は、その場で一覧の行に反映する。`,
       `完了した${t("task")}の${t("points")}は直せない。欄は読み取り専用にし、薄めずに選んだ値の色を保って、鍵のアイコンと「${t("done")}した${t("task")}の${t("points")}は直せません」を添える（理由の文は欄の <code>aria-describedby</code> に結ぶ。${t("sprint")}の集計が完了の記録の値を使うため）。ほかの属性は完了の後も直せる。`,
       "決まった欄の見出し（<code>.field-label</code>）には、リーダーが付けた名前（50 字まで）が入る。空白の無い長い名前（英数字の連続）も途中で折り返し（<code>overflow-wrap: anywhere</code>）、右の「書く」「編集」のボタンを押し出さない。",
+      "タスクの前後関係に、先に終えるタスクとこのタスクを待つタスクを、題と完了状態（<code>.chip</code>）を添えて並べる。外すボタンは題と方向を読み上げる。候補を選ぶダイアログは「ダイアログと演出」で試せる。",
       "書きかけ（直している途中で、値が元と違う欄）があるまま閉じる（か別の" + t("task") + "へ移る）ときは、アプリの中のダイアログで捨てるかを確かめる。安全な側（書き続ける）を主ボタンにし、ブラウザの <code>confirm</code> は使わない。削除も確認を挟み、消したら引き出しを閉じる。",
       "開き方は上の帯の <code>.drawer-mode</code>（<code>role=\"group\"</code> の <code>.pill</code> 4 つ。横、真ん中、ページ全体、新しいタブのアイコンで、名前は <code>aria-label</code> と <code>title</code>）で選ぶ。今の形は <code>aria-pressed</code> で示し（背景の塗りと枠の色に加えて、アイコンの線を太くし、枠を内側に足して二重にする）、各ボタンは押した時点で実行する。<code>select</code> は矢印キーを押すだけで確認なしに移ってしまうので使わない。620px 以下では真ん中のボタンを出さない。",
       "前後のタスクへは、開き方の左の <code>.drawer-steps</code>（<code>role=\"group\"</code> の <code>.pill</code> 2 つ。矢印のアイコンで、名前は <code>aria-label</code> と <code>title</code>）か、キーボードの <code>[</code>（前）と <code>]</code>（次）で移る。順は開いた画面に今見えているタスクの行の順で、畳んだ枝の中、絞り込みで外れた行、エピックとストーリーの行は飛ばす。各ボタンは <code>aria-keyshortcuts</code>（<code>[</code>、<code>]</code>）でキーを伝え、<code>title</code> にだけ「（[）」「（]）」を添える（読み上げの名前は変えない）。端では <code>aria-disabled</code> にして押しても何もせず、<code>title</code> は「先頭です」「最後です」にする。ボタン（クリックと Enter）で移ったときは、移った先で読み込み中から押したのと同じ向きのボタンへフォーカスを置き、移った先のタイトルを <code>role=\"status\"</code> の領域で読み上げる（端で押せなければ見出し。<code>[</code> <code>]</code> のキーで移ったときは見出し）。文字や数字を入れる型の <code>input</code>、<code>textarea</code>、<code>select</code>、<code>contenteditable</code> の中、日本語の変換中、Ctrl・⌘・Alt 付きでは移らない（ポイントの <code>radio</code> など文字を打たない型の中では移る）。行を持たない画面と、ページ全体、新しいタブでは出さない。620px 以下でも出す。",
