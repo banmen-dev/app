@@ -108,6 +108,17 @@ describe('状態の読み方', () => {
     assert.equal(stateOf({ issues: [closed(1, { labels: ['status:accepting'] })] }, 1), 'accept');
   });
 
+  test('取り下げで閉じた子は status:accepting が残っていても受け入れ待ちに数えず、受け入れ済みの子だけの親は accept', () => {
+    const issues = [
+      issue(1, { labels: ['story'] }),
+      closed(2, { parent: 1 }),
+      closed(3, { parent: 1, labels: ['status:accepting'], stateReason: 'not_planned' }),
+    ];
+    // 取り下げた子はボードに出ないが、親の判定では done に数える
+    assert.equal(stateOf({ issues }, 3), undefined);
+    assert.equal(stateOf({ issues }, 1), 'accept');
+  });
+
   test('閉じた子に status:accepting が残っていれば、子は accept で、開いた親も accept', () => {
     const issues = [
       issue(1, { labels: ['story'] }),
@@ -493,6 +504,33 @@ describe('スプリントの数', () => {
       closed(9, { labels: ['sprint:1', 'pt:5', 'status:accepting'] }),
     ]);
     assert.deepEqual(sprint.accepting, { pt: 10, count: 3 });
+  });
+
+  test('計画の行がマージで閉じて status:accepting が残るときは、計画の済みに入れず受け入れ待ちに入れる', () => {
+    const sprint = buildProgress(
+      raw({
+        issues: [
+          sprintLog(100, 1, ['| #1 | | 受け入れ待ち | 3 |', '| #2 | | 済み | 2 |']),
+          closed(1, { labels: ['sprint:1', 'pt:3', 'status:accepting'] }),
+          closed(2, { labels: ['sprint:1', 'pt:2'] }),
+        ],
+      }),
+      NOW,
+    ).sprint;
+    assert.deepEqual(sprint?.plannedDone, { pt: 2, count: 1 });
+    assert.deepEqual(sprint?.accepting, { pt: 3, count: 1 });
+    assert.deepEqual(sprint?.withdrawn, { pt: 0, count: 0 });
+  });
+
+  test('計画の行がマージで閉じて status:accepting が残り、sprint のラベルを外したものは取り下げに数える', () => {
+    const sprint = buildProgress(
+      raw({
+        issues: [sprintLog(100, 1, ['| #1 | | 戻した | 3 |']), closed(1, { labels: ['pt:3', 'status:accepting'] })],
+      }),
+      NOW,
+    ).sprint;
+    assert.deepEqual(sprint?.withdrawn, { pt: 3, count: 1 });
+    assert.deepEqual(sprint?.plannedDone, { pt: 0, count: 0 });
   });
 
   test('マージで閉じて status:accepting が残るものは済みに入れず、取り下げで閉じたものは受け入れ待ちに入れない', () => {
