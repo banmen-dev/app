@@ -5,5 +5,13 @@ import type { ErrorBody } from '../shared/errors.ts';
 export function isStartAfterDue(status: number, error: ErrorBody['error'] | null | undefined): boolean {
   if (status !== 400 || error?.code !== 'invalid_input' || !Array.isArray(error.details)) return false;
   const first: unknown = error.details[0];
-  return typeof first === 'object' && first !== null && 'path' in first && first.path === 'start_on';
+  // 暦に無い日付など、ほかの理由の start_on の 400 は含めない（サーバーの code は start_after_due）
+  return (
+    typeof first === 'object' &&
+    first !== null &&
+    'path' in first &&
+    first.path === 'start_on' &&
+    'code' in first &&
+    first.code === 'start_after_due'
+  );
 }

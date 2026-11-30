@@ -17,6 +17,10 @@ describe('isStartAfterDue', () => {
     expect(isStartAfterDue(400, { code: 'invalid_input', message: 'x' })).toBe(false);
     expect(isStartAfterDue(400, { code: 'conflict', message: 'x', details: [detail] })).toBe(false);
     expect(isStartAfterDue(400, { code: 'invalid_input', message: 'x', details: [] })).toBe(false);
+    // 開始日の別の理由（暦に無い日付など）は、期日との食い違いではない
+    expect(
+      isStartAfterDue(400, { code: 'invalid_input', message: 'x', details: [{ path: 'start_on', code: 'custom' }] }),
+    ).toBe(false);
     expect(isStartAfterDue(0, null)).toBe(false);
   });
 });
