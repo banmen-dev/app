@@ -203,9 +203,10 @@ try {
       const sorted = results.map((r) => r.ms).sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)]!;
       const max = sorted[sorted.length - 1]!;
-      const kb = Math.round(results[0]!.bytes / 1024);
+      const size = Math.round(results[0]!.bytes / 1024);
+      const unit = gantt ? 'KiB' : 'KB';
       console.log(
-        `  ${reading.name}: 中央値 ${median.toFixed(0)} ms、最大 ${max.toFixed(0)} ms（応答 ${kb} KB、${runs} 回）`,
+        `  ${reading.name}: 中央値 ${median.toFixed(0)} ms、最大 ${max.toFixed(0)} ms（応答 ${size} ${unit}、${runs} 回）`,
       );
     }
   }

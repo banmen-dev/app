@@ -238,3 +238,17 @@ test('別ワークスペースの行と、削除された親の配下を木や�
     undated_count: 0,
   });
 });
+
+test('完了した行も、開始と終了が決まらなければ日付なしに数える', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member } = target;
+  const userId = member.userId!;
+  const completed = { completed_at: at, completed_by: userId };
+  const epic = await createEpic(organization, workspace.id, userId, completed);
+  const story = await createStory(organization, workspace.id, userId, { ...completed, epic_id: epic.id });
+  await createTask(organization, workspace.id, userId, { ...completed, story_id: story.id });
+
+  const response = await read(target, '2026-11-01', '2026-11-30');
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ epics: [], stories: [], tasks: [], undated_count: 3 });
+});
