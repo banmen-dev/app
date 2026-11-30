@@ -3040,3 +3040,6 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.is-weekly .tree-caret { width: calc(var(--space-10) + var(--space-1)); height: calc(var(--space-10) + var(--space-1)); transform: none; }
   .gantt.is-weekly .tree-caret[aria-expanded="true"] .ico { transform: rotate(90deg); }
 }
+@media (min-width: 761px) and (pointer: coarse) {
+  .gantt.is-weekly { --gantt-row: calc(var(--space-10) + var(--space-2)); }
+}
