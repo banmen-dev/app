@@ -125,7 +125,7 @@ const screens = {
     prepare: prepareGantt,
     app: appGantt,
     async reference(page: Page, origin: string) {
-      await page.goto(`${origin}/gantt.html`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${origin}/gantt.html?view=weekly`, { waitUntil: 'domcontentloaded' });
       await page.getByRole('heading', { level: 1, name: 'ガントチャート', exact: true }).waitFor();
       await page.locator('.gantt-bar').first().waitFor();
     },

@@ -3016,6 +3016,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 }
 
 /* 週の表示。目盛りを二段にし、狭い幅では題の下に担当と状態を残す。 */
+.gantt.is-weekly .gantt-time { --gantt-day: calc(100% / var(--gantt-days)); width: max(100%, calc(var(--gantt-days) * var(--space-4))); }
 .gantt.is-weekly .gantt-axis,
 .gantt.is-weekly .gantt-table thead th { height: calc(2 * var(--gantt-axis)); }
 .gantt.is-weekly .gantt-cell { overflow: clip; }

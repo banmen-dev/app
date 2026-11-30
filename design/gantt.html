@@ -23,6 +23,7 @@
 // ?scale=day|week|month で目盛りを、?select=t3 で選んでいるバーを開ける
 const { D, t, icon, pageHead } = SQ;
 const params = new URLSearchParams(location.search);
+const weekly = params.get("view") === "weekly";
 const state = { scale: ["day", "week", "month"].includes(params.get("scale")) ? params.get("scale") : "week", collapsed: new Set(), scroll: null };
 
 function centerOnToday(smooth) {
@@ -36,9 +37,16 @@ SQ.mount("gantt", () => {
   const mark = params.get("select") ? { [params.get("select")]: "is-selected" } : {};
   return `
     ${pageHead({ narrow: D.workspaces.wa.name }, "ガントチャート", [])}
-    ${SQ.ganttToolbar(state.scale)}
-    ${SQ.gantt(D.gantt, { scale: state.scale, collapsed: state.collapsed, mark })}
-    ${SQ.ganttLegend()}`;
+    <div>
+      ${weekly ? `<div class="gantt-toolbar">
+        <button class="btn is-sm" type="button" data-gantt-shift="-1">前の週へ</button>
+        <button class="btn is-sm" type="button" data-gantt-today>今日</button>
+        <button class="btn is-sm" type="button" data-gantt-shift="1">次の週へ</button>
+        <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
+      </div>` : SQ.ganttToolbar(state.scale)}
+      ${SQ.gantt(D.gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly })}
+      ${SQ.ganttLegend()}
+    </div>`;
 });
 
 function afterDraw() {
@@ -65,7 +73,11 @@ document.addEventListener("click", (e) => {
     SQ.redraw();
     return;
   }
-  if (e.target.closest("[data-gantt-today]")) centerOnToday(true);
+  if (e.target.closest("[data-gantt-today]")) centerOnToday(!weekly);
+  const shift = e.target.closest("[data-gantt-shift]");
+  const box = document.querySelector("[data-gantt-scroll]");
+  const day = box?.querySelector(".gantt-col");
+  if (shift && day) box.scrollLeft += Number(shift.dataset.ganttShift) * 7 * day.getBoundingClientRect().width;
 });
 </script>
 </body>
