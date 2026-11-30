@@ -3032,6 +3032,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt.is-weekly.has-calendar .gantt-table thead th { height: calc(3 * var(--gantt-axis)); }
 .gantt.has-calendar .gantt-bg { inset-block-start: calc(2 * var(--gantt-axis)); }
 .gantt.has-calendar .gantt-axis-row:last-child .gantt-cell { border-inline-start: 0; }
+.gantt.has-calendar .gantt-today { top: calc(2 * var(--gantt-axis)); }
+.gantt.has-calendar .gantt-today-label { top: calc(2 * var(--gantt-axis) + var(--space-half)); }
 .gantt.has-calendar .gantt-col:not(.is-tick) { border-inline-start: 0; }
 .gantt.has-calendar .gantt-band { text-overflow: ellipsis; }
 .gantt.has-calendar .gantt-band > span { overflow: hidden; max-width: 100%; text-overflow: ellipsis; vertical-align: top; }
