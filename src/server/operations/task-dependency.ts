@@ -230,20 +230,24 @@ async function changeDependency(
   await throwIfClosed(db, workspaceId);
   const current = await db.first(
     db.statement((q) =>
-      q.selectNoFrom((eb) => [
-        eb
-          .and([
-            eb.exists(taskInWorkspace(q, workspaceId, taskId, add)),
-            eb.exists(taskInWorkspace(q, workspaceId, prerequisiteId, add)),
-          ])
-          .as('available'),
-        eb.exists(pairOf(q, workspaceId, taskId, prerequisiteId)).as('attached'),
-        (add ? eb.exists(cycleFrom(q, workspaceId, taskId, prerequisiteId)) : eb.val(0)).as('cycle'),
-        (add
-          ? eb.or([eb.exists(atLimit(q, workspaceId, taskId)), eb.exists(atLimit(q, workspaceId, prerequisiteId))])
-          : eb.val(0)
-        ).as('at_limit'),
-      ]),
+      q
+        .selectNoFrom((eb) => [
+          eb
+            .and([
+              eb.exists(taskInWorkspace(q, workspaceId, taskId, add)),
+              eb.exists(taskInWorkspace(q, workspaceId, prerequisiteId, add)),
+            ])
+            .as('available'),
+          eb.exists(pairOf(q, workspaceId, taskId, prerequisiteId)).as('attached'),
+        ])
+        .$if(add, (qb) =>
+          qb.select((eb) => [
+            eb.exists(cycleFrom(q, workspaceId, taskId, prerequisiteId)).as('cycle'),
+            eb
+              .or([eb.exists(atLimit(q, workspaceId, taskId)), eb.exists(atLimit(q, workspaceId, prerequisiteId))])
+              .as('at_limit'),
+          ]),
+        ),
     ),
   );
   if (!current?.available) throw new ApiError(404, 'not_found');
