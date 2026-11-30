@@ -429,16 +429,18 @@ const SECTIONS = [
         { id: "c3", kind: "task", title: `${t("due")}切れ`, who: "u4", colName: "レビュー", start: "2026-10-13", end: "2026-10-17" },
         { id: "c4", kind: "task", title: "選んでいる", who: "u1", colName: "未着手", start: "2026-10-21", end: "2026-10-26" },
         { id: "c5", kind: "task", title: "動かしている途中", who: "u2", colName: "未着手", start: "2026-10-21", end: "2026-10-26" },
+        { id: "c13", kind: "task", title: t("ganttDatesSaving"), who: "u2", colName: "未着手", start: "2026-10-17", end: "2026-10-22" },
         { id: "c6", kind: "task", title: "フォーカス", who: "u3", colName: "未着手", start: "2026-10-21", end: "2026-10-26" },
         { id: "c7", kind: "task", title: "開始日を補った（スプリントの頭）", who: "u1", colName: "作業中", sprint: "sp14", end: "2026-10-24" },
         { id: "c8", kind: "task", title: "終了日を補った（スプリントの終わり）", who: "u2", colName: "作業中", start: "2026-10-19", sprint: "sp14" },
         { id: "c9", kind: "task", title: "両端を補った", who: "u3", colName: "未着手", sprint: "sp14" },
+        { id: "c14", kind: "task", title: "補った期日が開始日より前", who: "u3", colName: "未着手", start: "2026-10-31", sprint: "sp14" },
         { id: "c10", kind: "task", title: "終了日だけ", who: "u4", colName: "未着手", end: "2026-10-23" },
         { id: "c11", kind: "task", title: "開始日だけ", who: "u1", colName: "未着手", start: "2026-10-26" },
         { id: "c12", kind: "task", title: `終了日だけ・${t("due")}切れ`, who: "u2", colName: "未着手", end: "2026-10-16" },
       ],
     };
-    const marks = { c4: "is-selected", c5: "is-dragging", c6: "is-focus" };
+    const marks = { c4: "is-selected", c5: "is-dragging", c13: "is-saving", c6: "is-focus" };
     return block("gantt", "ガントチャート", "左の表（題の木、担当、状態）と右の時間軸を並べ、1行を1つのバーか印で描く。バーは開始日から期日まで。空の端はスプリントなどから補い、補った端は破線の縁にする。",
     `<div class="field"><span class="field-label">本番の週表示</span><a href="gantt.html?view=weekly">月・スプリント・週の3段の見出しと、狭い幅の担当・状態、短いバーと右端の日付を確かめる</a></div>` +
     `<div class="field"><span class="field-label">広い幅の全体（週の目盛り）。エピックは金、ほかは操作の色。破線の縁は補った端、菱形は片方の日付だけの行、細い縦線は今日、依存は直角の線と矢じり</span>${SQ.ganttToolbar("week")}${SQ.gantt(SQ.D.gantt, { scale: "week" })}${SQ.ganttLegend()}</div>` +
@@ -446,9 +448,9 @@ const SECTIONS = [
     `<div class="field"><span class="field-label">自分のガント</span><a href="gantt.html?view=personal">ワークスペースごとに並ぶ自分の担当</a>${SQ.gantt(SQ.D.myGantt, { personal: true })}</div>` +
     `<div class="field"><span class="field-label">日の目盛り（曜日、土日の破線、組織の休日の実線と菱形。名前と期間は「休日とスプリントの詳細」で読める）</span>${SQ.gantt(SQ.D.gantt, { scale: "day", collapsed: new Set(["e2", "s2"]) })}</div>` +
     `<div class="field"><span class="field-label">月の目盛り（バーは細くなり、文字は切れる。題とバーの全文は、リンクの名前と title で読める）</span>${SQ.gantt(SQ.D.gantt, { scale: "month" })}</div>` +
-    `<div class="field"><span class="field-label">バーと印の状態（上から、未完了、完了、期日切れ、選んでいる、動かしている途中、フォーカス、補った端、片方の日付だけ）</span>${SQ.gantt(states, { scale: "day", mark: marks })}</div>`,
-    ["バーの色は役割どおりに使い、色だけで示さない。完了はチェックと「完了」、期日切れは警告と「期日切れ」、補った端は破線の太い縁、片方の日付だけの行は菱形と「から」「まで」で示す。", "選んでいるバーは操作の色で塗る。動かしている途中は点線の輪郭と影を付け、動かした先の期間を小さな札で添える（見本は静止した状態を並べるだけ）。フォーカスの輪はバーと印のどれにも同じ。", "土日は背景と破線、組織の休日は別の背景と実線・菱形で示す。休日の名前は「休日とスプリントの詳細」で読める。今日は金の縦線と「今日」の札、スプリントは上の帯で、始まりの縦線を本体にも引く。", "行の高さは左右で同じ。幅 760px 以下と指の画面では、行を 44px にし、左の表を題だけにして、時間軸を横に送る（時間軸は Tab で止まり、矢印キーで送れる）。", "日付が1つも無い行は描かず、表の下に件数を出す。"],
-    ".gantt[data-scale] .gantt-toolbar / .gantt-table .gantt-title .gantt-who .gantt-state .gantt-title-in / .gantt-scroll .gantt-time .gantt-axis .gantt-axis-row .gantt-cell .gantt-band.is-active / .gantt-body .gantt-bg .gantt-col.is-weekend .is-holiday .gantt-sprint-edge .gantt-lane .gantt-today .gantt-today-label / .gantt-bar.is-epic .is-done .is-overdue .is-start-filled .is-end-filled .is-selected .is-dragging .is-focus .gantt-tip / .gantt-mark.is-start .is-end .is-overdue / .gantt-deps .gantt-dep-end / .gantt-undated .gantt-legend .gantt-key / SQ.gantt(g, opts) SQ.ganttToolbar(scale) SQ.ganttLegend()");
+    `<div class="field"><span class="field-label">バーと印の状態（上から、未完了、完了、期日切れ、選んでいる、動かしている途中、保存中、フォーカス、補った端、片方の日付だけ）</span>${SQ.gantt(states, { scale: "day", mark: marks, barEditing: true })}${SQ.ganttLegend(true)}</div>`,
+    ["バーの色は役割どおりに使い、色だけで示さない。完了はチェックと「完了」、期日切れは警告と「期日切れ」、補った端は破線の太い縁、片方の日付だけの行は菱形と「から」「まで」で示す。", "選んでいるバーは操作の色で塗る。動かしている途中は点線の輪郭と影を付け、動かした先の期間を小さな札で添える（見本は静止した状態を並べるだけ）。保存中は移動先にバーを置いたまま、輪郭と「日付を保存しています」の札を出す。フォーカスの輪はバーと印のどれにも同じ。", "土日は背景と破線、組織の休日は別の背景と実線・菱形で示す。休日の名前は「休日とスプリントの詳細」で読める。今日は金の縦線と「今日」の札、スプリントは上の帯で、始まりの縦線を本体にも引く。", "行の高さは左右で同じ。幅 760px 以下と指の画面では、行を 44px にし、左の表を題だけにして、時間軸を横に送る（時間軸は Tab で止まり、矢印キーで送れる）。", "日付が1つも無い行は描かず、表の下に件数を出す。"],
+    ".gantt[data-scale] .gantt-toolbar / .gantt-table .gantt-title .gantt-who .gantt-state .gantt-title-in / .gantt-scroll .gantt-time .gantt-axis .gantt-axis-row .gantt-cell .gantt-band.is-active / .gantt-body .gantt-bg .gantt-col.is-weekend .is-holiday .gantt-sprint-edge .gantt-lane .gantt-today .gantt-today-label / .gantt-bar.is-epic .is-done .is-overdue .is-start-filled .is-end-filled .is-selected .is-editable .is-dragging .is-saving .is-focus .gantt-bar-edge .gantt-drag-tip / .gantt-mark.is-start .is-end .is-overdue / .gantt-deps .gantt-dep-end / .gantt-undated .gantt-legend .gantt-key / SQ.gantt(g, opts) SQ.ganttToolbar(scale) SQ.ganttLegend()");
   }],
   ["row-ops", "行で直に操作する部品", () => block("row-ops", "行で直に操作する部品", "一覧の行と引き出しで、ダイアログを開かずに操作を終える部品。空の行、属性のチップ、行の「⋯」、保存の状態、取り消せるトースト、「/」の小窓。",
     `<div class="field"><span class="field-label">空の行（題を打って Enter で足し、続けて打てる。変換中の Enter と Esc、空のまま離れたときは作らない）</span><div class="book">${SQ.draftRow("root", "cat", `${t("task")}を足す`)}</div></div>` +

@@ -13,6 +13,8 @@ import {
   mergeTargetConditions,
   readMergeTarget,
   staleFields,
+  openDatesConflict,
+  expectsOpenDates,
   trimmed,
 } from './change-log-merge.ts';
 import { categoryRow, readCategoryRef, refOf } from './definition-refs.ts';
@@ -286,6 +288,11 @@ export const epicUpdateOperation = implement(epicUpdate, async ({ db, actor, wor
       await throwIfClosed(db, workspaceId);
       throw new ApiError(404, 'not_found');
     }
+    const dateConflict = openDatesConflict(current, input.expected);
+    if (dateConflict !== null) {
+      await throwIfClosed(db, workspaceId);
+      throw dateConflict;
+    }
     // 振る区分は、同じワークスペースの削除していない区分だけ（無ければ 404）。書く文にも同じ条件を入れる
     const nextCategory =
       input.category_id == null || input.category_id === current.category_id
@@ -308,6 +315,7 @@ export const epicUpdateOperation = implement(epicUpdate, async ({ db, actor, wor
     const after = afterUpdate(current, values);
     await assertStartNotAfterDueOpen(db, workspaceId, after.startOn, after.dueOn);
 
+    const expectedDates = expectsOpenDates(input.expected);
     const at = now();
     const updatedAt = at.toISOString();
     const mergeTarget = await readMergeTarget(db, MERGE_FIELDS, entity, actorUserId, changes, at);
@@ -322,13 +330,14 @@ export const epicUpdateOperation = implement(epicUpdate, async ({ db, actor, wor
               eb('workspace_id', '=', workspaceId),
               eb('deleted_at', 'is', null),
               eb.exists(openWorkspace(q, organizationId, workspaceId)),
+              ...(input.expected?.completed_at === null ? [eb('completed_at', 'is', null)] : []),
               // まとめる行が、読んだときのまま、かつ、まだこのエピックの最新の履歴の行（変わっていたら何も書かず、読み直してやり直す）
               ...mergeTargetConditions(eb, organizationId, entity, mergeTarget),
               // 書く欄が、読んだときの値のまま
               ...(values.title === undefined ? [] : [eb('title', 'is', current.title)]),
               ...(values.body_md === undefined ? [] : [eb('body_md', 'is', current.body_md)]),
               // 開始日と期日は、どちらかを書くなら両方が読んだときの値のまま（開始日が期日以前であることを、書く文の条件にも入れる）
-              ...(values.due_on === undefined && values.start_on === undefined
+              ...(!expectedDates && values.due_on === undefined && values.start_on === undefined
                 ? []
                 : [eb('due_on', 'is', current.due_on), eb('start_on', 'is', current.start_on)]),
               ...(values.link_url === undefined ? [] : [eb('link_url', 'is', current.link_url)]),

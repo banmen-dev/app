@@ -291,11 +291,13 @@ test('日付が期間外の親も、当たった子の道筋として残す。�
   const response = await read(target, '2026-11-10', '2026-11-10');
   expect(response.status).toBe(200);
   const period = { start: null, end: { on: '2026-11-10', source: 'own' } };
-  expect(await response.json()).toMatchObject({
-    epics: [{ id: epic.id, stories: [{ id: story.id, tasks: [{ id: sourceTask.id, period }] }] }],
+  const data = ganttView.output.parse(await response.json());
+  expect(data).toMatchObject({
+    epics: [{ id: epic.id, stories: [{ id: story.id, tasks: [{ id: sourceTask.id, period, own_due_on: null }] }] }],
     tasks: [{ id: ownTask.id, period }],
     undated_count: 0,
   });
+  expect(data.tasks[0]).not.toHaveProperty('own_due_on');
 });
 
 test('表示期間は暦の両端を含めて 1〜366 日に限る', async () => {

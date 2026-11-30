@@ -102,6 +102,7 @@ export type GanttRow = RowBase & {
   depth: number;
   hasChildren: boolean;
   assignee: Assignee;
+  own_due_on?: GanttView['tasks'][number]['own_due_on'];
 };
 
 export function ganttRows(view: GanttView, collapsed: ReadonlySet<string>): GanttRow[] {

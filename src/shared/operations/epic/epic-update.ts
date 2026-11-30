@@ -12,6 +12,7 @@ import { epicDetailSchema } from './epic.ts';
 // 添えない呼び出し（CLI、MCP）は今のまま、後の保存が勝つ。
 // 続けて直した分は履歴を1行にまとめる: 同じ人が、直前の履歴の行（同じ欄だけを直した行）の数分以内に、同じ欄だけを直すと、行を足さずに「後」の値を書き換える（「前」は最初の行のまま）。
 // 変わる欄が無ければ何も書かない（履歴も残さない）。無いエピック（別の組織・別のワークスペース・削除済みを含む）は 404。
+// ガントが expected.completed_at: null を渡した場合は、書く欄が同じ値でも元の日付を照合する。完了済みは reason: completed、日付が変わっていれば stale。
 // 開始日（start_on）は期日（due_on）以前。変更の後の開始日が期日より後になるときは、何も書かず 400 の invalid_input（details の path は start_on）で断る（#1741）。
 // 区分（category_id）は、同じワークスペースの削除していない区分でなければ 404。区分の履歴は {"category": [{id, name}, {id, name}]}。
 // 返すのは、書いた後に読み直した値
@@ -31,6 +32,7 @@ export const epicUpdate = defineOperation({
         body_md: longTextSchema.optional(),
         due_on: dueOnSchema.optional(),
         start_on: startOnSchema.optional(),
+        completed_at: z.null().optional().describe('未完了で、指定した日付の元の値が一致するときだけ書く'),
         link_url: linkUrlSchema.optional(),
       })
       .optional(),

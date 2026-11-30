@@ -2979,6 +2979,25 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-bar:focus-visible, .gantt-bar.is-focus { z-index: 4; outline: 2px solid var(--color-accent); outline-offset: var(--space-half); }
 .gantt-tip { position: absolute; z-index: 5; top: 50%; translate: 0 -50%; inset-inline-start: calc(var(--from) * var(--gantt-day) + var(--space-2)); padding: var(--space-half) var(--space-2); background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-1); box-shadow: var(--shadow-float); font-size: var(--text-xs); white-space: nowrap; pointer-events: none; }
 
+.gantt-legend .gantt-drag-hint { display: none; }
+.gantt-drag-tip { position: fixed; z-index: 6; inset-block-start: max(var(--tip-top), var(--space-10)); inset-inline-start: clamp(min(15rem, 50vw), var(--tip-left), max(50vw, 100vw - 15rem)); translate: -50% calc(-100% - var(--space-half)); inline-size: max-content; max-inline-size: calc(100vw - 2 * var(--space-4)); white-space: normal; }
+.gantt-bar.is-saving { cursor: progress; outline: 2px dashed var(--color-accent); outline-offset: var(--space-half); }
+.gantt-drag-tip.is-example { position: absolute; inset-block-start: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-2)); translate: 0 -50%; }
+.gantt-bar-edge { display: none; }
+@media not (max-width: 760px) {
+  .gantt-bar.is-editable { cursor: grab; touch-action: pan-y; user-select: none; overflow: visible; }
+  .gantt-bar.is-editable.is-resize-only { cursor: default; }
+  .gantt-bar.is-editable .gantt-bar-edge { display: block; position: absolute; inset-block: 0; width: min(calc(25% + 2px), calc(var(--space-2) + 2px)); cursor: ew-resize; }
+  .gantt-bar-edge[data-gantt-edge="start"] { inset-inline-start: -2px; }
+  .gantt-bar-edge[data-gantt-edge="end"] { inset-inline-end: -2px; }
+  .gantt-bar.is-editable.is-single-day .gantt-bar-edge { width: var(--space-2); }
+  .gantt-bar.is-single-day .gantt-bar-edge[data-gantt-edge="start"] { inset-inline-start: calc(-1 * var(--space-2) + 1px); }
+  .gantt-bar.is-single-day .gantt-bar-edge[data-gantt-edge="end"] { inset-inline-end: calc(-1 * var(--space-2) + 1px); }
+  .gantt-bar.is-editable.is-dragging, .gantt-bar.is-editable.is-dragging .gantt-bar-edge { cursor: grabbing; }
+  .gantt-bar.is-editable:hover .gantt-bar-edge { background: currentColor; opacity: 0.28; }
+  .gantt-legend .gantt-drag-hint { display: list-item; flex-basis: 100%; list-style: none; }
+}
+
 /* 片方の日付だけの印。終了だけは塗った菱形、開始だけは枠の菱形 */
 .gantt-mark { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + 0.5) * var(--gantt-day)); translate: calc(-1 * var(--space-2)) -50%; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; text-decoration: none; }
 .gantt-mark::before { content: ""; flex: none; width: var(--space-2); height: var(--space-2); box-sizing: content-box; border: 2px solid currentColor; background: var(--color-surface); rotate: 45deg; }

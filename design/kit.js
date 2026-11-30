@@ -58,6 +58,10 @@
 
   // ---- 言葉の辞書（各キーはスクラムの言葉の文字列1つ） ----
   const DICT = {
+    ganttDragStart: "開始日を変える", ganttDragEnd: "期日を変える",
+    ganttDragReversed: "両日を動かすには、先に端を引いて日付の順序を直してください。",
+    ganttDatesSaving: "日付を保存しています",
+    ganttDragFilledHint: "バーをドラッグで移動し、両端を引いて日付を変えられます。補った端や取り込み元の期日を動かすと自分の日付になります。",
     brandName: "Banmen",
     // 右下のフィードバックの入口（本番の FeedbackLauncher.svelte）
     feedbackOpen: "フィードバックを送る",
@@ -1606,21 +1610,27 @@
     const { row, ref, start, end, startFilled, endFilled, done } = item;
     const origin = dayIndex(g.start);
     const overdue = item.overdue;
-    const from = dayIndex(start) - origin, span = dayIndex(end) - dayIndex(start) + 1;
+    const reversed = start > end;
+    const [first, last] = reversed ? [end, start] : [start, end];
+    const from = dayIndex(first) - origin, span = dayIndex(last) - dayIndex(first) + 1;
     const state = done ? t("done") : overdue ? `${t("due")}切れ` : "";
-    const period = `${md(start)}〜${md(end)}`;
+    const period = `${md(first)}〜${md(last)}`;
     const notes = [startFilled ? "開始日を補った" : "", endFilled ? "終了日を補った" : ""].filter(Boolean).join("、");
     // 名前は見える文字（状態と期間）から始め、題を続ける（見える文字を名前に含める。WCAG 2.5.3）
     const label = `${state ? `${state} ` : ""}${period}、${ref.title}${notes ? `（${notes}）` : ""}`;
-    const cls = ["gantt-bar", `is-${row.kind}`, opts.weekly && span === 1 && "is-single-day", done && "is-done", overdue && "is-overdue", startFilled && "is-start-filled", endFilled && "is-end-filled", opts.state].filter(Boolean).join(" ");
+    const editable = opts.editable && !opts.readOnly && !done && opts.state !== "is-saving";
+    const cls = ["gantt-bar", `is-${row.kind}`, opts.weekly && span === 1 && "is-single-day", done && "is-done", overdue && "is-overdue", (reversed ? endFilled : startFilled) && "is-start-filled", (reversed ? startFilled : endFilled) && "is-end-filled", editable && "is-editable", editable && reversed && "is-resize-only", opts.state].filter(Boolean).join(" ");
     const lead = done ? icon("check") : overdue ? icon("alert") : "";
     const outside = opts.weekly && span < 5;
-    const before = dayIndex(g.end) - dayIndex(end) < 5;
+    const before = dayIndex(g.end) - dayIndex(last) < 5;
     const shortLabel = outside ? `<span class="gantt-short-label${before ? " is-before" : ""}" aria-hidden="true" style="--from:${from};--span:${span}">${period}</span>` : "";
-    const tip = opts.state === "is-dragging" ? `<span class="gantt-tip" style="--from:${from + span}" role="status">${md(dayDate(dayIndex(start) + 2))}〜${md(dayDate(dayIndex(end) + 2))} に動かす</span>` : "";
+    const tipText = opts.state === "is-dragging" ? `開始日 ${start} ／ 期日 ${end}` : opts.state === "is-saving" ? t("ganttDatesSaving") : "";
+    const tip = tipText ? `<span class="gantt-tip gantt-drag-tip is-example" style="--from:${from};--span:${span}">${esc(tipText)}</span>` : "";
+    const title = editable && reversed ? `${label}。 ${t("ganttDragReversed")}` : label;
+    const handles = editable ? `<i class="gantt-bar-edge" data-gantt-edge="start" title="${t("ganttDragStart")}"></i><i class="gantt-bar-edge" data-gantt-edge="end" title="${t("ganttDragEnd")}"></i>` : "";
     const tag = opts.readOnly ? "span" : "a";
     const link = opts.readOnly ? "" : `${ganttHref(row)} aria-label="${esc(label)}"`;
-    return `<${tag} class="${cls}" ${link} style="--from:${from};--span:${span}" title="${esc(label)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}</${tag}>${shortLabel}${tip}`;
+    return `<${tag} class="${cls}" ${link} style="--from:${from};--span:${span}" title="${esc(title)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}${handles}</${tag}>${shortLabel}${tip}`;
   }
   // 片方の日付だけの行の印。終了だけは塗った菱形（「まで」）、開始だけは枠の菱形（「から」）
   function ganttMark(item, g, weekly, readOnly = false) {
@@ -1755,7 +1765,7 @@
       const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
       body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
       const state = opts.mark && opts.mark[row.id];
-      lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
+      lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
     }
     if (draftStory) addStoryDraft();
     const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";
@@ -1776,12 +1786,13 @@
     return `<div class="gantt-toolbar"><div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div><button class="btn is-sm" type="button" data-gantt-today>${icon("clock")}今日</button></div>`;
   }
   // 凡例。バーの形と同じ部品を小さく並べ、色だけに頼らず形と文字で読めるようにする
-  function ganttLegend() {
+  function ganttLegend(barEditing = false) {
     const swatch = (cls, text, inner = "") => `<li><span class="gantt-key ${cls}" aria-hidden="true">${inner}</span>${text}</li>`;
     return `<ul class="gantt-legend">
       ${swatch("is-weekend", "土・日")}${swatch("is-holiday", "休日", '<i class="gantt-holiday-mark"></i>')}
       ${swatch("is-task", "未完了")}${swatch("is-task is-done", t("done"), icon("check"))}${swatch("is-task is-overdue", `${t("due")}切れ`, icon("alert"))}
       ${swatch("is-task is-start-filled", `開始日を${t("sprint")}などから補った端（破線）`)}${swatch("is-mark", "片方の日付だけ（菱形）")}
+      ${barEditing ? `<li class="gantt-drag-hint">${t("ganttDragFilledHint")}</li>` : ""}
     </ul>`;
   }
 
