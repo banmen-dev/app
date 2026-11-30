@@ -116,9 +116,11 @@ export const ganttViewOperation = implement(ganttView, async ({ db, workspace, i
     for (const story of storiesByEpic.get(epicId) ?? []) {
       const { id, title, completed_at, due_on } = story;
       const tasks = tasksOf(id);
-      const period = ganttPeriodOf(story, ganttDescendantDates(tasks.periods), 'descendants');
+      const taskDates = ganttDescendantDates(tasks.periods);
+      const period = ganttPeriodOf(story, taskDates, 'descendants');
       if (period === null) undatedCount++;
-      periods.push(period);
+      // ストーリー自身の期間に隠れる配下の日付も、エピックを補うときは使う。
+      periods.push(period, ganttPeriodOf({ start_on: null, due_on: null }, taskDates, 'descendants'));
       if (tasks.rows.length > 0 || ganttOverlaps(ganttBoundsOf(period), from, to)) {
         rows.push({ id, title, completed_at, due_on, period, tasks: tasks.rows });
       }

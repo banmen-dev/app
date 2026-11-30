@@ -85,6 +85,11 @@ export const screens: Screen[] = [
     operations: [w('backlog-tree'), w('category-repository-list', true)],
   },
   { route: '/[slug]/w/[id]/plan', operations: [w('sprint-list'), w('plan-summary', true)] },
+  {
+    route: '/[slug]/w/[id]/gantt',
+    operations: [op('gantt-view', { ...ws, from: '2027-01-04', to: '2027-02-14' })],
+    note: '週の始まりに合う6週間。初回の見込みと実際の範囲が異なるときは、直した範囲を続けて読む。',
+  },
   { route: '/[slug]/w/[id]/board', operations: [w('sprint-board')] },
   { route: '/[slug]/w/[id]/sprint', operations: [], note: '前の経路。/board へ移すだけ（#1497）。' },
   {

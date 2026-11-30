@@ -15,6 +15,7 @@ export const ROUTE_IDS: readonly string[] = [
   '/[slug]/w/[id]/board',
   '/[slug]/w/[id]/connections',
   '/[slug]/w/[id]/epics/[epicId]',
+  '/[slug]/w/[id]/gantt',
   '/[slug]/w/[id]/inbox',
   '/[slug]/w/[id]/members',
   '/[slug]/w/[id]/plan',

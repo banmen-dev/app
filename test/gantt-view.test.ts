@@ -252,3 +252,35 @@ test('完了した行も、開始と終了が決まらなければ日付なし�
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ epics: [], stories: [], tasks: [], undated_count: 3 });
 });
+
+test('エピックの期間はストーリー自身の期間より外にあるタスクまで覆う', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member } = target;
+  const userId = member.userId!;
+  const epic = await createEpic(organization, workspace.id, userId);
+  const story = await createStory(organization, workspace.id, userId, {
+    epic_id: epic.id,
+    start_on: '2026-11-05',
+    due_on: '2026-11-06',
+  });
+  await createTask(organization, workspace.id, userId, {
+    story_id: story.id,
+    start_on: '2026-11-03',
+    due_on: '2026-11-08',
+  });
+
+  // ストーリー自身の期間より前の1日を指定しても、エピックは配下全体の期間を返す。
+  const response = await read(target, '2026-11-03', '2026-11-03');
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    epics: [
+      {
+        id: epic.id,
+        period: {
+          start: { on: '2026-11-03', source: 'descendants' },
+          end: { on: '2026-11-08', source: 'descendants' },
+        },
+      },
+    ],
+  });
+});

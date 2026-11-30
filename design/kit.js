@@ -558,7 +558,7 @@
     paneActivity: "最近の更新", activityEmptyTitle: "まだ更新はありません", activityEmptyText: "所属する{workspace}の{task}、{story}、{epic}の変更とコメントが、ここに新しい順に並びます。", activityEmptyNoWorkspaceText: "{workspace}に所属すると、{task}、{story}、{epic}の更新がここに並びます。",
     activityCreated: "{actor}が作成した", activityUpdated: "{actor}が{fields}を変更した", activityChanged: "{actor}が変更した", activityCompleted: "{actor}が{done}にした", activityReopened: "{actor}が{done}を戻した", activityCommented: "{actor}がコメントした",
     activityMore: "さらに読む", activityLoadFailed: "最近の更新を読み込めませんでした。", activityMoreFailed: "続きを読み込めませんでした。もう一度試してください。",
-    workspace: "ワークスペース", inbox: "受信箱", backlog: "バックログ", board: "ボード", sprint: "スプリント", plan: "計画", epic: "エピック", story: "ストーリー", taskTemplate: "テンプレート",
+    workspace: "ワークスペース", inbox: "受信箱", backlog: "バックログ", board: "ボード", sprint: "スプリント", plan: "計画", ganttTab: "ガント", ganttPrevious: "前の週へ", ganttNext: "次の週へ", ganttToday: "今日", ganttOpen: "未完了", epic: "エピック", story: "ストーリー", taskTemplate: "テンプレート",
     menuCollapse: "メニューを閉じる", menuExpand: "メニューを開く", navResize: "メニューの幅", navResizeTip: "ダブルクリックで閉じる", breadcrumb: "パンくず", organizationMoving: "移っています",
     personalOrganizationName: "自分用", dashboardPersonalHome: "ホーム", createPersonalOrganizationAction: "自分用を作る",
     task: "タスク", archive: "アーカイブ", connection: "接続", sprintGoal: "スプリントゴール", detail: "詳細", ac: "受け入れ基準", due: "期日",
@@ -1609,13 +1609,16 @@
     const notes = [startFilled ? "開始日を補った" : "", endFilled ? "終了日を補った" : ""].filter(Boolean).join("、");
     // 名前は見える文字（状態と期間）から始め、題を続ける（見える文字を名前に含める。WCAG 2.5.3）
     const label = `${state ? `${state} ` : ""}${period}、${ref.title}${notes ? `（${notes}）` : ""}`;
-    const cls = ["gantt-bar", `is-${row.kind}`, done && "is-done", overdue && "is-overdue", startFilled && "is-start-filled", endFilled && "is-end-filled", opts.state].filter(Boolean).join(" ");
+    const cls = ["gantt-bar", `is-${row.kind}`, opts.weekly && span === 1 && "is-single-day", done && "is-done", overdue && "is-overdue", startFilled && "is-start-filled", endFilled && "is-end-filled", opts.state].filter(Boolean).join(" ");
     const lead = done ? icon("check") : overdue ? icon("alert") : "";
+    const outside = opts.weekly && span < 5;
+    const before = dayIndex(g.end) - dayIndex(end) < 5;
+    const shortLabel = outside ? `<span class="gantt-short-label${before ? " is-before" : ""}" aria-hidden="true" style="--from:${from};--span:${span}">${period}</span>` : "";
     const tip = opts.state === "is-dragging" ? `<span class="gantt-tip" style="--from:${from + span}" role="status">${md(dayDate(dayIndex(start) + 2))}〜${md(dayDate(dayIndex(end) + 2))} に動かす</span>` : "";
-    return `<a class="${cls}" ${ganttHref(row)} style="--from:${from};--span:${span}" aria-label="${esc(label)}" title="${esc(label)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}<span>${state ? `${state} ` : ""}${period}</span></a>${tip}`;
+    return `<a class="${cls}" ${ganttHref(row)} style="--from:${from};--span:${span}" aria-label="${esc(label)}" title="${esc(label)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}</a>${shortLabel}${tip}`;
   }
   // 片方の日付だけの行の印。終了だけは塗った菱形（「まで」）、開始だけは枠の菱形（「から」）
-  function ganttMark(item, g) {
+  function ganttMark(item, g, weekly) {
     const { row, ref, start, end } = item;
     const date = end || start;
     const isEnd = Boolean(end);
@@ -1623,10 +1626,11 @@
     const from = dayIndex(date) - dayIndex(g.start);
     const text = `${md(date)} ${isEnd ? "まで" : "から"}${overdue ? `（${t("due")}切れ）` : ""}`;
     const label = `${text}、${ref.title}`;
-    return `<a class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}" ${ganttHref(row)} style="--from:${from}" aria-label="${esc(label)}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></a>`;
+    const before = weekly && dayIndex(g.end) - dayIndex(date) < 5;
+    return `<a class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}${before ? " is-label-before" : ""}" ${ganttHref(row)} style="--from:${from}" aria-label="${esc(label)}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></a>`;
   }
   // 時間軸の上の帯。月、スプリント、日（週と月の目盛りでは週の頭）の3段
-  function ganttAxis(g, scale) {
+  function ganttAxis(g, scale, weekly) {
     const first = dayIndex(g.start), last = dayIndex(g.end), days = last - first + 1;
     const holidays = new Map(D.admin.holidays);
     const cell = (from, span, inner, cls = "", title = "") => `<span class="gantt-cell ${cls}" style="--from:${from};--span:${span}"${title ? ` title="${esc(title)}"` : ""}>${inner}</span>`;
@@ -1634,7 +1638,7 @@
     for (let i = 0; i < days;) {
       const d = new Date(dayDate(first + i) + "T00:00:00Z"), left = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)) / DAY_MS - (first + i);
       const span = Math.min(left, days - i);
-      months += cell(i, span, `${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月`);
+      months += cell(i, span, `<span>${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月</span>`);
       i += span;
     }
     const bands = Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.end) >= first && dayIndex(s.start) <= last).map((s) => {
@@ -1651,11 +1655,12 @@
     } else {
       for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), scale === "week" ? md(dayDate(first + i)) : `${+dayDate(first + i).slice(8)}`, "is-week");
     }
-    return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div><div class="gantt-axis-row">${bands}</div><div class="gantt-axis-row">${ticks}</div></div>`;
+    return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div>${weekly ? "" : `<div class="gantt-axis-row">${bands}</div>`}<div class="gantt-axis-row">${ticks}</div></div>`;
   }
   // g: D.gantt。opts: scale（day、week、month）、collapsed（閉じた行の id の Set）、mark（行の id から、バーの状態のクラス is-selected / is-dragging / is-focus への対応）
   function gantt(g, opts = {}) {
-    const scale = opts.scale || "week", collapsed = opts.collapsed || new Set();
+    const weekly = opts.weekly === true, scale = weekly ? "week" : opts.scale || "week";
+    const collapsed = opts.collapsed || new Set();
     const items = ganttResolve(g);
     const byId = new Map(g.rows.map((r) => [r.id, r]));
     const first = dayIndex(g.start), days = dayIndex(g.end) - first + 1;
@@ -1665,12 +1670,13 @@
     let bg = "";
     for (let i = 0; i < days; i++) {
       const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
-      if (holidays.has(date)) bg += `<i class="gantt-col is-holiday" style="--from:${i}" title="${esc(holidays.get(date))}"></i>`;
+      if (weekly) bg += `<i class="gantt-col" style="--from:${i}"></i>`;
+      else if (holidays.has(date)) bg += `<i class="gantt-col is-holiday" style="--from:${i}" title="${esc(holidays.get(date))}"></i>`;
       else if (wd === 0 || wd === 6) bg += `<i class="gantt-col is-weekend" style="--from:${i}"></i>`;
     }
-    const edges = Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.start) > first && dayIndex(s.start) < first + days).map((s) => `<i class="gantt-sprint-edge" style="--from:${dayIndex(s.start) - first}"></i>`).join("");
+    const edges = weekly ? "" : Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.start) > first && dayIndex(s.start) < first + days).map((s) => `<i class="gantt-sprint-edge" style="--from:${dayIndex(s.start) - first}"></i>`).join("");
     const rowOf = new Map(shown.map((x, i) => [x.row.id, i]));
-    const paths = g.deps.filter(([a, b]) => rowOf.has(a) && rowOf.has(b) && [a, b].every((id) => { const x = items.find((y) => y.row.id === id); return x.start && x.end; })).map(([a, b]) => {
+    const paths = weekly ? [] : g.deps.filter(([a, b]) => rowOf.has(a) && rowOf.has(b) && [a, b].every((id) => { const x = items.find((y) => y.row.id === id); return x.start && x.end; })).map(([a, b]) => {
       const A = items.find((x) => x.row.id === a), B = items.find((x) => x.row.id === b);
       const x1 = dayIndex(A.end) - first + 1, y1 = rowOf.get(a) + 0.5, x2 = dayIndex(B.start) - first, y2 = rowOf.get(b) + 0.5, xm = Math.min(x1 + 0.5, x2 - 0.5);
       return { d: `M${x1} ${y1}H${xm}V${y2}H${x2}`, x2, y2, name: `${A.ref.title} の後に ${B.ref.title}` };
@@ -1682,17 +1688,19 @@
       const caret = x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
       const kind = row.kind === "epic" ? `<span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>` : row.kind === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : "";
       const who = row.kind === "task" ? avatarOf(ref.who) : `<span class="visually-hidden">担当なし</span>`;
-      return `<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${x.depth} * var(--space-4))">${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a></span></th><td class="gantt-who">${who}</td><td class="gantt-state">${ganttRowState(x)}</td></tr>`;
+      const status = !weekly || x.overdue ? ganttRowState(x) : x.done ? `${icon("check")} ${t("done")}` : t("ganttOpen");
+      const compact = weekly ? `<span class="gantt-compact-meta">${who}${status}</span>` : "";
+      return `<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${x.depth} * var(--space-4))">${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a></span>${compact}</th><td class="gantt-who">${who}</td><td class="gantt-state">${status}</td></tr>`;
     }).join("");
     const lanes = shown.map((x) => {
       const state = opts.mark && opts.mark[x.row.id];
-      return `<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state }) : ganttMark(x, g)}</div>`;
+      return `<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly }) : ganttMark(x, g, weekly)}</div>`;
     }).join("");
     const todayFrom = dayIndex(D.today) - first;
-    return `<div class="gantt" data-scale="${scale}" style="--gantt-days:${days}">
+    return `<div class="gantt${weekly ? " is-weekly" : ""}" data-scale="${scale}" style="--gantt-days:${days}">
       <table class="gantt-table"><colgroup><col class="is-title"><col class="is-who"><col class="is-state"></colgroup>${head}<tbody>${body}</tbody></table>
       <div class="gantt-scroll" tabindex="0" role="group" aria-label="${t("task")}の期間の時間軸（横に送れる）" data-gantt-scroll data-today="${todayFrom}">
-        <div class="gantt-time">${ganttAxis(g, scale)}
+        <div class="gantt-time">${ganttAxis(g, scale, weekly)}
           <div class="gantt-body"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${lanes}${deps}</div>
           <i class="gantt-today" style="--from:${todayFrom}" aria-hidden="true"></i><span class="gantt-today-label" style="--from:${todayFrom}">今日</span>
         </div>
@@ -3923,6 +3931,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     ["backlog", "board", () => t("backlog"), "backlog.html"],
     ["sprint", "columns", () => t("board"), "sprint.html"],
     ["plan", "calendar", () => t("plan"), "plan.html"],
+    ["gantt", "calendar", () => t("ganttTab"), "gantt.html"],
     ["epic", "flag", () => t("epic"), "epic.html"],
     ["wiki", "file", () => "Wiki", "wiki.html"],
     "記録",
@@ -3957,7 +3966,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   // ワークスペースの画面の上のタブ（どの幅でも出す。本番の WorkspaceTabs.svelte と同じ並びと印。g b・g s の見えない案内は本番だけ）。本番に画面のある機能だけを、本番と同じ並びで出す。
   // 設定は対象のリーダーと管理者にだけ出す（見本の「最初の日・一般」では出さない）。見本だけの画面（エピック、積載量、記録など）ではどれも選ばない。
   // 幅が足りなければ、入るだけを前から並べ、残りを「その他 <件数>」にまとめる（fitRouteTabs。data-fit の nav に掛かる）
-  const WORKSPACE_TABS = ["inbox", "backlog", "sprint", "plan", "wiki", "connection", "members", "settings"];
+  const WORKSPACE_TABS = ["inbox", "backlog", "sprint", "plan", "gantt", "wiki", "connection", "members", "settings"];
   function workspaceTabsHtml(current) {
     // タスクのページ全体（task.html。枠はバックログの見本で組む）では、本番と同じくどのタブも選ばない
     if (location.pathname.endsWith("/task.html")) current = null;

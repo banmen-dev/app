@@ -7,7 +7,7 @@ import { A11Y_THEMES, applyTheme, findA11yViolations, signIn, watchViolations } 
 
 const WORKSPACE = '/aoba/w/019a0000-0000-7000-8000-000000000401';
 const TASK = '019a0000-0000-7000-8000-000000000801';
-const ALL = ['受信箱', 'バックログ', 'ボード', '計画', 'Wiki', '接続', 'メンバー', '設定'];
+const ALL = ['受信箱', 'バックログ', 'ボード', '計画', 'ガント', 'Wiki', '接続', 'メンバー', '設定'];
 
 const tabsOf = (page: Page) => page.getByRole('navigation', { name: 'ワークスペースの画面' });
 
@@ -35,6 +35,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
     for (const [name, path, title] of [
       ['ボード', '/board', null],
       ['計画', '/plan', '計画'],
+      ['ガント', '/gantt', 'ガントチャート'],
       ['メンバー', '/members', 'メンバー'],
       ['設定', '/settings', '設定'],
       ['受信箱', '/inbox', '受信箱'],
@@ -77,6 +78,8 @@ test.describe('リーダー（あおば開発のミナト）', () => {
     const search = page.getByRole('combobox', { name: '画面とタスクを探す' });
     await search.fill('ボード');
     await expect(page.getByRole('option', { name: /ボード/ }).first()).toBeVisible();
+    await search.fill('ガントチャート');
+    await expect(page.getByRole('option', { name: /ガント/ }).first()).toBeVisible();
     await search.fill('メンバー');
     await expect(page.getByRole('option', { name: /メンバー/ }).first()).toBeVisible();
     await search.fill('');

@@ -35,7 +35,7 @@ async function startBoard(page: Page, titles: readonly string[], stories = true)
     await addStoryRow(page, '通知を整える', '配送の基盤');
     await addStoryRow(page, '検索を速くする');
   }
-  await page.getByRole('link', { name: '計画' }).click();
+  await page.getByRole('link', { name: '計画', exact: true }).click();
   await page.getByRole('button', { name: 'スプリントを作る' }).click();
   const create = page.getByRole('dialog', { name: 'スプリントを作る' });
   await create.getByLabel('開始日').fill('2099-06-01');
