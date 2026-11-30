@@ -194,8 +194,9 @@ window.SQ_DATA = (function () {
         { id: "t15", kind: "task", workspace: "wb", sprint: "spb" },
         { id: "t16", kind: "task", workspace: "wb", end: today },
         { id: "t1", kind: "task", workspace: "wa", start: "2026-10-14", end: "2026-10-24" },
-        { id: "t2", kind: "task", workspace: "wa", sprint: "sp14" },
-        { id: "t9", kind: "task", workspace: "wa" },
+        { id: "t8", kind: "task", workspace: "wa", sprint: "sp14", end: "2026-10-17" },
+        { id: "t14", kind: "task", workspace: "wa", start: "2026-10-19", end: "2026-10-20" },
+        { id: "t11", kind: "task", workspace: "wa" },
       ],
     },
     // ガントチャート（gantt.html）。バーの元は、行に書いた開始日と終了日（本番はタスクの開始日と期日）。空の端は、入っているスプリントの端で補う。
