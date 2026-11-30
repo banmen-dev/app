@@ -482,9 +482,13 @@
             </span>
             {#if compact}
               <span class="gantt-compact-meta">
-                <span class="gantt-compact-assignee">{@render assignee(row)}</span>
-                <span class="gantt-compact-state">{@render state(row.done, row.overdue)}</span>
-                <span class="gantt-compact-menu">{@render menu(row)}</span>
+                {#if edit}
+                  <span class="gantt-compact-assignee">{@render assignee(row)}</span>
+                  <span class="gantt-compact-state">{@render state(row.done, row.overdue)}</span>
+                  <span class="gantt-compact-menu">{@render menu(row)}</span>
+                {:else}
+                  {@render assignee(row)}{@render state(row.done, row.overdue)}
+                {/if}
               </span>
             {/if}
             <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
