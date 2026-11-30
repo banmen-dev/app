@@ -1,6 +1,7 @@
 name: accepting
 
-# main へマージされた PR が指す Issue に status:accepting を付ける（docs/development.md の「Issue の状態」）。
+# main へマージされた PR が指す Issue に status:accepting を付けて閉じる（docs/development.md の「Issue の状態」）。
+# 閉じても受け入れ待ちのラベルが残る間は Done に数えない。人が sprint-review で受け入れたらラベルを外す。
 # マージは人が画面で行うこともありセッションが居ないので、付けるのはこのワークフローが受け持つ。
 # pull_request_target なので、このワークフローも PR のベース（main）の版で動き、PR の側で書き換えても逃れられない
 on:
@@ -24,7 +25,7 @@ jobs:
       # actions/checkout を置かない。pull_request_target のトークンは書き込めるので、PR のコードを取り込むと
       # そのコードが書き込みの権限で動く。ブランチ名と PR の本文は PR の作者が決める文字列なので、
       # run に ${{ }} で埋めず env で渡す（スクリプトに化けさせない）
-      - name: 指している Issue に status:accepting を付ける
+      - name: 指している Issue に status:accepting を付けて閉じる
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -34,7 +35,7 @@ jobs:
           set -euo pipefail
           # ブランチ名の先頭に <番号>- があれば、その Issue だけを指す（本文の Refs は見ない）。
           # 無ければ（claude/* など）本文の行頭の Refs #<番号> をすべて指す。文中の Refs は経緯の説明や引用のことがあり、
-          # 関係の無い Issue の作業中を外してしまうので拾わない。閉じる語は pr-create が書かないので拾わない
+          # 関係の無い Issue の作業中を外してしまうので拾わない。閉じる語で指した Issue は下で除く
           if [[ "$BRANCH" =~ ^([0-9]+)- ]]; then
             numbers="${BASH_REMATCH[1]}"
           else
@@ -46,7 +47,7 @@ jobs:
             echo "指している Issue は無い"
             exit 0
           fi
-          # 1件につき API を最大4回呼ぶ。本文に Refs を並べてトークンの呼び出しの上限を使い切らせないよう、数を絞る
+          # 1件につき API を最大5回呼ぶ。本文に Refs を並べてトークンの呼び出しの上限を使い切らせないよう、数を絞る
           count=$(printf '%s\n' "$numbers" | wc -l | tr -d ' ')
           if [ "$count" -gt 20 ]; then
             echo "::error::Refs が ${count} 件ある。20 件までにしか付けないので、付けずに止める。要る Issue には人が付ける"
@@ -57,6 +58,14 @@ jobs:
           # 番号の直後は空白か行末に限定し、#12 を #123 の印で除外しない。
           partial=$(printf '%s\n' "$BODY" | tr -d '\r' | grep -oiE '^[[:blank:]]*part of #[0-9]+([[:blank:]]|$)' | grep -oE '[0-9]+' | sed -E 's/^0+//; /^$/d' | sort -un || true)
 
+          # 閉じる語（Closes など）で指した Issue は GitHub がマージで閉じ、受け入れを要らない（Issue の運用の Closes の基準）。
+          # GitHub が閉じるのとこのワークフローが読むのは順が決まっていないので、state に頼らず本文から除く。
+          # GitHub と同じく、文中の閉じる語と、このリポジトリの owner/repo#N と Issue の URL の形も拾う。
+          # 番号の後ろの文字は消費しない（消費すると、同じ行に空白1つで並んだ2つ目の閉じる語を取りこぼす）。
+          # 番号は貪欲に取るので、#12 を #123 の一部として拾うことは無い
+          repo_re=$(printf '%s' "$REPO" | sed -E 's/[.]/[.]/g')
+          closing=$(printf '%s\n' "$BODY" | tr -d '\r' | grep -oiE "(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:blank:]]+(#|${repo_re}#|https://github[.]com/${repo_re}/issues/)[0-9]+" | grep -oE '[0-9]+$' | sed -E 's/^0+//; /^$/d' | sort -un || true)
+
           # 1件の失敗で後ろの番号を取りこぼさないよう、失敗は数えて最後に落とす。落ちたら Actions から走らせ直す（付け外しは何度走っても同じ）
           err=$(mktemp)
           failed=0
@@ -65,12 +74,16 @@ jobs:
               echo "#$n は途中の PR なので状態を変えない"
               continue
             fi
+            if printf '%s\n' "$closing" | grep -Fxq -- "$n"; then
+              echo "#$n は閉じる語で指しているので、GitHub が閉じるのに任せる"
+              continue
+            fi
             # 印らしい行があるのに書式が違う場合、判定の取り違えをログで知らせる。
             if printf '%s\n' "$BODY" | tr -d '\r' | grep -iE "^[[:blank:]]*part of #0*${n}([^0-9]|$)" >/dev/null; then
               echo "::warning::#$n の途中の印を読めない。Part of #$n の番号の直後は半角スペースかタブ、または行末にする"
             fi
             # 本文の書き間違いで無い番号を指しても、ほかの番号には付けたいので、無い番号（404）は失敗に数えない
-            if ! issue=$(gh api "repos/$REPO/issues/$n" --jq '[(.pull_request != null), .state, (.sub_issues_summary.total // 0)] | @tsv' 2>"$err"); then
+            if ! issue=$(gh api "repos/$REPO/issues/$n" --jq '[(.pull_request != null), .state, (.sub_issues_summary.total // 0), ([.labels[].name] | any(. == "epic" or . == "sprint-log"))] | @tsv' 2>"$err"); then
               if grep -q 'HTTP 404' "$err"; then
                 echo "#$n は無い"
               else
@@ -79,11 +92,12 @@ jobs:
               fi
               continue
             fi
-            read -r is_pr state children <<< "$issue"
+            read -r is_pr state children not_work <<< "$issue"
             # PR でなく、開いていて、サブ Issue を持たないものだけに付ける。
-            # 子を持つストーリーとエピックの受け入れ待ちは子から決まるので、自分には付けない
-            if [ "$is_pr" = "true" ] || [ "$state" != "open" ] || [ "$children" -gt 0 ]; then
-              echo "#$n は対象外（pr=$is_pr state=$state children=$children）"
+            # 子を持つストーリーとエピックの受け入れ待ちは子から決まるので、自分には付けない。
+            # エピック（子がまだ無いものも）とスプリントの記録は人が閉じるので、指されても付けず閉じない
+            if [ "$is_pr" = "true" ] || [ "$state" != "open" ] || [ "$children" -gt 0 ] || [ "$not_work" = "true" ]; then
+              echo "#$n は対象外（pr=$is_pr state=$state children=$children epic_or_log=$not_work）"
               continue
             fi
             if ! gh api "repos/$REPO/issues/$n/labels" -f 'labels[]=status:accepting' --silent 2>"$err"; then
@@ -92,6 +106,7 @@ jobs:
               continue
             fi
             echo "#$n に status:accepting を付けた"
+            removed=true
             for label in status%3Ain-progress status%3Arefining; do
               # 付いていないラベルを外すと 404 が返る。それは成功と同じに扱う
               if gh api -X DELETE "repos/$REPO/issues/$n/labels/$label" --silent 2>"$err"; then
@@ -99,8 +114,20 @@ jobs:
               elif ! grep -q 'HTTP 404' "$err"; then
                 echo "::error::#$n から $label を外せなかった: $(cat "$err")"
                 failed=$((failed + 1))
+                removed=false
               fi
             done
+            # 外し損ねたまま閉じると、走らせ直しても閉じた Issue は対象外になり、作業中のラベルが残り続ける
+            if [ "$removed" != "true" ]; then
+              continue
+            fi
+            # 閉じるのはラベルを付けた後だけ。ラベルの無いまま閉じると、受け入れの前に Done に数えられる
+            if ! gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed -f state_reason=completed --silent 2>"$err"; then
+              echo "::error::#$n を閉じられなかった: $(cat "$err")"
+              failed=$((failed + 1))
+              continue
+            fi
+            echo "#$n を閉じた"
           done
           if [ "$failed" -gt 0 ]; then
             echo "::error::${failed} 件の付け外しに失敗した。Actions からこの実行を走らせ直す"

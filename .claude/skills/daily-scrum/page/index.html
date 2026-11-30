@@ -836,7 +836,7 @@ function renderIncrement({ history, issues }) {
         extLink(issueUrl(entry.log), `記録 #${entry.log}`, 'key'),
       ),
       entry.accepted.length === 0
-        ? el('div', { class: 'muted' }, '受け入れで閉じた Issue は無い。')
+        ? el('div', { class: 'muted' }, '受け入れ済みの Issue は無い。')
         : el(
             'ul',
             { class: 'accepted' },
@@ -853,7 +853,7 @@ function renderIncrement({ history, issues }) {
           ),
     ),
   );
-  return el('div', { class: 'view' }, velocityChart(view.bars), el('div', { class: 'block' }, el('h2', {}, '受け入れで閉じたもの'), sprints));
+  return el('div', { class: 'view' }, velocityChart(view.bars), el('div', { class: 'block' }, el('h2', {}, '受け入れ済みのもの'), sprints));
 }
 
 /* 切り替え */

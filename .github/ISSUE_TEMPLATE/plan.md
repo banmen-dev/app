@@ -29,7 +29,7 @@ labels: []
 
 ## 完了条件
 
-<!-- 満たされたかを他人が判定できる形で。PR は原則 Refs で指し、人が受け入れで閉じる。人の確認が不要で CI で完了を判定できる末端の修正は、docs/development.md「Issue の運用」の基準に従い Closes で指す -->
+<!-- 満たされたかを他人が判定できる形で。PR は原則 Refs で指し、マージで閉じて status:accepting が付き、人が受け入れでラベルを外す。人の確認が不要で CI で完了を判定できる末端の修正は、docs/development.md「Issue の運用」の基準に従い Closes で指す -->
 
 - [ ]
 

@@ -8,7 +8,7 @@ on:
   # 前に要るものが閉じたり受け入れ待ちになったりすると、待つ側の状態も変わり、イベントの Issue だけでは直せないため
   issues:
     types: [opened, reopened, closed, labeled, unlabeled]
-  # GITHUB_TOKEN が付けた status:accepting では issues のイベントが来ない。accepting.yml の完了で拾う
+  # GITHUB_TOKEN が付けた status:accepting と閉じる操作では issues のイベントが来ない。accepting.yml の完了で拾う
   workflow_run:
     workflows: [accepting]
     types: [completed]
