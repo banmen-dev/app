@@ -8,6 +8,7 @@ Playwright で実装と見本の同じ状態を撮り、独立した採点役が
 | --- | --- | --- | --- | --- |
 | `today` | `list` | `/aoba` | seed の管理者で開き、既存タスク1件に「今日やる」の印を付けて読み直す | [今日やることの一覧](../../design/today.html) |
 | `gantt` | `list` | `/aoba/w/<ID>/gantt` | seed のワークスペースに期間と片端の日付を持つ行を作る | [ガントチャートの週表示](../../design/gantt.html?view=weekly) |
+| `my-gantt` | `list` | `/aoba/gantt` | seed の管理者の担当を2つのワークスペースに作る | [自分のガント](../../design/gantt.html?view=personal) |
 
 - 差分が触った状態だけを選ぶ。新しい画面は登録した全状態、全画面に効く差分は登録した全状態を選ぶ。
 - 一覧、空、ダイアログなどの対応を1状態ずつ登録する。対応する見本と、状態を作れる正規の画面操作か API が揃ったら、`scripts/screen-review-options.ts` の引数と `scripts/screen-review.ts` の撮影処理に登録する。見本に新しい種類の資産があれば `scripts/screen-review-runtime.ts` の MIME 型も確認する。seed にないデータはその操作で作る。

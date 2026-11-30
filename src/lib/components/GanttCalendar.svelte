@@ -21,7 +21,7 @@
     axis: ReturnType<typeof ganttAxis>;
     scale: GanttScale;
     visibleWindow: GanttWindow;
-    sprints: GanttView['sprints'];
+    sprints?: GanttView['sprints'];
     holidays: ReadonlyMap<string, string>;
     shortDate: (date: string) => string;
   } = $props();
@@ -53,27 +53,29 @@
       </span>
     {/each}
   </div>
-  <div class="gantt-axis-row">
-    {#each sprints as sprint (sprint.id)}
-      {@const placement = ganttRangePlacement(sprint.start_on, sprint.end_on, visibleWindow)}
-      {@const period = t('ganttBarRange', { start: shortDate(sprint.start_on), end: shortDate(sprint.end_on) })}
-      {@const { status, description } = ganttSprintText(sprint)}
-      {#if placement}
-        <span
-          class="gantt-cell gantt-band"
-          class:is-active={sprint.status === 'active'}
-          style:--from={placement.offset}
-          style:--span={placement.span}
-          title={description}
-        >
-          <span>
-            {status}
-            {sprint.name ?? period}{#if sprint.name}<span class="gantt-band-term">{period}</span>{/if}
+  {#if sprints !== undefined}
+    <div class="gantt-axis-row">
+      {#each sprints as sprint (sprint.id)}
+        {@const placement = ganttRangePlacement(sprint.start_on, sprint.end_on, visibleWindow)}
+        {@const period = t('ganttBarRange', { start: shortDate(sprint.start_on), end: shortDate(sprint.end_on) })}
+        {@const { status, description } = ganttSprintText(sprint)}
+        {#if placement}
+          <span
+            class="gantt-cell gantt-band"
+            class:is-active={sprint.status === 'active'}
+            style:--from={placement.offset}
+            style:--span={placement.span}
+            title={description}
+          >
+            <span>
+              {status}
+              {sprint.name ?? period}{#if sprint.name}<span class="gantt-band-term">{period}</span>{/if}
+            </span>
           </span>
-        </span>
-      {/if}
-    {/each}
-  </div>
+        {/if}
+      {/each}
+    </div>
+  {/if}
   <div class="gantt-axis-row">
     {#each axis.ticks as tick (tick.date)}
       <span

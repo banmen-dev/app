@@ -188,6 +188,17 @@ window.SQ_DATA = (function () {
       { who: "u4", alloc: null, work: 20.0 },
     ],
     hoursPerPoint: 4,
+    myGantt: {
+      start: "2026-10-12", end: "2026-11-22", deps: [],
+      rows: [
+        { id: "t15", kind: "task", workspace: "wb", sprint: "spb" },
+        { id: "t16", kind: "task", workspace: "wb", end: today },
+        { id: "t1", kind: "task", workspace: "wa", start: "2026-10-14", end: "2026-10-24" },
+        { id: "t8", kind: "task", workspace: "wa", sprint: "sp14", end: "2026-10-17" },
+        { id: "t14", kind: "task", workspace: "wa", start: "2026-10-19", end: "2026-10-20" },
+        { id: "t11", kind: "task", workspace: "wa" },
+      ],
+    },
     // ガントチャート（gantt.html）。バーの元は、行に書いた開始日と終了日（本番はタスクの開始日と期日）。空の端は、入っているスプリントの端で補う。
     // エピックとストーリーで空の端は、配下の端で補う。両方の端がそろわない行はバーにせず、片方だけなら印、どちらも無ければ「日付なし」の件数に数える。
     // 休日は組織の休日（admin.holidays）を使う。行の title と who は、タスクの実物がない行だけに置く

@@ -69,6 +69,7 @@ import { createPersonalOrganizationOperation } from './create-personal-organizat
 import { myOrganizationsOperation, organizationInfoOperation } from './organization.ts';
 import { recentActivityOperation } from './recent-activity.ts';
 import { todayOperation } from './today.ts';
+import { myGanttOperation } from './my-gantt.ts';
 import { myTodayOperation } from './my-today.ts';
 import { myWorkspacesOperation } from './my-workspaces.ts';
 import { myRecentActivityOperation } from './my-recent-activity.ts';
@@ -219,6 +220,7 @@ const listedOperations: readonly ImplementedOperation[] = [
   meThemeUpdateOperation,
   todayOperation,
   myTodayOperation,
+  myGanttOperation,
   myWorkspacesOperation,
   myRecentActivityOperation,
   recentActivityOperation,

@@ -11,22 +11,34 @@ const endpointSchema = z.object({
   on: z.string(),
   source: z.enum(['own', 'sprint', 'descendants']),
 });
-const ganttRowSchema = z.object({
+export const ganttRowSchema = z.object({
   id: z.string(),
   title: z.string(),
   completed_at: z.string().nullable(),
-  can_delete: z.boolean().optional(),
-  previous_id: z.string().nullable().optional(),
   due_on: z.string().nullable(),
   period: z.object({ start: endpointSchema.nullable(), end: endpointSchema.nullable() }).nullable(),
 });
-const ganttTaskSchema = ganttRowSchema.extend({
+const ganttWorkspaceRowSchema = ganttRowSchema.extend({
+  can_delete: z.boolean().optional(),
+  previous_id: z.string().nullable().optional(),
+});
+const ganttTaskSchema = ganttWorkspaceRowSchema.extend({
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   sprint_id: z.string().nullable(),
 });
-const ganttStorySchema = ganttRowSchema.extend({ tasks: z.array(ganttTaskSchema) });
+const ganttStorySchema = ganttWorkspaceRowSchema.extend({ tasks: z.array(ganttTaskSchema) });
 const parentChoice = z.object({ id: z.string(), title: z.string(), completed: z.boolean() });
-const ganttEpicSchema = ganttRowSchema.extend({ stories: z.array(ganttStorySchema) });
+const ganttEpicSchema = ganttWorkspaceRowSchema.extend({ stories: z.array(ganttStorySchema) });
+
+export const ganttRangeInput = z
+  .object({
+    from: z.iso.date().describe('表示期間の初日（YYYY-MM-DD、両端を含めて最長 366 日）'),
+    to: z.iso.date().describe('表示期間の最終日（YYYY-MM-DD）'),
+  })
+  .refine(
+    ({ from, to }) => !isCalendarDate(from) || !isCalendarDate(to) || (from <= to && daysBetween(from, to) < 366),
+    { path: ['to'], message: '表示期間は from から to まで、両端を含めて 1〜366 日' },
+  );
 
 export const ganttView = defineOperation({
   name: 'gantt-view',
@@ -35,22 +47,15 @@ export const ganttView = defineOperation({
   mode: 'read',
   permission: 'member',
   workspace: true,
-  input: z
-    .object({
-      workspace_id: idSchema,
-      from: z.iso.date().describe('表示期間の初日（YYYY-MM-DD、両端を含めて最長 366 日）'),
-      to: z.iso.date().describe('表示期間の最終日（YYYY-MM-DD）'),
-      include_undated: z
-        .boolean()
-        .optional()
-        .describe(
-          '日付のない行は新しい1,000件とその祖先を木に含める。undated_count は全件。開いているワークスペースでは親候補も返す',
-        ),
-    })
-    .refine(
-      ({ from, to }) => !isCalendarDate(from) || !isCalendarDate(to) || (from <= to && daysBetween(from, to) < 366),
-      { path: ['to'], message: '表示期間は from から to まで、両端を含めて 1〜366 日' },
-    ),
+  input: ganttRangeInput.safeExtend({
+    workspace_id: idSchema,
+    include_undated: z
+      .boolean()
+      .optional()
+      .describe(
+        '日付のない行は新しい1,000件とその祖先を木に含める。undated_count は全件。開いているワークスペースでは親候補も返す',
+      ),
+  }),
   output: z.object({
     today: z.string(),
     week_start: z.number().int().min(0).max(6),

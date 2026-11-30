@@ -5,6 +5,7 @@ export const ROUTE_IDS: readonly string[] = [
   '/[slug]',
   '/[slug]/admin',
   '/[slug]/favorites',
+  '/[slug]/gantt',
   '/[slug]/invitations',
   '/[slug]/me',
   '/[slug]/notifications',
