@@ -48,8 +48,10 @@ async function expectOk(response: Response) {
   return response.json();
 }
 
-async function detail(target: Target, taskId: string) {
-  return taskDetail.output.parse(await expectOk(await call(target, taskDetail, { task_id: taskId }))).dependencies;
+async function detail(target: Target, taskId: string, includeHidden?: boolean) {
+  return taskDetail.output.parse(
+    await expectOk(await call(target, taskDetail, { task_id: taskId, include_hidden_dependencies: includeHidden })),
+  ).dependencies;
 }
 
 async function expectConflict(response: Response, reason: string) {
@@ -128,6 +130,11 @@ test('別組織、同じ組織の別ワークスペース、存在しない相�
   const task = await create(target);
   const sameOrg = await createTask(target.organization, target.otherWorkspace.id, target.admin.userId!);
   const foreign = await create(other);
+  const match = await create(target, { title: sameOrg.title });
+  const candidates = await expectOk(
+    await call(target, taskDependencyCandidates, { task_id: task.id, query: sameOrg.title }),
+  );
+  expect(candidates).toEqual({ tasks: [{ id: match.id, title: match.title, completed_at: null }], next: null });
   const missing = uuidv7();
   for (const op of [taskDependencyAdd, taskDependencyRemove]) {
     const expected = await call(target, op, edge(task.id, missing));
@@ -155,6 +162,10 @@ test('アーカイブと受信箱では隠れ、バックログへ戻すと見�
   await expectOk(await call(target, taskArchive, { task_ids: [imported.id] }));
   expect((await detail(target, task.id)).prerequisites).toEqual([]);
   expect((await detail(target, imported.id)).dependents).toEqual([]);
+  expect((await detail(target, task.id, true)).prerequisites).toMatchObject([{ id: imported.id }]);
+  expect((await detail(target, imported.id, true)).dependents.map((item) => item.id).sort()).toEqual(
+    [task.id, otherWaiting.id].sort(),
+  );
   await expectOk(await call(target, taskDependencyRemove, edge(otherWaiting.id, imported.id)));
   expect((await call(target, taskDependencyAdd, edge(otherWaiting.id, imported.id))).status).toBe(404);
   await expectConflict(await call(target, taskConvert, { task_id: task.id, kind: 'epic' }), 'has_dependencies');
@@ -175,10 +186,12 @@ test('先に終える側と待つ側を合計して上限を適用する', async
   const task = await create(target);
   for (let i = 0; i < TASK_DEPENDENCY_LIMIT; i++) {
     const other = await create(target);
-    await expectOk(await call(target, taskDependencyAdd, edge(task.id, other.id)));
+    const pair = i % 2 === 0 ? edge(task.id, other.id) : edge(other.id, task.id);
+    await expectOk(await call(target, taskDependencyAdd, pair));
   }
   const extra = await create(target);
   await expectConflict(await call(target, taskDependencyAdd, edge(extra.id, task.id)), 'limit');
+  await expectConflict(await call(target, taskDependencyAdd, edge(task.id, extra.id)), 'limit');
 });
 
 test('同じ題の候補が30件を超えても、続きに残る候補を読める', async () => {
@@ -198,6 +211,11 @@ test('同じ題の候補が30件を超えても、続きに残る候補を読め
   expect(last.tasks).toHaveLength(1);
   expect(last.next).toBeNull();
   expect([...first.tasks, ...last.tasks].map((item) => item.id).sort()).toEqual(matches.map((item) => item.id).sort());
+  await expectOk(await call(target, taskDelete, { task_id: last.tasks[0]!.id }));
+  expect(await expectOk(await call(target, taskDependencyCandidates, input))).toEqual({
+    tasks: first.tasks,
+    next: null,
+  });
 });
 
 test('ストーリーの配下をまとめて削除すると、残るタスクからも関係が消える', async () => {

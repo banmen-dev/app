@@ -13,11 +13,15 @@ import { taskDetailSchema } from './task.ts';
 export const taskDetail = defineOperation({
   name: 'task-detail',
   description:
-    'タスク1件のタイトル、本文、ポイント、期日、リンク、担当（今所属しているか付き）、完了の状態、削除できるか、決まった欄の値、期日の印を決める今日と週の始まり、列、親のストーリーとエピック、今日やるの印を返す',
+    'タスク1件のタイトル、本文、ポイント、期日、リンク、担当（今所属しているか付き）、完了の状態、削除できるか、決まった欄の値、期日の印を決める今日と週の始まり、列、親のストーリーとエピック、今日やるの印、前後関係を返す。include_hidden_dependencies でアーカイブ・受信箱の前後関係も読む',
   mode: 'read',
   permission: 'member',
   workspace: true,
-  input: z.object({ workspace_id: idSchema, task_id: idSchema }),
+  input: z.object({
+    workspace_id: idSchema,
+    task_id: idSchema,
+    include_hidden_dependencies: z.boolean().optional(),
+  }),
   output: z.object({
     task: taskDetailSchema,
     column: z.object({ id: z.string(), name: z.string().nullable(), is_done: z.boolean() }).nullable(),

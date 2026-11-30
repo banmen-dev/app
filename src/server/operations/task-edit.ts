@@ -281,7 +281,7 @@ export const taskDetailOperation = implement(taskDetail, async ({ db, actor, wor
   // 削除していない決まった欄と値
   const [fields, dependencies] = await Promise.all([
     readTaskFields(db, workspace.workspaceId, task.id),
-    readTaskDependencies(db, workspace.workspaceId, task.id),
+    readTaskDependencies(db, workspace.workspaceId, task.id, input.include_hidden_dependencies === true),
   ]);
   return {
     task: detailOf(task, actor, workspace),

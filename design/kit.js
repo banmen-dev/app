@@ -568,7 +568,7 @@
     taskDependencyNone: "なし", taskDependencyChoose: "先に終えるタスクを選ぶ", taskDependencySearch: "タスクの題", taskDependencySearchButton: "探す",
     taskDependencyCandidate: "候補", taskDependencySelect: "候補を選ぶ", taskDependencyOption: "{title}（{status}）", taskDependencyIncomplete: "未完了",
     taskDependencyNoCandidates: "候補がありません", taskDependencyAdd: "付ける", taskDependencyRemoveLabel: "「{title}」との関係を外す（{relation}）",
-    taskDependencyCycle: "この関係を付けると、タスクが互いの完了を待つため付けられません。",
+    taskDependencyCycle: "この関係を付けると、タスクが互いの完了を待つため付けられません。アーカイブや受信箱のタスクとの関係も含めて判定します。",
     historyCreated: "作成した", historyUpdated: "変更した", clear: "エピックを完了にする", create: "起票", leader: "リーダー",
     member: "メンバー", dod: "完成の定義", organization: "組織", admin: "管理者", assistant: "アシスタント",
     epicPageRequest: "概要", accountMenuLabel: "{name}。アカウントのメニュー", pageToday: "今日やること", pageMe: "マイプロフィール", pageOrgAdmin: "組織の管理", navInvitationsBadge: "招待 {count}", navInvitationsLabel: "、届いた招待 {count}件", logout: "ログアウト", invitationCountLoading: "招待の件数を読み込んでいます", invitationCountFailed: "招待の件数を読み込めませんでした。",
@@ -2199,7 +2199,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       const related = taskDependencyPairs().map(relatedId).filter(Boolean).map(task).filter(Boolean);
       const rows = related.map((item) => {
         const label = t("taskDependencyRemoveLabel").replace("{relation}", title).replace("{title}", () => esc(item.title));
-        return `<li><span class="party-list-text">${esc(item.title)}</span><span class="chip">${taskDependencyStatus(item)}</span>
+        return `<li><span class="party-list-text">${esc(item.title)}</span><span class="chip${item.doneAt ? " is-done" : ""}">${taskDependencyStatus(item)}</span>
           ${drawerReadOnly() ? "" : `<button class="icon-btn party-list-end" type="button" aria-label="${label}" title="${label}">${icon("x")}</button>`}</li>`;
       });
       return `<h4 class="field-label">${title}</h4>${rows.length ? `<ul class="party-list">${rows.join("")}</ul>` : `<p class="props-note">${t("taskDependencyNone")}</p>`}`;

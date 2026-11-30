@@ -41,6 +41,7 @@ export async function readTaskDependencies(
   db: OrganizationDb,
   workspaceId: string,
   taskId: string,
+  includeHidden: boolean,
 ): Promise<TaskDependencies> {
   const rows = await db.rows(
     db.statement((q) => {
@@ -50,8 +51,8 @@ export async function readTaskDependencies(
           join.onRef('current.workspace_id', '=', 'task_dependencies.workspace_id').on('current.id', '=', taskId),
         )
         .where('task_dependencies.workspace_id', '=', workspaceId)
-        .where('current.tray', '=', 'backlog')
-        .where('current.deleted_at', 'is', null);
+        .where('current.deleted_at', 'is', null)
+        .$if(!includeHidden, (qb) => qb.where('current.tray', '=', 'backlog'));
       const related = (from: 'task_id' | 'prerequisite_task_id', to: 'task_id' | 'prerequisite_task_id') =>
         edges
           .innerJoin('tasks', (join) =>
@@ -59,7 +60,7 @@ export async function readTaskDependencies(
           )
           .where(`task_dependencies.${from}`, '=', taskId)
           .where('tasks.deleted_at', 'is', null)
-          .where('tasks.tray', '=', 'backlog')
+          .$if(!includeHidden, (qb) => qb.where('tasks.tray', '=', 'backlog'))
           .select(['tasks.id as id', 'tasks.title as title', 'tasks.completed_at as completed_at'])
           .select((eb) => eb.val(from === 'task_id' ? 1 : 0).as('prerequisite'));
       return related('task_id', 'prerequisite_task_id')

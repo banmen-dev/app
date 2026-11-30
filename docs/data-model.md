@@ -1072,7 +1072,7 @@
 
 - 主キーは `(workspace_id, prerequisite_task_id, task_id)`。自分自身への参照を禁止する。両方向の読み取りと外部キー検査のために `(task_id, workspace_id)`、`(prerequisite_task_id, workspace_id)`、`(created_by)` の索引を持つ。
 - `task-dependency-add` と `task-dependency-remove`（`member`、書き込み）は両端が同じワークスペースの削除していないタスクであることを確かめる。別の組織、別のワークスペース、削除したタスクの ID は 404。付けるときは両端がバックログに必要で、外すときはアーカイブ・受信箱の相手との関係も指定できる。自己参照、循環、どちらかのタスクの関係が両方向あわせて20件を超える追加は 409 の `conflict`（`details.reason` はそれぞれ `self`、`cycle`、`limit`）。循環と件数は書く文で確かめ、付け外しと両側のタスクの履歴（`prerequisite_task`、`dependent_task`）を同じ `batch()` で書く。同じ要求の再送は関係と履歴を増やさない。書き込めず再読込した時点でも競合の理由を特定できない場合は `changed` を返す。
-- `task-detail` は `dependencies.prerequisites` と `dependencies.dependents` に相手の ID、題、完了日時を返す。`task-dependency-candidates`（`member`、読み取り）は完了済みも含めて、題で絞ったバックログの候補を ID の降順で30件ずつ返す。応答の `next` は次の入力の `before` に渡す。自分自身と付けた相手は候補から外す。続きの絞り込みや並べ替えで全組織の主キーを走査しないよう、候補は `tasks_workspace_tray` の索引でワークスペースを先に絞る。
+- `task-detail` は `dependencies.prerequisites` と `dependencies.dependents` に相手の ID、題、完了日時を返す。API・CLI で非表示の関係の相手の ID を調べるときは `include_hidden_dependencies: true` を渡す。引き出しは既定のバックログのみを表示する。`task-dependency-candidates`（`member`、読み取り）は完了済みも含めて、題で絞ったバックログの候補を ID の降順で30件ずつ返す。応答の `next` は次の入力の `before` に渡す。自分自身と付けた相手は候補から外す。続きの絞り込みや並べ替えで全組織の主キーを走査しないよう、候補は `tasks_workspace_tray` の索引でワークスペースを先に絞る。
 - アーカイブや受信箱では関係を隠し、バックログへ戻ると再び表示する。保存された関係は上限と循環検査に含める。関係があるタスクの種類変更は `has_dependencies` で断る。タスクを論理削除したときは同じ文のトリガーで両方向の関係を消す。削除を取り消しても関係は戻らない。削除による解消はタスクの削除で記録し、個別の付け外しとしては記録しない。`tasks` を作り直すマイグレーションでは `task_dependencies_after_task_delete` を張り直す。
 
 ### task_sources

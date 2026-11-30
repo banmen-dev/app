@@ -151,7 +151,9 @@
           {@const removeLabel = t('taskDependencyRemoveLabel', { title: item.title, relation: group.label })}
           <li>
             <span class="party-list-text">{item.title}</span>
-            <span class="chip">{item.completed_at === null ? t('taskDependencyIncomplete') : t('done')}</span>
+            <span class="chip" class:is-done={item.completed_at !== null}>
+              {item.completed_at === null ? t('taskDependencyIncomplete') : t('done')}
+            </span>
             {#if writable}
               <button
                 class="icon-btn party-list-end"
@@ -238,6 +240,7 @@
         class="select"
         id={`${ids}-candidate`}
         bind:value={choice}
+        onchange={() => (pickerError = '')}
         disabled={busy}
         aria-describedby={pickerError ? `${ids}-choice-error` : undefined}
       >

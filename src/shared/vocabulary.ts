@@ -2445,9 +2445,10 @@ export const dictionary = defineDictionary({
   taskDependencyNoCandidates: '候補がありません',
   taskDependencyAdd: '付ける',
   taskDependencyRemoveLabel: '「{title}」との関係を外す（{relation}）',
-  taskDependencyCycle: 'この関係を付けると、タスクが互いの完了を待つため付けられません。',
+  taskDependencyCycle:
+    'この関係を付けると、タスクが互いの完了を待つため付けられません。アーカイブや受信箱のタスクとの関係も含めて判定します。',
   taskDependencySelf: '同じタスクは選べません。',
-  taskDependencyLimit: '前後の関係はタスク1件につき20件までです。',
+  taskDependencyLimit: '前後の関係はタスク1件につき20件までです。アーカイブや受信箱のタスクとの関係も含みます。',
   taskDependencyGone: '相手かこのタスクが見つかりません。',
   taskDependencyQueryInvalid: '検索する言葉を短くするか、数を減らしてください。',
   taskDependencySearchFailed: '候補を読めませんでした。',
