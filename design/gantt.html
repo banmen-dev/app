@@ -27,6 +27,7 @@ const params = new URLSearchParams(location.search);
 const personal = params.get("view") === "personal";
 const editing = params.get("view") === "editing";
 const weekly = editing || params.get("view") === "weekly";
+const organization = D.organizations.find(({ slug }) => slug === D.organization);
 const gantt = personal ? D.myGantt : weekly ? {
   ...D.gantt,
   rows: [
@@ -46,7 +47,7 @@ function centerOnToday(smooth) {
 SQ.mount(personal ? "my-gantt" : "gantt", () => {
   const mark = params.get("select") ? { [params.get("select")]: "is-selected" } : {};
   return `
-    ${pageHead(personal ? {} : { narrow: D.workspaces.wa.name }, personal ? "自分のガント" : "ガントチャート", [])}
+    ${pageHead({ narrow: personal ? organization.name : D.workspaces.wa.name }, personal ? "自分のガント" : "ガントチャート", [])}
     <div>
       ${editing ? `<p class="field-hint">編集できる左表の配置の見本です。</p>` : ""}
       ${weekly ? `<div class="gantt-toolbar">
