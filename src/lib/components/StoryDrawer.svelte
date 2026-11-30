@@ -1349,7 +1349,12 @@
               aria-describedby={startError !== null ? startErrorId : undefined}
             />
             {#if story.start_on !== null}
-              <button class="link-btn" type="button" onclick={clearStart}>{t('startClear')}</button>
+              <button
+                class="link-btn"
+                type="button"
+                aria-label={t('startClearLabel', { start: t('start') })}
+                onclick={clearStart}>{t('startClear')}</button
+              >
             {/if}
           {:else}
             <!-- 読み取り専用では、入力欄にせず文字で出す（空は「—」） -->

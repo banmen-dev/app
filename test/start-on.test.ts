@@ -279,3 +279,16 @@ describe('種類の変更で開始日を引き継ぐ', () => {
     ]);
   });
 });
+
+describe('終了したワークスペースでは、前後の食い違いより 409 の workspace_closed が先', () => {
+  test.each(KINDS)('%s を作る', async (kind) => {
+    const target = await createTarget({ closed: true });
+    const res = await post(app, OPERATIONS[kind].create, {
+      slug: target.slug,
+      token: target.admin.token,
+      body: { workspace_id: target.workspace.id, title: 'x', start_on: '2026-11-21', due_on: '2026-11-20' },
+    });
+    expect(res.status).toBe(409);
+    expect(await errorCodeOf(res)).toBe('workspace_closed');
+  });
+});

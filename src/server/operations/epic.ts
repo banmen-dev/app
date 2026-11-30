@@ -27,7 +27,7 @@ import {
   type MovePlan,
   type Positioned,
 } from './move-position.ts';
-import { afterUpdate, assertStartNotAfterDue } from './start-on.ts';
+import { afterUpdate, assertStartNotAfterDueOpen } from './start-on.ts';
 import { epicDeletion } from './tree-delete.ts';
 import { actorUserIdOf, changeLogColumns, openWorkspace, throwIfClosed } from './write-guards.ts';
 
@@ -109,8 +109,8 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
 
-  // 開始日は期日以前（違えば 400 の invalid_input）
-  assertStartNotAfterDue(input.start_on, input.due_on);
+  // 開始日は期日以前（違えば 400 の invalid_input。閉じたワークスペースは 409 が先）
+  await assertStartNotAfterDueOpen(db, workspaceId, input.start_on, input.due_on);
 
   // 区分は、同じワークスペースの削除していない区分だけ。読んで名前を履歴に残し、書く文にも同じ条件を入れる
   const category = input.category_id === null ? null : await readCategoryRef(db, workspaceId, input.category_id);
@@ -305,9 +305,8 @@ export const epicUpdateOperation = implement(epicUpdate, async ({ db, actor, wor
       throw new ApiError(409, 'conflict', { reason: 'stale', current: stale });
     }
     // 変更の後の開始日が期日より後なら断る（閉じたワークスペースは workspace_closed が先）
-    await throwIfClosed(db, workspaceId);
     const after = afterUpdate(current, values);
-    assertStartNotAfterDue(after.startOn, after.dueOn);
+    await assertStartNotAfterDueOpen(db, workspaceId, after.startOn, after.dueOn);
 
     const at = now();
     const updatedAt = at.toISOString();

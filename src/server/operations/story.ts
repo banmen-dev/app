@@ -42,7 +42,7 @@ import {
   type MovePlan,
   type Positioned,
 } from './move-position.ts';
-import { afterUpdate, assertStartNotAfterDue } from './start-on.ts';
+import { afterUpdate, assertStartNotAfterDueOpen } from './start-on.ts';
 import { storyDeletion } from './tree-delete.ts';
 import { actorUserIdOf, changeLogColumns, openWorkspace, throwIfClosed } from './write-guards.ts';
 
@@ -213,8 +213,8 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
 
-  // 開始日は期日以前（違えば 400 の invalid_input）
-  assertStartNotAfterDue(input.start_on, input.due_on);
+  // 開始日は期日以前（違えば 400 の invalid_input。閉じたワークスペースは 409 が先）
+  await assertStartNotAfterDueOpen(db, workspaceId, input.start_on, input.due_on);
 
   // 親のエピックは、同じワークスペースの削除していない、完了していないエピック。無ければ 404、完了していれば 409。書く文にも同じ条件を入れる
   const parentId = input.epic_id;
@@ -442,9 +442,8 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
       throw new ApiError(409, 'conflict', { reason: 'stale', current: stale });
     }
     // 変更の後の開始日が期日より後なら断る（閉じたワークスペースは workspace_closed が先）
-    await throwIfClosed(db, workspaceId);
     const after = afterUpdate(current, values);
-    assertStartNotAfterDue(after.startOn, after.dueOn);
+    await assertStartNotAfterDueOpen(db, workspaceId, after.startOn, after.dueOn);
 
     const at = now();
     const updatedAt = at.toISOString();

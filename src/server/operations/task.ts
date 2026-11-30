@@ -27,7 +27,7 @@ import {
 import { implement } from './implement.ts';
 import { sprintRefColumns, sprintRefOf, type SprintRefRow } from './sprint-refs.ts';
 import { openSprint } from './sprint.ts';
-import { assertStartNotAfterDue } from './start-on.ts';
+import { assertStartNotAfterDueOpen } from './start-on.ts';
 import {
   MAX_TIES,
   moveConflict,
@@ -145,8 +145,8 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
 
-  // 開始日は期日以前（違えば 400 の invalid_input）
-  assertStartNotAfterDue(input.start_on, input.due_on);
+  // 開始日は期日以前（違えば 400 の invalid_input。閉じたワークスペースは 409 が先）
+  await assertStartNotAfterDueOpen(db, workspaceId, input.start_on, input.due_on);
 
   // 担当は、このワークスペースに今所属している人だけ。読んで名前を残し、書く文にも同じ条件を入れる
   let assignee: { id: string; name: string } | null = null;
