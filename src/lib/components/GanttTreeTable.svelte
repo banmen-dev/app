@@ -1,0 +1,568 @@
+<script lang="ts">
+  import { onDestroy, tick, untrack } from 'svelte';
+  import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
+  import { epicGet } from '../../shared/operations/epic/index.ts';
+  import { storyGet } from '../../shared/operations/story/index.ts';
+  import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
+  import { callOperation } from '../api.ts';
+  import { BacklogDnd } from '../backlog-dnd.svelte.ts';
+  import { ROOT, resolveDrop, type DragItem, type Drop, type DropRow } from '../backlog-drop.ts';
+  import { draftKinds, isDraftKind, readDraftKind, writeDraftKind } from '../draft-kind.ts';
+  import { focusIsFree, focusPageHeading } from '../focus-heading.ts';
+  import type { GanttRow } from '../gantt-display.ts';
+  import {
+    GANTT_ROOT_DRAFT_ID,
+    createGanttRow,
+    ganttTitleProblem,
+    ganttTreeIndex,
+    moveGanttRow,
+    type GanttEditing,
+    type GanttTableRow,
+    type GanttDisplayRow,
+  } from '../gantt-edit.ts';
+  import { moveFailureMessage } from '../move-failure.ts';
+  import { focusRestored, focusSkipped, removeFromList } from '../task-removal.ts';
+  import { showToast } from '../toast.svelte.ts';
+  import { trackStoryOrder, trackTaskOrder } from '../task-order.ts';
+  import { t } from '../vocabulary.svelte.ts';
+  import Avatar from './Avatar.svelte';
+  import DraftRow, { DraftRowState } from './DraftRow.svelte';
+  import GanttAssignee from './GanttAssignee.svelte';
+  import Icon from './Icon.svelte';
+  import MoveParentDialog from './MoveParentDialog.svelte';
+  import RowMenu, { type RowMenuItem } from './RowMenu.svelte';
+  import TreeDeleteDialog from './TreeDeleteDialog.svelte';
+
+  let {
+    view,
+    rows,
+    displayed,
+    href,
+    edit,
+    collapsed,
+    heights,
+  }: {
+    view: GanttView;
+    rows: GanttTableRow[];
+    displayed: GanttDisplayRow<GanttTableRow>[];
+    href: string;
+    edit?: GanttEditing;
+    collapsed: SvelteSet<string>;
+    heights: SvelteMap<string, number>;
+  } = $props();
+
+  const descriptionId = $props.id();
+
+  function toggle(id: string) {
+    if (collapsed.has(id)) collapsed.delete(id);
+    else collapsed.add(id);
+  }
+
+  const narrow = new MediaQuery('(max-width: 760px)');
+  let rootKind = $state(readDraftKind());
+  const rootDraft = new DraftRowState();
+  // 折り畳みで行を外しても入力と送信状態を残す。入れ物の変更を描画の依存にはしない。
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
+  const storyDrafts = new Map<string, DraftRowState>();
+
+  function storyDraft(id: string) {
+    let draft = storyDrafts.get(id);
+    if (draft === undefined) {
+      draft = new DraftRowState();
+      storyDrafts.set(id, draft);
+    }
+    return draft;
+  }
+  const draftLabels = { epic: 'treeAddEpic', story: 'treeAddStory', task: 'treeAddTask' } as const;
+  let moving = $state(false);
+  let readingDelete = false;
+  let alive = true;
+  onDestroy(() => (alive = false));
+  let taskParentDialog = $state<ReturnType<typeof MoveParentDialog<GanttRow>>>();
+  let storyParentDialog = $state<ReturnType<typeof MoveParentDialog<GanttRow>>>();
+  let deleteDialog = $state<ReturnType<typeof TreeDeleteDialog>>();
+  let deletedKind: 'epic' | 'story';
+  const index = $derived(ganttTreeIndex(view));
+  const epicChoices = $derived(view.parent_choices?.epics ?? []);
+  const storyChoices = $derived(view.parent_choices?.stories ?? []);
+  const epicChoicesById = $derived(new SvelteMap(epicChoices.map((epic) => [epic.id, epic])));
+  const storiesById = $derived(new SvelteMap(storyChoices.map((story) => [story.id, story])));
+  const openEpics = $derived(epicChoices.filter((epic) => !epic.completed));
+  const openStories = $derived(
+    storyChoices
+      .filter((story) => !story.completed)
+      .map((story) => ({
+        id: story.id,
+        title: story.title,
+        group: story.epic_id === null ? null : (epicChoicesById.get(story.epic_id) ?? null),
+      })),
+  );
+  const completedStoryReason = () => t('ganttMoveParentDone', { story: t('story'), done: t('done') });
+  const completedEpicReason = () => t('ganttMoveEpicDone', { epic: t('epic'), story: t('story'), done: t('done') });
+  const storyCreateReason = () => t('ganttCreateParentDone', { story: t('story'), task: t('task'), done: t('done') });
+  const dnd = new BacklogDnd({
+    index: () => index,
+    enabled: () => edit?.canMove === true && !moving,
+    onDrop: (drop) => applyDrop(drop),
+    onStale: () => showToast(t('moveReloaded'), 'alert'),
+    onBlockedDrop(item, target) {
+      const current = index;
+      if (item.kind === 'story') {
+        const parent =
+          target.kind === 'epic' ? target.id : target.kind === 'story' ? current.storyParent.get(target.id) : undefined;
+        if (parent && parent !== current.storyParent.get(item.id) && !current.openEpic.has(parent)) {
+          showToast(completedEpicReason(), 'alert');
+        }
+        return;
+      }
+      if (item.kind !== 'task') return;
+      const parent =
+        target.kind === 'story' ? target.id : target.kind === 'task' ? current.taskParent.get(target.id) : undefined;
+      if (parent && parent !== current.taskParent.get(item.id) && !current.openStory.has(parent)) {
+        showToast(completedStoryReason(), 'alert');
+      }
+    },
+  });
+
+  $effect(() => {
+    void view;
+    void edit?.canMove;
+    untrack(() => dnd.reset());
+  });
+
+  function measureDraft(id: string) {
+    return (node: HTMLElement) => {
+      const update = () => heights.set(id, node.getBoundingClientRect().height);
+      const observer = new ResizeObserver(update);
+      observer.observe(node);
+      update();
+      return () => {
+        observer.disconnect();
+        heights.delete(id);
+      };
+    };
+  }
+
+  const rootDrop = $derived<DropRow | undefined>(
+    dnd.item?.kind === 'task'
+      ? { kind: 'slot', parent: 'task-root' }
+      : dnd.item?.kind === 'story'
+        ? { kind: 'slot', parent: 'story-root' }
+        : undefined,
+  );
+
+  function parentOf(row: DragItem) {
+    if (row.kind === 'epic') return ROOT;
+    return (row.kind === 'task' ? index.taskParent : index.storyParent).get(row.id) ?? ROOT;
+  }
+
+  function siblingsOf(row: DragItem) {
+    const parent = parentOf(row);
+    if (row.kind === 'epic') return index.model.epics;
+    return (row.kind === 'task' ? index.model.taskLists : index.storyIds)[parent] ?? [];
+  }
+
+  async function saveMove(row: DragItem, parentId: string | null, afterId?: string | null, trigger?: HTMLElement) {
+    const editing = edit;
+    if (!editing?.canMove || moving) return;
+    if (
+      row.kind === 'story' &&
+      (parentId ?? ROOT) !== parentOf(row) &&
+      parentOf(row) !== ROOT &&
+      !index.openEpic.has(parentOf(row))
+    ) {
+      showToast(completedEpicReason(), 'alert');
+      return;
+    }
+    moving = true;
+    const title = rows.find(({ id }) => id === row.id)?.title;
+    try {
+      const result = await moveGanttRow(editing, row, parentId, afterId);
+      if (!alive) return;
+      if (result.ok) {
+        if ((parentId ?? ROOT) !== parentOf(row) && parentId !== null) {
+          collapsed.delete(parentId);
+          if (row.kind === 'task') {
+            const epicId = storiesById.get(parentId)?.epic_id;
+            if (epicId) collapsed.delete(epicId);
+          }
+        }
+        if (title !== undefined) showToast(t('ganttMoved', { title }), 'check');
+        await editing.reload();
+      } else if (result.status === 401 || result.error?.code === 'workspace_closed') {
+        if (result.status !== 401) showToast(moveFailureMessage(result, row.kind), 'alert');
+        editing.onstale();
+      } else {
+        showToast(moveFailureMessage(result, row.kind), 'alert');
+        await editing.reload();
+      }
+      await tick();
+      if (alive && trigger && focusIsFree()) {
+        if (trigger.isConnected) trigger.focus();
+        else focusPageHeading();
+      }
+    } finally {
+      moving = false;
+    }
+  }
+
+  function applyDrop({ move, mark }: Drop, trigger?: HTMLElement) {
+    // 表示の期間外にある兄弟も、その行の前へ落とすために直前の ID を使う。
+    const targetId = mark.operation === 'before' && 'id' in mark.row ? mark.row.id : undefined;
+    const target = targetId === undefined ? undefined : rows.find(({ id }) => id === targetId);
+    void saveMove(move, move.parentId, target?.previous_id === undefined ? move.afterId : target.previous_id, trigger);
+  }
+
+  function nudge(row: GanttRow, neighbor: string, edge: 'before' | 'after', trigger: HTMLElement): void {
+    const drop = resolveDrop(index, row, { kind: row.kind, id: neighbor }, edge);
+    if (drop) applyDrop(drop, trigger);
+  }
+
+  function menuItems(row: GanttRow): RowMenuItem[] {
+    const items: RowMenuItem[] = [];
+    if (edit?.canMove && (row.kind !== 'task' || row.completed_at === null)) {
+      const siblings = siblingsOf(row);
+      const at = siblings.indexOf(row.id);
+      const up = siblings[at - 1];
+      const down = siblings[at + 1];
+      items.push(
+        {
+          key: 'up',
+          label: t('moveUp'),
+          icon: 'up',
+          disabled: moving || up === undefined,
+          onselect: (trigger) => nudge(row, up!, 'before', trigger),
+        },
+        {
+          key: 'down',
+          label: t('moveDown'),
+          icon: 'down',
+          disabled: moving || down === undefined,
+          onselect: (trigger) => nudge(row, down!, 'after', trigger),
+        },
+      );
+      if (row.kind !== 'epic') {
+        const current = parentOf(row);
+        const task = row.kind === 'task';
+        const blocked = !task && current !== ROOT && !index.openEpic.has(current);
+        items.push({
+          key: 'parent',
+          label: t('moveParent'),
+          icon: 'swap',
+          disabled: moving || (current === ROOT && (task ? openStories.length : openEpics.length) === 0),
+          reason: blocked
+            ? completedEpicReason()
+            : task && current === ROOT && openStories.length === 0 && storyChoices.length > 0
+              ? completedStoryReason()
+              : undefined,
+          onselect: (trigger) => (task ? taskParentDialog : storyParentDialog)?.show(trigger, row, current || null),
+        });
+      }
+    }
+    if (row.can_delete) {
+      items.push({
+        key: 'delete',
+        label: t(`${row.kind}Delete`, { [row.kind]: t(row.kind) }),
+        icon: 'trash',
+        danger: true,
+        onselect: (trigger, keyboard) => void remove(row, trigger, keyboard),
+      });
+    }
+    return items;
+  }
+
+  async function add(kind: GanttRow['kind'], title: string, storyId: string | null = null) {
+    const editing = edit;
+    if (!editing) return t(`${kind}CreateFailed`);
+    const result = await createGanttRow(editing, kind, title, storyId);
+    if (!alive) return null;
+    if (result.ok) {
+      await editing.reload();
+      return null;
+    }
+    if (result.status === 401) editing.onstale();
+    if (result.error?.code === 'workspace_closed') {
+      editing.onstale();
+      return t('workspaceClosedReadOnly', { workspace: t('workspace') });
+    }
+    if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
+      showToast(storyCreateReason(), 'alert');
+      await editing.reload();
+      if (alive && focusIsFree()) focusPageHeading();
+      return storyCreateReason();
+    }
+    return t(`${kind}CreateFailed`);
+  }
+
+  async function remove(row: GanttRow, trigger: HTMLElement, keyboard: boolean) {
+    const editing = edit;
+    if (!editing || readingDelete) return;
+    const options = { slug: editing.slug };
+    const workspace_id = editing.workspaceId;
+    readingDelete = true;
+    try {
+      if (row.kind === 'task') {
+        await removeFromList({
+          slug: editing.slug,
+          workspaceId: workspace_id,
+          taskId: row.id,
+          title: row.title,
+          keyboard,
+          reload: editing.reload,
+          onstale: editing.onstale,
+          onskipped: focusSkipped,
+          onrestored: async (id, focus) => {
+            await editing.reload();
+            await focusRestored(id, focus && alive);
+          },
+        });
+        return;
+      }
+      const result =
+        row.kind === 'epic'
+          ? await callOperation(epicGet, { workspace_id, epic_id: row.id }, options)
+          : await callOperation(storyGet, { workspace_id, story_id: row.id }, options);
+      if (!alive) return;
+      if (!result.ok || !result.data.can_delete) {
+        if (!result.ok && result.status === 401) editing.onstale();
+        else showToast(result.ok ? t('taskDeleteForbidden', { leader: t('leader') }) : t('taskDeleteFailed'), 'alert');
+        return;
+      }
+      const data = result.data;
+      const children = data.children;
+      deletedKind = row.kind;
+      deleteDialog?.show(
+        {
+          kind: row.kind,
+          id: row.id,
+          title: row.title,
+          stories: 'stories' in children ? children.stories : 0,
+          tasks: children.tasks,
+          canDeleteChildren: data.can_delete_children,
+          cleared: row.kind === 'epic' && 'completed_at' in data && data.completed_at != null,
+        },
+        trigger,
+      );
+    } finally {
+      readingDelete = false;
+    }
+  }
+
+  function detailHref(row: GanttRow) {
+    const separator = href.includes('?') ? '&' : '?';
+    const parameter = row.kind === 'epic' ? 'epic_id' : row.kind;
+    return `${href}${separator}${parameter}=${encodeURIComponent(row.id)}`;
+  }
+</script>
+
+{#snippet assignee(row: GanttRow)}
+  {#if edit && row.kind === 'task'}
+    <GanttAssignee {row} {edit} />
+  {:else if row.assignee}
+    <Avatar userId={row.assignee.id} name={row.assignee.name} />
+  {:else}
+    <span class="visually-hidden">{t('unassigned')}</span>
+  {/if}
+{/snippet}
+
+{#snippet menu(row: GanttRow)}
+  {#if edit}
+    {@const items = menuItems(row)}
+    {#if items.length > 0}<RowMenu title={row.title} {items} />{/if}
+  {/if}
+{/snippet}
+
+{#snippet state(done: boolean, overdue: boolean)}
+  {#if done}
+    <Icon name="check" /> {t('done')}
+  {:else if overdue}
+    <span class="chip is-danger"><Icon name="alert" />{t('overdue')}</span>
+  {:else}
+    {t('ganttOpen')}
+  {/if}
+{/snippet}
+
+<table
+  class="gantt-table"
+  aria-label={t('ganttTitle')}
+  aria-busy={moving}
+  {@attach trackTaskOrder}
+  {@attach trackStoryOrder}
+>
+  <colgroup><col class="is-title" /><col class="is-who" /><col class="is-state" /></colgroup>
+  <thead>
+    <tr>
+      <th scope="col" class="gantt-title">{t('ganttRowTitle')}</th>
+      <th scope="col" class="gantt-who">{t('assignee')}</th>
+      <th scope="col" class="gantt-state">{t('ganttState')}</th>
+    </tr>
+  </thead>
+  <tbody {@attach edit?.canMove ? () => dnd.monitor() : undefined}>
+    {#each displayed as row (row.id)}
+      {#if row.kind === 'draft'}
+        <tr class="gantt-draft" {@attach measureDraft(row.id)}>
+          <td colspan={narrow.current ? 1 : 3} style:--row-indent={`calc(${row.story.depth + 1} * var(--space-4))`}>
+            {#if row.story.done}
+              <p class="field-hint">{storyCreateReason()}</p>
+            {:else}
+              <DraftRow
+                draft={storyDraft(row.story.id)}
+                label={t('treeAddTask', { task: t('task') })}
+                name={t('treeAddTaskUnder', { task: t('task'), title: row.story.title })}
+                placeholder={narrow.current ? t('ganttDraftPlaceholder') : undefined}
+                problem={(title) => ganttTitleProblem('task', title)}
+                create={(title) => add('task', title, row.story.id)}
+              />
+            {/if}
+          </td>
+        </tr>
+      {:else}
+        <tr
+          class:is-dragging={dnd.isDragging(row.kind, row.id)}
+          data-row-id={row.id}
+          data-drop={dnd.markOf(row)}
+          {@attach edit?.canMove ? dnd.target(row) : undefined}
+        >
+          <th scope="row" class="gantt-title">
+            <span class="gantt-title-in" style:--row-indent={`calc(${row.depth} * var(--space-4))`}>
+              {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
+                <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>
+              {/if}
+              {#if row.hasChildren || (edit && row.kind === 'story')}
+                <button
+                  class="tree-caret"
+                  type="button"
+                  aria-expanded={!collapsed.has(row.id)}
+                  aria-label={t(collapsed.has(row.id) ? 'ganttExpand' : 'ganttCollapse', { title: row.title })}
+                  onclick={() => toggle(row.id)}
+                >
+                  <Icon name="chevron" />
+                </button>
+              {:else}
+                <span class="gantt-caret-gap" aria-hidden="true"></span>
+              {/if}
+              {#if row.kind !== 'task'}
+                <span class="kind is-{row.kind}" title={t(row.kind)}>
+                  <Icon name={row.kind === 'epic' ? 'flag' : 'check'} />
+                </span>
+              {/if}
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面で resolve した経路に引き出しのクエリを足す -->
+              <a
+                href={detailHref(row)}
+                title={row.title}
+                aria-describedby={`${descriptionId}-${row.id}`}
+                data-task-id={row.kind === 'task' ? row.id : undefined}
+                data-story-id={row.kind === 'story' ? row.id : undefined}
+                data-epic-id={row.kind === 'epic' ? row.id : undefined}
+                data-sveltekit-reset="false"
+              >
+                <span>{row.title}</span>
+              </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
+              {#if !narrow.current}{@render menu(row)}{/if}
+            </span>
+            {#if narrow.current}
+              <span class="gantt-compact-meta">
+                {@render assignee(row)}
+                {@render state(row.done, row.overdue)}
+                {@render menu(row)}
+              </span>
+            {/if}
+            <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
+              {row.kind === 'task'
+                ? row.description
+                : t('ganttKindAndPeriod', { kind: t(row.kind), period: row.description })}
+            </span>
+          </th>
+          <td class="gantt-who">
+            {#if !narrow.current}{@render assignee(row)}{/if}
+          </td>
+          <td class="gantt-state">{@render state(row.done, row.overdue)}</td>
+        </tr>
+      {/if}
+    {/each}
+  </tbody>
+  {#if edit}
+    <tfoot>
+      <tr
+        class="gantt-draft gantt-root-draft"
+        data-drop={rootDrop ? dnd.markOf(rootDrop) : undefined}
+        {@attach measureDraft(GANTT_ROOT_DRAFT_ID)}
+        {@attach rootDrop ? dnd.target(rootDrop) : undefined}
+      >
+        <td colspan={narrow.current ? 1 : 3}>
+          <DraftRow
+            draft={rootDraft}
+            label={t(draftLabels[rootKind], { [rootKind]: t(rootKind) })}
+            placeholder={narrow.current ? t('ganttDraftPlaceholder') : undefined}
+            problem={(title) => ganttTitleProblem(rootKind, title)}
+            create={(title) => add(rootKind, title)}
+          >
+            {#snippet lead(sending)}
+              <select
+                class="select"
+                aria-label={t('treeAddKind')}
+                value={rootKind}
+                disabled={sending}
+                onchange={(event) => {
+                  const kind = event.currentTarget.value;
+                  if (!isDraftKind(kind)) return;
+                  rootKind = kind;
+                  rootDraft.error = null;
+                  writeDraftKind(kind);
+                }}
+              >
+                {#each draftKinds as kind (kind)}
+                  <option value={kind}>{t(kind)}</option>
+                {/each}
+              </select>
+            {/snippet}
+          </DraftRow>
+        </td>
+      </tr>
+    </tfoot>
+  {/if}
+</table>
+
+{#if edit}
+  {#if edit.canMove}
+    <MoveParentDialog
+      bind:this={taskParentDialog}
+      parents={openStories}
+      restriction={storyChoices.length > openStories.length ? completedStoryReason() : undefined}
+      onmove={(row, parent) =>
+        void saveMove(
+          { kind: 'task', id: row.id },
+          parent,
+          undefined,
+          document.activeElement instanceof HTMLElement ? document.activeElement : undefined,
+        )}
+    />
+    <MoveParentDialog
+      bind:this={storyParentDialog}
+      parents={openEpics}
+      restriction={openEpics.length < epicChoices.length ? completedEpicReason() : undefined}
+      onmove={(row, parent) =>
+        void saveMove(
+          { kind: 'story', id: row.id },
+          parent,
+          undefined,
+          document.activeElement instanceof HTMLElement ? document.activeElement : undefined,
+        )}
+    />
+  {/if}
+  <TreeDeleteDialog
+    bind:this={deleteDialog}
+    slug={edit.slug}
+    workspaceId={edit.workspaceId}
+    onfinish={(outcome) => {
+      if (outcome === 'closed') edit?.onstale();
+      else {
+        if (outcome === 'deleted') showToast(t(`${deletedKind}Deleted`, { [deletedKind]: t(deletedKind) }), 'check');
+        void edit?.reload().then(() => {
+          if (alive && focusIsFree()) focusPageHeading();
+        });
+      }
+    }}
+  />
+{/if}

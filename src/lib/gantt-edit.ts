@@ -1,0 +1,120 @@
+import { EPIC_TITLE_MAX_LENGTH, epicTitleProblem } from '../shared/epic.ts';
+import { epicCreate, epicMove } from '../shared/operations/epic/index.ts';
+import { storyCreate, storyMove } from '../shared/operations/story/index.ts';
+import { taskCreate, taskMove, type GanttView } from '../shared/operations/task/index.ts';
+import { STORY_TITLE_MAX_LENGTH, storyTitleProblem } from '../shared/story.ts';
+import { TASK_TITLE_MAX_LENGTH, taskTitleProblem } from '../shared/task.ts';
+import { callOperation } from './api.ts';
+import { indexTree, ROOT, type DragItem } from './backlog-drop.ts';
+import type { GanttRow } from './gantt-display.ts';
+import { t } from './vocabulary.svelte.ts';
+
+export const GANTT_ROOT_DRAFT_ID = 'draft:root';
+export type GanttTableRow = GanttRow & { done: boolean; overdue: boolean; description: string };
+export type GanttDisplayRow<T extends GanttRow> = T | { kind: 'draft'; id: string; story: T };
+
+export type GanttEditing = {
+  slug: string;
+  workspaceId: string;
+  loadedAt: number;
+  canMove: boolean;
+  reload: () => Promise<void>;
+  onstale: () => void;
+};
+
+export function ganttTreeIndex(view: GanttView) {
+  const stories = [...view.epics.flatMap((epic) => epic.stories), ...view.stories];
+  const summarize = (items: GanttView['stories']) =>
+    items.map(({ id, completed_at }) => ({ id, open: completed_at === null }));
+  return indexTree({
+    epics: view.epics.map(({ id }) => id),
+    openEpics: view.epics.filter(({ completed_at }) => completed_at === null).map(({ id }) => id),
+    storyLists: {
+      [ROOT]: summarize(view.stories),
+      ...Object.fromEntries(view.epics.map(({ id, stories }) => [id, summarize(stories)])),
+    },
+    taskLists: {
+      [ROOT]: view.tasks.map(({ id }) => id),
+      ...Object.fromEntries(stories.map(({ id, tasks }) => [id, tasks.map((task) => task.id)])),
+    },
+    completedTasks: [...view.tasks, ...stories.flatMap(({ tasks }) => tasks)]
+      .filter(({ completed_at }) => completed_at !== null)
+      .map(({ id }) => id),
+  });
+}
+
+export function withStoryDrafts<T extends GanttRow>(
+  rows: T[],
+  collapsed: ReadonlySet<string>,
+  editable: boolean,
+): GanttDisplayRow<T>[] {
+  if (!editable) return rows;
+  const output: GanttDisplayRow<T>[] = [];
+  let story: T | undefined;
+  for (const row of rows) {
+    if (story && row.depth <= story.depth) {
+      output.push({ kind: 'draft', id: `draft:${story.id}`, story });
+      story = undefined;
+    }
+    output.push(row);
+    if (row.kind === 'story' && !collapsed.has(row.id)) story = row;
+  }
+  if (story) output.push({ kind: 'draft', id: `draft:${story.id}`, story });
+  return output;
+}
+
+const titleRules = {
+  epic: { problem: epicTitleProblem, max: EPIC_TITLE_MAX_LENGTH },
+  story: { problem: storyTitleProblem, max: STORY_TITLE_MAX_LENGTH },
+  task: { problem: taskTitleProblem, max: TASK_TITLE_MAX_LENGTH },
+};
+
+export function ganttTitleProblem(kind: DragItem['kind'], title: string): string | null {
+  const { problem, max } = titleRules[kind];
+  switch (problem(title)) {
+    case 'too_long':
+      return t(`${kind}TitleTooLong`, { max });
+    case 'invalid_character':
+      return t(`${kind}TitleInvalidCharacter`);
+    case 'required':
+      return t(`${kind}TitleRequired`);
+    default:
+      return null;
+  }
+}
+
+export async function createGanttRow(
+  edit: GanttEditing,
+  kind: DragItem['kind'],
+  title: string,
+  storyId: string | null,
+) {
+  const input = { workspace_id: edit.workspaceId, title };
+  const options = { slug: edit.slug };
+  switch (kind) {
+    case 'epic':
+      return callOperation(epicCreate, input, options);
+    case 'story':
+      return callOperation(storyCreate, input, options);
+    case 'task':
+      return callOperation(taskCreate, { ...input, story_id: storyId }, options);
+  }
+}
+
+export async function moveGanttRow(
+  edit: GanttEditing,
+  { kind, id }: DragItem,
+  parentId: string | null,
+  afterId?: string | null,
+) {
+  const input = { workspace_id: edit.workspaceId };
+  const options = { slug: edit.slug };
+  switch (kind) {
+    case 'task':
+      return callOperation(taskMove, { ...input, task_id: id, story_id: parentId, after_task_id: afterId }, options);
+    case 'story':
+      return callOperation(storyMove, { ...input, story_id: id, epic_id: parentId, after_story_id: afterId }, options);
+    case 'epic':
+      return callOperation(epicMove, { ...input, epic_id: id, after_epic_id: afterId }, options);
+  }
+}

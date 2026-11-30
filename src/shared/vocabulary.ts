@@ -626,6 +626,12 @@ export const dictionary = defineDictionary({
   ganttNoPeriod: 'この期間に表示する日付はありません',
   ganttUndated: '日付なし {count} 件',
   ganttEmpty: 'この期間に表示する行はありません',
+  ganttCreateParentDone: 'この{story}は{done}したため、{task}を足せません。',
+  ganttMoveParentDone: '{done}した{story}の下へは移せません。',
+  ganttMoveEpicDone: '{done}した{epic}の配下からも配下へも、{story}を移せません。',
+  ganttMoved: '「{title}」を移しました',
+  ganttDraftPlaceholder: '題を打って Enter',
+  ganttRefreshFailed: 'ガントチャートを読み直せませんでした。前に読み込んだ内容を表示しています。',
   ganttFilledKey: '破線の端は補った日付',
   ganttPointKey: '菱形は片方だけの日付',
   // 枠の共通の文言

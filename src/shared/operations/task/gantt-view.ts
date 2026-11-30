@@ -12,6 +12,8 @@ const ganttRowSchema = z.object({
   id: z.string(),
   title: z.string(),
   completed_at: z.string().nullable(),
+  can_delete: z.boolean().optional(),
+  previous_id: z.string().nullable().optional(),
   due_on: z.string().nullable(),
   period: z.object({ start: endpointSchema.nullable(), end: endpointSchema.nullable() }).nullable(),
 });
@@ -20,6 +22,7 @@ const ganttTaskSchema = ganttRowSchema.extend({
   sprint_id: z.string().nullable(),
 });
 const ganttStorySchema = ganttRowSchema.extend({ tasks: z.array(ganttTaskSchema) });
+const parentChoice = z.object({ id: z.string(), title: z.string(), completed: z.boolean() });
 const ganttEpicSchema = ganttRowSchema.extend({ stories: z.array(ganttStorySchema) });
 
 export const ganttView = defineOperation({
@@ -33,6 +36,7 @@ export const ganttView = defineOperation({
       workspace_id: idSchema,
       from: z.iso.date().describe('表示期間の初日（YYYY-MM-DD、両端を含めて最長 366 日）'),
       to: z.iso.date().describe('表示期間の最終日（YYYY-MM-DD）'),
+      include_undated: z.boolean().optional().describe('日付が決まらない行も木に含め、木を編集するための親候補を返す'),
     })
     .refine(
       ({ from, to }) => !isCalendarDate(from) || !isCalendarDate(to) || (from <= to && daysBetween(from, to) < 366),
@@ -45,6 +49,12 @@ export const ganttView = defineOperation({
     epics: z.array(ganttEpicSchema),
     stories: z.array(ganttStorySchema),
     tasks: z.array(ganttTaskSchema),
+    parent_choices: z
+      .object({
+        epics: z.array(parentChoice),
+        stories: z.array(parentChoice.extend({ epic_id: z.string().nullable() })),
+      })
+      .optional(),
     sprints: z.array(sprintRefSchema.extend({ status: z.enum(['planned', 'active', 'closed']) })),
   }),
 });

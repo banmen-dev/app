@@ -12,8 +12,10 @@
   let {
     parents,
     onmove,
+    restriction,
   }: {
     parents: readonly ParentOption[];
+    restriction?: string;
     onmove: (item: T, parentId: string | null) => void;
   } = $props();
 
@@ -83,7 +85,7 @@
           {/if}
         {/each}
       </select>
-      <span class="field-hint" id={hintId}>{t('moveParentHint')}</span>
+      <span class="field-hint" id={hintId}>{t('moveParentHint')} {restriction ?? ''}</span>
     </div>
   </form>
   {#snippet footer(close)}

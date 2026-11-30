@@ -3057,3 +3057,36 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.is-weekly .tree-caret { width: calc(var(--space-10) + var(--space-1)); height: calc(var(--space-10) + var(--space-1)); transform: none; }
   .gantt.is-weekly .tree-caret[aria-expanded="true"] .ico { transform: rotate(90deg); }
 }
+
+/* ガントの左表の操作。空の行はエラーや文字の拡大に合わせて伸び、時間軸の対応する行も同じ高さにする。 */
+.gantt.has-edit {
+  --gantt-w-title: 53%;
+  --gantt-w-who: 27%;
+  --gantt-w-state: 20%;
+  grid-template-columns: minmax(0, min(60%, calc(15 * var(--space-8)))) minmax(0, 1fr);
+}
+.gantt.has-edit .gantt-table { width: 100%; }
+.gantt-table tr[data-row-id] { position: relative; --row-indent: var(--space-2); }
+.gantt-table tr[data-drop="into"], .gantt-root-draft[data-drop="into"] { background: var(--color-accent-soft); outline: 1px solid var(--color-accent); outline-offset: -1px; }
+.gantt-table tr:is(:hover, :focus-within) .row-menu-btn { opacity: 1; }
+.gantt-title-in > :is(.grip, .row-menu) { flex: none; }
+.gantt-table .gantt-draft td { height: auto; padding: 0; white-space: normal; }
+.gantt-draft .draft-row { border-top: 0; padding-inline-start: var(--row-indent, var(--space-3)); }
+.gantt-draft .field-hint { margin: var(--space-2) var(--space-2) var(--space-2) var(--row-indent); }
+.gantt-root-draft .select { width: auto; max-width: 100%; }
+.gantt-table :is(.chip-btn, .row-menu-btn):focus-visible { outline-offset: calc(-1 * var(--space-half)); }
+@media (max-width: 760px) {
+  .gantt.has-edit {
+    --gantt-w-title: 100%;
+    --gantt-w-who: 0px;
+    grid-template-columns: minmax(0, min(60%, calc(5 * var(--space-8)))) minmax(0, 1fr);
+  }
+  .gantt.has-edit .gantt-title-in { gap: 0; }
+  .gantt-compact-meta > .chip { flex: none; }
+  .gantt.has-edit.is-weekly { --gantt-row: max(calc(2 * var(--space-8) + var(--space-1)), calc(var(--gantt-title-height) + max(44px, var(--gantt-status-height)) + 1px)); }
+  .gantt-compact-meta .chip-btn { min-height: 44px; }
+  .gantt-compact-meta > .row-menu:not(.attr-chip) { flex: none; margin-inline-start: auto; }
+  .gantt-compact-meta .chip-btn::after { content: none; }
+  .gantt-draft .draft-row { padding-inline-start: var(--space-2); }
+  .gantt-draft .field-hint { margin-inline-start: var(--space-2); }
+}

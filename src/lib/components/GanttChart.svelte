@@ -1,29 +1,24 @@
 <script lang="ts">
-  import { SvelteSet } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { daysBetween } from '../../shared/due.ts';
   import type { GanttEndpoint, GanttPeriod } from '../../shared/gantt.ts';
   import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
-  import {
-    DAYS_PER_WEEK,
-    ganttAxis,
-    ganttPlacement,
-    ganttRows,
-    type GanttRow,
-    type GanttWindow,
-  } from '../gantt-display.ts';
-  import { trackStoryOrder, trackTaskOrder } from '../task-order.ts';
+  import { DAYS_PER_WEEK, ganttAxis, ganttPlacement, ganttRows, type GanttWindow } from '../gantt-display.ts';
+  import { GANTT_ROOT_DRAFT_ID, withStoryDrafts, type GanttEditing } from '../gantt-edit.ts';
   import { t } from '../vocabulary.svelte.ts';
-  import Avatar from './Avatar.svelte';
+  import GanttTreeTable from './GanttTreeTable.svelte';
   import Icon from './Icon.svelte';
 
   let {
     view,
     visibleWindow,
     href,
+    edit,
   }: {
     view: GanttView;
     visibleWindow: GanttWindow;
     href: string;
+    edit?: GanttEditing;
   } = $props();
 
   const collapsed = new SvelteSet<string>();
@@ -36,13 +31,20 @@
       description: periodDescription(row.period),
     })),
   );
+  const displayed = $derived(withStoryDrafts(rows, collapsed, edit !== undefined));
   const axis = $derived(ganttAxis(visibleWindow));
   const todayOffset = $derived(daysBetween(visibleWindow.from, view.today));
   const from = $derived(visibleWindow.from);
   const anchor = $derived(visibleWindow.anchor);
-  const descriptionId = $props.id();
   let scroller = $state<HTMLDivElement>();
   let timeline = $state<HTMLDivElement>();
+
+  const heights = new SvelteMap<string, number>();
+
+  function draftHeight(id: string): string | undefined {
+    const height = heights.get(id);
+    return height === undefined ? undefined : `${height}px`;
+  }
 
   function center(offset: number) {
     if (!scroller || !timeline) return;
@@ -57,11 +59,6 @@
   }
 
   $effect(scrollToAnchor);
-
-  function toggle(id: string) {
-    if (collapsed.has(id)) collapsed.delete(id);
-    else collapsed.add(id);
-  }
 
   function shortDate(date: string) {
     return t('ganttShortDate', { month: String(Number(date.slice(5, 7))), day: String(Number(date.slice(8))) });
@@ -81,92 +78,10 @@
     if (period?.end) return t('ganttEndsOn', { date: endpointText(period.end) });
     return t('ganttNoPeriod');
   }
-
-  function detailHref(row: GanttRow) {
-    const separator = href.includes('?') ? '&' : '?';
-    const parameter = row.kind === 'epic' ? 'epic_id' : row.kind;
-    return `${href}${separator}${parameter}=${encodeURIComponent(row.id)}`;
-  }
 </script>
 
-{#snippet assignee(row: GanttRow)}
-  {#if row.assignee}
-    <Avatar userId={row.assignee.id} name={row.assignee.name} />
-  {:else}
-    <span class="visually-hidden">{t('unassigned')}</span>
-  {/if}
-{/snippet}
-
-{#snippet state(done: boolean, overdue: boolean)}
-  {#if done}
-    <Icon name="check" /> {t('done')}
-  {:else if overdue}
-    <span class="chip is-danger"><Icon name="alert" />{t('overdue')}</span>
-  {:else}
-    {t('ganttOpen')}
-  {/if}
-{/snippet}
-
-<div class="gantt is-weekly" data-scale="week" style:--gantt-days={axis.days}>
-  <table class="gantt-table" aria-label={t('ganttTitle')} {@attach trackTaskOrder} {@attach trackStoryOrder}>
-    <colgroup><col class="is-title" /><col class="is-who" /><col class="is-state" /></colgroup>
-    <thead>
-      <tr>
-        <th scope="col" class="gantt-title">{t('ganttRowTitle')}</th>
-        <th scope="col" class="gantt-who">{t('assignee')}</th>
-        <th scope="col" class="gantt-state">{t('ganttState')}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {#each rows as row (row.id)}
-        <tr>
-          <th scope="row" class="gantt-title">
-            <span class="gantt-title-in" style:--row-indent={`calc(${row.depth} * var(--space-4))`}>
-              {#if row.hasChildren}
-                <button
-                  class="tree-caret"
-                  type="button"
-                  aria-expanded={!collapsed.has(row.id)}
-                  aria-label={t(collapsed.has(row.id) ? 'ganttExpand' : 'ganttCollapse', { title: row.title })}
-                  onclick={() => toggle(row.id)}
-                >
-                  <Icon name="chevron" />
-                </button>
-              {:else}
-                <span class="gantt-caret-gap" aria-hidden="true"></span>
-              {/if}
-              {#if row.kind !== 'task'}
-                <span class="kind is-{row.kind}" title={t(row.kind)}>
-                  <Icon name={row.kind === 'epic' ? 'flag' : 'check'} />
-                </span>
-              {/if}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面で resolve した経路に引き出しのクエリを足す -->
-              <a
-                href={detailHref(row)}
-                title={row.title}
-                aria-describedby={`${descriptionId}-${row.id}`}
-                data-task-id={row.kind === 'task' ? row.id : undefined}
-                data-story-id={row.kind === 'story' ? row.id : undefined}
-                data-epic-id={row.kind === 'epic' ? row.id : undefined}
-                data-sveltekit-reset="false"
-              >
-                <span>{row.title}</span>
-              </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
-            </span>
-            <span class="gantt-compact-meta">{@render assignee(row)}{@render state(row.done, row.overdue)}</span>
-            <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
-              {row.kind === 'task'
-                ? row.description
-                : t('ganttKindAndPeriod', { kind: t(row.kind), period: row.description })}
-            </span>
-          </th>
-          <td class="gantt-who">{@render assignee(row)}</td>
-          <td class="gantt-state">{@render state(row.done, row.overdue)}</td>
-        </tr>
-      {/each}
-    </tbody>
-  </table>
+<div class="gantt is-weekly" class:has-edit={edit !== undefined} data-scale="week" style:--gantt-days={axis.days}>
+  <GanttTreeTable {view} {rows} {displayed} {href} {edit} {collapsed} {heights} />
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (横に送れる時間軸にキーボードで入る) -->
   <div class="gantt-scroll" role="group" tabindex="0" aria-label={t('ganttAxis')} bind:this={scroller}>
     <div class="gantt-time" bind:this={timeline}>
@@ -194,9 +109,9 @@
             <i class="gantt-col" style:--from={offset}></i>
           {/each}
         </div>
-        {#each rows as row (row.id)}
-          <div class="gantt-lane">
-            {#if row.placement && row.period}
+        {#each displayed as row (row.id)}
+          <div class="gantt-lane" style:height={row.kind === 'draft' ? draftHeight(row.id) : undefined}>
+            {#if row.kind !== 'draft' && row.placement && row.period}
               {@const { start, end } = row.period}
               {@const { offset, span, leftFilled, rightFilled } = row.placement}
               {@const labelBefore = axis.days - offset - span < 5}
@@ -243,6 +158,9 @@
             {/if}
           </div>
         {/each}
+        {#if edit}
+          <div class="gantt-lane" style:height={draftHeight(GANTT_ROOT_DRAFT_ID)}></div>
+        {/if}
       </div>
       {#if todayOffset >= 0 && todayOffset < axis.days}
         <i class="gantt-today" style:--from={todayOffset} aria-hidden="true"></i>

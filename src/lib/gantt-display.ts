@@ -48,7 +48,10 @@ export function ganttPlacement(period: GanttPeriod | null, { from, to }: GanttWi
   };
 }
 
-type RowBase = Pick<GanttView['epics'][number], 'id' | 'title' | 'period' | 'completed_at' | 'due_on'>;
+type RowBase = Pick<
+  GanttView['epics'][number],
+  'id' | 'title' | 'period' | 'completed_at' | 'due_on' | 'can_delete' | 'previous_id'
+>;
 type Assignee = GanttView['tasks'][number]['assignee'];
 
 export type GanttRow = RowBase & {
