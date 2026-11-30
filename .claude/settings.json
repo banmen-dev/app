@@ -57,7 +57,8 @@
       "mcp__github__get_check_run",
       "mcp__github__get_job_logs",
       "mcp__github__actions_get",
-      "mcp__github__actions_list"
+      "mcp__github__actions_list",
+      "mcp__claude-code-remote__add_repo"
     ],
     "deny": [
       "Read(./**/.dev.vars)",
