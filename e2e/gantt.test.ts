@@ -1,4 +1,4 @@
-import { addDays } from '../src/shared/due.ts';
+import { addDays, weekEndOf } from '../src/shared/due.ts';
 import { epicCreate } from '../src/shared/operations/epic/epic-create.ts';
 import { storyCreate } from '../src/shared/operations/story/story-create.ts';
 import { ganttView } from '../src/shared/operations/task/gantt-view.ts';
@@ -28,7 +28,9 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
     }),
   );
   const probe = '2026-11-30';
-  const { today } = ganttView.output.parse(await post(ganttView.name, { workspace_id, from: probe, to: probe }));
+  const { today, week_start } = ganttView.output.parse(
+    await post(ganttView.name, { workspace_id, from: probe, to: probe }),
+  );
   const { epic } = epicCreate.output.parse(await post(epicCreate.name, { workspace_id, title: '提供の準備' }));
   const { story } = storyCreate.output.parse(
     await post(storyCreate.name, {
@@ -44,6 +46,14 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
   await post(taskCreate.name, { workspace_id, story_id: story.id, title, start_on: today, due_on: dueOn });
   await post(taskCreate.name, { workspace_id, title: '連絡する日', due_on: addDays(today, -1) });
   await post(taskCreate.name, { workspace_id, title: '日付のない行' });
+  const rangeEnd = addDays(weekEndOf(today, week_start), 28);
+  await post(taskCreate.name, {
+    workspace_id,
+    title: '告知の仕上げ',
+    start_on: addDays(rangeEnd, -1),
+    due_on: rangeEnd,
+  });
+  await post(taskCreate.name, { workspace_id, title: '告知を掲載する日', due_on: rangeEnd });
 
   const workspace = `/aoba/w/${workspace_id}`;
   await page.goto(workspace);
@@ -57,7 +67,14 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
   );
   const table = page.getByRole('table', { name: 'ガントチャート' });
   const taskLink = table.getByRole('link', { name: title, exact: true });
-  const bar = page.locator('.gantt-bar.is-task');
+  const bar = page.locator(`.gantt-bar.is-task:not([title$="${rangeEnd}"])`);
+  await expect(table.getByRole('link', { name: '提供の準備', exact: true })).toHaveAccessibleDescription(/^エピック、/);
+  await expect(table.getByRole('link', { name: '提供日程を整える', exact: true })).toHaveAccessibleDescription(
+    /^ストーリー、/,
+  );
+  await expect(page.locator('.gantt-short-label:not(.is-before)')).toHaveCount(3);
+  await expect(page.locator('.gantt-short-label.is-before')).toHaveCount(1);
+  await expect(page.locator('.gantt-mark.is-label-before')).toHaveAttribute('title', `終了日 ${rangeEnd}`);
   await expect(taskLink).toHaveAccessibleDescription(`${today}から${dueOn}`);
   await expect(bar).toHaveAttribute('title', `${today}から${dueOn}`);
   await expect(page.locator('.gantt-bar.is-epic.is-start-filled.is-end-filled')).toHaveAttribute(
