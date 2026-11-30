@@ -10,7 +10,7 @@ const workflow = load(readFileSync(new URL('../.github/workflows/accepting.yml',
   jobs: { accepting: { steps: { name: string; run: string }[] } };
 };
 const step = workflow.jobs.accepting.steps.find(
-  (candidate) => candidate.name === '指している Issue に status:accepting を付ける',
+  (candidate) => candidate.name === '指している Issue に status:accepting を付けて閉じる',
 );
 assert.ok(step, 'Issue のラベルを更新するステップが無い');
 const script = step.run;
@@ -35,6 +35,12 @@ for (const [name, branch, body, expected] of [
   ['同じ PR の途中だけ除外', 'claude/work', 'Refs #1238\nRefs #999\nPart of #1238', ['999']],
   ['印だけでは対象を増やさない', 'claude/work', 'Part of #1238', []],
   ['文中の Refs は対象外', 'claude/work', '説明 Refs #1238', []],
+  ['番号付きの Closes は GitHub に任せる', '1238-fix', 'Closes #1238 題', []],
+  ['文中の閉じる語も除く', '1238-fix', '説明 fixes #1238', []],
+  ['閉じる語の大小文字とコロン', '1238-fix', 'RESOLVED: #01238', []],
+  ['Closes と Refs の混在は Refs だけ', 'claude/work', 'Refs #999\nCloses #1238', ['999']],
+  ['閉じる語の番号の前方一致をしない', '1238-fix', 'Closes #12380', ['1238']],
+  ['語の一部の閉じる語は除外しない', '1238-fix', 'enclosed #1238', ['1238']],
 ] as const) {
   test(name, (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'accepting-'));
@@ -70,7 +76,35 @@ for (const [name, branch, body, expected] of [
         `api repos/example/app/issues/${n}/labels -f labels[]=status:accepting --silent`,
         `api -X DELETE repos/example/app/issues/${n}/labels/status%3Ain-progress --silent`,
         `api -X DELETE repos/example/app/issues/${n}/labels/status%3Arefining --silent`,
+        `api -X PATCH repos/example/app/issues/${n} -f state=closed -f state_reason=completed --silent`,
       ]),
     );
   });
 }
+
+test('ラベルを付けられなければ閉じない', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'accepting-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const capture = join(dir, 'calls');
+  writeFileSync(capture, '');
+  // ラベルを付ける呼び出しだけを失敗させる。
+  writeFileSync(
+    join(dir, 'gh'),
+    '#!/bin/bash\nprintf "%s\\n" "$*" >> "$CAPTURE"\nif [[ "$2" =~ /issues/[0-9]+$ ]]; then printf "false\\topen\\t0\\n"; fi\nif [[ "$2" =~ /labels$ ]]; then echo "HTTP 500" >&2; exit 1; fi\n',
+  );
+  chmodSync(join(dir, 'gh'), 0o755);
+  const result = spawnSync('bash', ['-c', script], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      PATH: `${dir}:${process.env.PATH}`,
+      CAPTURE: capture,
+      REPO: 'example/app',
+      BRANCH: '1238-done',
+      BODY: 'Refs #1238',
+    },
+  });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  const calls = readFileSync(capture, 'utf8').trim().split('\n').filter(Boolean);
+  assert.ok(!calls.some((call) => call.includes('-X PATCH')), calls.join('\n'));
+});

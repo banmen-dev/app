@@ -19,7 +19,7 @@
 //            prs は開いた PR の番号、closeReason は閉じた Issue の state_reason
 //   history  閉じた記録のうち、書き込み権限を確かめた作者の締めのコメントのあるもの（番号の昇順）
 //            { n, log, planned: { pt, count }, velocity, accepted: [{ number, prs }] }
-//            accepted は sprint:<n> が付いて completed で閉じた Issue で、prs はそのマージ済みの PR
+//            accepted は sprint:<n> が付いて completed で閉じ、status:accepting の無い Issue で、prs はそのマージ済みの PR
 // Issue と PR の本文は、計画の表と PR の参照を読むのに使うだけで、出力に入れない
 // Issue の題と本文は、書き込み権限を API で確かめた作者と github-actions[bot] のものだけを読む。
 // それ以外の作者（外の人、権限を確かめられなかった人、画面のフィードバックを立てる App の bot）の Issue は、
@@ -130,7 +130,11 @@ export function jstIso(now: Date): string {
 
 const isDropped = (issue: RawIssue): boolean =>
   issue.state === 'closed' && issue.stateReason !== null && DROPPED_REASONS.has(issue.stateReason);
-const isAccepted = (issue: RawIssue): boolean => issue.state === 'closed' && issue.stateReason === 'completed';
+// マージで閉じた Issue にも status:accepting が残るので、閉じただけでは済みにしない。人が受け入れでラベルを外して済みになる
+const isAccepted = (issue: RawIssue): boolean =>
+  issue.state === 'closed' && issue.stateReason === 'completed' && !issue.labels.includes(ACCEPTING);
+// 受け入れ待ちは開閉を問わない。取り下げで閉じたものは、ラベルが残っていても受け入れを待たない
+const isAwaiting = (issue: RawIssue): boolean => issue.labels.includes(ACCEPTING) && !isDropped(issue);
 
 function pointsOf(labels: string[]): number | null {
   for (const label of labels) {
@@ -224,7 +228,8 @@ function childrenByParent(work: RawIssue[], subOrder: Record<number, number[]>):
 }
 
 // 子を持つストーリーとエピックが開いていて、子がすべて done か accept なら accept（子を持つ子にも同じ判定を当てる）。
-// 子を持つタスクは通常の読み方にする。閉じた子は、除外される not_planned のものも done に数える
+// 子を持つタスクは通常の読み方にする。status:accepting の付いた子は閉じていても accept、
+// ラベルの無い閉じた子は、除外される not_planned のものも done に数える
 function stateReader(
   byNumber: Map<number, RawIssue>,
   children: Map<number, number[]>,
@@ -241,8 +246,8 @@ function stateReader(
     visiting.add(number);
     const kids = children.get(number) ?? [];
     let state: State;
-    if (issue.state === 'closed') state = 'done';
-    else if (issue.labels.includes(ACCEPTING)) state = 'accept';
+    if (isAwaiting(issue)) state = 'accept';
+    else if (issue.state === 'closed') state = 'done';
     else if (
       levelOf(issue.labels) !== 'task' &&
       kids.length > 0 &&
@@ -355,7 +360,7 @@ function buildSprint({ log, work, pointsOfIssue, openPrs }: SprintInput): Sprint
   const labeled = work.filter((issue) => issue.labels.includes(label));
 
   const rows = parsed.plan.map((row) => ({ row, issue: byNumber.get(row.number) }));
-  // ラベルを外してバックログに戻したものと、not_planned で閉じたもの。受け入れで閉じたものは、ラベルが無くても済み
+  // ラベルを外してバックログに戻したものと、not_planned で閉じたもの。受け入れで済みになったものは、sprint のラベルが無くても済み
   const withdrawn = rows.filter(
     ({ issue }) => !issue || isDropped(issue) || (!isAccepted(issue) && !issue.labels.includes(label)),
   );
@@ -375,9 +380,7 @@ function buildSprint({ log, work, pointsOfIssue, openPrs }: SprintInput): Sprint
     added: tally(added.map(pointsFor)),
     addedDone: tally(added.filter(isAccepted).map(pointsFor)),
     withdrawn: tally(withdrawn.map(({ row }) => row.pt)),
-    accepting: tally(
-      labeled.filter((issue) => issue.state === 'open' && issue.labels.includes(ACCEPTING)).map(pointsFor),
-    ),
+    accepting: tally(labeled.filter(isAwaiting).map(pointsFor)),
     // スプリントの外も含む
     wip: tally(
       work

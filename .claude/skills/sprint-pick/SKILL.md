@@ -59,7 +59,7 @@ MCP の `list_issues` は題を除いて引けず、結果を受け取った時�
 
 #### 前に要るものとスプリントを引く
 
-`blocked` は、開いている前に要るもの（blocked by）の数で、閉じたものは数えない。受け入れ待ち（`status:accepting`）の前に要るものは、開いているので数に入る。前に要るものは GitHub の依存関係だけを正とし、本文の表から読まない（`issue-create` が登録のときにつなぐ）。
+`blocked` は、開いている前に要るもの（blocked by）の数で、閉じたものは数えない。受け入れ待ち（`status:accepting`）の前に要るものは、ふつうマージで閉じているので数に入らない。開いたまま `status:accepting` の付いたもの（切り替えの前の残りなど）は数に入る。前に要るものは GitHub の依存関係だけを正とし、本文の表から読まない（`issue-create` が登録のときにつなぐ）。
 
 待ちに数えるのは、開いていて `status:accepting` の無い前に要るものだけ（動作の確認を受け入れでまとめて行い、実装を止めないため。`docs/development.md` の「Issue の運用」）。`blocked > 0` の Issue だけ、次で前に要るものを引き、そのようなものが1つでもあれば待ちとする。
 
@@ -77,12 +77,16 @@ Issue を指す開いた PR は、書き込み権限のある作者（上の「�
 
 ### 2. 分ける
 
-開いている Issue を、上の行から順に当てて1つの組に入れる。状態の読み方は `docs/development.md` の「Issue の状態」。記録の Issue（`sprint-log`）は作業ではないので、どの組にも入れない。
+開いている Issue を、上の行から順に当てて1つの組に入れる。状態の読み方は `docs/development.md` の「Issue の状態」。末端の受け入れ待ちはマージで閉じて開いた一覧に出ないので、人の番には次で引いたもの（取り下げで閉じたものを除く）を足す。題は、手順 1 の「作者で分ける」と同じ作者の判定を通したものだけ、`gh api repos/{owner}/{repo}/issues/<番号> --jq '{number, title}'` で引く。
+
+```bash
+gh api "repos/{owner}/{repo}/issues?labels=status:accepting&state=closed&per_page=100" --paginate --jq '.[] | select(.pull_request | not) | select(.state_reason != "not_planned" and .state_reason != "duplicate") | {number, author: .user.login, type: .user.type, association: .author_association, labels: [.labels[].name], parent: (.parent_issue_url // "" | split("/") | last)}'
+```記録の Issue（`sprint-log`）は作業ではないので、どの組にも入れない。
 
 | 組 | 当てはまるもの |
 | --- | --- |
 | 外の人の Issue | 手順 1 の「作者で分ける」で許可されなかった作者の Issue。ラベルに関わらず、ほかの組に入れない。題が無いので、下の「確認:」の判定にも当てない。`status:in-progress` が付いたものと開いた PR が指すものは、手順 3 の重なりと `migration` の数にだけ、番号とラベルで入れる（本文は読まず、変えるファイルは分からないので、並べるかを人に確かめる） |
-| 人の番 | 受け入れ待ち（`status:accepting` が付いた Issue。開いた PR があっても受け入れ待ち。子を持つ `story` と `epic` は、`subs.total > 0` で、開いている子がすべて受け入れ待ち。子を持つ子（エピックの下のストーリー）は、ラベルではなく同じ判定をその子に当てて決める）。開いた PR がある。人が行う Issue（題が「確認:」で始まる、要件を決める、本番やアカウントやドメインの操作） |
+| 人の番 | 受け入れ待ち（`status:accepting` が付いた Issue。開閉を問わず、開いた PR があっても受け入れ待ち。子を持つ `story` と `epic` は、`subs.total > 0` で、子がすべて閉じているか受け入れ待ち。子を持つ子（エピックの下のストーリー）は、ラベルではなく同じ判定をその子に当てて決める）。開いた PR がある。人が行う Issue（題が「確認:」で始まる、要件を決める、本番やアカウントやドメインの操作） |
 | 作業中 | `status:in-progress` |
 | 要件整理中 | `status:refining` |
 | 待ち | 上の手順で待ちが見つかった（`blocked > 0` で、開いていて `status:accepting` の無い前に要るものがある）、または親（`parent` をたどった先のどれか）が待ち |
@@ -96,7 +100,7 @@ Issue を指す開いた PR は、書き込み権限のある作者（上の「�
 
 今のスプリントの進み具合を出す。数え方は `docs/development.md` の「スプリントとポイント」の表に従い、計画の済み ÷ 計画、受け入れ待ち、途中で足した分（とその済み）、作業中の件数とポイントを出す。計画のポイントは記録の Issue の本文の値を使う。
 
-閉じた Issue は手順 1 の一覧に出ないので、今のスプリントの分だけ引く。計画の一覧にあってここに出ない Issue（スプリントから外したもの）は、`gh api repos/{owner}/{repo}/issues/<番号> --jq '{state, state_reason}'` で1件ずつ引き、`completed` で閉じていれば計画の済み、ほかは取り下げに数える。ここに出た Issue も、`not_planned` か `duplicate` で閉じていれば取り下げに数える。
+閉じた Issue は手順 1 の一覧に出ないので、今のスプリントの分だけ引く。計画の一覧にあってここに出ない Issue（スプリントから外したもの）は、`gh api repos/{owner}/{repo}/issues/<番号> --jq '{state, state_reason, labels: [.labels[].name]}'` で1件ずつ引き、`completed` で閉じていて `status:accepting` が無ければ計画の済み、`status:accepting` が残っていれば受け入れ待ち、ほかは取り下げに数える。ここに出た Issue も、`not_planned` か `duplicate` で閉じていれば取り下げに数える。閉じていても `status:accepting` が残るもの（マージで閉じた末端の Issue）は、済みでなく受け入れ待ちに数える。
 
 ```bash
 gh api "repos/{owner}/{repo}/issues?labels=sprint:<番号>&state=all&per_page=100" --paginate --jq '.[] | select(.pull_request | not) | {number, state, state_reason, labels: [.labels[].name]}'

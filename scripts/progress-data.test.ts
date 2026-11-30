@@ -104,6 +104,20 @@ describe('状態の読み方', () => {
     assert.equal(stateOf({ issues: [closed(1)] }, 1), 'done');
   });
 
+  test('マージで閉じて status:accepting が残る Issue は accept', () => {
+    assert.equal(stateOf({ issues: [closed(1, { labels: ['status:accepting'] })] }, 1), 'accept');
+  });
+
+  test('閉じた子に status:accepting が残っていれば、子は accept で、開いた親も accept', () => {
+    const issues = [
+      issue(1, { labels: ['story'] }),
+      closed(2, { parent: 1 }),
+      closed(3, { parent: 1, labels: ['status:accepting'] }),
+    ];
+    assert.equal(stateOf({ issues }, 3), 'accept');
+    assert.equal(stateOf({ issues }, 1), 'accept');
+  });
+
   test('status:accepting は、開いた PR があっても accept', () => {
     const data = {
       issues: [issue(1, { labels: ['status:accepting', 'status:in-progress'] })],
@@ -417,7 +431,7 @@ describe('スプリントの数', () => {
     return sprint;
   }
 
-  test('計画は記録の表の合計と件数で、計画の済みは受け入れで閉じたもの（ポイントは、ラベルが変わっても表の値）', () => {
+  test('計画は記録の表の合計と件数で、計画の済みは受け入れ済みのもの（ポイントは、ラベルが変わっても表の値）', () => {
     const sprint = sprintOf();
     assert.deepEqual(sprint.planned, { pt: 16, count: 6 });
     assert.deepEqual(sprint.plannedDone, { pt: 6, count: 2 });
@@ -427,7 +441,7 @@ describe('スプリントの数', () => {
     assert.deepEqual(sprintOf().withdrawn, { pt: 3, count: 2 });
   });
 
-  test('受け入れで閉じたものは、sprint のラベルが無くても取り下げに数えない', () => {
+  test('受け入れ済みのものは、sprint のラベルが無くても取り下げに数えない', () => {
     const without = buildProgress(
       raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['pt:3'] })] }),
       NOW,
@@ -436,7 +450,7 @@ describe('スプリントの数', () => {
     assert.deepEqual(without?.plannedDone, { pt: 3, count: 1 });
   });
 
-  test('途中で足した分は、計画に無い sprint のラベル付きで、その済みは受け入れで閉じたもの', () => {
+  test('途中で足した分は、計画に無い sprint のラベル付きで、その済みは受け入れ済みのもの', () => {
     const sprint = sprintOf([
       issue(7, { labels: ['sprint:1', 'pt:2'] }),
       closed(8, { labels: ['sprint:1', 'pt:3'] }),
@@ -472,12 +486,23 @@ describe('スプリントの数', () => {
     assert.deepEqual(sprint?.plannedDone, { pt: 3, count: 1 });
   });
 
-  test('受け入れ待ちは、sprint のラベル付きで開いていて status:accepting のあるもの', () => {
+  test('受け入れ待ちは、sprint のラベル付きで status:accepting のあるもの（開閉を問わない）', () => {
     const sprint = sprintOf([
       issue(7, { labels: ['sprint:1', 'pt:3', 'status:accepting'] }),
       issue(8, { labels: ['pt:1', 'status:accepting'] }),
+      closed(9, { labels: ['sprint:1', 'pt:5', 'status:accepting'] }),
     ]);
-    assert.deepEqual(sprint.accepting, { pt: 5, count: 2 });
+    assert.deepEqual(sprint.accepting, { pt: 10, count: 3 });
+  });
+
+  test('マージで閉じて status:accepting が残るものは済みに入れず、取り下げで閉じたものは受け入れ待ちに入れない', () => {
+    const sprint = sprintOf([
+      closed(9, { labels: ['sprint:1', 'pt:5', 'status:accepting'] }),
+      closed(10, { labels: ['sprint:1', 'pt:3', 'status:accepting'], stateReason: 'not_planned' }),
+    ]);
+    // 9 と 10 は途中で足した分。9 は受け入れ待ち、10 は取り下げで、どちらも済みではない
+    assert.deepEqual(sprint.addedDone, { pt: 0, count: 0 });
+    assert.deepEqual(sprint.accepting, { pt: 7, count: 2 });
   });
 
   test('作業中は、スプリントの外も含め、in-progress か開いた PR があって accepting の無いもの', () => {
@@ -614,7 +639,7 @@ describe('履歴', () => {
     assert.throws(() => buildProgress(raw({ issues }), NOW), /題を読めない/);
   });
 
-  test('受け入れで閉じた Issue と、そのマージ済みの PR を当てる', () => {
+  test('受け入れ済みの Issue と、そのマージ済みの PR を当てる（status:accepting の残る閉じた Issue は入れない）', () => {
     const issues = [
       closed(10, { labels: ['sprint-log'], title: 'スプリント 1（2026-10-22〜2026-10-28）' }),
       closed(2, { labels: ['sprint:1'] }),
@@ -623,6 +648,7 @@ describe('履歴', () => {
       closed(4, { labels: ['sprint:1'], stateReason: 'not_planned' }),
       issue(5, { labels: ['sprint:1', 'status:accepting'] }),
       closed(6, { labels: ['sprint:2'] }),
+      closed(7, { labels: ['sprint:1', 'status:accepting'] }),
     ];
     const mergedPulls = [
       pull(70, { head: '1-a' }),
