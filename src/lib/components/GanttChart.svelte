@@ -18,11 +18,11 @@
 
   let {
     view,
-    window,
+    visibleWindow,
     href,
   }: {
     view: GanttView;
-    window: GanttWindow;
+    visibleWindow: GanttWindow;
     href: string;
   } = $props();
 
@@ -32,14 +32,14 @@
       ...row,
       done: row.completed_at !== null,
       overdue: row.completed_at === null && row.due_on !== null && row.due_on < view.today,
-      placement: ganttPlacement(row.period, window),
+      placement: ganttPlacement(row.period, visibleWindow),
       description: periodDescription(row.period),
     })),
   );
-  const axis = $derived(ganttAxis(window));
-  const todayOffset = $derived(daysBetween(window.from, view.today));
-  const from = $derived(window.from);
-  const anchor = $derived(window.anchor);
+  const axis = $derived(ganttAxis(visibleWindow));
+  const todayOffset = $derived(daysBetween(visibleWindow.from, view.today));
+  const from = $derived(visibleWindow.from);
+  const anchor = $derived(visibleWindow.anchor);
   const descriptionId = $props.id();
   let scroller = $state<HTMLDivElement>();
   let timeline = $state<HTMLDivElement>();
@@ -64,7 +64,7 @@
   }
 
   function shortDate(date: string) {
-    return t('ganttWeek', { month: String(Number(date.slice(5, 7))), day: String(Number(date.slice(8))) });
+    return t('ganttShortDate', { month: String(Number(date.slice(5, 7))), day: String(Number(date.slice(8))) });
   }
 
   function endpointText(endpoint: GanttEndpoint) {
@@ -155,7 +155,11 @@
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             </span>
             <span class="gantt-compact-meta">{@render assignee(row)}{@render state(row.done, row.overdue)}</span>
-            <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>{row.description}</span>
+            <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
+              {row.kind === 'task'
+                ? row.description
+                : t('ganttKindAndPeriod', { kind: t(row.kind), period: row.description })}
+            </span>
           </th>
           <td class="gantt-who">{@render assignee(row)}</td>
           <td class="gantt-state">{@render state(row.done, row.overdue)}</td>
@@ -194,29 +198,41 @@
           <div class="gantt-lane">
             {#if row.placement && row.period}
               {@const { start, end } = row.period}
+              {@const { offset, span, leftFilled, rightFilled } = row.placement}
+              {@const labelBefore = axis.days - offset - span < 5}
               {#if start && end}
+                {@const range = t('ganttBarRange', { start: shortDate(start.on), end: shortDate(end.on) })}
                 <span
                   class="gantt-bar is-{row.kind}"
-                  class:is-single-day={row.placement.span === 1}
+                  class:is-single-day={span === 1}
                   class:is-done={row.done}
                   class:is-overdue={row.overdue}
-                  class:is-start-filled={row.placement.leftFilled}
-                  class:is-end-filled={row.placement.rightFilled}
-                  style:--from={row.placement.offset}
-                  style:--span={row.placement.span}
+                  class:is-start-filled={leftFilled}
+                  class:is-end-filled={rightFilled}
+                  style:--from={offset}
+                  style:--span={span}
                   title={row.description}
                 >
                   {#if row.done}<Icon name="check" />{:else if row.overdue}<Icon name="alert" />{/if}
-                  {#if row.placement.span >= 5}
-                    <span>{t('ganttBarRange', { start: shortDate(start.on), end: shortDate(end.on) })}</span>
-                  {/if}
+                  {#if span >= 5}<span>{range}</span>{/if}
                 </span>
+                {#if span < 5}
+                  <span
+                    class="gantt-short-label"
+                    class:is-before={labelBefore}
+                    style:--from={offset}
+                    style:--span={span}
+                  >
+                    {range}
+                  </span>
+                {/if}
               {:else if start ?? end}
                 <span
                   class="gantt-mark"
                   class:is-end={end !== null}
+                  class:is-label-before={labelBefore}
                   class:is-overdue={row.overdue}
-                  style:--from={row.placement.offset}
+                  style:--from={offset}
                   title={row.description}
                 >
                   {#if row.done}<Icon name="check" />{:else if row.overdue}<Icon name="alert" />{/if}

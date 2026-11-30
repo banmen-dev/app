@@ -55,7 +55,7 @@
       <GanttChart
         bind:this={chart}
         {view}
-        {window}
+        visibleWindow={window}
         href={requested === null ? base : `${base}?week=${encodeURIComponent(requested)}`}
       />
     {/key}
