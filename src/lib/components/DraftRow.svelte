@@ -33,6 +33,7 @@
     lead,
     ondiscard,
     draft = new DraftRowState(),
+    inactive = false,
   }: {
     // 外から `c` などでフォーカスを移せるときの、そのキー（aria-keyshortcuts で読み上げに伝える。フォーカスが移る先の欄に付ける）
     keyshortcut?: string;
@@ -54,6 +55,8 @@
     // Esc で書きかけを捨てたとき（属性の選択も捨てるため）
     ondiscard?: () => void;
     draft?: DraftRowState;
+    // 保持した入力を表示したまま、一時的に送信を止める。
+    inactive?: boolean;
   } = $props();
 
   const ids = $props.id();
@@ -69,7 +72,7 @@
   }
 
   async function submit(): Promise<void> {
-    if (draft.sending) return;
+    if (draft.sending || inactive) return;
     const title = draft.value.trim();
     if (title === '') return;
     const found = problem(title);
@@ -102,7 +105,7 @@
     } else if (event.key === 'Escape') {
       event.preventDefault();
       // 送っている間は捨てられない（送信は止まらないので、捨てたつもりで作られるのを避ける）
-      if (draft.sending) return;
+      if (draft.sending || inactive) return;
       draft.value = '';
       draft.error = null;
       ondiscard?.();
@@ -112,7 +115,7 @@
 
 <div class="draft-row" class:is-lead={lead !== undefined} data-draft-row>
   <Icon name="plus" />
-  {#if lead !== undefined}{@render lead(draft.sending)}{/if}
+  {#if lead !== undefined}{@render lead(draft.sending || inactive)}{/if}
   <label class="visually-hidden" for={inputId}>{name}</label>
   <input
     id={inputId}
@@ -124,7 +127,7 @@
     enterkeyhint="done"
     aria-keyshortcuts={keyshortcut}
     placeholder={placeholder ?? t('draftPlaceholder', { label })}
-    readonly={draft.sending}
+    readonly={draft.sending || inactive}
     aria-invalid={draft.error !== null}
     aria-describedby={[describedby, draft.error === null ? undefined : errorId].filter(Boolean).join(' ') || undefined}
     oninput={() => (draft.error = null)}

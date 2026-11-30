@@ -1,0 +1,198 @@
+import { addDays } from '../src/shared/due.ts';
+import { storyComplete } from '../src/shared/operations/story/story-complete.ts';
+import { ganttView } from '../src/shared/operations/task/gantt-view.ts';
+import { taskUpdate } from '../src/shared/operations/task/task-update.ts';
+import { taskDetail } from '../src/shared/operations/task/task-detail.ts';
+import { storyCreate } from '../src/shared/operations/story/story-create.ts';
+import { workspaceClose } from '../src/shared/operations/workspace/workspace-close.ts';
+import { workspaceCreate } from '../src/shared/operations/workspace/workspace-create.ts';
+import { expect, test } from './fixtures.ts';
+import { dragTo, rowMenuItem, rowMenuToggle, signIn, waitForResponses } from './helpers.ts';
+import { failOperation } from './operations.ts';
+
+test.use({ viewport: { width: 1280, height: 900 } });
+
+test('ガントの左表で起票、担当の変更、並べ替えと親の移動をする', async ({ page, context, baseURL }) => {
+  if (!baseURL) throw new Error('baseURL が無い');
+  await signIn(context, baseURL, 'admin');
+  const headers = { Origin: new URL(baseURL).origin };
+  async function post(name: string, data: object): Promise<unknown> {
+    const response = await page.request.post(`/api/aoba/${name}`, { headers, data });
+    expect(response.status(), name).toBe(200);
+    return response.json();
+  }
+
+  const { workspace_id } = workspaceCreate.output.parse(
+    await post(workspaceCreate.name, {
+      name: 'ガントの左表を確かめる',
+      timezone: 'Asia/Tokyo',
+      leader_user_id: '019a0000-0000-7000-8000-000000000301',
+    }),
+  );
+  const { story: closed } = storyCreate.output.parse(
+    await post(storyCreate.name, { workspace_id, title: '受け付けを終える' }),
+  );
+  await post(storyComplete.name, { workspace_id, story_id: closed.id });
+
+  const workspace = `/aoba/w/${workspace_id}`;
+  await page.goto(`${workspace}/gantt`);
+  await page.getByRole('radio', { name: '月', exact: true }).check();
+  await expect(page.locator('.gantt')).toHaveAttribute('data-scale', 'month');
+  const table = page.getByRole('table', { name: 'ガントチャート' });
+  const link = (title: string) => table.getByRole('link', { name: title, exact: true });
+  const row = (title: string) =>
+    table.getByRole('row').filter({ has: page.getByRole('link', { name: title, exact: true }) });
+  const root = page.locator('.gantt-root-draft');
+
+  async function addRoot(kind: string, title: string) {
+    await root.getByRole('radio', { name: kind }).check();
+    const input = root.getByRole('textbox', { name: `${kind}を足す` });
+    await input.fill(title);
+    await input.press('Enter');
+    await expect(link(title)).toBeVisible();
+    await expect(input).toHaveValue('');
+  }
+
+  const first = '受付の画面を直す';
+  const second = '確認メールを送る';
+  const parent = '申し込みを受けられる';
+  await addRoot('エピック', '申し込みを改善する');
+  await addRoot('ストーリー', parent);
+  await addRoot('タスク', first);
+  const childDraft = table.getByRole('textbox', { name: `タスクを足す: ${parent}` });
+  await childDraft.fill(second);
+  await table.getByRole('button', { name: `${parent}の配下を閉じる` }).click();
+  await table.getByRole('button', { name: `${parent}の配下を開く` }).click();
+  await expect(childDraft).toHaveValue(second);
+  await childDraft.press('Enter');
+  await expect(link(second)).toBeVisible();
+  await expect(childDraft).toHaveValue('');
+  await expect(table.getByRole('textbox', { name: 'タスクを足す: 受け付けを終える' })).toHaveCount(0);
+  await rowMenuToggle(table, closed.title).press('Enter');
+  const blockedCreate = rowMenuItem(table, closed.title, 'タスクを足す');
+  await expect(blockedCreate).toBeDisabled();
+  await expect(blockedCreate).toHaveAccessibleDescription('このストーリーは完了したため、タスクを足せません。');
+  await blockedCreate.press('Escape');
+
+  await row(first).getByRole('button', { name: '担当: 未設定' }).click();
+  const assigned = waitForResponses(page, '/task-assign');
+  await page.getByRole('menu', { name: '担当を選ぶ' }).getByRole('menuitemradio', { name: 'ミナト' }).click();
+  expect((await assigned).ok()).toBe(true);
+  await page.reload();
+  await expect(row(first).getByRole('button', { name: '担当: ミナト' })).toBeVisible();
+
+  const tasks = table.locator('[data-task-id]');
+  await expect(tasks).toHaveText([second, first]);
+  await rowMenuToggle(table, first).press('Enter');
+  await rowMenuItem(table, first, '親を移す').press('Enter');
+  const firstMove = page.getByRole('combobox', { name: '移す先' });
+  const parentId = await link(parent).getAttribute('data-story-id');
+  expect(parentId).not.toBeNull();
+  await expect(firstMove).toHaveValue(parentId!);
+  await firstMove.press('Escape');
+
+  const grip = row(first).locator('.grip');
+  await dragTo(page, grip, row(closed.title), 'middle');
+  await expect(page.getByRole('status').filter({ hasText: '完了したストーリーの下へは移せません。' })).toBeVisible();
+  await expect(tasks).toHaveText([second, first]);
+  await dragTo(page, grip, row(parent), 'middle', async () => {
+    await expect(row(parent)).toHaveAttribute('data-drop', 'into');
+  });
+  await expect(row(first).locator('.gantt-title-in')).toHaveCSS('padding-inline-start', '16px');
+
+  async function keyAction(title: string, action: string) {
+    await rowMenuToggle(table, title).press('Enter');
+    const item = rowMenuItem(table, title, action);
+    await expect(item).toBeEnabled();
+    await item.press('Enter');
+  }
+
+  await keyAction(first, '上へ');
+  await expect(tasks).toHaveText([first, second]);
+  await keyAction(first, '下へ');
+  await expect(tasks).toHaveText([second, first]);
+  await expect(table).toHaveAttribute('aria-busy', 'false');
+  await dragTo(page, grip, row(second), 'top', async () => {
+    await expect(row(second)).toHaveAttribute('data-drop', 'before');
+  });
+  await expect(tasks).toHaveText([first, second]);
+
+  const nav = page.getByRole('navigation', { name: 'ワークスペースの画面' });
+  const tree = page.locator('.tree');
+  await nav.getByRole('link', { name: 'バックログ', exact: true }).click();
+  await expect(tree.locator('[data-task-id]')).toHaveText([first, second]);
+  await expect(tree.getByRole('button', { name: '担当: ミナト' })).toBeVisible();
+  await nav.getByRole('link', { name: 'ガント', exact: true }).click();
+
+  const secondId = await link(second).getAttribute('data-task-id');
+  await keyAction(second, '親を移す');
+  const dialog = page.getByRole('dialog', { name: `「${second}」の親を移す` });
+  await expect(dialog.getByRole('option', { name: closed.title })).toHaveCount(0);
+  await expect(dialog.getByRole('combobox', { name: '移す先' })).toHaveAccessibleDescription(
+    /完了したストーリーの下へは移せません/,
+  );
+  const moved = waitForResponses(page, '/task-move');
+  await dialog.getByRole('button', { name: '移す', exact: true }).press('Enter');
+  expect((await moved).ok()).toBe(true);
+  const details = taskDetail.output.parse(await post(taskDetail.name, { workspace_id, task_id: secondId }));
+  expect(details.story).toBeNull();
+  await expect(row(second).locator('.gantt-title-in')).toHaveCSS('padding-inline-start', '0px');
+
+  const { today } = ganttView.output.parse(
+    await post(ganttView.name, { workspace_id, from: '2026-11-30', to: '2026-11-30' }),
+  );
+  const firstId = await link(first).getAttribute('data-task-id');
+  await post(taskUpdate.name, { workspace_id, task_id: firstId, due_on: addDays(today, -1) });
+  await page.reload();
+  await page.setViewportSize({ width: 800, height: 844 });
+  await expect.poll(async () => (await page.locator('.gantt-scroll').boundingBox())?.width ?? 0).toBeGreaterThan(100);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const compactAssignee = row(first).getByRole('button', { name: '担当: ミナト' });
+  await expect(row(first).locator('.gantt-compact-state').getByText('期日切れ')).toBeVisible();
+  await expect(compactAssignee).toBeVisible();
+  await expect.poll(async () => (await compactAssignee.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await compactAssignee.click();
+  await expect(page.getByRole('menu', { name: '担当を選ぶ' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(grip).toBeHidden();
+  await childDraft.fill('あ'.repeat(201));
+  await childDraft.press('Enter');
+  await expect(table.getByRole('alert')).toContainText('200');
+  await expect
+    .poll(() =>
+      table.evaluate((node) => {
+        const chart = node.closest('.gantt');
+        const rows = Array.from(node.querySelectorAll('tbody tr, tfoot tr'));
+        const lanes = Array.from(chart?.querySelectorAll('.gantt-lane') ?? []);
+        return (
+          rows.length === lanes.length &&
+          rows.every(
+            (row, index) => Math.abs(row.getBoundingClientRect().top - lanes[index]!.getBoundingClientRect().top) < 1,
+          )
+        );
+      }),
+    )
+    .toBe(true);
+
+  // 書き込みと再取得の結果を別々に扱い、書き直して二重に作ることを防ぐ。
+  const rootInput = root.getByRole('textbox', { name: 'タスクを足す' });
+  const restoreGanttView = await failOperation(page, ganttView, { slug: 'aoba' }, 503, 'unavailable');
+  const afterRetry = '帳票を照合する';
+  await rootInput.fill(afterRetry);
+  await rootInput.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: '作成しました。ガントチャートを読み直すと' })).toBeVisible();
+  await expect(rootInput).toHaveAttribute('readonly', '');
+  await expect(childDraft).toHaveValue('あ'.repeat(201));
+  await restoreGanttView();
+  await page.getByRole('button', { name: 'もう一度試す', exact: true }).press('Enter');
+  await expect(link(afterRetry)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ガントチャート', level: 1 })).toBeFocused();
+
+  await post(workspaceClose.name, { workspace_id });
+  await page.goto(`${workspace}/gantt`);
+  await expect(link(first)).toBeVisible();
+  await expect(page.locator('[data-draft-row]')).toHaveCount(0);
+  await expect(rowMenuToggle(table, first)).toHaveCount(0);
+  await expect(row(first).getByRole('button', { name: /^担当/ })).toHaveCount(0);
+  await expect(grip).toHaveCount(0);
+});

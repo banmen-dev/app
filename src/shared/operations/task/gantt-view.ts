@@ -4,6 +4,9 @@ import { idSchema } from '../../id.ts';
 import { defineOperation } from '../define.ts';
 import { sprintRefSchema } from '../sprint/sprint.ts';
 
+// 日付のない行は最近作ったものから表示し、残りはバックログで読む。
+export const GANTT_UNDATED_LIMIT = 1000;
+
 const endpointSchema = z.object({
   on: z.string(),
   source: z.enum(['own', 'sprint', 'descendants']),
@@ -15,12 +18,17 @@ export const ganttRowSchema = z.object({
   due_on: z.string().nullable(),
   period: z.object({ start: endpointSchema.nullable(), end: endpointSchema.nullable() }).nullable(),
 });
-const ganttTaskSchema = ganttRowSchema.extend({
+const ganttWorkspaceRowSchema = ganttRowSchema.extend({
+  can_delete: z.boolean().optional(),
+  previous_id: z.string().nullable().optional(),
+});
+const ganttTaskSchema = ganttWorkspaceRowSchema.extend({
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   sprint_id: z.string().nullable(),
 });
-const ganttStorySchema = ganttRowSchema.extend({ tasks: z.array(ganttTaskSchema) });
-const ganttEpicSchema = ganttRowSchema.extend({ stories: z.array(ganttStorySchema) });
+const ganttStorySchema = ganttWorkspaceRowSchema.extend({ tasks: z.array(ganttTaskSchema) });
+const parentChoice = z.object({ id: z.string(), title: z.string(), completed: z.boolean() });
+const ganttEpicSchema = ganttWorkspaceRowSchema.extend({ stories: z.array(ganttStorySchema) });
 
 export const ganttRangeInput = z
   .object({
@@ -39,7 +47,15 @@ export const ganttView = defineOperation({
   mode: 'read',
   permission: 'member',
   workspace: true,
-  input: ganttRangeInput.safeExtend({ workspace_id: idSchema }),
+  input: ganttRangeInput.safeExtend({
+    workspace_id: idSchema,
+    include_undated: z
+      .boolean()
+      .optional()
+      .describe(
+        '日付のない行は新しい1,000件とその祖先を木に含める。undated_count は全件。開いているワークスペースでは親候補も返す',
+      ),
+  }),
   output: z.object({
     today: z.string(),
     week_start: z.number().int().min(0).max(6),
@@ -47,6 +63,12 @@ export const ganttView = defineOperation({
     epics: z.array(ganttEpicSchema),
     stories: z.array(ganttStorySchema),
     tasks: z.array(ganttTaskSchema),
+    parent_choices: z
+      .object({
+        epics: z.array(parentChoice),
+        stories: z.array(parentChoice.extend({ epic_id: z.string().nullable() })),
+      })
+      .optional(),
     sprints: z.array(sprintRefSchema.extend({ status: z.enum(['planned', 'active', 'closed']) })),
     holidays: z.array(z.object({ holiday_on: z.string(), name: z.string().nullable() })),
   }),

@@ -1,16 +1,21 @@
 <script lang="ts">
-  import { goto } from '$app/navigation';
+  import { tick } from 'svelte';
+  import { goto, invalidate, invalidateAll } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
+  import { focusIsFree, focusPageHeading } from '../../../../../lib/focus-heading.ts';
   import { GANTT_SCALES, ganttWindow, shiftGanttAnchor, type GanttScale } from '../../../../../lib/gantt-display.ts';
+  import type { GanttEditing } from '../../../../../lib/gantt-edit.ts';
+  import { showToast } from '../../../../../lib/toast.svelte.ts';
   import { t } from '../../../../../lib/vocabulary.svelte.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
+  let retrying = $state(false);
   let chart = $state<ReturnType<typeof GanttChart>>();
   const base = $derived(resolve('/[slug]/w/[id]/gantt', { slug: page.params.slug ?? '', id: page.params.id ?? '' }));
   const scaleLabels = { day: 'ganttScaleDay', week: 'ganttScaleWeek', month: 'ganttScaleMonth' } as const;
@@ -29,6 +34,45 @@
   function navigateChart(anchor: string | null, scale: GanttScale, selectScale = false) {
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- chartHref は resolve 済みの経路にクエリを足す
     return goto(chartHref(anchor, scale, selectScale), { reset: false });
+  }
+
+  const edit = $derived<GanttEditing | undefined>(
+    data.workspace && data.workspace.closedAt === null && data.gantt
+      ? {
+          slug: page.params.slug ?? '',
+          workspaceId: data.workspace.id,
+          loadedAt: data.gantt.loadedAt,
+          stale: data.ganttStale,
+          // この画面は絞り込み・グループ化の無い木を出す。再取得に失敗している間は並べ替えを止める。
+          canMove: !data.ganttStale,
+          reload: reloadTree,
+          onstale: () => void invalidateAll(),
+        }
+      : undefined,
+  );
+
+  async function reloadTree(notifyOnError = true) {
+    try {
+      await invalidate('app:backlog-tree');
+      return data.gantt !== null && !data.ganttStale;
+    } catch {
+      if (notifyOnError) showToast(t('taskListReloadFailed'), 'alert');
+      return false;
+    }
+  }
+
+  async function retry(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    if (retrying) return;
+    const trigger = event.currentTarget;
+    const hadFocus = document.activeElement === trigger;
+    retrying = true;
+    try {
+      await reloadTree();
+      await tick();
+      if (hadFocus && !trigger.isConnected && focusIsFree()) focusPageHeading();
+    } finally {
+      retrying = false;
+    }
   }
 
   async function showToday() {
@@ -60,6 +104,14 @@
   {@const nextLabel = t(scale === 'month' ? 'ganttNextMonth' : 'ganttNext')}
   <PageHead title={t('ganttTitle')} narrowEyebrow={data.workspace.name} focusable />
   <div>
+    {#if data.ganttStale}
+      <div class="callout is-warn">
+        <span role="alert">{t('ganttRefreshFailed')}</span>
+        <button type="button" class="btn is-sm" aria-disabled={retrying} onclick={retry}>
+          {t(retrying ? 'retrying' : 'retry')}
+        </button>
+      </div>
+    {/if}
     <div class="gantt-toolbar" data-sveltekit-reset="false">
       <!-- eslint-disable svelte/no-navigation-without-resolve -- 各リンクは resolve した経路に表示週のクエリだけを足す -->
       {#if previous}<a class="btn is-sm" href={previous}>{previousLabel}</a>{:else}
@@ -87,7 +139,7 @@
       <span class="field-hint" role="status">{t('ganttRange', { start: window.from, end: window.to })}</span>
     </div>
     {#key base}
-      <GanttChart bind:this={chart} {view} visibleWindow={window} {scale} href={chartHref(requested, scale)} />
+      <GanttChart bind:this={chart} {view} {edit} visibleWindow={window} {scale} href={chartHref(requested, scale)} />
     {/key}
   </div>
 {:else if data.workspace}

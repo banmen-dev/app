@@ -441,6 +441,7 @@ const SECTIONS = [
     return block("gantt", "ガントチャート", "左の表（題の木、担当、状態）と右の時間軸を並べ、1行を1つのバーか印で描く。バーは開始日から期日まで。空の端はスプリントなどから補い、補った端は破線の縁にする。",
     `<div class="field"><span class="field-label">本番の週表示</span><a href="gantt.html?view=weekly">月・スプリント・週の3段の見出しと、狭い幅の担当・状態、短いバーと右端の日付を確かめる</a></div>` +
     `<div class="field"><span class="field-label">広い幅の全体（週の目盛り）。エピックは金、ほかは操作の色。破線の縁は補った端、菱形は片方の日付だけの行、細い縦線は今日、依存は直角の線と矢じり</span>${SQ.ganttToolbar("week")}${SQ.gantt(SQ.D.gantt, { scale: "week" })}${SQ.ganttLegend()}</div>` +
+    `<div class="field"><span class="field-label">編集できる左表</span><a href="gantt.html?view=editing">起票欄、担当チップ、行メニューを幅を変えて確かめる</a>${SQ.gantt(SQ.D.gantt, { editing: true })}</div>` +
     `<div class="field"><span class="field-label">日の目盛り（曜日、土日の破線、組織の休日の実線と菱形。名前と期間は「休日とスプリントの詳細」で読める）</span>${SQ.gantt(SQ.D.gantt, { scale: "day", collapsed: new Set(["e2", "s2"]) })}</div>` +
     `<div class="field"><span class="field-label">月の目盛り（バーは細くなり、文字は切れる。題とバーの全文は、リンクの名前と title で読める）</span>${SQ.gantt(SQ.D.gantt, { scale: "month" })}</div>` +
     `<div class="field"><span class="field-label">バーと印の状態（上から、未完了、完了、期日切れ、選んでいる、動かしている途中、フォーカス、補った端、片方の日付だけ）</span>${SQ.gantt(states, { scale: "day", mark: marks })}</div>`,

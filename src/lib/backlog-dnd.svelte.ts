@@ -40,6 +40,8 @@ export type BacklogDndOptions = {
   onDrop: (drop: Drop) => void;
   // 落とせる場所に落としたが、つかんでいる間に木が読み直されていたので取りやめた
   onStale: () => void;
+  // 落とせない行へ離したときに、理由を出したい画面だけが使う
+  onBlockedDrop?: (item: DragItem, row: DropRow) => void;
 };
 
 const OPERATIONS = { 'reorder-before': 'before', 'reorder-after': 'after', combine: 'into' } as const;
@@ -164,7 +166,15 @@ export class BacklogDnd {
         onDragStart: ({ source }) => this.grab(itemOf(source)),
         onDrag: ({ source, location }) => this.hover(this.#resolve(source, location)),
         onDropTargetChange: ({ source, location }) => this.hover(this.#resolve(source, location)),
-        onDrop: ({ source, location }) => this.release(this.#resolve(source, location)),
+        onDrop: ({ source, location }) => {
+          const drop = this.#resolve(source, location);
+          const item = itemOf(source);
+          const row = location.current.dropTargets[0]?.data.row as DropRow | undefined;
+          if (drop === null && item && row && this.#grabbed === this.#generation) {
+            this.#options.onBlockedDrop?.(item, row);
+          }
+          this.release(drop);
+        },
       }),
       autoScrollWindowForElements({ canScroll: ({ source }) => itemOf(source) !== null }),
     );
