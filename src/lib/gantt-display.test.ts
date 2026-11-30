@@ -6,6 +6,7 @@ import {
   ganttPlacement,
   ganttRangePlacement,
   ganttScale,
+  ganttSprintText,
   ganttWindow,
   shiftGanttAnchor,
 } from './gantt-display.ts';
@@ -60,6 +61,17 @@ describe('ガントチャートの暦と位置', () => {
     expect(shiftGanttAnchor('2028-01-31', 'month', -1)).toBe('2027-12-31');
     expect(shiftGanttAnchor('2028-01-31', 'day', 1)).toBe('2028-02-07');
     expect(ganttWindow('9999-11-01', 1, 'month')).toBeNull();
+  });
+
+  it('スプリントの名前が無くても、状態と正確な期間を読める', () => {
+    const sprint = { id: 'sprint', name: null, start_on: '2028-02-29', end_on: '2028-03-13' };
+    expect(ganttSprintText({ ...sprint, status: 'planned' })).toEqual({
+      status: '予定',
+      description: '予定 スプリント 2028-02-29から2028-03-13',
+    });
+    expect(ganttSprintText({ ...sprint, status: 'closed', name: '準備' }).description).toBe(
+      '終了 準備 2028-02-29から2028-03-13',
+    );
   });
 
   const window = ganttWindow('2028-03-01', 1)!;

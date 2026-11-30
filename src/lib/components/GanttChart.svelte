@@ -126,7 +126,7 @@
   <details class="table-details gantt-calendar-details">
     <summary>{t('ganttCalendarDetails', { sprint: t('sprint') })}</summary>
     {#if holidays.size > 0}
-      <span class="field-label">{t('ganttHoliday')}</span>
+      <span class="field-hint" aria-hidden="true">{t('ganttHoliday')}</span>
       <ul class="wrap-anywhere" aria-label={t('ganttHoliday')}>
         {#each holidays as [date, name] (date)}
           <li>{date} {name}</li>
@@ -134,7 +134,7 @@
       </ul>
     {/if}
     {#if view.sprints.length > 0}
-      <span class="field-label">{t('sprint')}</span>
+      <span class="field-hint" aria-hidden="true">{t('sprint')}</span>
       <ul class="wrap-anywhere" aria-label={t('sprint')}>
         {#each view.sprints as sprint (sprint.id)}
           <li>{ganttSprintText(sprint).description}</li>
@@ -277,7 +277,9 @@
 <p class="gantt-undated">{t('ganttUndated', { count: String(view.undated_count) })}</p>
 <ul class="gantt-legend">
   <li><span class="gantt-key is-weekend" aria-hidden="true"></span>{t('ganttWeekend')}</li>
-  <li><span class="gantt-key is-holiday" aria-hidden="true"></span>{t('ganttHoliday')}</li>
+  <li>
+    <span class="gantt-key is-holiday" aria-hidden="true"><i class="gantt-holiday-mark"></i></span>{t('ganttHoliday')}
+  </li>
   <li><span class="gantt-key is-start-filled" aria-hidden="true"></span>{t('ganttFilledKey')}</li>
   <li><span class="gantt-key is-mark" aria-hidden="true"></span>{t('ganttPointKey')}</li>
 </ul>

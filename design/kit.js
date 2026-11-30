@@ -1636,7 +1636,7 @@
   }
   function ganttCalendarDetails(holidays, sprints) {
     if (!holidays.length && !sprints.length) return "";
-    const list = (label, items) => items.length ? `<span class="field-label">${label}</span><ul class="wrap-anywhere" aria-label="${label}">${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : "";
+    const list = (label, items) => items.length ? `<span class="field-hint" aria-hidden="true">${label}</span><ul class="wrap-anywhere" aria-label="${label}">${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : "";
     return `<details class="table-details gantt-calendar-details"><summary>休日と${t("sprint")}の詳細</summary>
       ${list("休日", holidays.map(([date, name]) => `${date} ${name || "休日"}`))}
       ${list(t("sprint"), sprints.map(ganttSprintDescription))}
@@ -1661,7 +1661,7 @@
     if (scale === "day") {
       for (let i = 0; i < days; i++) {
         const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
-        ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${GANTT_WEEKDAY[wd]}`, "", holidays.get(date) || "");
+        ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${GANTT_WEEKDAY[wd]}`, date === D.today ? "is-today" : "", holidays.get(date) || "");
       }
     } else {
       for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), scale === "week" ? md(dayDate(first + i)) : `${+dayDate(first + i).slice(8)}`, "is-week");
@@ -1684,7 +1684,7 @@
       const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
       const classes = ["gantt-col", (scale !== "month" || i % 7 === 0) && "is-tick",
         (wd === 0 || wd === 6) && "is-weekend", holidays.has(date) && "is-holiday"];
-      bg += `<i class="${classes.filter(Boolean).join(" ")}" style="--from:${i}"></i>`;
+      bg += `<span class="${classes.filter(Boolean).join(" ")}" style="--from:${i}">${holidays.has(date) ? '<i class="gantt-holiday-mark"></i>' : ''}</span>`;
     }
     const edges = weekly ? "" : Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.start) > first && dayIndex(s.start) < first + days).map((s) => `<i class="gantt-sprint-edge" style="--from:${dayIndex(s.start) - first}"></i>`).join("");
     const rowOf = new Map(shown.map((x, i) => [x.row.id, i]));
@@ -1727,7 +1727,7 @@
   function ganttLegend() {
     const swatch = (cls, text, inner = "") => `<li><span class="gantt-key ${cls}" aria-hidden="true">${inner}</span>${text}</li>`;
     return `<ul class="gantt-legend">
-      ${swatch("is-weekend", "土・日")}${swatch("is-holiday", "休日")}
+      ${swatch("is-weekend", "土・日")}${swatch("is-holiday", "休日", '<i class="gantt-holiday-mark"></i>')}
       ${swatch("is-task", "未完了")}${swatch("is-task is-done", t("done"), icon("check"))}${swatch("is-task is-overdue", `${t("due")}切れ`, icon("alert"))}
       ${swatch("is-task is-start-filled", `開始日を${t("sprint")}などから補った端（破線）`)}${swatch("is-mark", "片方の日付だけ（菱形）")}
     </ul>`;

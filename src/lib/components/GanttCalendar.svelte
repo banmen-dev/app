@@ -31,14 +31,16 @@
 
 <div class="gantt-bg" aria-hidden="true">
   {#each axis.dates as day (day.date)}
-    <i
+    <span
       class="gantt-col"
       class:is-tick={scale !== 'month' || day.offset % DAYS_PER_WEEK === 0}
       class:is-weekend={day.weekday === 0 || day.weekday === 6}
       class:is-holiday={holidays.has(day.date)}
       style:--from={day.offset}
       data-date={day.date}
-    ></i>
+    >
+      {#if holidays.has(day.date)}<i class="gantt-holiday-mark"></i>{/if}
+    </span>
   {/each}
 </div>
 <div class="gantt-axis" aria-hidden="true">

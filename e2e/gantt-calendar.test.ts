@@ -35,6 +35,7 @@ test('目盛りを URL に保ち、休日とスプリントを広い画面と狭
   await page.goto(`${gantt}?week=${start}&scale=month`);
   await expect(chart.locator(holidaySelector)).toBeVisible();
   await expect(chart.locator(holidaySelector)).toHaveCSS('border-top-style', 'solid');
+  await expect(chart.locator(`${holidaySelector} .gantt-holiday-mark`)).toBeVisible();
   await expect(chart.locator('.gantt-col.is-weekend:not(.is-holiday)').first()).toHaveCSS('border-top-style', 'dashed');
   await expect(chart.locator('.gantt-lane')).toHaveCount(0);
 

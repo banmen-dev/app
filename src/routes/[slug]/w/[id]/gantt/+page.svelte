@@ -16,6 +16,7 @@
   const scaleLabels = { day: 'ganttScaleDay', week: 'ganttScaleWeek', month: 'ganttScaleMonth' } as const;
 
   function chartHref(anchor: string | null, scale: GanttScale, selectScale = false) {
+    // 現在の URL を変更せず、表示用のクエリだけを組み立てる。
     const query = new SvelteURLSearchParams(page.url.search);
     for (const key of ['task', 'story', 'epic_id']) query.delete(key);
     if (anchor === null) query.delete('week');
