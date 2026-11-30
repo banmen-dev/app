@@ -402,3 +402,18 @@ describe('開始日を一覧と詳細の読み取りが返す', () => {
     expect(detail.epic.start_on).toBe('2026-11-04');
   });
 });
+
+describe('終了したワークスペースの更新では、前後の食い違いより 409 の workspace_closed が先', () => {
+  test.each(KINDS)('%s を変える', async (kind) => {
+    const target = await createTarget({ closed: true });
+    const row = await seed(target, kind, { due_on: '2026-11-20' });
+    const res = await post(app, OPERATIONS[kind].update, {
+      slug: target.slug,
+      token: target.admin.token,
+      body: { workspace_id: target.workspace.id, [OPERATIONS[kind].id]: row.id, start_on: '2026-11-21' },
+    });
+    expect(res.status).toBe(409);
+    expect(await errorCodeOf(res)).toBe('workspace_closed');
+    expect(await rowOf(target, kind, row.id)).toMatchObject({ start_on: null, due_on: '2026-11-20' });
+  });
+});

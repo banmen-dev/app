@@ -179,10 +179,17 @@ test('開始日は、入れて保存でき、「クリア」で消せる。期�
   await expect(reason).toBeVisible();
   await expect(start).toHaveAttribute('aria-invalid', 'true');
   await expect(start).toHaveValue('2099-12-01');
+  // 開始日を有効な値で保存し直して、前の理由を消してから、期日が断られたときの出し方を確かめる
+  await start.fill('2099-12-02');
+  await expect(start).toHaveValue('2099-12-02');
+  await expect(reason).toHaveCount(0);
   // 開始日より前の期日も断られ、理由は同じく開始日の欄の近くに出る。期日の欄は保存した値へ戻る
   await due.fill('2099-11-01');
   await expect(reason).toBeVisible();
   await expect(due).toHaveValue('2099-12-31');
+  // 理由は開始日の欄に結ばれ、断られた期日の欄には印を付けない
+  await expect(start).toHaveAttribute('aria-describedby', /.+/);
+  await expect(due).not.toHaveAttribute('aria-invalid', 'true');
   // 「クリア」で空に戻せる（開始日を消すと、期日は開始日に縛られない）
   const cleared = waitForResponses(page, '/epic-update');
   await clear.click();

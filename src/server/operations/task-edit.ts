@@ -406,7 +406,8 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
     const next = await readNextRefs(db, workspaceId, current, input);
     const { values, changes } = diffOf(current, input, next);
     await throwIfClosed(db, workspaceId);
-    // 変更の後の開始日が期日より後なら断る（閉じたワークスペースは workspace_closed が先）
+    // 変更の後の開始日が期日より後なら断る。閉じたワークスペースの 409 は、上の throwIfClosed（添付の検査より先に断るため、
+    // この更新の元からの呼び）が先に返すので、ここは同期の検査でよい（assertStartNotAfterDueOpen は、その呼びが無い経路用）
     const after = afterUpdate(current, values);
     assertStartNotAfterDue(after.startOn, after.dueOn);
     await checkAttachments(db, attachmentSave);
