@@ -113,6 +113,7 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
   await page.goto(`${workspace}/gantt?week=invalid`);
   await expect(taskLink).toHaveAttribute('href', /\/gantt\?task=/);
   await expect(bar).toHaveAttribute('title', `${today}から${newDue}`);
+  await expect(page.locator('.gantt-draft')).toHaveCount(0);
   const rowsAligned = () =>
     page.locator('.gantt').evaluate((chart) => {
       const rows = Array.from(chart.querySelectorAll('tbody tr'), (row) => row.getBoundingClientRect().top);

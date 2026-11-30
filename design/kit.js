@@ -789,11 +789,14 @@
   // 選んだ種類で欄の案内文と読み上げの名前が変わり、題の書きかけは残る。既定はタスク
   let draftKind = "task";
   const draftKindWords = () => ({ epic: t("epic"), story: t("story"), task: t("task") });
-  function draftKindRow() {
+  function draftKindRow(key = "root") {
     const kinds = Object.entries(draftKindWords());
-    const lead = `<div class="segmented" role="radiogroup" aria-label="足す種類">${kinds.map(([k, name]) =>
-      `<label><input type="radio" name="draft-kind" value="${k}" data-draft-kind${k === draftKind ? " checked" : ""}><span>${esc(name)}</span></label>`).join("")}</div>`;
-    return draftRow("kind", "root", `${draftKindWords()[draftKind]}を足す`, undefined, lead);
+    const name = key === "root" ? "draft-kind" : `draft-kind-${key}`;
+    const radios = `<div class="segmented" role="radiogroup" aria-label="足す種類">${kinds.map(([k, label]) =>
+      `<label><input type="radio" name="${name}" value="${k}" data-draft-kind${k === draftKind ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div>`;
+    const select = key === "root" ? "" : `<select class="select gantt-sample-kind" aria-label="足す種類" data-draft-kind>${kinds.map(([k, label]) =>
+      `<option value="${k}"${k === draftKind ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
+    return draftRow("kind", key, `${draftKindWords()[draftKind]}を足す`, undefined, radios + select);
   }
   // ボードの列の末尾の空の行の下に並べる、作る前に選ぶ担当と期日のチップ（.draft-attrs。本番の DraftAttrs。#1501）。
   // 選んだ値は見本の中の draftChoices に列ごとに持ち、題を打って Enter で作ると、そのタスクに付けて空に戻す
@@ -1669,8 +1672,25 @@
     return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div><div class="gantt-axis-row">${bands}</div><div class="gantt-axis-row">${ticks}</div></div>`;
   }
   // g: D.gantt。opts: scale（day、week、month）、collapsed（閉じた行の id の Set）、mark（行の id から、バーの状態のクラス is-selected / is-dragging / is-focus への対応）
+  let ganttDraftObserver;
+  function measureGanttExample() {
+    ganttDraftObserver?.disconnect();
+    const chart = document.querySelector("[data-gantt-edit-sample]");
+    if (!chart) return;
+    const lanes = new Map([...chart.querySelectorAll("[data-gantt-draft-lane]")].map((lane) => [lane.dataset.ganttDraftLane, lane]));
+    ganttDraftObserver = new ResizeObserver((entries) => {
+      for (const { target } of entries) {
+        const lane = lanes.get(target.dataset.ganttDraftRow);
+        if (lane) lane.style.height = `${target.getBoundingClientRect().height}px`;
+      }
+    });
+    chart.querySelectorAll("[data-gantt-draft-row]").forEach((row) => ganttDraftObserver.observe(row));
+  }
+
   function gantt(g, opts = {}) {
-    const weekly = opts.weekly === true, scale = weekly ? "week" : opts.scale || "week";
+    const editing = opts.editing === true;
+    const weekly = editing || opts.weekly === true, scale = weekly ? "week" : opts.scale || "week";
+    if (editing) queueMicrotask(measureGanttExample);
     const collapsed = opts.collapsed || new Set();
     const items = ganttResolve(g);
     const byId = new Map(g.rows.map((r) => [r.id, r]));
@@ -1695,25 +1715,45 @@
     });
     const deps = paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
     const head = `<thead><tr><th scope="col" class="gantt-title">題</th><th scope="col" class="gantt-who">担当</th><th scope="col" class="gantt-state">状態</th></tr></thead>`;
-    const body = shown.map((x) => {
+    const body = [], lanes = [];
+    const draft = (id, html, depth) => `<tr class="gantt-draft${id === "root" ? " gantt-root-draft" : ""}" data-gantt-draft-row="${id}"><td colspan="3"${id === "root" ? "" : ` style="--row-indent:calc(${depth} * var(--space-4))"`}>${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
+    const blankLane = (id) => `<div class="gantt-lane" data-gantt-draft-lane="${id}"></div>`;
+    let draftStory;
+    function addStoryDraft() {
+      const id = draftStory.row.id;
+      body.push(draft(id, draftRow("story", id, `${t("task")}を足す: ${draftStory.ref.title}`), draftStory.depth + 1));
+      lanes.push(blankLane(id));
+      draftStory = undefined;
+    }
+    for (const x of shown) {
+      if (draftStory && x.depth <= draftStory.depth) addStoryDraft();
+      if (editing && x.row.kind === "story" && !x.done && !collapsed.has(x.row.id)) draftStory = x;
       const { row, ref } = x;
       const caret = x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
       const kind = row.kind === "epic" ? `<span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>` : row.kind === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : "";
-      const who = row.kind === "task" ? avatarOf(ref.who) : `<span class="visually-hidden">担当なし</span>`;
+      const who = () => row.kind === "task"
+        ? editing && !x.done ? attrChip({ ...ref, id: row.id }, "who") : avatarOf(ref.who)
+        : `<span class="visually-hidden">${t("assignee")}なし</span>`;
       const status = !weekly || x.overdue ? ganttRowState(x) : x.done ? `${icon("check")} ${t("done")}` : t("ganttOpen");
-      const compact = weekly ? `<span class="gantt-compact-meta">${who}${status}</span>` : "";
-      return `<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${x.depth} * var(--space-4))">${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a></span>${compact}</th><td class="gantt-who">${who}</td><td class="gantt-state">${status}</td></tr>`;
-    }).join("");
-    const lanes = shown.map((x) => {
-      const state = opts.mark && opts.mark[x.row.id];
-      return `<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly }) : ganttMark(x, g, weekly)}</div>`;
-    }).join("");
+      const moves = orderItems({ parent: row.kind !== "epic" });
+      const menu = () => editing ? rowMenu(ref.title, moves) : "";
+      const compact = editing
+        ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span><span class="gantt-compact-menu">${menu()}</span></span>`
+        : weekly ? `<span class="gantt-compact-meta">${who()}${status}</span>` : "";
+      const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
+      body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th><td class="gantt-who">${who()}</td><td class="gantt-state">${status}</td></tr>`);
+      const state = opts.mark && opts.mark[row.id];
+      lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly }) : ganttMark(x, g, weekly)}</div>`);
+    }
+    if (draftStory) addStoryDraft();
+    const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";
+    if (editing) lanes.push(blankLane("root"));
     const todayFrom = dayIndex(D.today) - first;
-    return `${ganttCalendarDetails([...holidays], sprints)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}" data-scale="${scale}" style="--gantt-days:${days}">
-      <table class="gantt-table"><colgroup><col class="is-title"><col class="is-who"><col class="is-state"></colgroup>${head}<tbody>${body}</tbody></table>
+    return `${ganttCalendarDetails([...holidays], sprints)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}">
+      <table class="gantt-table"><colgroup><col class="is-title"><col class="is-who"><col class="is-state"></colgroup>${head}<tbody>${body.join("")}</tbody>${footer}</table>
       <div class="gantt-scroll" tabindex="0" role="group" aria-label="${t("task")}の期間の時間軸（横に送れる）" data-gantt-scroll data-today="${todayFrom}">
         <div class="gantt-time"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${ganttAxis(g, scale, holidays, sprints)}
-          <div class="gantt-body">${lanes}${deps}</div>
+          <div class="gantt-body">${lanes.join("")}${deps}</div>
           <i class="gantt-today" style="--from:${todayFrom}" aria-hidden="true"></i><span class="gantt-today-label" style="--from:${todayFrom}">今日</span>
         </div>
       </div>
@@ -2788,7 +2828,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   let draftSeq = 0;
   // 種類を替えると、欄の案内文と読み上げの名前だけが替わり、題の書きかけは残る
   document.addEventListener("change", (ev) => {
-    const radio = ev.target.matches && ev.target.matches("input[data-draft-kind]") ? ev.target : null;
+    const radio = ev.target.matches && ev.target.matches("[data-draft-kind]") ? ev.target : null;
     if (!radio) return;
     draftKind = radio.value;
     const input = radio.closest("[data-draft-row]").querySelector("input[data-draft]");

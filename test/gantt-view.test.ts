@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
-import { ganttView, type GanttView } from '../src/shared/operations/task/index.ts';
+import { GANTT_UNDATED_LIMIT, ganttView, type GanttView } from '../src/shared/operations/task/gantt-view.ts';
 import {
   createBoardColumn,
   createConnection,
@@ -10,6 +10,7 @@ import {
   createStory,
   createTask,
   createTaskSource,
+  uuidv7,
 } from './factories.ts';
 import { post } from './operations/harness.ts';
 import { createTarget, testEnv, type Target } from './operations/world.ts';
@@ -21,11 +22,11 @@ const devEnv: Env = Object.assign({}, testEnv, {
   DEV_NOW: '2026-11-10T11:00:00Z',
 });
 
-function read(target: Target, from: string, to: string) {
+function read(target: Target, from: string, to: string, include_undated?: boolean) {
   return post(app, ganttView, {
     slug: target.slug,
     token: target.member.token,
-    body: { workspace_id: target.workspace.id, from, to },
+    body: { workspace_id: target.workspace.id, from, to, include_undated },
     env: devEnv,
   });
 }
@@ -115,9 +116,12 @@ test('閉じたワークスペースから、完了分も含めて日付と木�
     end_on: '2026-11-29',
   });
 
-  const response = await read(target, '2026-11-09', '2026-11-09');
+  const response = await read(target, '2026-11-09', '2026-11-09', true);
   expect(response.status).toBe(200);
   const view = (await response.json()) as GanttView;
+  expect(view.parent_choices).toBeUndefined();
+  expect(view.epics[0]?.previous_id).toBeUndefined();
+  expect(view.epics[0]?.can_delete).toBeUndefined();
   const parentPeriod = {
     start: { on: '2026-10-28', source: 'descendants' },
     end: { on: '2026-11-15', source: 'descendants' },
@@ -185,6 +189,84 @@ test('空の行だけを数え、削除済みの行・受信箱・アーカイ�
     sprints: [],
     undated_count: 3,
   });
+});
+
+test('日付なしを含めると、期間外の親の下でも日付なしの行と道筋を返す', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member } = target;
+  const userId = member.userId!;
+  const outside = { due_on: '2026-10-10' };
+  const epic = await createEpic(organization, workspace.id, userId, outside);
+  const story = await createStory(organization, workspace.id, userId, { ...outside, epic_id: epic.id });
+  const child = await createTask(organization, workspace.id, userId, { story_id: story.id });
+  const rootTask = await createTask(organization, workspace.id, userId);
+  const rootStory = await createStory(organization, workspace.id, userId);
+  const rootEpic = await createEpic(organization, workspace.id, userId);
+  const earlier = await createTask(organization, workspace.id, userId, { ...outside, position: 'Zz' });
+  const laterParent = await createStory(organization, workspace.id, target.leader.userId!, outside);
+
+  const response = await read(target, '2026-11-01', '2026-11-30', true);
+  expect(response.status).toBe(200);
+  const result: GanttView = await response.json();
+  expect(result.epics.map(({ id }) => id)).toEqual(expect.arrayContaining([epic.id, rootEpic.id]));
+  expect(result.epics).toHaveLength(2);
+  expect(result.epics.find(({ id }) => id === epic.id)?.stories).toMatchObject([
+    { id: story.id, tasks: [{ id: child.id, period: null }] },
+  ]);
+  expect(result.stories).toMatchObject([{ id: rootStory.id, period: null }]);
+  expect(result.tasks).toMatchObject([{ id: rootTask.id, period: null, previous_id: earlier.id, can_delete: true }]);
+  expect(result.parent_choices?.stories).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: laterParent.id, completed: false, epic_id: null })]),
+  );
+  expect(result.stories.some(({ id }) => id === laterParent.id)).toBe(false);
+  expect(result.undated_count).toBe(4);
+});
+
+test('日付なしの上限に達した後も、同じ時刻の順、最近の起票と親、全件数を保つ', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member } = target;
+  const userId = member.userId!;
+  const first = await createTask(organization, workspace.id, userId, { id: uuidv7(1), created_at: at });
+  const db = orgDb(testEnv, organization.verified);
+  const batchSize = 50;
+  for (let i = 0; i < GANTT_UNDATED_LIMIT - 1; i += batchSize) {
+    const batch = Array.from({ length: Math.min(batchSize, GANTT_UNDATED_LIMIT - 1 - i) }, () => {
+      const id = uuidv7();
+      return db.statement((q) => q.insertInto('tasks').values({ ...first, id }));
+    });
+    await db.batch(batch);
+  }
+  async function current(): Promise<GanttView> {
+    const response = await read(target, '2026-11-01', '2026-11-30', true);
+    expect(response.status).toBe(200);
+    return response.json();
+  }
+
+  const atLimit = await current();
+  expect(atLimit.undated_count).toBe(GANTT_UNDATED_LIMIT);
+  expect(atLimit.tasks).toHaveLength(GANTT_UNDATED_LIMIT);
+  expect(atLimit.tasks.some(({ id }) => id === first.id)).toBe(true);
+
+  await createTask(organization, workspace.id, userId, { created_at: at });
+  const aboveLimit = await current();
+  expect(aboveLimit.undated_count).toBe(GANTT_UNDATED_LIMIT + 1);
+  expect(aboveLimit.tasks).toHaveLength(GANTT_UNDATED_LIMIT);
+  expect(aboveLimit.tasks.some(({ id }) => id === first.id)).toBe(false);
+
+  const older = { created_at: '2026-11-01T00:00:00.000Z' };
+  const epic = await createEpic(organization, workspace.id, userId, older);
+  const parent = await createStory(organization, workspace.id, userId, { ...older, epic_id: epic.id });
+  const newest = await createTask(organization, workspace.id, userId, {
+    story_id: parent.id,
+    created_at: '2026-11-11T00:00:00.000Z',
+  });
+  await createEpic(organization, workspace.id, userId, older);
+  const result = await current();
+  expect(result.undated_count).toBe(GANTT_UNDATED_LIMIT + 5);
+  expect(result.tasks).toHaveLength(GANTT_UNDATED_LIMIT - 1);
+  expect(result.epics).toMatchObject([
+    { id: epic.id, period: null, stories: [{ id: parent.id, period: null, tasks: [{ id: newest.id, period: null }] }] },
+  ]);
 });
 
 test('日付が期間外の親も、当たった子の道筋として残す。期日は取り込み元より自分で振った値を優先する', async () => {
@@ -263,7 +345,7 @@ test('別ワークスペースの行と、削除された親の配下を木や�
   const connection = await createConnection(foreign.organization, foreign.workspace.id, foreign.member.userId!);
   await createTaskSource(foreign.organization, foreign.workspace.id, own.id, connection.id, { source_due_on: due_on });
 
-  const response = await read(target, due_on, due_on);
+  const response = await read(target, due_on, due_on, true);
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({
     epics: [],
@@ -272,6 +354,30 @@ test('別ワークスペースの行と、削除された親の配下を木や�
     sprints: [],
     undated_count: 0,
   });
+});
+
+test('ガントの左表から削除できる行を区別する', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member, leader } = target;
+  const own = await createTask(organization, workspace.id, member.userId!);
+  const imported = await createTask(organization, workspace.id, member.userId!, { is_imported: 1 });
+  const done = await createTask(organization, workspace.id, member.userId!, {
+    completed_at: at,
+    completed_by: member.userId!,
+  });
+  const other = await createTask(organization, workspace.id, leader.userId!);
+  const story = await createStory(organization, workspace.id, leader.userId!);
+  const epic = await createEpic(organization, workspace.id, member.userId!);
+
+  const result: GanttView = await (await read(target, '2026-11-01', '2026-11-30', true)).json();
+  expect(Object.fromEntries(result.tasks.map(({ id, can_delete }) => [id, can_delete]))).toEqual({
+    [own.id]: true,
+    [imported.id]: false,
+    [done.id]: false,
+    [other.id]: false,
+  });
+  expect(result.stories).toMatchObject([{ id: story.id, can_delete: false }]);
+  expect(result.epics).toMatchObject([{ id: epic.id, can_delete: true }]);
 });
 
 test('完了した行も、開始と終了が決まらなければ日付なしに数える', async () => {

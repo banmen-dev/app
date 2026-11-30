@@ -1,12 +1,21 @@
 import { todayIn } from '../../shared/clock.ts';
 import { ganttBoundsOf, ganttDescendantDates, ganttOverlaps, ganttPeriodOf } from '../../shared/gantt.ts';
-import { ganttView, type GanttView } from '../../shared/operations/task/gantt-view.ts';
+import { GANTT_UNDATED_LIMIT, ganttView, type GanttView } from '../../shared/operations/task/gantt-view.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
+import { mayDeleteOwned } from './write-guards.ts';
 
-export const ganttViewOperation = implement(ganttView, async ({ db, workspace, input }) => {
-  const { from, to } = input;
+export const ganttViewOperation = implement(ganttView, async ({ actor, db, workspace, input }) => {
+  const { from, to, include_undated } = input;
+  const visible = (period: ReturnType<typeof ganttPeriodOf>) =>
+    period === null ? include_undated === true : ganttOverlaps(ganttBoundsOf(period), from, to);
   const workspaceId = workspace.workspaceId;
+  const includeEditing = include_undated === true && !workspace.closed;
+  function editingFields(creator: string | null, previousId: string | null, deletable = true) {
+    return includeEditing
+      ? { previous_id: previousId, can_delete: deletable && mayDeleteOwned(creator, actor, workspace) }
+      : {};
+  }
   const [settingsResult, epicsResult, storiesResult, tasksResult, sprintsResult, holidaysResult] = await db.batch([
     db.statement((q) =>
       q
@@ -18,7 +27,7 @@ export const ganttViewOperation = implement(ganttView, async ({ db, workspace, i
     db.statement((q) =>
       q
         .selectFrom('epics')
-        .select(['id', 'title', 'start_on', 'due_on', 'completed_at'])
+        .select(['id', 'title', 'start_on', 'due_on', 'completed_at', 'created_by', 'created_at'])
         .where('workspace_id', '=', workspaceId)
         .where('deleted_at', 'is', null)
         .orderBy('position')
@@ -27,7 +36,7 @@ export const ganttViewOperation = implement(ganttView, async ({ db, workspace, i
     db.statement((q) =>
       q
         .selectFrom('stories')
-        .select(['id', 'epic_id', 'title', 'start_on', 'due_on', 'completed_at'])
+        .select(['id', 'epic_id', 'title', 'start_on', 'due_on', 'completed_at', 'created_by', 'created_at'])
         .where('workspace_id', '=', workspaceId)
         .where('deleted_at', 'is', null)
         .orderBy('epic_id')
@@ -55,6 +64,9 @@ export const ganttViewOperation = implement(ganttView, async ({ db, workspace, i
           'tasks.start_on',
           'tasks.due_on as own_due_on',
           'tasks.completed_at',
+          'tasks.created_by',
+          'tasks.created_at',
+          'tasks.is_imported',
           'tasks.sprint_id',
           eb.fn.coalesce('tasks.due_on', 'source.source_due_on').as('due_on'),
           'assignee.id as assignee_id',
@@ -94,22 +106,30 @@ export const ganttViewOperation = implement(ganttView, async ({ db, workspace, i
   const tasksByStory = Map.groupBy(tasksResult.rows, (task) => task.story_id);
   const storiesByEpic = Map.groupBy(storiesResult.rows, (story) => story.epic_id);
   let undatedCount = 0;
+  const undated: { id: string; created_at: string }[] = [];
+  function countUndated(period: ReturnType<typeof ganttPeriodOf>, row: { id: string; created_at: string }) {
+    if (period !== null) return;
+    undatedCount++;
+    if (include_undated) undated.push({ id: row.id, created_at: row.created_at });
+  }
 
   // 表示期間の外の子も、親の日付を補うために集約する。
   function tasksOf(storyId: string | null) {
-    const rows = [];
+    const rows: GanttView['tasks'] = [];
     const periods = [];
+    let previousId: string | null = null;
     for (const task of tasksByStory.get(storyId) ?? []) {
       const { id, title, completed_at, due_on, sprint_id, assignee_id, assignee_name } = task;
       const sprint = sprint_id === null ? null : (sprintsById.get(sprint_id) ?? null);
       const period = ganttPeriodOf(task, sprint, 'sprint');
-      if (period === null) undatedCount++;
+      countUndated(period, task);
       periods.push(period);
-      if (ganttOverlaps(ganttBoundsOf(period), from, to)) {
+      if (visible(period)) {
         rows.push({
           id,
           title,
           completed_at,
+          ...editingFields(task.created_by, previousId, completed_at === null && task.is_imported === 0),
           due_on,
           ...(task.own_due_on === due_on ? {} : { own_due_on: task.own_due_on }),
           period,
@@ -117,48 +137,107 @@ export const ganttViewOperation = implement(ganttView, async ({ db, workspace, i
           assignee: assignee_id === null || assignee_name === null ? null : { id: assignee_id, name: assignee_name },
         });
       }
+      previousId = id;
     }
     return { rows, periods };
   }
 
   function storiesOf(epicId: string | null) {
-    const rows = [];
+    const rows: GanttView['stories'] = [];
     const periods = [];
+    let previousId: string | null = null;
     for (const story of storiesByEpic.get(epicId) ?? []) {
       const { id, title, completed_at, due_on } = story;
       const tasks = tasksOf(id);
       const taskDates = ganttDescendantDates(tasks.periods);
       const period = ganttPeriodOf(story, taskDates, 'descendants');
-      if (period === null) undatedCount++;
+      countUndated(period, story);
       // ストーリー自身の期間に隠れる配下の日付も、エピックを補うときは使う。
       periods.push(period, ganttPeriodOf({ start_on: null, due_on: null }, taskDates, 'descendants'));
-      if (tasks.rows.length > 0 || ganttOverlaps(ganttBoundsOf(period), from, to)) {
-        rows.push({ id, title, completed_at, due_on, period, tasks: tasks.rows });
+      if (tasks.rows.length > 0 || visible(period)) {
+        rows.push({
+          id,
+          title,
+          completed_at,
+          ...editingFields(story.created_by, previousId),
+          due_on,
+          period,
+          tasks: tasks.rows,
+        });
       }
+      previousId = id;
     }
     return { rows, periods };
   }
 
-  const epics = [];
+  const epics: GanttView['epics'] = [];
+  let previousEpicId: string | null = null;
   for (const epic of epicsResult.rows) {
     const { id, title, completed_at, due_on } = epic;
     const stories = storiesOf(id);
     const period = ganttPeriodOf(epic, ganttDescendantDates(stories.periods), 'descendants');
-    if (period === null) undatedCount++;
-    if (stories.rows.length > 0 || ganttOverlaps(ganttBoundsOf(period), from, to)) {
-      epics.push({ id, title, completed_at, due_on, period, stories: stories.rows });
+    countUndated(period, epic);
+    if (stories.rows.length > 0 || visible(period)) {
+      epics.push({
+        id,
+        title,
+        completed_at,
+        ...editingFields(epic.created_by, previousEpicId),
+        due_on,
+        period,
+        stories: stories.rows,
+      });
     }
+    previousEpicId = id;
   }
   const stories = storiesOf(null).rows;
   const tasks = tasksOf(null).rows;
+
+  function tree() {
+    if (undated.length <= GANTT_UNDATED_LIMIT) return { epics, stories, tasks };
+    // 新しく作った行を、木の並びや表示期間によらず残す。
+    const recent = new Set(
+      undated
+        .sort((a, b) => {
+          if (a.created_at !== b.created_at) return a.created_at > b.created_at ? -1 : 1;
+          if (a.id === b.id) return 0;
+          return a.id > b.id ? -1 : 1;
+        })
+        .slice(0, GANTT_UNDATED_LIMIT)
+        .map(({ id }) => id),
+    );
+    const keep = (row: { id: string; period: ReturnType<typeof ganttPeriodOf> }) =>
+      row.period === null ? recent.has(row.id) : visible(row.period);
+    const keptStories = (rows: GanttView['stories']) =>
+      rows.map((row) => ({ ...row, tasks: row.tasks.filter(keep) })).filter((row) => row.tasks.length > 0 || keep(row));
+    return {
+      epics: epics
+        .map((row) => ({ ...row, stories: keptStories(row.stories) }))
+        .filter((row) => row.stories.length > 0 || keep(row)),
+      stories: keptStories(stories),
+      tasks: tasks.filter(keep),
+    };
+  }
+
+  function choice(row: { id: string; title: string; completed_at: string | null }) {
+    return { id: row.id, title: row.title, completed: row.completed_at !== null };
+  }
+  function storyChoices(epicId: string | null) {
+    return (storiesByEpic.get(epicId) ?? []).map((row) => ({ ...choice(row), epic_id: epicId }));
+  }
+  const parentChoices = includeEditing
+    ? {
+        epics: epicsResult.rows.map(choice),
+        stories: [...epicsResult.rows.flatMap(({ id }) => storyChoices(id)), ...storyChoices(null)],
+      }
+    : undefined;
 
   return {
     today: todayIn(settings.timezone),
     week_start: settings.week_start,
     undated_count: undatedCount,
-    epics,
-    stories,
-    tasks,
+    ...tree(),
+    parent_choices: parentChoices,
     holidays: holidaysResult.rows,
     sprints: sprints
       .filter((sprint) => ganttOverlaps(sprint, from, to))

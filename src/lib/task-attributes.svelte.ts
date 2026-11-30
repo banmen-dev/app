@@ -172,9 +172,12 @@ export class TaskAttributes {
     });
   }
   observe(task: { points: TaskDetail['points']; assignee: { id: string } | null }, at: number): void {
-    if (at > this.stoppedAt) this.stopped = false;
     this.points.observe(task.points, at);
-    this.assignee.observe(task.assignee?.id ?? '', at);
+    this.observeAssignee(task.assignee, at);
+  }
+  observeAssignee(assignee: { id: string } | null, at: number): void {
+    if (at > this.stoppedAt) this.stopped = false;
+    this.assignee.observe(assignee?.id ?? '', at);
   }
   async loadCandidates(): Promise<void> {
     const version = ++this.candidatesVersion;
