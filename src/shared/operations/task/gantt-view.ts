@@ -1,0 +1,52 @@
+import { z } from 'zod';
+import { daysBetween, isCalendarDate } from '../../due.ts';
+import { idSchema } from '../../id.ts';
+import { defineOperation } from '../define.ts';
+import { sprintRefSchema } from '../sprint/sprint.ts';
+
+const endpointSchema = z.object({
+  on: z.string(),
+  source: z.enum(['own', 'sprint', 'descendants']),
+});
+const ganttRowSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  completed_at: z.string().nullable(),
+  due_on: z.string().nullable(),
+  period: z.object({ start: endpointSchema.nullable(), end: endpointSchema.nullable() }).nullable(),
+});
+const ganttTaskSchema = ganttRowSchema.extend({
+  assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
+  sprint_id: z.string().nullable(),
+});
+const ganttStorySchema = ganttRowSchema.extend({ tasks: z.array(ganttTaskSchema) });
+const ganttEpicSchema = ganttRowSchema.extend({ stories: z.array(ganttStorySchema) });
+
+export const ganttView = defineOperation({
+  name: 'gantt-view',
+  description: '指定期間に重なるバックログの木とスプリント、日付なしの件数、ワークスペースの今日と週の始まりを返す',
+  mode: 'read',
+  permission: 'member',
+  workspace: true,
+  input: z
+    .object({
+      workspace_id: idSchema,
+      from: z.iso.date().describe('表示期間の初日（YYYY-MM-DD、両端を含めて最長 366 日）'),
+      to: z.iso.date().describe('表示期間の最終日（YYYY-MM-DD）'),
+    })
+    .refine(
+      ({ from, to }) => !isCalendarDate(from) || !isCalendarDate(to) || (from <= to && daysBetween(from, to) < 366),
+      { path: ['to'], message: '表示期間は from から to まで、両端を含めて 1〜366 日' },
+    ),
+  output: z.object({
+    today: z.string(),
+    week_start: z.number().int().min(0).max(6),
+    undated_count: z.number().int().nonnegative(),
+    epics: z.array(ganttEpicSchema),
+    stories: z.array(ganttStorySchema),
+    tasks: z.array(ganttTaskSchema),
+    sprints: z.array(sprintRefSchema.extend({ status: z.enum(['planned', 'active', 'closed']) })),
+  }),
+});
+
+export type GanttView = z.output<typeof ganttView.output>;
