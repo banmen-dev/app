@@ -364,6 +364,7 @@ export const pointers: Pointers = {
     return { id };
   },
   today: { noReference: {} },
+  'my-gantt': { noReference: { from: '2026-11-01', to: '2026-11-30' } },
   'recent-activity': { noReference: {} },
   'first-steps': { noReference: {} },
   // 最初のリーダーに、対象の組織の管理者を指す。別の組織の管理者を指すと 404
