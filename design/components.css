@@ -3015,7 +3015,15 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-toolbar .btn { min-height: 44px; }
 }
 
-/* 週の表示。目盛りを二段にし、狭い幅では題の下に担当と状態を残す。 */
+/* 週の表示。目盛りを二段にし、狭い幅では題の下に担当と状態を残す。
+   表と時間軸の行高は、タイトルと状態の文字を大きくしたときも揃える。 */
+.gantt.is-weekly {
+  --gantt-min-row: var(--space-8);
+  --gantt-status-height: calc(var(--text-xs) * var(--leading-body) + 2px);
+  --gantt-row: max(var(--gantt-min-row), calc(var(--text-md) * var(--leading-body) + 1px), calc(var(--gantt-status-height) + 1px));
+  --gantt-axis: max(var(--space-6), calc(var(--text-xs) * var(--leading-tight) + var(--space-2)));
+}
+.gantt.is-weekly .chip { line-height: var(--leading-body); }
 .gantt.is-weekly .gantt-time { --gantt-day: calc(100% / var(--gantt-days)); width: max(100%, calc(var(--gantt-days) * var(--space-4))); }
 .gantt.is-weekly .gantt-axis,
 .gantt.is-weekly .gantt-table thead th { height: calc(2 * var(--gantt-axis)); }
@@ -3034,8 +3042,11 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt.is-weekly .gantt-title-in a:focus-visible { outline-offset: calc(-1 * var(--space-half)); }
 .gantt-compact-meta { display: none; }
 @media (max-width: 760px) {
-  .gantt.is-weekly { --gantt-row: calc(2 * var(--space-8) + var(--space-1)); }
-  .gantt.is-weekly .gantt-title-in a { min-height: calc(var(--space-10) + var(--space-1)); }
+  .gantt.is-weekly {
+    --gantt-title-height: max(calc(var(--space-10) + var(--space-1)), calc(2 * var(--text-md) * var(--leading-tight)));
+    --gantt-row: max(calc(2 * var(--space-8) + var(--space-1)), calc(var(--gantt-title-height) + max(var(--space-5), var(--gantt-status-height)) + 1px));
+  }
+  .gantt.is-weekly .gantt-title-in a { min-height: var(--gantt-title-height); }
   .gantt.is-weekly .gantt-title-in a > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: var(--leading-tight); }
   .gantt-compact-meta { display: flex; align-items: center; gap: var(--space-1); min-height: var(--space-5); font-size: var(--text-xs); color: var(--color-muted); }
   .gantt-compact-meta .avatar { width: var(--space-4); height: var(--space-4); }
@@ -3045,5 +3056,5 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.is-weekly .tree-caret[aria-expanded="true"] .ico { transform: rotate(90deg); }
 }
 @media (min-width: 761px) and (pointer: coarse) {
-  .gantt.is-weekly { --gantt-row: calc(var(--space-10) + var(--space-2)); }
+  .gantt.is-weekly { --gantt-min-row: calc(var(--space-10) + var(--space-2)); }
 }

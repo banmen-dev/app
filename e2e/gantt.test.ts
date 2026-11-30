@@ -96,17 +96,15 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
   await page.goto(`${workspace}/gantt?week=invalid`);
   await expect(taskLink).toHaveAttribute('href', /\/gantt\?task=/);
   await expect(bar).toHaveAttribute('title', `${today}から${newDue}`);
-  await expect
-    .poll(() =>
-      page.locator('.gantt').evaluate((chart) => {
-        const rows = Array.from(chart.querySelectorAll('tbody tr'), (row) => row.getBoundingClientRect().top);
-        const lanes = Array.from(chart.querySelectorAll('.gantt-lane'), (lane) => lane.getBoundingClientRect().top);
-        return (
-          rows.length > 0 &&
-          rows.length === lanes.length &&
-          rows.every((top, index) => Math.abs(top - lanes[index]!) < 1)
-        );
-      }),
-    )
-    .toBe(true);
+  const rowsAligned = () =>
+    page.locator('.gantt').evaluate((chart) => {
+      const rows = Array.from(chart.querySelectorAll('tbody tr'), (row) => row.getBoundingClientRect().top);
+      const lanes = Array.from(chart.querySelectorAll('.gantt-lane'), (lane) => lane.getBoundingClientRect().top);
+      return (
+        rows.length > 0 && rows.length === lanes.length && rows.every((top, index) => Math.abs(top - lanes[index]!) < 1)
+      );
+    });
+  await expect.poll(rowsAligned).toBe(true);
+  await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await expect.poll(rowsAligned).toBe(true);
 });
