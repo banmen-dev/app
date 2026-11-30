@@ -132,7 +132,9 @@ describe.each(KINDS)('%s の開始日', (kind) => {
     const row = await seed(target, kind, { due_on: '2026-11-20' });
     const set = await update(target, kind, row.id, { start_on: '2026-11-05' });
     expect(set.status).toBe(200);
-    expect(((await set.clone().json()) as Record<string, { start_on: string | null }>)[kind]!.start_on).toBe('2026-11-05');
+    expect(((await set.clone().json()) as Record<string, { start_on: string | null }>)[kind]!.start_on).toBe(
+      '2026-11-05',
+    );
     expect(await rowOf(target, kind, row.id)).toMatchObject({ start_on: '2026-11-05', due_on: '2026-11-20' });
 
     const cleared = await update(target, kind, row.id, { start_on: null });

@@ -6,12 +6,14 @@ const EPIC_INSERT =
 const START_ON_UPDATE = /^UPDATE (?:epics|stories|tasks) SET start_on = .*;$/gm;
 
 export function withEpicRewardTier(seed: string): string {
-  const result = seed.replace(START_ON_UPDATE, '').replace(
-    EPIC_INSERT,
-    (_all, columnsRest: string, rows: string) =>
-      `INSERT INTO epics (id, workspace_id, title, body_md, due_on, link_url, reward_tier, requester_user_id${columnsRest}) VALUES\n` +
-      `${rows.replace(/, NULL, ('019a0000-0000-7000-8000-[0-9a-f]+', '019a0000-0000-7000-8000-[0-9a-f]+', 'a)/g, ", NULL, 'medium', $1")};`,
-  );
+  const result = seed
+    .replace(START_ON_UPDATE, '')
+    .replace(
+      EPIC_INSERT,
+      (_all, columnsRest: string, rows: string) =>
+        `INSERT INTO epics (id, workspace_id, title, body_md, due_on, link_url, reward_tier, requester_user_id${columnsRest}) VALUES\n` +
+        `${rows.replace(/, NULL, ('019a0000-0000-7000-8000-[0-9a-f]+', '019a0000-0000-7000-8000-[0-9a-f]+', 'a)/g, ", NULL, 'medium', $1")};`,
+    );
   if (result === seed) throw new Error('seed の epics の INSERT が見つからない');
   return result;
 }

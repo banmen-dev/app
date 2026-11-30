@@ -363,7 +363,14 @@ function assertEditable(current: TaskRow, values: UpdatedFields): void {
 
 // 照合とまとめの欄。expected の照合と履歴のまとめは change-log-merge.ts が受け持つ（story-update、epic-update と共通）。
 // ポイントは、正規化の決まりが無い
-const MERGE_FIELDS = { title: trimmed, points: asIs, due_on: asIs, start_on: asIs, link_url: linkUrl, body_md: longText };
+const MERGE_FIELDS = {
+  title: trimmed,
+  points: asIs,
+  due_on: asIs,
+  start_on: asIs,
+  link_url: linkUrl,
+  body_md: longText,
+};
 
 export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, workspace, input }) => {
   const actorUserId = actorUserIdOf(actor);

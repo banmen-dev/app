@@ -11,7 +11,8 @@ import { epicDetailSchema } from './epic.ts';
 // 変更の履歴（entity_type = 'epic'、create）も同時に書く
 export const epicCreate = defineOperation({
   name: 'epic-create',
-  description: 'エピックを作る。タイトル、本文、期日、開始日（期日以前）、リンク、区分を指す（タイトル以外は任意）。位置はエピックの末尾',
+  description:
+    'エピックを作る。タイトル、本文、期日、開始日（期日以前）、リンク、区分を指す（タイトル以外は任意）。位置はエピックの末尾',
   mode: 'write',
   permission: 'member',
   workspace: true,

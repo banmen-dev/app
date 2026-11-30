@@ -228,7 +228,8 @@ export type ConvertedItem = {
 // 先の行を作る文。書くのは元を論理削除する文が行を変えたときだけ。先のタスクは未着手で、担当、ポイント、スプリントは空。
 // エピックの依頼主は作った人（報酬の段階 reward_tier は使わないので書かない。epic-create と同じ）
 export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, item: ConvertedItem) {
-  const { id, workspaceId, title, bodyMd, dueOn, startOn, linkUrl, categoryId, createdBy, position, convertedAt } = item;
+  const { id, workspaceId, title, bodyMd, dueOn, startOn, linkUrl, categoryId, createdBy, position, convertedAt } =
+    item;
   if (kind === 'story') {
     return db.statement((q) =>
       q
