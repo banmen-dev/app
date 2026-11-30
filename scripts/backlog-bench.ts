@@ -7,7 +7,8 @@
 // 読み方は3つ: 絞らない、担当で絞る（自分）、検索（1% のタスクの題に入る語）。続けて、担当なし、区分、リポジトリ、エピック、
 // 当たらない語の検索も測る（索引の選び方で遅くならないかを見る）。読み方ごとに、温める 2 回の後に --runs 回（既定 10）測り、
 // 中央値と最大を出す。時間は API の往復（Worker の処理、D1、JSON の組み立てを含む）
-// 使い方: node scripts/backlog-bench.ts [--runs 10] [--port 9700]（既定は dev-ports.ts の BENCH_PORTS。デバッガーは既定で 9701、--port を替えたら --port + 1）
+// --gantt では同じ木の日付を1年に分散させ、gantt-view を1か月と全期間で測る。
+// 使い方: node scripts/backlog-bench.ts [--gantt] [--runs 10] [--port 9700]（既定は dev-ports.ts の BENCH_PORTS。デバッガーは既定で 9701、--port を替えたら --port + 1）
 import { TEST_CREDENTIAL_KEYS } from './test-credential-keys.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,6 +27,8 @@ function option(name: string, fallback: number): number {
 }
 
 const runs = option('--runs', 10);
+const gantt = process.argv.includes('--gantt');
+const operation = gantt ? 'gantt-view' : 'backlog-tree';
 const port = option('--port', BENCH_PORTS.api);
 const inspectorPort = port + 1;
 const origin = `http://localhost:${port}`;
@@ -81,7 +84,7 @@ INSERT INTO stories (id, workspace_id, epic_id, title, category_id, created_by, 
     CASE WHEN i > 800 AND i % 3 = 0 THEN '${id(prefix, 2, 'c')}' END,
     '${ADMIN_USER_ID}', printf('a0%05dV', i), '${AT}', '${AT}' FROM n;
 INSERT INTO tasks (id, workspace_id, is_imported, tray, title, story_id, category_id, repository_id, assignee_user_id, points,
-    completed_at, completed_by, position, created_by, created_at, updated_at)
+    completed_at, completed_by, position, created_by, created_at, updated_at, start_on, due_on)
   WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50000)
   SELECT ${sqlId(prefix, 't', 'i')}, '${ws}', 0, 'backlog',
     CASE WHEN i % 97 = 0 THEN '請求書の出力を直す ' || i ELSE 'バックログの作業 ' || i END,
@@ -92,7 +95,9 @@ INSERT INTO tasks (id, workspace_id, is_imported, tray, title, story_id, categor
     CASE i % 5 WHEN 0 THEN NULL WHEN 1 THEN 1 WHEN 2 THEN 2 WHEN 3 THEN 3 ELSE 5 END,
     CASE WHEN (i / 7) % 10 < ${shape.completedPerTen} THEN '${AT}' END,
     CASE WHEN (i / 7) % 10 < ${shape.completedPerTen} THEN '${ADMIN_USER_ID}' END,
-    printf('a0%06dV', i), '${ADMIN_USER_ID}', '${AT}', '${AT}' FROM n;
+    printf('a0%06dV', i), '${ADMIN_USER_ID}', '${AT}', '${AT}',
+    ${gantt ? "date('2026-01-01', (i % 360) || ' days'), date('2026-01-05', (i % 360) || ' days')" : 'NULL, NULL'}
+  FROM n;
 `;
 }
 
@@ -118,19 +123,20 @@ const cookie = `${sessionCookieName(origin)}=${SEED_SESSIONS.admin.token}`;
 
 async function call(body: Record<string, unknown>): Promise<{ ms: number; bytes: number }> {
   const started = performance.now();
-  const res = await fetch(`${origin}/api/aoba/backlog-tree`, {
+  const res = await fetch(`${origin}/api/aoba/${operation}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: origin, Cookie: cookie },
     body: JSON.stringify(body),
   });
   const text = await res.text();
   const ms = performance.now() - started;
-  if (!res.ok) throw new Error(`backlog-tree が ${res.status} を返した`);
-  return { ms, bytes: text.length };
+  if (!res.ok) throw new Error(`${operation} が ${res.status} を返した`);
+  // backlog-tree の数字は過去の計測と比べるため、従来の文字数で出す。
+  return { ms, bytes: gantt ? Buffer.byteLength(text) : text.length };
 }
 
 // 決まった3つ（絞らない、担当、検索）の後に、ほかの絞り込みも1つずつ測る（索引の選び方で遅くならないかを見るため）
-const readings = (shape: Shape): { name: string; input: Record<string, unknown> }[] => [
+const backlogReadings = (shape: Shape): { name: string; input: Record<string, unknown> }[] => [
   { name: '絞らない', input: {} },
   { name: '担当で絞る（自分）', input: { assignee_user_id: 'me' } },
   { name: '検索（請求）', input: { query: '請求' } },
@@ -139,6 +145,11 @@ const readings = (shape: Shape): { name: string; input: Record<string, unknown> 
   { name: 'リポジトリで絞る', input: { repository_id: id(shape.prefix, 1, 'r') } },
   { name: 'エピックで絞る', input: { epic_id: id(shape.prefix, 1, 'e') } },
   { name: '検索（当たらない語）', input: { query: '当たらない語' } },
+];
+
+const ganttReadings = [
+  { name: '1 か月', input: { from: '2026-11-01', to: '2026-11-30' } },
+  { name: '全期間', input: { from: '2026-01-01', to: '2026-12-31' } },
 ];
 
 // --prepare-only <dir> は、その場所の D1 に測る形を入れて終える（測らず、消さない）。遅い文を
@@ -183,7 +194,7 @@ try {
 
   for (const shape of shapes) {
     console.log(`\n${shape.name}`);
-    for (const reading of readings(shape)) {
+    for (const reading of gantt ? ganttReadings : backlogReadings(shape)) {
       const body = { workspace_id: shape.workspaceId, ...reading.input };
       await call(body);
       await call(body);
@@ -192,9 +203,10 @@ try {
       const sorted = results.map((r) => r.ms).sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)]!;
       const max = sorted[sorted.length - 1]!;
-      const kb = Math.round(results[0]!.bytes / 1024);
+      const size = Math.round(results[0]!.bytes / 1024);
+      const unit = gantt ? 'KiB' : 'KB';
       console.log(
-        `  ${reading.name}: 中央値 ${median.toFixed(0)} ms、最大 ${max.toFixed(0)} ms（応答 ${kb} KB、${runs} 回）`,
+        `  ${reading.name}: 中央値 ${median.toFixed(0)} ms、最大 ${max.toFixed(0)} ms（応答 ${size} ${unit}、${runs} 回）`,
       );
     }
   }

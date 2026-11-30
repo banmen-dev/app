@@ -24,6 +24,7 @@ import {
   refOf,
   repositoryRow,
 } from './definition-refs.ts';
+import { readTaskDependencies } from './task-dependency.ts';
 import { taskAssignmentStatements } from './task-assignment.ts';
 import { implement } from './implement.ts';
 import { notFoundOf } from './kind-conversion.ts';
@@ -278,7 +279,10 @@ export const taskDetailOperation = implement(taskDetail, async ({ db, actor, wor
       ? columns.find((c) => c.is_done === 1)
       : (columns.find((c) => c.id === task.column_id) ?? columns.find((c) => c.is_done === 0));
   // 削除していない決まった欄と値
-  const fields = await readTaskFields(db, workspace.workspaceId, task.id);
+  const [fields, dependencies] = await Promise.all([
+    readTaskFields(db, workspace.workspaceId, task.id),
+    readTaskDependencies(db, workspace.workspaceId, task.id, input.include_hidden_dependencies === true),
+  ]);
   return {
     task: detailOf(task, actor, workspace),
     column: column === undefined ? null : { id: column.id, name: column.name, is_done: column.is_done === 1 },
@@ -287,6 +291,7 @@ export const taskDetailOperation = implement(taskDetail, async ({ db, actor, wor
       parent?.epic_id == null || parent.epic_title === null ? null : { id: parent.epic_id, title: parent.epic_title },
     today_on: task.today_on,
     fields,
+    dependencies,
     in_backlog: task.tray === 'backlog',
     today: todayIn(settings.timezone),
     week_start: settings.week_start,

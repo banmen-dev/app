@@ -3,6 +3,7 @@ import { taskDelegate } from './task-delegate.ts';
 import type { AnyOperationDefinition } from '../define.ts';
 import { backlogCompletedTasks } from './backlog-completed-tasks.ts';
 import { backlogTree } from './backlog-tree.ts';
+import { ganttView } from './gantt-view.ts';
 import { archiveList, archiveToInbox, taskArchive } from './archive.ts';
 import { inboxList, inboxToBacklog } from './inbox.ts';
 import { commentCreate, commentDelete, commentList, commentUpdate } from './comment.ts';
@@ -11,6 +12,7 @@ import { taskComplete } from './task-complete.ts';
 import { taskConvert } from './task-convert.ts';
 import { taskCreate } from './task-create.ts';
 import { taskDelete } from './task-delete.ts';
+import { taskDependencyAdd, taskDependencyCandidates, taskDependencyRemove } from './task-dependency.ts';
 import { taskDetail } from './task-detail.ts';
 import { taskFieldSet } from './task-field-set.ts';
 import { taskHistory } from './task-history.ts';
@@ -26,6 +28,7 @@ export {
   taskArchive,
   backlogTree,
   backlogCompletedTasks,
+  ganttView,
   inboxList,
   inboxToBacklog,
   taskAssign,
@@ -90,6 +93,7 @@ export {
   type InboxMoveConflictReason,
   type InboxTask,
 } from './inbox.ts';
+export type { GanttView } from './gantt-view.ts';
 export { taskDetailSchema, type TaskDetail } from './task.ts';
 export { TASK_HISTORY_PAGE_SIZE, type TaskHistoryEntry, type TaskHistoryValue } from './task-history.ts';
 export { commentCreate, commentDelete, commentList, commentUpdate };
@@ -105,6 +109,7 @@ export const taskOperations: readonly AnyOperationDefinition[] = [
   taskCreate,
   backlogTree,
   backlogCompletedTasks,
+  ganttView,
   inboxList,
   inboxToBacklog,
   archiveList,
@@ -119,6 +124,9 @@ export const taskOperations: readonly AnyOperationDefinition[] = [
   taskDelegate,
   taskTodayMark,
   taskDelete,
+  taskDependencyAdd,
+  taskDependencyCandidates,
+  taskDependencyRemove,
   taskRestore,
   taskConvert,
   taskMove,

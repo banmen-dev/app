@@ -121,6 +121,7 @@ test('公開前に新規D1へ全マイグレーションとseedを当て、プ�
     assert.equal(config.d1_databases[0].database_id, DB.uuid);
     if (args[1] === 'execute') {
       const sql = readFileSync(args[args.indexOf('--file') + 1], 'utf8');
+      assert.match(sql, /INSERT INTO task_dependencies/);
       assert.match(sql, /INSERT INTO sessions/);
       assert.match(sql, /INSERT INTO accounts/);
       assert.ok(!sql.includes('DELETE FROM'));

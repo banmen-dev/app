@@ -88,6 +88,7 @@ import { credentialsRevokeAllOperation } from './credentials.ts';
 import { tokenCreateOperation, tokenListOperation, tokenRevokeOperation } from './token.ts';
 import { tokenNoticeOperation, tokenNoticeSeenOperation } from './token-notice.ts';
 import { userAdminUpdateOperation, userDisableOperation, userEnableOperation, userListOperation } from './user.ts';
+import { ganttViewOperation } from './gantt-view.ts';
 import { planSummaryOperation } from './plan-summary.ts';
 import { sprintBoardOperation, taskColumnMoveOperation } from './sprint-board.ts';
 import { sprintExtendOperation } from './sprint-extend.ts';
@@ -136,6 +137,11 @@ import {
   storyReopenOperation,
   storyUpdateOperation,
 } from './story.ts';
+import {
+  taskDependencyAddOperation,
+  taskDependencyCandidatesOperation,
+  taskDependencyRemoveOperation,
+} from './task-dependency.ts';
 import { taskAssignOperation, taskDeleteOperation, taskDetailOperation, taskUpdateOperation } from './task-edit.ts';
 import { taskFieldSetOperation } from './task-field.ts';
 import { archiveListOperation, archiveToInboxOperation, taskArchiveOperation } from './archive.ts';
@@ -270,6 +276,7 @@ const listedOperations: readonly ImplementedOperation[] = [
   taskCreateOperation,
   backlogTreeOperation,
   backlogCompletedTasksOperation,
+  ganttViewOperation,
   inboxListOperation,
   inboxToBacklogOperation,
   archiveListOperation,
@@ -287,6 +294,9 @@ const listedOperations: readonly ImplementedOperation[] = [
   taskAssignOperation,
   taskTodayMarkOperation,
   taskDeleteOperation,
+  taskDependencyAddOperation,
+  taskDependencyCandidatesOperation,
+  taskDependencyRemoveOperation,
   taskRestoreOperation,
   taskConvertOperation,
   storyConvertOperation,

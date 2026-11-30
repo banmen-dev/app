@@ -36,6 +36,7 @@ const TABLES: readonly (readonly [table: string, scope: Scope])[] = [
   ['sprint_entries', 'workspace'],
   ['kind_conversions', 'workspace'],
   ['task_field_values', 'task'],
+  ['task_dependencies', 'workspace'],
   ['task_source_payloads', 'task'],
   ['task_sources', 'task'],
   ['connection_status_mappings', 'connection'],

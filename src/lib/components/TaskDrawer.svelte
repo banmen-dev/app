@@ -69,6 +69,7 @@
   import RepositoryPicker from './RepositoryPicker.svelte';
   import TaskComments from './TaskComments.svelte';
   import TaskAttachments from './TaskAttachments.svelte';
+  import TaskDependencies from './TaskDependencies.svelte';
   import TaskFieldValues from './TaskFieldValues.svelte';
 
   // タスクの詳細の引き出しの中身（kit.js の drawerHtml）。`?task=<ID>` が付いている間、画面の枠（/[slug]/w/[id] のレイアウト）が置く。
@@ -274,6 +275,7 @@
   let fields = $state<TaskFieldValue[]>([]);
   // バックログのタスクか。受信箱とアーカイブのタスクには、今日やるの印を付けられず、依頼先も直せない
   let inBacklog = $state(false);
+  let dependencies = $state.raw<OutputOf<typeof taskDetail>['dependencies']>({ prerequisites: [], dependents: [] });
   const todayDisabledReason = $derived(
     !canWrite
       ? t('workspaceClosedReadOnly', { workspace: t('workspace') })
@@ -598,6 +600,7 @@
       };
       fields = result.data.fields;
       inBacklog = result.data.in_backlog;
+      dependencies = result.data.dependencies;
       clock = { today: result.data.today, weekStart: result.data.week_start };
       loadState = 'ready';
       void loadHistory();
@@ -880,6 +883,7 @@
           today_on: result.data.today_on,
         };
         inBacklog = result.data.in_backlog;
+        dependencies = result.data.dependencies;
         clock = { today: result.data.today, weekStart: result.data.week_start };
         if (canWrite && task?.completed_at === null && candidates === null) void loadCandidates();
         void loadHistory();
@@ -928,6 +932,7 @@
       };
       fields = latest.data.fields;
       inBacklog = latest.data.in_backlog;
+      dependencies = latest.data.dependencies;
     }
     const removed = !latest.data.fields.some((field) => field.id === fieldId);
     if (removed) showToast(t('fieldValueGone'), 'alert');
@@ -2224,6 +2229,21 @@
         ondeleted={(id) => {
           deletedAttachments.urls.push(operationPath(attachmentDownload, slug, { id }));
           onchanged();
+        }}
+        {onstale}
+      />
+    {/if}
+
+    {#if inBacklog}
+      <TaskDependencies
+        {slug}
+        {workspaceId}
+        {taskId}
+        {dependencies}
+        writable={canWrite && !workspaceClosed}
+        onrefresh={async () => {
+          savedVersion++;
+          return (await refresh()) !== null;
         }}
         {onstale}
       />

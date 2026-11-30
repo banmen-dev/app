@@ -610,6 +610,7 @@ export const pointers: Pointers = {
   },
   'task-create': async (target) => ({ workspace_id: target.workspace.id, title: '見積もりを送る', points: 3 }),
   // 絞り込みの値も、対象の組織の行を指す（別の組織を指したときの当たり方は test/backlog-filter.test.ts）
+  'gantt-view': async (target) => ({ workspace_id: target.workspace.id, from: '2026-11-01', to: '2026-11-30' }),
   'backlog-completed-tasks': async (target) => ({ workspace_id: target.workspace.id, story_id: null }),
   'backlog-tree': async (target) => {
     const category = await createCategory(target.organization, target.workspace.id);
@@ -727,6 +728,21 @@ export const pointers: Pointers = {
         completed_by: target.admin.userId!,
       })
     ).id,
+  }),
+  'task-dependency-add': async (target) => ({
+    workspace_id: target.workspace.id,
+    task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+    prerequisite_task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+  }),
+  'task-dependency-remove': async (target) => ({
+    workspace_id: target.workspace.id,
+    task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+    prerequisite_task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+  }),
+  'task-dependency-candidates': async (target) => ({
+    workspace_id: target.workspace.id,
+    task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+    query: '',
   }),
   'task-detail': async (target) => ({
     workspace_id: target.workspace.id,

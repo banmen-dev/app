@@ -39,6 +39,8 @@ const FIELD_LABELS: ReadonlyMap<string, (t: Translate) => string> = new Map([
   ['repository', (t: Translate) => t('repository')],
   ['sprint', (t: Translate) => t('sprint')],
   ['column', (t: Translate) => t('column')],
+  ['prerequisite_task', (t: Translate) => t('taskDependencyPrerequisites')],
+  ['dependent_task', (t: Translate) => t('taskDependencyDependents')],
   ['today_on', (t: Translate) => t('historyFieldToday')],
 ]);
 
