@@ -3,6 +3,7 @@
   import {
     DAYS_PER_WEEK,
     ganttRangePlacement,
+    ganttSprintText,
     type ganttAxis,
     type GanttScale,
     type GanttWindow,
@@ -25,7 +26,6 @@
     shortDate: (date: string) => string;
   } = $props();
 
-  const statuses = { planned: 'ganttSprintPlanned', active: 'sprintActive', closed: 'ganttSprintClosed' } as const;
   const weekdays = ['weekday0', 'weekday1', 'weekday2', 'weekday3', 'weekday4', 'weekday5', 'weekday6'] as const;
 </script>
 
@@ -55,18 +55,14 @@
     {#each sprints as sprint (sprint.id)}
       {@const placement = ganttRangePlacement(sprint.start_on, sprint.end_on, visibleWindow)}
       {@const period = t('ganttBarRange', { start: shortDate(sprint.start_on), end: shortDate(sprint.end_on) })}
-      {@const status = t(statuses[sprint.status])}
+      {@const { status, description } = ganttSprintText(sprint)}
       {#if placement}
         <span
           class="gantt-cell gantt-band"
           class:is-active={sprint.status === 'active'}
           style:--from={placement.offset}
           style:--span={placement.span}
-          title={t('ganttSprintDetails', {
-            status,
-            name: sprint.name ?? t('sprint'),
-            period: t('ganttRange', { start: sprint.start_on, end: sprint.end_on }),
-          })}
+          title={description}
         >
           <span>
             {status}
@@ -85,7 +81,7 @@
         title={scale === 'day' ? holidays.get(tick.date) : undefined}
       >
         {#if scale === 'day'}
-          <b>{Number(tick.date.slice(8))}</b>{t(holidays.has(tick.date) ? 'ganttHolidayTick' : weekdays[tick.weekday]!)}
+          <b>{Number(tick.date.slice(8))}</b>{t(weekdays[tick.weekday]!)}
         {:else}
           {scale === 'week' ? shortDate(tick.date) : Number(tick.date.slice(8))}
         {/if}

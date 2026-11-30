@@ -2,6 +2,7 @@ import { addDays, daysBetween, isCalendarDate, weekEndOf } from '../shared/due.t
 import { ganttBoundsOf, type GanttPeriod } from '../shared/gantt.ts';
 import type { GanttView } from '../shared/operations/task/gantt-view.ts';
 import { weekdayOf } from '../shared/sprint.ts';
+import { word } from '../shared/vocabulary.ts';
 
 export const DAYS_PER_WEEK = 7;
 export const GANTT_SCALES = ['day', 'week', 'month'] as const;
@@ -15,6 +16,14 @@ export const GANTT_SCALE_LAYOUT = {
 
 export function ganttScale(value: string | null): GanttScale {
   return value === 'day' || value === 'month' ? value : 'week';
+}
+
+const sprintStatuses = { planned: 'ganttSprintPlanned', active: 'sprintActive', closed: 'ganttSprintClosed' } as const;
+
+export function ganttSprintText(sprint: GanttView['sprints'][number]) {
+  const status = word(sprintStatuses[sprint.status]);
+  const period = word('ganttRange', { start: sprint.start_on, end: sprint.end_on });
+  return { status, description: word('ganttSprintDetails', { status, name: sprint.name ?? word('sprint'), period }) };
 }
 
 export type GanttWindow = { anchor: string; from: string; to: string };

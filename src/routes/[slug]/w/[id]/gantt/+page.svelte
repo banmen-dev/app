@@ -2,6 +2,7 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { SvelteURLSearchParams } from 'svelte/reactivity';
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
@@ -15,7 +16,7 @@
   const scaleLabels = { day: 'ganttScaleDay', week: 'ganttScaleWeek', month: 'ganttScaleMonth' } as const;
 
   function chartHref(anchor: string | null, scale: GanttScale, selectScale = false) {
-    const query = new URLSearchParams(page.url.search);
+    const query = new SvelteURLSearchParams(page.url.search);
     for (const key of ['task', 'story', 'epic_id']) query.delete(key);
     if (anchor === null) query.delete('week');
     else query.set('week', anchor);
@@ -24,9 +25,14 @@
     return query.size === 0 ? base : `${base}?${query}`;
   }
 
+  function navigateChart(anchor: string | null, scale: GanttScale, selectScale = false) {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- chartHref は resolve 済みの経路にクエリを足す
+    return goto(chartHref(anchor, scale, selectScale), { reset: false });
+  }
+
   async function showToday() {
     if (data.gantt && page.url.searchParams.has('week')) {
-      await goto(chartHref(null, data.gantt.scale), { reset: false });
+      await navigateChart(null, data.gantt.scale);
     }
     chart?.scrollToAnchor();
   }
@@ -71,7 +77,7 @@
               name="gantt-scale"
               value={option}
               checked={scale === option}
-              onchange={() => goto(chartHref(requested, option, true), { reset: false })}
+              onchange={() => navigateChart(requested, option, true)}
             />
             <span>{t(scaleLabels[option])}</span>
           </label>

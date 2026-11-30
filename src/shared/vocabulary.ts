@@ -613,7 +613,6 @@ export const dictionary = defineDictionary({
   ganttScaleMonth: '月',
   ganttCalendarDetails: '休日と{sprint}の詳細',
   ganttHoliday: '休日',
-  ganttHolidayTick: '休',
   ganttWeekend: '土・日',
   ganttSprintPlanned: '予定',
   ganttSprintClosed: '終了',

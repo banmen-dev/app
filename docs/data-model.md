@@ -456,7 +456,7 @@
 
 - 作ったのは `migrations/0004_add_organization_holidays.sql`（#194）。積載量（#66）が、全員の稼働しない日として読む。
 - 索引: `(created_by)`。外部キーの検査。組織ごとの一覧は主キーの先頭の `organization_id` で引く。
-- 操作はどれも管理者だけ（`organization-holiday-list`、`organization-holiday-add`、`organization-holiday-delete`）。どの文も `organization_id` を確かめた組織で絞る。一覧は日付の古い順に全件を返す。
+- 全件一覧と登録・削除は管理者だけ（`organization-holiday-list`、`organization-holiday-add`、`organization-holiday-delete`）。ワークスペースのメンバーは `gantt-view` で表示期間内の日付と名前を読める。どの文も `organization_id` を確かめた組織で絞る。管理画面の一覧は日付の古い順に全件を返す。
 - 日付は 2000〜2099 年だけ。貼り付けた一覧の年の打ち間違い（1926、2206 など）を、暦にある日付のまま入れないため。画面の解析は理由 `out_of_range` で示し、API は 400 で断り、DB の CHECK も当たる。`YYYY-MM-DD` の形どうしなら文字の順が日付の順なので、`BETWEEN` で比べる。
 - 名前は前後の空白を除いて 40 字まで（コードポイントで数える）。見えない文字（制御文字、ゼロ幅のスペースなど）を含む名前は断る。決まりは `src/shared/text-rules.ts` の `shortTextProblem` と同じで、空だけは通して NULL にする。画面の貼り付けの解析（`src/shared/holiday.ts`）と API の検証が同じ判定を使う。
 - 一括の登録は `INSERT ... ON CONFLICT DO NOTHING ... RETURNING holiday_on` で行う。登録済みの日付は飛ばし、名前も書き換えない。入った件数は `RETURNING` の行で数え、送った件数との差を登録済みとして返す。1回に送れるのは 100 件まで。D1 の1文の束縛は 100 個までなので、5列の行を 20 件ずつの文に分け、全部を1回の `batch()` で送る（途中で落ちれば何も入らない）。同じ送信の中で同じ日付が重なれば 400 で断る。
@@ -1378,7 +1378,7 @@
 - `sprints` は期間に重なる削除していないスプリント（終了済みを含む）で、`start_on`、`id` の順。`today` はワークスペースのタイムゾーンでの今日、`week_start` は週の始まり（0 が日曜）。ワークスペースの設定、木の3階層とスプリントを、確認済みのワークスペースで絞って 1 回の `batch()` で読む。
 - `holidays` は `from` から `to` までの両端を含む組織の休日（`{ holiday_on, name }`、名前は null の場合もある）。同じ `batch()` で確認済みの組織の `organization_holidays` から日付順に読む。ワークスペースの休日は保存機能の導入後に扱う。
 
-`pnpm bench:backlog --gantt` で計測した（2026-11-30、Codex Cloud のローカル D1）。各ワークスペースにエピック 50 件、ストーリー 1,000 件、タスク 50,000 件を入れ、5 日間のタスクを 1 年に分散させた。温めの 2 回の後に、各条件で 10 回の API 往復を計測した。応答は UTF-8 の非圧縮サイズ。
+`pnpm bench:backlog --gantt` で、休日の読み取りを足す前に計測した（2026-11-30、Codex Cloud のローカル D1）。各ワークスペースにエピック 50 件、ストーリー 1,000 件、タスク 50,000 件を入れ、5 日間のタスクを 1 年に分散させた。温めの 2 回の後に、各条件で 10 回の API 往復を計測した。応答は UTF-8 の非圧縮サイズ。
 
 | タスクの内訳 | 表示期間 | 中央値 | 最大 | 応答 |
 | --- | --- | --- | --- | --- |

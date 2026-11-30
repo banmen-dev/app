@@ -10,6 +10,7 @@
     ganttAxis,
     ganttPlacement,
     ganttRows,
+    ganttSprintText,
     type GanttRow,
     type GanttScale,
     type GanttWindow,
@@ -44,6 +45,7 @@
   );
   const axis = $derived(ganttAxis(visibleWindow, scale));
   const scaleLayout = $derived(GANTT_SCALE_LAYOUT[scale]);
+  // 開いたままの画面が休日を返す前の版の API に接続したときも、木と期間を描く。
   const holidays = $derived(
     new Map((view.holidays ?? []).map(({ holiday_on, name }) => [holiday_on, name || t('ganttHoliday')])),
   );
@@ -123,26 +125,22 @@
 {#if holidays.size > 0 || view.sprints.length > 0}
   <details class="table-details gantt-calendar-details">
     <summary>{t('ganttCalendarDetails', { sprint: t('sprint') })}</summary>
-    <ul class="wrap-anywhere">
-      {#each holidays as [date, name] (date)}
-        <li>{date} {name}</li>
-      {/each}
-      {#each view.sprints as sprint (sprint.id)}
-        {@const status =
-          sprint.status === 'active'
-            ? 'sprintActive'
-            : sprint.status === 'closed'
-              ? 'ganttSprintClosed'
-              : 'ganttSprintPlanned'}
-        <li>
-          {t('ganttSprintDetails', {
-            status: t(status),
-            name: sprint.name ?? t('sprint'),
-            period: t('ganttRange', { start: sprint.start_on, end: sprint.end_on }),
-          })}
-        </li>
-      {/each}
-    </ul>
+    {#if holidays.size > 0}
+      <span class="field-label">{t('ganttHoliday')}</span>
+      <ul class="wrap-anywhere" aria-label={t('ganttHoliday')}>
+        {#each holidays as [date, name] (date)}
+          <li>{date} {name}</li>
+        {/each}
+      </ul>
+    {/if}
+    {#if view.sprints.length > 0}
+      <span class="field-label">{t('sprint')}</span>
+      <ul class="wrap-anywhere" aria-label={t('sprint')}>
+        {#each view.sprints as sprint (sprint.id)}
+          <li>{ganttSprintText(sprint).description}</li>
+        {/each}
+      </ul>
+    {/if}
   </details>
 {/if}
 
