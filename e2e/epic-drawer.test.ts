@@ -157,6 +157,43 @@ test('ほかの人が先に同じ欄を直していたら、保存せずに今�
   expect(requests[1]).toMatchObject({ expected: { body_md: '先に直された本文' } });
 });
 
+test('開始日は、入れて保存でき、「クリア」で消せる。期日より後の開始日と、開始日より前の期日は、開始日の欄の近くに理由を出して断る', async ({
+  page,
+}) => {
+  await createWorkspace(page, '開始日のエピックのワークスペース');
+  await addEpicRow(page, '開始日を入れるエピック');
+  await page.getByRole('link', { name: '開始日を入れるエピック', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: '開始日を入れるエピック', exact: true });
+  await expect(drawer).toBeVisible();
+  const start = drawer.getByLabel('開始日', { exact: true });
+  const due = drawer.getByLabel('期日', { exact: true });
+  const reason = drawer.getByText('開始日は期日以前にしてください');
+  const clear = drawer.getByRole('button', { name: '開始日をクリア' });
+  // 期日より前の開始日は保存できる。「クリア」の見える文字は変わらない
+  await due.fill('2099-12-31');
+  await expect(due).toHaveValue('2099-12-31');
+  await start.fill('2099-12-01');
+  await expect(clear).toHaveText('クリア');
+  // 期日より後の開始日は断られ、理由が開始日の欄の近くに出て、欄は保存した値へ戻る
+  await start.fill('2100-01-01');
+  await expect(reason).toBeVisible();
+  await expect(start).toHaveAttribute('aria-invalid', 'true');
+  await expect(start).toHaveValue('2099-12-01');
+  // 開始日より前の期日も断られ、理由は同じく開始日の欄の近くに出る。期日の欄は保存した値へ戻る
+  await due.fill('2099-11-01');
+  await expect(reason).toBeVisible();
+  await expect(due).toHaveValue('2099-12-31');
+  // 「クリア」で空に戻せる（開始日を消すと、期日は開始日に縛られない）
+  const cleared = waitForResponses(page, '/epic-update');
+  await clear.click();
+  await cleared;
+  await expect(start).toHaveValue('');
+  await expect(clear).toHaveCount(0);
+  await due.fill('2099-11-01');
+  await expect(due).toHaveValue('2099-11-01');
+  await expect(reason).toHaveCount(0);
+});
+
 test('終了したワークスペースでは、引き出しを読み取り専用で開く。直す口も「⋯」も出さない', async ({ page }) => {
   await rewriteOperation(page, workspaceInfo, { slug: 'aoba' }, (output) => ({
     ...output,
