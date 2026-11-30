@@ -54,10 +54,16 @@ export function staleFields<F extends string>(
   return stale;
 }
 
+type ExpectedOpenDates = Partial<GanttDates> & { completed_at?: null };
+
+export function expectsOpenDates(expected: ExpectedOpenDates | undefined): boolean {
+  return expected?.completed_at === null && (expected.start_on !== undefined || expected.due_on !== undefined);
+}
+
 // バーの保存と取り消しは、同じ値を他の人が先に保存した場合も断る。
 export function openDatesConflict(
   current: GanttDates & { completed_at: string | null },
-  expected: (Partial<GanttDates> & { completed_at?: null }) | undefined,
+  expected: ExpectedOpenDates | undefined,
 ): ApiError | null {
   if (expected?.completed_at !== null) return null;
   if (current.completed_at !== null) return new ApiError(409, 'conflict', { reason: 'completed' });

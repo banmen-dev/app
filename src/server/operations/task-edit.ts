@@ -15,6 +15,7 @@ import {
   readMergeTarget,
   staleFields,
   openDatesConflict,
+  expectsOpenDates,
   trimmed,
 } from './change-log-merge.ts';
 import {
@@ -423,9 +424,7 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
     assertStartNotAfterDue(after.startOn, after.dueOn);
     await checkAttachments(db, attachmentSave);
 
-    const expectedDates =
-      input.expected?.completed_at === null &&
-      (input.expected.start_on !== undefined || input.expected.due_on !== undefined);
+    const expectedDates = expectsOpenDates(input.expected);
     const at = now();
     const updatedAt = at.toISOString();
     // 添付を足すときは、履歴に欄の変更以外も残すのでまとめない

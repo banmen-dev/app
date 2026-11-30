@@ -650,11 +650,12 @@ export const dictionary = defineDictionary({
   ganttFilledKey: '破線の端は補った日付',
   ganttPointKey: '菱形は片方だけの日付',
   ganttDragFilledHint:
-    'バーをドラッグで移動し、両端を引いて日付を変えられます。補った端を動かすと自分の日付になります。',
+    'バーをドラッグで移動し、両端を引いて日付を変えられます。補った端や取り込み元の期日を動かすと自分の日付になります。',
   ganttDragReversed: '両日を動かすには、先に端を引いて日付の順序を直してください。',
   ganttDragStart: '開始日を変える',
   ganttDragEnd: '期日を変える',
   ganttDragDates: '開始日 {start} ／ 期日 {end}',
+  ganttDatesSaving: '日付を保存しています',
   ganttDatesSaved: '「{title}」の日付を変更しました',
   ganttDatesUndo: '「{title}」の日付の変更を取り消す',
   ganttDatesUndone: '日付の変更を取り消しました',

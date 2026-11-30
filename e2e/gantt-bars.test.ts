@@ -13,6 +13,7 @@ import { workspaceClose } from '../src/shared/operations/workspace/workspace-clo
 import { workspaceCreate } from '../src/shared/operations/workspace/workspace-create.ts';
 import { expect, test } from './fixtures.ts';
 import { signIn } from './helpers.ts';
+import { routeOperation } from './operations.ts';
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -82,12 +83,26 @@ test('月表示でバーを移動し、両端を引き、スプリントの補�
   page.on('request', (request) => {
     if (request.url().endsWith('/task-update')) updates++;
   });
-  await grab(page, taskBar, 2);
-  await expect(page.locator('.gantt-drag-tip')).toHaveText(`開始日 ${addDays(start, 2)} ／ 期日 ${addDays(end, 2)}`);
-  expect(updates).toBe(0);
-  await page.mouse.up();
+  const pending = Promise.withResolvers<void>();
+  const unroute = await routeOperation(page, taskUpdate, { slug: 'aoba' }, async (call) => {
+    await pending.promise;
+    await call.passThrough();
+  });
+  try {
+    await grab(page, taskBar, 2);
+    await expect(page.locator('.gantt-drag-tip')).toHaveText(`開始日 ${addDays(start, 2)} ／ 期日 ${addDays(end, 2)}`);
+    expect(updates).toBe(0);
+    const previewOffset = await taskBar.evaluate((bar) => bar.style.getPropertyValue('--from'));
+    await page.mouse.up();
+    await expect(taskBar).toHaveClass(/is-saving/);
+    await expect(page.locator('.gantt-drag-tip')).toHaveText('日付を保存しています');
+    expect(await taskBar.evaluate((bar) => bar.style.getPropertyValue('--from'))).toBe(previewOffset);
+  } finally {
+    pending.resolve();
+  }
   await expect(taskBar).toHaveAttribute('title', `${addDays(start, 2)}から${addDays(end, 2)}`);
   expect(updates).toBe(1);
+  await unroute();
   const { entries } = taskHistory.output.parse(await post(taskHistory.name, { task_id: task.id }));
   expect(entries[0]?.changes).toEqual(
     expect.arrayContaining([

@@ -4,7 +4,7 @@ import { ganttBarChange, ganttDragDays, type GanttBarDragMode, type GanttBarPeri
 
 export type GanttBarTarget = { id: string; kind: 'epic' | 'story' | 'task'; title: string };
 type Bar = { target: GanttBarTarget; period: GanttBarPeriod; before: GanttDates; enabled: boolean };
-type Preview = { period: GanttBarPeriod; tipLeft: number; tipTop: number };
+type Preview = { phase: 'dragging' | 'saving'; period: GanttBarPeriod; tipLeft: number; tipTop: number };
 type Options = {
   timeline: () => HTMLElement | undefined;
   scroller: () => HTMLElement | undefined;
@@ -18,13 +18,15 @@ export class GanttBarDrag {
   readonly #previews = new SvelteMap<string, Preview>();
   #cancel: (() => void) | undefined;
   #activeId = $state<string>();
+  #pendingId = $state<string>();
 
   constructor(options: Options) {
     this.#options = options;
   }
 
   get tip() {
-    return this.#activeId === undefined ? undefined : this.previewOf(this.#activeId);
+    const id = this.#activeId ?? this.#pendingId;
+    return id === undefined ? undefined : this.previewOf(id);
   }
 
   previewOf(id: string) {
@@ -77,6 +79,7 @@ export class GanttBarDrag {
       const change = ganttBarChange(period, before, source.mode, ganttDragDays(point.x - source.x, point.dayWidth));
       const bounds = scroller.getBoundingClientRect();
       this.#previews.set(target.id, {
+        phase: 'dragging',
         period: change?.period ?? period,
         tipLeft: bounds.left + bounds.width / 2,
         tipTop: source.node.getBoundingClientRect().top,
@@ -126,8 +129,13 @@ export class GanttBarDrag {
         if (drag === null || event.pointerId !== drag.pointer) return;
         const target = drag.bar.target;
         const change = updatePointer(event);
+        const preview = this.previewOf(target.id);
         cancel();
-        if (change) this.#options.onDrop(target, change.dates, change.expected);
+        if (change && preview) {
+          this.#pendingId = target.id;
+          this.#previews.set(target.id, { ...preview, phase: 'saving' });
+          this.#options.onDrop(target, change.dates, change.expected);
+        }
       },
       options,
     );
@@ -142,6 +150,12 @@ export class GanttBarDrag {
       listeners.abort();
     };
   };
+
+  clearPending() {
+    if (this.#pendingId === undefined) return;
+    this.#previews.delete(this.#pendingId);
+    this.#pendingId = undefined;
+  }
 
   reset() {
     this.#cancel?.();

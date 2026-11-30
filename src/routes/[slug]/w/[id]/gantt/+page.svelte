@@ -107,7 +107,7 @@
       await invalidateAfterNavigation(
         !result.ok && result.error?.code === 'workspace_closed' ? ['app:workspace'] : ['app:backlog-tree'],
         stillInWorkspace,
-      );
+      ).catch(() => showToast(t('taskListReloadFailed'), 'alert'));
       if (result.ok) {
         if (undo) showToast(t('ganttDatesUndone'), 'check');
         else {

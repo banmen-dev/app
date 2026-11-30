@@ -9,7 +9,7 @@
     row,
     period,
     description,
-    window,
+    visibleWindow,
     axisDays,
     labelDays,
     shortDate,
@@ -20,7 +20,7 @@
     row: GanttRow;
     period: GanttBarPeriod;
     description: string;
-    window: GanttWindow;
+    visibleWindow: GanttWindow;
     axisDays: number;
     labelDays: number;
     shortDate: (date: string) => string;
@@ -33,14 +33,14 @@
   const editable = $derived(drag !== undefined && !done);
   const preview = $derived(drag?.previewOf(row.id));
   const shown = $derived(preview?.period ?? period);
-  const placement = $derived(ganttPlacement(shown, window));
+  const placement = $derived(ganttPlacement(shown, visibleWindow));
   const reversed = $derived(shown.start.on > shown.end.on);
   const first = $derived(reversed ? shown.end.on : shown.start.on);
   const last = $derived(reversed ? shown.start.on : shown.end.on);
   const range = $derived(t('ganttBarRange', { start: shortDate(first), end: shortDate(last) }));
   const overdue = $derived(!done && row.due_on !== null && row.due_on < today);
-  const canResizeStart = $derived(first >= window.from);
-  const canResizeEnd = $derived(last <= window.to);
+  const canResizeStart = $derived(first >= visibleWindow.from);
+  const canResizeEnd = $derived(last <= visibleWindow.to);
   const before = $derived({
     start_on: period.start.source === 'own' ? period.start.on : null,
     due_on: row.own_due_on === undefined ? row.due_on : row.own_due_on,
@@ -63,7 +63,8 @@
     class:is-end-filled={rightFilled}
     class:is-editable={editable && !busy}
     class:is-resize-only={period.start.on > period.end.on}
-    class:is-dragging={preview !== undefined}
+    class:is-dragging={preview?.phase === 'dragging'}
+    class:is-saving={preview?.phase === 'saving'}
     style:--from={offset}
     style:--span={span}
     title={editable && period.start.on > period.end.on ? `${description}。 ${t('ganttDragReversed')}` : description}

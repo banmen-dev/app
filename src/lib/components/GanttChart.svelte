@@ -82,6 +82,10 @@
     untrack(() => barDrag.reset());
   });
 
+  $effect(() => {
+    if (!savingBar) untrack(() => barDrag.clearPending());
+  });
+
   const heights = new SvelteMap<string, number>();
 
   function draftHeight(id: string): string | undefined {
@@ -178,7 +182,7 @@
                   {row}
                   period={{ start, end }}
                   description={row.description}
-                  window={visibleWindow}
+                  {visibleWindow}
                   axisDays={axis.days}
                   labelDays={scaleLayout.labelDays}
                   {shortDate}
@@ -212,13 +216,17 @@
       {/if}
     </div>
   </div>
+  <span class="visually-hidden" role="status">{savingBar ? t('ganttDatesSaving') : ''}</span>
   {#if dragTip}
     <span
       class="gantt-tip gantt-drag-tip"
+      aria-hidden="true"
       style:--tip-left={`${dragTip.tipLeft}px`}
       style:--tip-top={`${dragTip.tipTop}px`}
     >
-      {t('ganttDragDates', { start: dragTip.period.start.on, end: dragTip.period.end.on })}
+      {#if dragTip.phase === 'saving'}{t('ganttDatesSaving')}{:else}
+        {t('ganttDragDates', { start: dragTip.period.start.on, end: dragTip.period.end.on })}
+      {/if}
     </span>
   {/if}
 </div>
@@ -240,8 +248,8 @@
     <span class="gantt-key is-holiday" aria-hidden="true"><i class="gantt-holiday-mark"></i></span>{t('ganttHoliday')}
   </li>
   <li><span class="gantt-key is-start-filled" aria-hidden="true"></span>{t('ganttFilledKey')}</li>
+  <li><span class="gantt-key is-mark" aria-hidden="true"></span>{t('ganttPointKey')}</li>
   {#if onBarChange}
     <li class="gantt-drag-hint">{t('ganttDragFilledHint')}</li>
   {/if}
-  <li><span class="gantt-key is-mark" aria-hidden="true"></span>{t('ganttPointKey')}</li>
 </ul>

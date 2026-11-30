@@ -29,6 +29,7 @@ import {
   readMergeTarget,
   staleFields,
   openDatesConflict,
+  expectsOpenDates,
   trimmed,
 } from './change-log-merge.ts';
 import { categoryConflict, categoryRow, readCategoryRef, refOf } from './definition-refs.ts';
@@ -451,9 +452,7 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
     const after = afterUpdate(current, values);
     await assertStartNotAfterDueOpen(db, workspaceId, after.startOn, after.dueOn);
 
-    const expectedDates =
-      input.expected?.completed_at === null &&
-      (input.expected.start_on !== undefined || input.expected.due_on !== undefined);
+    const expectedDates = expectsOpenDates(input.expected);
     const at = now();
     const updatedAt = at.toISOString();
     const mergeTarget = await readMergeTarget(db, MERGE_FIELDS, entity, actorUserId, changes, at);
