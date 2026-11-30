@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from '../../id.ts';
-import { dueOnSchema, linkUrlSchema, longTextSchema, storyTitleSchema } from '../../story.ts';
+import { dueOnSchema, linkUrlSchema, longTextSchema, startOnSchema, storyTitleSchema } from '../../story.ts';
 import { defineOperation } from '../define.ts';
 import { storyDetailSchema } from './story.ts';
 
@@ -12,13 +12,14 @@ import { storyDetailSchema } from './story.ts';
 // 添えない呼び出し（CLI、MCP）は今のまま、後の保存が勝つ。
 // 続けて直した分は履歴を1行にまとめる: 同じ人が、直前の履歴の行（同じ欄だけを直した行）の数分以内に、同じ欄だけを直すと、行を足さずに「後」の値を書き換える（「前」は最初の行のまま）。
 // 書く文は「読んだ値のままなら」という条件つきで、別の要求が先に同じ欄を変えていたら、読み直してやり直す（3 回まで。超えたら 409 の conflict）。
+// 開始日（start_on）は期日（due_on）以前。変更の後の開始日が期日より後になるときは、何も書かず 400 の invalid_input（details の path は start_on）で断る（#1741）。
 // 区分（category_id）は親のないストーリーだけが持つ。エピックの下のストーリーへ送ると 409 の conflict（has_parent）、
 // 同じワークスペースの削除していない区分でなければ 404。
 // 返すのは、書いた後に読み直した値
 export const storyUpdate = defineOperation({
   name: 'story-update',
   description:
-    'ストーリーのタイトル、受け入れ基準、本文、期日、リンク、区分（親のないものだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
+    'ストーリーのタイトル、受け入れ基準、本文、期日、開始日（期日以前）、リンク、区分（親のないものだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
   mode: 'write',
   permission: 'member',
   workspace: true,
@@ -31,6 +32,7 @@ export const storyUpdate = defineOperation({
         acceptance_criteria_md: longTextSchema.optional(),
         body_md: longTextSchema.optional(),
         due_on: dueOnSchema.optional(),
+        start_on: startOnSchema.optional(),
         link_url: linkUrlSchema.optional(),
       })
       .optional(),
@@ -38,6 +40,7 @@ export const storyUpdate = defineOperation({
     acceptance_criteria_md: longTextSchema.optional(),
     body_md: longTextSchema.optional(),
     due_on: dueOnSchema.optional(),
+    start_on: startOnSchema.optional(),
     link_url: linkUrlSchema.optional(),
     category_id: idSchema.nullable().optional(),
   }),

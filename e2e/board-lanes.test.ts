@@ -102,6 +102,7 @@ for (const { index, failure } of moveCases) {
           body_md: null,
           points: 5,
           due_on: null,
+          start_on: null,
           link_url: null,
           assignee: { ...MINATO, left: false },
           delegatee: null,

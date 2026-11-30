@@ -27,6 +27,7 @@ import {
 import { implement } from './implement.ts';
 import { sprintRefColumns, sprintRefOf, type SprintRefRow } from './sprint-refs.ts';
 import { openSprint } from './sprint.ts';
+import { assertStartNotAfterDue } from './start-on.ts';
 import {
   MAX_TIES,
   moveConflict,
@@ -144,6 +145,9 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
 
+  // 開始日は期日以前（違えば 400 の invalid_input）
+  assertStartNotAfterDue(input.start_on, input.due_on);
+
   // 担当は、このワークスペースに今所属している人だけ。読んで名前を残し、書く文にも同じ条件を入れる
   let assignee: { id: string; name: string } | null = null;
   if (input.assignee_user_id !== null) {
@@ -188,6 +192,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
           'body_md',
           'points',
           'due_on',
+          'start_on',
           'story_id',
           'category_id',
           'repository_id',
@@ -211,6 +216,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
               eb.val(input.body_md).as('body_md'),
               eb.val(input.points).as('points'),
               eb.val(input.due_on).as('due_on'),
+              eb.val(input.start_on).as('start_on'),
               eb.val(parent?.id ?? null).as('story_id'),
               eb.val(category?.id ?? null).as('category_id'),
               eb.val(repository?.id ?? null).as('repository_id'),
@@ -280,6 +286,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
                     ...(input.body_md === null ? {} : { body_md: [null, input.body_md] }),
                     points: [null, input.points],
                     ...(input.due_on === null ? {} : { due_on: [null, input.due_on] }),
+                    ...(input.start_on === null ? {} : { start_on: [null, input.start_on] }),
                     ...(assignee === null ? {} : { assignee: [null, assignee] }),
                     ...(parent === null ? {} : { story: [null, parent] }),
                     ...(category === null ? {} : { category: [null, category] }),
@@ -361,6 +368,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
       title: input.title,
       points: input.points,
       due_on: input.due_on,
+      start_on: input.start_on,
       assignee,
       // 起票では依頼先を付けない
       delegatee: null,
@@ -462,6 +470,7 @@ export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string,
         'tasks.title',
         'tasks.points',
         'tasks.due_on',
+        'tasks.start_on',
         'tasks.position',
         'tasks.assignee_user_id',
         'users.name as assignee_name',
@@ -560,6 +569,7 @@ export function rootOpenTasksStatement(db: OrganizationDb, workspaceId: string, 
         'tasks.title',
         'tasks.points',
         'tasks.due_on',
+        'tasks.start_on',
         'tasks.assignee_user_id',
         'users.name as assignee_name',
         'delegatees.id as delegatee_ref_id',
@@ -688,6 +698,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
           'epics.id',
           'epics.title',
           'epics.due_on',
+          'epics.start_on',
           'epics.link_url',
           'epics.completed_at',
           'categories.id as category_ref_id',
@@ -714,6 +725,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
           'stories.epic_id',
           'stories.title',
           'stories.due_on',
+          'stories.start_on',
           'stories.link_url',
           'stories.completed_at',
           'categories.id as category_ref_id',
@@ -764,6 +776,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     title: string;
     points: number | null;
     due_on: string | null;
+    start_on: string | null;
     assignee_user_id: string | null;
     assignee_name: string | null;
     delegatee_ref_id: string | null;
@@ -780,6 +793,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     title: row.title,
     points: row.points as TaskPoints,
     due_on: row.due_on,
+    start_on: row.start_on,
     assignee: row.assignee_user_id === null ? null : { id: row.assignee_user_id, name: row.assignee_name ?? '' },
     delegatee: refOf(row.delegatee_ref_id, row.delegatee_name),
     category,
@@ -818,6 +832,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       id: story.id,
       title: story.title,
       due_on: story.due_on,
+      start_on: story.start_on,
       link_url: story.link_url,
       completed_at: story.completed_at,
       category: storyCategories.get(story.id) ?? null,

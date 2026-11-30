@@ -40,6 +40,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
           'epics.title',
           'epics.body_md',
           'epics.due_on',
+          'epics.start_on',
           'epics.link_url',
           'epics.completed_at',
           'epics.requester_user_id',
@@ -108,6 +109,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
       title: epic.title,
       body_md: epic.body_md,
       due_on: epic.due_on,
+      start_on: epic.start_on,
       link_url: epic.link_url,
       category:
         epic.category_ref_id === null || epic.category_name === null

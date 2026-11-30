@@ -44,6 +44,7 @@
   import ConvertKindDialog from './ConvertKindDialog.svelte';
   import Drawer from './Drawer.svelte';
   import DueChip from './DueChip.svelte';
+  import { isStartAfterDue } from '../start-on.ts';
   import FavoriteButton from './FavoriteButton.svelte';
   import Icon from './Icon.svelte';
   import Markdown from './Markdown.svelte';
@@ -139,6 +140,8 @@
   const titleLabelId = `${ids}-title`;
   const dueId = `${ids}-due`;
   const dueErrorId = `${ids}-due-error`;
+  const startId = `${ids}-start`;
+  const startErrorId = `${ids}-start-error`;
   const categoryId = `${ids}-category`;
   const categoryErrorId = `${ids}-category-error`;
   const definitionsNoteId = `${ids}-definitions-note`;
@@ -170,7 +173,15 @@
   // 直している途中の欄ごとの書きかけ（保存の要求を送っている間も数える）
   const dirty = $state({ title: false, acceptance: false, body: false, link: false });
   function hasDraft(): boolean {
-    return dirty.title || dirty.acceptance || dirty.body || dirty.link || dueUnsent() || categoryChoice !== null;
+    return (
+      dirty.title ||
+      dirty.acceptance ||
+      dirty.body ||
+      dirty.link ||
+      dueUnsent() ||
+      startUnsent() ||
+      categoryChoice !== null
+    );
   }
 
   let dueError = $state<string | null>(null);
@@ -185,6 +196,19 @@
   let dueStale = false;
   // 断られた値。同じ値のままでは、欄を離れても待っても送り直さない（Enter か、値を替えたときに送る）
   let dueHeld: string | null = null;
+  // 開始日の欄（期日と同じ作り）。期日との食い違いで断られた理由も、開始日の欄の近くに出す
+  let startError = $state<string | null>(null);
+  let startInput = $state<HTMLInputElement>();
+  let startTimer: ReturnType<typeof setTimeout> | undefined;
+  let startSending = false;
+  let startAgain = false;
+  // 開始日の入力欄が、保存した値と同じ（同期済み）か、最後に送った値のときの文字。入力がこれと違えば、まだ送っていない入力がある
+  let startBase = '';
+  let startBoundTo: HTMLInputElement | undefined;
+  // ほかの人が先に直していて断られた。書いた値を欄に残す（commitStart が読んで下ろす）
+  let startStale = false;
+  // 断られた値。同じ値のままでは、欄を離れても待っても送り直さない（Enter か、値を替えたときに送る）
+  let startHeld: string | null = null;
   // ストーリーが消えていた。保存の続きを送らない
   let storyGone = false;
   let loadVersion = 0;
@@ -194,6 +218,7 @@
   $effect(() => () => {
     alive = false;
     clearTimeout(dueTimer);
+    clearTimeout(startTimer);
     clearTimeout(categoryTimer);
   });
 
@@ -482,7 +507,7 @@
 
   // ---- 保存 ----
   type Fields = Partial<
-    Pick<StoryDetail, 'title' | 'acceptance_criteria_md' | 'body_md' | 'due_on' | 'link_url'> & {
+    Pick<StoryDetail, 'title' | 'acceptance_criteria_md' | 'body_md' | 'start_on' | 'due_on' | 'link_url'> & {
       category_id: string | null;
     }
   >;
@@ -496,6 +521,7 @@
     body_md?: string;
     link_url?: string;
     due_on?: string | null;
+    start_on?: string | null;
   };
   const bases: Expected = {};
   const AUTOSAVED = ['title', 'acceptance_criteria_md', 'body_md', 'link_url'] as const;
@@ -564,7 +590,11 @@
     } else if (result.status === 409) {
       message = await conflictMessage(result.error?.details);
     } else {
-      message = result.status === 400 ? t('storyBadRequest') : t('taskSaveFailed');
+      message = isStartAfterDue(result.status, result.error)
+        ? startAfterDueText()
+        : result.status === 400
+          ? t('storyBadRequest')
+          : t('taskSaveFailed');
     }
     // 自動保存の欄（inline）は、閉じた後の失敗を AutoSaveEdit がトーストで知らせる
     if (!alive && !inline) showToast(message, 'alert');
@@ -590,6 +620,12 @@
         bases.due_on = now;
         dueStale = true;
         return t('taskFieldStale', { current: now ?? t('dueUnset', { due: t('due') }) });
+      }
+      if ('start_on' in stale) {
+        const now = typeof stale.start_on === 'string' ? stale.start_on : null;
+        bases.start_on = now;
+        startStale = true;
+        return t('taskFieldStale', { current: now ?? t('startUnset', { start: t('start') }) });
       }
     }
     if (categoryConflictReasonOf(details) === 'has_parent') {
@@ -763,6 +799,7 @@
     dueBase = value;
     dueError = null;
     dueStale = false;
+    if (startError === startAfterDueText()) startError = null;
     try {
       const message = await saveFields(
         { due_on: next },
@@ -773,7 +810,9 @@
         // 続けて書くときの読んだ値は、今保存した値にする
         bases.due_on = next;
       } else {
-        dueError = message;
+        // 開始日との食い違いで断られたときは、理由を開始日の欄の近くに出す
+        if (message === startAfterDueText()) startError = message;
+        else dueError = message;
         if (dueStale) {
           // ほかの人が先に直していた。書いた値は欄に残し、保存した値（今の値）とは違うものとして数える。次の保存は、今の値を読んだものとして送る
           dueStale = false;
@@ -806,6 +845,142 @@
     // 「クリア」は空にすると消えるので、フォーカスを期日の入力欄へ移す
     dueInput.focus();
     void commitDue(true);
+  }
+
+  // ---- 開始日（期日と同じ。年が4桁そろった値だけを、待ってから、か欄を離れる／Enter で保存する） ----
+  // 開始日が期日より後になる保存を断られた理由。開始日を直したときも、期日を直したときも、開始日の欄の近くに出す
+  function startAfterDueText(): string {
+    return t('startAfterDue', { start: t('start'), due: t('due') });
+  }
+
+  function onStartChange(): void {
+    clearTimeout(startTimer);
+    startError = null;
+    const value = startInput?.value ?? '';
+    // 打ちかけの年は送らない。欄を離れたときに、直っていなければ知らせる
+    if (value !== '' && !dueIsComplete(value)) return;
+    scheduleStart();
+  }
+
+  // 待ってから送る。捨てるかの確認を出している間は送らず、待ちを延ばす（捨てれば部品が外れて止まり、書き続ければ続きから送る）
+  function scheduleStart(): void {
+    clearTimeout(startTimer);
+    startTimer = setTimeout(() => {
+      if (asking) scheduleStart();
+      else if (!leaving) void commitStart(false);
+    }, DUE_DEBOUNCE_MS);
+  }
+
+  function onStartKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    clearTimeout(startTimer);
+    startHeld = null;
+    void commitStart(true);
+  }
+
+  function onStartBlur(): void {
+    // 捨てるかの確認のダイアログにフォーカスが移ったときと、捨てると決めて部品が外れるときは、送らない
+    if (asking || leaving) return;
+    clearTimeout(startTimer);
+    void commitStart(true);
+  }
+
+  // 入力欄の値は、保存した値に追従させる。ただし、入力が最後に同期した（か送った）値のままのときだけ。
+  // 送っている間に次の値を選んだ（入力が違う）ときは、先の応答で上書きしない
+  // 送っている間は触らない（ほかの人が先に直していて断られたとき、書いた値を欄に残すため。送り終えた後に commitStart が合わせる）
+  $effect(() => {
+    const saved = story?.start_on ?? '';
+    const input = startInput;
+    // 書き込めなくなって（終了が分かって）欄が外れると、bind:this は null になるので、null も外す
+    if (input == null || startSending) return;
+    if (input !== startBoundTo) {
+      startBoundTo = input;
+      startBase = input.value;
+    }
+    if (input.value === startBase) {
+      input.value = saved;
+      startBase = saved;
+      // 書き始める前の値（保存の expected）。欄が保存した値に合っている間は、保存した値
+      bases.start_on = story?.start_on ?? null;
+    }
+  });
+
+  // まだ送っていない開始日の入力がある（待っている間、打ちかけ、送っている間に選んだ次の値）
+  function startUnsent(): boolean {
+    return startInput != null && startInput.value !== startBase;
+  }
+
+  // final は、欄を離れたか Enter。書けない値のときだけ、ここで知らせる
+  async function commitStart(final: boolean): Promise<void> {
+    const input = startInput;
+    if (story === null || input == null || storyGone) return;
+    if (startSending) {
+      startAgain = true;
+      return;
+    }
+    const value = input.value;
+    // 途中までしか打たれていない値や存在しない日付は、value が空になり、validity.badInput が立つ
+    if (input.validity.badInput || (value !== '' && !dueIsComplete(value))) {
+      if (final) startError = t('startInvalid', { start: t('start') });
+      return;
+    }
+    const next = value === '' ? null : value;
+    if (next === story.start_on) {
+      startBase = value;
+      startHeld = null;
+      return;
+    }
+    // ほかの人が先に直していて断られた値は、手を付けない間は送り直さない（読んだ上で上書きするなら、続けて書くか Enter）
+    if (startHeld === value) return;
+    startHeld = null;
+    startSending = true;
+    startBase = value;
+    startError = null;
+    startStale = false;
+    try {
+      const message = await saveFields(
+        { start_on: next },
+        { start_on: bases.start_on !== undefined ? bases.start_on : story.start_on },
+        false,
+      );
+      if (message === null) {
+        // 続けて書くときの読んだ値は、今保存した値にする
+        bases.start_on = next;
+      } else {
+        startError = message;
+        if (startStale) {
+          // ほかの人が先に直していた。書いた値は欄に残し、保存した値（今の値）とは違うものとして数える。次の保存は、今の値を読んだものとして送る
+          startStale = false;
+          if (alive && input.value === value) {
+            startHeld = value;
+            startBase = story?.start_on ?? '';
+          }
+        } else if (alive && input.value === value) {
+          // 失敗したら、保存した値へ戻す。ただし、送っている間に打っている次の値は消さない
+          input.value = story?.start_on ?? '';
+          startBase = input.value;
+          bases.start_on = story?.start_on ?? null;
+        }
+      }
+    } finally {
+      startSending = false;
+    }
+    // 送っている間に値が変わっていたら、送り終えた後に、今の値を送る
+    if (startAgain) {
+      startAgain = false;
+      if (alive) await commitStart(true);
+    }
+  }
+
+  function clearStart(): void {
+    if (startInput == null) return;
+    clearTimeout(startTimer);
+    startHeld = null;
+    startInput.value = '';
+    // 「クリア」は空にすると消えるので、フォーカスを開始日の入力欄へ移す
+    startInput.focus();
+    void commitStart(true);
   }
 
   // ---- 完了にする、取り消す（確かめのダイアログは挟まない。1本だけ送る） ----
@@ -1156,6 +1331,35 @@
     {/if}
 
     <dl class="props">
+      <div>
+        <dt>
+          {#if canWrite}<label for={startId}>{t('start')}</label>{:else}{t('start')}{/if}
+        </dt>
+        <dd>
+          {#if canWrite}
+            <input
+              class="input"
+              id={startId}
+              type="date"
+              bind:this={startInput}
+              onchange={onStartChange}
+              onblur={onStartBlur}
+              onkeydown={onStartKeydown}
+              aria-invalid={startError !== null}
+              aria-describedby={startError !== null ? startErrorId : undefined}
+            />
+            {#if story.start_on !== null}
+              <button class="link-btn" type="button" onclick={clearStart}>{t('startClear')}</button>
+            {/if}
+          {:else}
+            <!-- 読み取り専用では、入力欄にせず文字で出す（空は「—」） -->
+            <span id={startId}>{story.start_on ?? '—'}</span>
+          {/if}
+          {#if startError !== null}
+            <span class="field-error" id={startErrorId} role="alert"><Icon name="alert" />{startError}</span>
+          {/if}
+        </dd>
+      </div>
       <div>
         <dt>
           {#if canWrite}<label for={dueId}>{t('due')}</label>{:else}{t('due')}{/if}

@@ -2,8 +2,11 @@
 const EPIC_INSERT =
   /^INSERT INTO epics \(id, workspace_id, title, body_md, due_on, link_url, requester_user_id\b([^;]*?)\) VALUES\n([^;]*);/gm;
 
+// 0050 で足した start_on を書く UPDATE は、旧スキーマには列が無いので外す
+const START_ON_UPDATE = /^UPDATE (?:epics|stories|tasks) SET start_on = .*;$/gm;
+
 export function withEpicRewardTier(seed: string): string {
-  const result = seed.replace(
+  const result = seed.replace(START_ON_UPDATE, '').replace(
     EPIC_INSERT,
     (_all, columnsRest: string, rows: string) =>
       `INSERT INTO epics (id, workspace_id, title, body_md, due_on, link_url, reward_tier, requester_user_id${columnsRest}) VALUES\n` +

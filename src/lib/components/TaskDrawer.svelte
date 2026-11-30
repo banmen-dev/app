@@ -3,6 +3,7 @@
   import TaskDelegatee from './TaskDelegatee.svelte';
   import { tick, setContext, untrack } from 'svelte';
   import { taskAttributes } from '../task-attributes.svelte.ts';
+  import { isStartAfterDue } from '../start-on.ts';
   import { ATTACHMENT_DELETIONS, type AttachmentDeletions } from '../attachment-context.ts';
   import { attachmentDownload } from '../../shared/operations/attachment/index.ts';
   import { operationPath } from '../../shared/operations/define.ts';
@@ -170,6 +171,8 @@
   const pointsErrorId = `${ids}-points-error`;
   const dueId = `${ids}-due`;
   const dueErrorId = `${ids}-due-error`;
+  const startId = `${ids}-start`;
+  const startErrorId = `${ids}-start-error`;
   const assigneeId = `${ids}-assignee`;
   const assigneeNoteId = `${ids}-assignee-note`;
   const assigneeErrorId = `${ids}-assignee-error`;
@@ -297,6 +300,7 @@
       dirty.body ||
       dirty.fields ||
       dueUnsent() ||
+      startUnsent() ||
       assigneeChoice !== null ||
       categoryChoice !== null ||
       (commentsPanel?.hasDraft() ?? false)
@@ -374,6 +378,14 @@
   // 期日の入力欄が、保存した値と同じ（同期済み）か、最後に送った値のときの文字。入力がこれと違えば、まだ送っていない入力がある
   let dueBase = '';
   let dueBoundTo: HTMLInputElement | undefined;
+  // 開始日の欄（期日と同じ作り）。期日との食い違いで断られた理由も、この欄の近くに出す
+  let startError = $state<string | null>(null);
+  let startInput = $state<HTMLInputElement>();
+  let startTimer: ReturnType<typeof setTimeout> | undefined;
+  let startSending = false;
+  let startAgain = false;
+  let startBase = '';
+  let startBoundTo: HTMLInputElement | undefined;
   // タスクが消えていた。保存の続きを送らない
   let taskGone = false;
   let deleting = $state(false);
@@ -386,6 +398,7 @@
   $effect(() => () => {
     alive = false;
     clearTimeout(dueTimer);
+    clearTimeout(startTimer);
     clearTimeout(assigneeTimer);
     clearTimeout(categoryTimer);
   });
@@ -716,7 +729,7 @@
 
   // 保存に使う応答の扱い。送った欄だけを応答で入れ替える（別の欄の保存と前後しても、古い値で戻さない）。
   // リポジトリと区分は ID で送り、応答の repository と category で入れ替える
-  type Fields = Partial<Pick<TaskDetail, 'title' | 'points' | 'due_on' | 'link_url' | 'body_md'>> & {
+  type Fields = Partial<Pick<TaskDetail, 'title' | 'points' | 'start_on' | 'due_on' | 'link_url' | 'body_md'>> & {
     repository_id?: string | null;
     category_id?: string | null;
   };
@@ -794,7 +807,11 @@
     } else if (result.status === 409) {
       message = await conflictMessage(fields, result.error?.details);
     } else {
-      message = result.status === 400 ? t('taskBadRequest') : t('taskSaveFailed');
+      message = isStartAfterDue(result.status, result.error)
+        ? startAfterDueText()
+        : result.status === 400
+          ? t('taskBadRequest')
+          : t('taskSaveFailed');
     }
     // 自動保存の欄（expected を添える）は、閉じた後の失敗を AutoSaveEdit がトーストで知らせる
     if (!alive && expected === undefined) showToast(message, 'alert');
@@ -1244,10 +1261,13 @@
     dueSending = true;
     dueBase = value;
     dueError = null;
+    if (startError === startAfterDueText()) startError = null;
     try {
       const message = await saveFields({ due_on: next });
       if (message !== null) {
-        dueError = message;
+        // 開始日との食い違いで断られたときは、理由を開始日の欄の近くに出す
+        if (message === startAfterDueText()) startError = message;
+        else dueError = message;
         // 失敗したら、保存した値へ戻す。ただし、送っている間に打っている次の値は消さない
         if (alive && input.value === value) {
           input.value = task?.due_on ?? '';
@@ -1271,6 +1291,109 @@
     // 「クリア」は空にすると消えるので、フォーカスを期日の入力欄へ移す
     dueInput.focus();
     void commitDue(true);
+  }
+
+  // ---- 開始日（期日と同じ。年が4桁そろった値だけを、待ってから、か欄を離れる／Enter で保存する） ----
+  // 開始日が期日より後になる保存を断られた理由。開始日を直したときも、期日を直したときも、開始日の欄の近くに出す
+  function startAfterDueText(): string {
+    return t('startAfterDue', { start: t('start'), due: t('due') });
+  }
+
+  function onStartChange(): void {
+    clearTimeout(startTimer);
+    startError = null;
+    const value = startInput?.value ?? '';
+    // 打ちかけの年は送らない。欄を離れたときに、直っていなければ知らせる
+    if (value !== '' && !dueIsComplete(value)) return;
+    scheduleStart();
+  }
+
+  function scheduleStart(): void {
+    clearTimeout(startTimer);
+    startTimer = setTimeout(() => {
+      if (asking) scheduleStart();
+      else if (!leaving) void commitStart(false);
+    }, DUE_DEBOUNCE_MS);
+  }
+
+  function onStartKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    clearTimeout(startTimer);
+    void commitStart(true);
+  }
+
+  function onStartBlur(): void {
+    if (asking || leaving) return;
+    clearTimeout(startTimer);
+    void commitStart(true);
+  }
+
+  // 入力欄の値は、保存した値に追従させる（期日と同じ。入力が最後に同期した値のままのときだけ）
+  $effect(() => {
+    const saved = task?.start_on ?? '';
+    const input = startInput;
+    if (input == null) return;
+    if (input !== startBoundTo) {
+      startBoundTo = input;
+      startBase = input.value;
+    }
+    if (input.value === startBase) {
+      input.value = saved;
+      startBase = saved;
+    }
+  });
+
+  // まだ送っていない開始日の入力がある
+  function startUnsent(): boolean {
+    return startInput != null && startInput.value !== startBase;
+  }
+
+  async function commitStart(final: boolean): Promise<void> {
+    const input = startInput;
+    if (task === null || input == null || taskGone) return;
+    if (startSending) {
+      startAgain = true;
+      return;
+    }
+    const value = input.value;
+    if (input.validity.badInput || (value !== '' && !dueIsComplete(value))) {
+      if (final) startError = t('startInvalid', { start: t('start') });
+      return;
+    }
+    const next = value === '' ? null : value;
+    if (next === task.start_on) {
+      startBase = value;
+      return;
+    }
+    startSending = true;
+    startBase = value;
+    startError = null;
+    try {
+      const message = await saveFields({ start_on: next });
+      if (message !== null) {
+        startError = message;
+        if (alive && input.value === value) {
+          input.value = task?.start_on ?? '';
+          startBase = input.value;
+        }
+      }
+    } finally {
+      startSending = false;
+    }
+    if (startAgain) {
+      startAgain = false;
+      if (alive) await commitStart(true);
+    }
+  }
+
+  function clearStart(): void {
+    if (startInput == null) return;
+    clearTimeout(startTimer);
+    startInput.value = '';
+    // 「クリア」は空にすると消えるので、フォーカスを開始日の入力欄へ移す
+    startInput.focus();
+    void commitStart(true);
   }
 
   // ---- 完了にする（確かめのダイアログは挟まない。1本だけ送る） ----
@@ -1821,6 +1944,35 @@
           {/if}
           {#if pointsError !== null}
             <span class="field-error" id={pointsErrorId} role="alert"><Icon name="alert" />{pointsError}</span>
+          {/if}
+        </dd>
+      </div>
+      <div>
+        <dt>
+          {#if canWrite}<label for={startId}>{t('start')}</label>{:else}{t('start')}{/if}
+        </dt>
+        <dd>
+          {#if canWrite}
+            <input
+              class="input"
+              id={startId}
+              type="date"
+              bind:this={startInput}
+              onchange={onStartChange}
+              onblur={onStartBlur}
+              onkeydown={onStartKeydown}
+              aria-invalid={startError !== null}
+              aria-describedby={startError !== null ? startErrorId : undefined}
+            />
+            {#if task.start_on !== null}
+              <button class="link-btn" type="button" onclick={clearStart}>{t('startClear')}</button>
+            {/if}
+          {:else}
+            <!-- 読み取り専用では、入力欄にせず文字で出す（空は「—」） -->
+            <span id={startId}>{task.start_on ?? '—'}</span>
+          {/if}
+          {#if startError !== null}
+            <span class="field-error" id={startErrorId} role="alert"><Icon name="alert" />{startError}</span>
           {/if}
         </dd>
       </div>

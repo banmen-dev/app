@@ -66,6 +66,8 @@
       title: task.title,
       points: task.points,
       due_on: task.due_on,
+      // 今日の画面は開始日を出さない
+      start_on: null,
       assignee: task.assignee,
       // 行は attrs を渡さないので依頼先のチップは出ない（「依頼中」の区分は metaText で名前を出す）
       delegatee: task.delegatee,

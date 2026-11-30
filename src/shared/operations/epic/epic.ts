@@ -6,6 +6,7 @@ export const epicDetailSchema = z.object({
   title: z.string(),
   body_md: z.string().nullable(),
   due_on: z.string().nullable(),
+  start_on: z.string().nullable(),
   link_url: z.string().nullable(),
   // 振った区分。配下のストーリーとタスクが引き継ぐ。無ければ null
   category_id: z.string().nullable(),
