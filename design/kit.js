@@ -1618,7 +1618,9 @@
     const before = dayIndex(g.end) - dayIndex(end) < 5;
     const shortLabel = outside ? `<span class="gantt-short-label${before ? " is-before" : ""}" aria-hidden="true" style="--from:${from};--span:${span}">${period}</span>` : "";
     const tip = opts.state === "is-dragging" ? `<span class="gantt-tip" style="--from:${from + span}" role="status">${md(dayDate(dayIndex(start) + 2))}〜${md(dayDate(dayIndex(end) + 2))} に動かす</span>` : "";
-    return `<a class="${cls}" ${opts.readOnly ? "" : ganttHref(row)} style="--from:${from};--span:${span}" aria-label="${esc(label)}" title="${esc(label)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}</a>${shortLabel}${tip}`;
+    const tag = opts.readOnly ? "span" : "a";
+    const link = opts.readOnly ? "" : `${ganttHref(row)} aria-label="${esc(label)}"`;
+    return `<${tag} class="${cls}" ${link} style="--from:${from};--span:${span}" title="${esc(label)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}</${tag}>${shortLabel}${tip}`;
   }
   // 片方の日付だけの行の印。終了だけは塗った菱形（「まで」）、開始だけは枠の菱形（「から」）
   function ganttMark(item, g, weekly, readOnly = false) {
@@ -1630,7 +1632,9 @@
     const text = `${md(date)} ${isEnd ? "まで" : "から"}${overdue ? `（${t("due")}切れ）` : ""}`;
     const label = `${text}、${ref.title}`;
     const before = weekly && dayIndex(g.end) - dayIndex(date) < 5;
-    return `<a class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}${before ? " is-label-before" : ""}" ${readOnly ? "" : ganttHref(row)} style="--from:${from}" aria-label="${esc(label)}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></a>`;
+    const tag = readOnly ? "span" : "a";
+    const link = readOnly ? "" : `${ganttHref(row)} aria-label="${esc(label)}"`;
+    return `<${tag} class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}${before ? " is-label-before" : ""}" ${link} style="--from:${from}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></${tag}>`;
   }
   // 時間軸の上の帯。月、スプリント、日（週と月の目盛りでは週の頭）の3段
   const ganttSprintStatus = { planned: "予定", active: "進行中", closed: "終了" };
