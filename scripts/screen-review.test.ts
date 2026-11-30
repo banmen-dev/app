@@ -27,6 +27,13 @@ test('画面名だけなら対応する状態を選び、周と除外の指定�
   });
 });
 
+test('ガントチャートの一覧を指定すると画面名と周で撮影先を分ける', () => {
+  const options = screenReviewOptions(['gantt', 'list', '--round', '3']);
+  assert.deepEqual(options, { screen: 'gantt', state: 'list', round: '3', exclusions: undefined });
+  assert.equal(screenReviewOutput('/project', options), resolve('/project', 'screen-review-results/gantt/list/3'));
+  assert.throws(() => screenReviewOptions(['gantt', 'empty']));
+});
+
 test('組の無い画面・状態と採点範囲外の周では撮影を始めない', () => {
   for (const args of [[], ['backlog'], ['today', 'empty'], ['today', 'list', 'list'], ['today', '--round', '4']])
     assert.throws(() => screenReviewOptions(args));
