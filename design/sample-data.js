@@ -185,6 +185,35 @@ window.SQ_DATA = (function () {
       { who: "u4", alloc: null, work: 20.0 },
     ],
     hoursPerPoint: 4,
+    // ガントチャート（gantt.html）。バーの元は、行に書いた開始日と終了日（本番はタスクの開始日と期日）。空の端は、入っているスプリントの端で補う。
+    // エピックとストーリーで空の端は、配下の端で補う。両方の端がそろわない行はバーにせず、片方だけなら印、どちらも無ければ「日付なし」の件数に数える。
+    // 休日は組織の休日（admin.holidays）を使う。行の title と who は、タスクの実物がない行だけに置く
+    gantt: {
+      start: "2026-10-05", end: "2027-01-03",
+      rows: [
+        { id: "e1", kind: "epic", end: "2026-11-20" },
+        { id: "s1", kind: "story", parent: "e1", start: "2026-10-13", end: "2026-10-30" },
+        { id: "t1", kind: "task", parent: "s1", start: "2026-10-14", end: "2026-10-24" },
+        { id: "t2", kind: "task", parent: "s1", sprint: "sp14" },
+        { id: "t3", kind: "task", parent: "s1", start: "2026-10-19", sprint: "sp14" },
+        { id: "t13", kind: "task", parent: "s1", sprint: "sp15" },
+        { id: "s2", kind: "story", parent: "e1", sprint: "sp15" },
+        { id: "t4", kind: "task", parent: "s2", start: "2026-10-27", end: "2026-11-02" },
+        { id: "t5", kind: "task", parent: "s2", start: "2026-11-02", end: "2026-11-13" },
+        { id: "e2", kind: "epic", end: "2026-10-24" },
+        { id: "s3", kind: "story", parent: "e2", start: "2026-10-13", end: "2026-10-23" },
+        { id: "t6", kind: "task", parent: "s3", start: "2026-10-15", sprint: "sp14" },
+        { id: "t7", kind: "task", parent: "s3", start: "2026-10-13", end: "2026-10-17" },
+        { id: "t8", kind: "task", parent: "s3", end: "2026-10-17", sprint: "sp14" },
+        { id: "t14", kind: "task", parent: "s3", start: "2026-10-19", end: "2026-10-20" },
+        { id: "s4", kind: "story", end: "2026-10-23" },
+        { id: "x1", kind: "task", title: "請求書の宛名の並びを直す", who: "u2", colName: "未着手", start: "2026-10-26" },
+      ],
+      // [先に終える行, 後に始める行]
+      deps: [["t1", "t4"], ["t3", "t5"]],
+      // 日付がなくバーにできないタスク。件数だけ出す
+      undated: ["t9", "x2"],
+    },
   };
 })();
 
