@@ -2,28 +2,47 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { SvelteURLSearchParams } from 'svelte/reactivity';
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
-  import { DAYS_PER_WEEK, ganttWindow } from '../../../../../lib/gantt-display.ts';
+  import { GANTT_SCALES, ganttWindow, shiftGanttAnchor, type GanttScale } from '../../../../../lib/gantt-display.ts';
   import { t } from '../../../../../lib/vocabulary.svelte.ts';
-  import { addDays } from '../../../../../shared/due.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
   let chart = $state<ReturnType<typeof GanttChart>>();
   const base = $derived(resolve('/[slug]/w/[id]/gantt', { slug: page.params.slug ?? '', id: page.params.id ?? '' }));
+  const scaleLabels = { day: 'ganttScaleDay', week: 'ganttScaleWeek', month: 'ganttScaleMonth' } as const;
+
+  function chartHref(anchor: string | null, scale: GanttScale, selectScale = false) {
+    // 現在の URL を変更せず、表示用のクエリだけを組み立てる。
+    const query = new SvelteURLSearchParams(page.url.search);
+    for (const key of ['task', 'story', 'epic_id']) query.delete(key);
+    if (anchor === null) query.delete('week');
+    else query.set('week', anchor);
+    if (selectScale || scale !== 'week' || query.get('scale') === 'week') query.set('scale', scale);
+    else query.delete('scale');
+    return query.size === 0 ? base : `${base}?${query}`;
+  }
+
+  function navigateChart(anchor: string | null, scale: GanttScale, selectScale = false) {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- chartHref は resolve 済みの経路にクエリを足す
+    return goto(chartHref(anchor, scale, selectScale), { reset: false });
+  }
 
   async function showToday() {
-    if (page.url.searchParams.has('week')) await goto(base, { reset: false });
+    if (data.gantt && page.url.searchParams.has('week')) {
+      await navigateChart(null, data.gantt.scale);
+    }
     chart?.scrollToAnchor();
   }
 
-  function weekHref(delta: number) {
+  function shiftHref(delta: -1 | 1) {
     if (data.gantt === null) return null;
-    const { window, view } = data.gantt;
-    const anchor = addDays(window.anchor, delta * DAYS_PER_WEEK);
-    return ganttWindow(anchor, view.week_start) === null ? null : `${base}?week=${anchor}`;
+    const { window, view, scale } = data.gantt;
+    const anchor = shiftGanttAnchor(window.anchor, scale, delta);
+    return anchor && ganttWindow(anchor, view.week_start, scale) ? chartHref(anchor, scale) : null;
   }
 </script>
 
@@ -34,30 +53,41 @@
 </svelte:head>
 
 {#if data.workspace && data.gantt}
-  {@const { view, window, requested } = data.gantt}
-  {@const previous = weekHref(-1)}
-  {@const next = weekHref(1)}
+  {@const { view, window, scale, requested } = data.gantt}
+  {@const previous = shiftHref(-1)}
+  {@const next = shiftHref(1)}
+  {@const previousLabel = t(scale === 'month' ? 'ganttPreviousMonth' : 'ganttPrevious')}
+  {@const nextLabel = t(scale === 'month' ? 'ganttNextMonth' : 'ganttNext')}
   <PageHead title={t('ganttTitle')} narrowEyebrow={data.workspace.name} focusable />
   <div>
     <div class="gantt-toolbar" data-sveltekit-reset="false">
       <!-- eslint-disable svelte/no-navigation-without-resolve -- 各リンクは resolve した経路に表示週のクエリだけを足す -->
-      {#if previous}<a class="btn is-sm" href={previous}>{t('ganttPrevious')}</a>{:else}
-        <button class="btn is-sm" type="button" disabled>{t('ganttPrevious')}</button>
+      {#if previous}<a class="btn is-sm" href={previous}>{previousLabel}</a>{:else}
+        <button class="btn is-sm" type="button" disabled>{previousLabel}</button>
       {/if}
       <button class="btn is-sm" type="button" onclick={showToday}>{t('ganttToday')}</button>
-      {#if next}<a class="btn is-sm" href={next}>{t('ganttNext')}</a>{:else}
-        <button class="btn is-sm" type="button" disabled>{t('ganttNext')}</button>
+      {#if next}<a class="btn is-sm" href={next}>{nextLabel}</a>{:else}
+        <button class="btn is-sm" type="button" disabled>{nextLabel}</button>
       {/if}
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
+      <div class="segmented" role="radiogroup" aria-label={t('ganttScale')}>
+        {#each GANTT_SCALES as option (option)}
+          <label>
+            <input
+              type="radio"
+              name="gantt-scale"
+              value={option}
+              checked={scale === option}
+              onchange={() => navigateChart(requested, option, true)}
+            />
+            <span>{t(scaleLabels[option])}</span>
+          </label>
+        {/each}
+      </div>
       <span class="field-hint" role="status">{t('ganttRange', { start: window.from, end: window.to })}</span>
     </div>
     {#key base}
-      <GanttChart
-        bind:this={chart}
-        {view}
-        visibleWindow={window}
-        href={requested === null ? base : `${base}?week=${encodeURIComponent(requested)}`}
-      />
+      <GanttChart bind:this={chart} {view} visibleWindow={window} {scale} href={chartHref(requested, scale)} />
     {/key}
   </div>
 {:else if data.workspace}

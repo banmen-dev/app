@@ -11,6 +11,9 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
   const total = await rows.count();
   expect(total).toBeGreaterThan(10);
   await expect(page.locator('.gantt[data-scale="week"]')).toBeVisible();
+  await page.locator('summary').filter({ hasText: '休日とスプリントの詳細' }).click();
+  await expect(page.locator('.gantt-calendar-details').getByText(/進行中/)).toBeVisible();
+  await page.locator('summary').filter({ hasText: '休日とスプリントの詳細' }).click();
 
   // 左の表の行と右の時間軸の行は、全行で高さが同じ
   const heights = async () => ({

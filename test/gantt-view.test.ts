@@ -30,6 +30,41 @@ function read(target: Target, from: string, to: string) {
   });
 }
 
+test('組織の休日を表示期間の両端を含めて返し、別組織の休日を含めない', async () => {
+  const target = await createTarget();
+  const other = await createTarget();
+  for (const { organization, member } of [target, other]) {
+    const db = orgDb(testEnv, organization.verified);
+    const holidays =
+      organization === target.organization
+        ? [
+            { holiday_on: '2026-11-08', name: '期間前' },
+            { holiday_on: '2026-11-09', name: '振替休業日' },
+            { holiday_on: '2026-11-11', name: null },
+            { holiday_on: '2026-11-12', name: '期間後' },
+          ]
+        : [{ holiday_on: '2026-11-10', name: '別組織の休業日' }];
+    await db.batch([
+      db.statement((q) =>
+        q.insertInto('organization_holidays').values(
+          holidays.map((holiday) => ({
+            ...holiday,
+            organization_id: organization.id,
+            created_by: member.userId!,
+            created_at: at,
+          })),
+        ),
+      ),
+    ]);
+  }
+  const result = await read(target, '2026-11-09', '2026-11-11');
+  expect(result.status).toBe(200);
+  expect(ganttView.output.parse(await result.json()).holidays).toEqual([
+    { holiday_on: '2026-11-09', name: '振替休業日' },
+    { holiday_on: '2026-11-11', name: null },
+  ]);
+});
+
 test('閉じたワークスペースから、完了分も含めて日付と木を返す', async () => {
   const target = await createTarget({ closed: true });
   const { organization, workspace, member } = target;
