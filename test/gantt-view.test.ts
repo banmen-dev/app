@@ -194,3 +194,47 @@ test('表示期間は暦の両端を含めて 1〜366 日に限る', async () =>
     expect(await response.json()).toMatchObject({ error: { code: 'invalid_input' } });
   }
 });
+
+test('別ワークスペースの行と、削除された親の配下を木や件数に混ぜない', async () => {
+  const target = await createTarget();
+  const foreign = await createTarget();
+  const { organization, workspace, member } = target;
+  const due_on = '2026-11-10';
+
+  for (const [otherOrganization, otherWorkspaceId, otherUserId] of [
+    [organization, target.otherWorkspace.id, target.bystander.userId!],
+    [foreign.organization, foreign.workspace.id, foreign.member.userId!],
+  ] as const) {
+    await createEpic(otherOrganization, otherWorkspaceId, otherUserId, { due_on });
+    await createStory(otherOrganization, otherWorkspaceId, otherUserId, { due_on });
+    await createTask(otherOrganization, otherWorkspaceId, otherUserId, { due_on });
+    await createTask(otherOrganization, otherWorkspaceId, otherUserId);
+    await createSprint(otherOrganization, otherWorkspaceId);
+  }
+
+  const userId = member.userId!;
+  const deletedEpic = await createEpic(organization, workspace.id, userId, { deleted_at: at });
+  await createStory(organization, workspace.id, userId, { epic_id: deletedEpic.id, due_on });
+  const deletedStory = await createStory(organization, workspace.id, userId, { deleted_at: at });
+  await createTask(organization, workspace.id, userId, { story_id: deletedStory.id, due_on });
+  await createTask(organization, workspace.id, userId, { story_id: deletedStory.id });
+
+  const own = await createTask(organization, workspace.id, userId, {
+    start_on: due_on,
+    is_imported: 1,
+    assignee_user_id: foreign.member.userId,
+  });
+  // 別組織の取り込み元の行が、呼び出し元のタスクを誤って指していても読まない。
+  const connection = await createConnection(foreign.organization, foreign.workspace.id, foreign.member.userId!);
+  await createTaskSource(foreign.organization, foreign.workspace.id, own.id, connection.id, { source_due_on: due_on });
+
+  const response = await read(target, due_on, due_on);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    epics: [],
+    stories: [],
+    tasks: [{ id: own.id, assignee: null, period: { start: { on: due_on, source: 'own' }, end: null } }],
+    sprints: [],
+    undated_count: 0,
+  });
+});
