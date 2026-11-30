@@ -30,7 +30,8 @@ const ganttEpicSchema = ganttRowSchema.extend({ stories: z.array(ganttStorySchem
 
 export const ganttView = defineOperation({
   name: 'gantt-view',
-  description: '指定期間に重なるバックログの木とスプリント、日付なしの件数、ワークスペースの今日と週の始まりを返す',
+  description:
+    '指定期間に重なるバックログの木、スプリント、休日と、日付なしの件数、ワークスペースの今日と週の始まりを返す',
   mode: 'read',
   permission: 'member',
   workspace: true,
@@ -64,6 +65,7 @@ export const ganttView = defineOperation({
       })
       .optional(),
     sprints: z.array(sprintRefSchema.extend({ status: z.enum(['planned', 'active', 'closed']) })),
+    holidays: z.array(z.object({ holiday_on: z.string(), name: z.string().nullable() })),
   }),
 });
 

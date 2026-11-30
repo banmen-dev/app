@@ -1633,9 +1633,20 @@
     return `<a class="gantt-mark ${isEnd ? "is-end" : "is-start"}${overdue ? " is-overdue" : ""}${before ? " is-label-before" : ""}" ${ganttHref(row)} style="--from:${from}" aria-label="${esc(label)}" title="${esc(label)}">${overdue ? icon("alert") : ""}<span>${text}</span></a>`;
   }
   // 時間軸の上の帯。月、スプリント、日（週と月の目盛りでは週の頭）の3段
-  function ganttAxis(g, scale, weekly) {
+  const ganttSprintStatus = { planned: "予定", active: "進行中", closed: "終了" };
+  function ganttSprintDescription(sprint) {
+    return `${ganttSprintStatus[sprint.status]} ${sprint.name || t("sprint")} ${sprint.start}から${sprint.end}`;
+  }
+  function ganttCalendarDetails(holidays, sprints) {
+    if (!holidays.length && !sprints.length) return "";
+    const list = (label, items) => items.length ? `<span class="field-hint" aria-hidden="true">${label}</span><ul class="wrap-anywhere" aria-label="${label}">${items.map((item) => `<li>${esc(item)}</li>`).join("")}</ul>` : "";
+    return `<details class="table-details gantt-calendar-details"><summary>休日と${t("sprint")}の詳細</summary>
+      ${list("休日", holidays.map(([date, name]) => `${date} ${name || "休日"}`))}
+      ${list(t("sprint"), sprints.map(ganttSprintDescription))}
+    </details>`;
+  }
+  function ganttAxis(g, scale, holidays, sprints) {
     const first = dayIndex(g.start), last = dayIndex(g.end), days = last - first + 1;
-    const holidays = new Map(D.admin.holidays);
     const cell = (from, span, inner, cls = "", title = "") => `<span class="gantt-cell ${cls}" style="--from:${from};--span:${span}"${title ? ` title="${esc(title)}"` : ""}>${inner}</span>`;
     let months = "";
     for (let i = 0; i < days;) {
@@ -1644,21 +1655,21 @@
       months += cell(i, span, `<span>${d.getUTCFullYear()}年${d.getUTCMonth() + 1}月</span>`);
       i += span;
     }
-    const bands = Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.end) >= first && dayIndex(s.start) <= last).map((s) => {
+    const bands = sprints.map((s) => {
       const from = Math.max(dayIndex(s.start), first) - first, to = Math.min(dayIndex(s.end), last) - first;
-      return cell(from, to - from + 1, `${esc(s.name || `${md(s.start)}〜${md(s.end)}`)}${s.name ? `<span class="gantt-band-term mono">${md(s.start)}〜${md(s.end)}</span>` : ""}`, `gantt-band${s.status === "active" ? " is-active" : ""}`, `${t("sprint")} ${md(s.start)}〜${md(s.end)}`);
+      const period = `${md(s.start)}〜${md(s.end)}`;
+      return cell(from, to - from + 1, `<span>${ganttSprintStatus[s.status]} ${esc(s.name || period)}${s.name ? `<span class="gantt-band-term">${period}</span>` : ""}</span>`, `gantt-band${s.status === "active" ? " is-active" : ""}`, ganttSprintDescription(s));
     }).join("");
     let ticks = "";
     if (scale === "day") {
       for (let i = 0; i < days; i++) {
         const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
-        const off = wd === 0 || wd === 6, hol = holidays.has(date);
-        ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${hol ? "祝" : GANTT_WEEKDAY[wd]}`, `${off ? "is-weekend" : ""}${hol ? " is-holiday" : ""}${date === D.today ? " is-today" : ""}`, hol ? holidays.get(date) : "");
+        ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${GANTT_WEEKDAY[wd]}`, date === D.today ? "is-today" : "", holidays.get(date) || "");
       }
     } else {
       for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), scale === "week" ? md(dayDate(first + i)) : `${+dayDate(first + i).slice(8)}`, "is-week");
     }
-    return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div>${weekly ? "" : `<div class="gantt-axis-row">${bands}</div>`}<div class="gantt-axis-row">${ticks}</div></div>`;
+    return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div><div class="gantt-axis-row">${bands}</div><div class="gantt-axis-row">${ticks}</div></div>`;
   }
   // g: D.gantt。opts: scale（day、week、month）、collapsed（閉じた行の id の Set）、mark（行の id から、バーの状態のクラス is-selected / is-dragging / is-focus への対応）
   let ganttDraftObserver;
@@ -1686,13 +1697,14 @@
     const first = dayIndex(g.start), days = dayIndex(g.end) - first + 1;
     const shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (x.start || x.end));
     const undated = items.filter((x) => !x.start && !x.end).length + (g.undated ? g.undated.length : 0);
-    const holidays = new Map(D.admin.holidays);
+    const holidays = new Map(D.admin.holidays.filter(([date]) => date >= g.start && date <= g.end));
+    const sprints = Object.values(D.sprints).filter((s) => s.ws === D.workspace && s.end >= g.start && s.start <= g.end);
     let bg = "";
     for (let i = 0; i < days; i++) {
       const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
-      if (weekly) bg += `<i class="gantt-col" style="--from:${i}"></i>`;
-      else if (holidays.has(date)) bg += `<i class="gantt-col is-holiday" style="--from:${i}" title="${esc(holidays.get(date))}"></i>`;
-      else if (wd === 0 || wd === 6) bg += `<i class="gantt-col is-weekend" style="--from:${i}"></i>`;
+      const classes = ["gantt-col", (scale !== "month" || i % 7 === 0) && "is-tick",
+        (wd === 0 || wd === 6) && "is-weekend", holidays.has(date) && "is-holiday"];
+      bg += `<span class="${classes.filter(Boolean).join(" ")}" style="--from:${i}">${holidays.has(date) ? '<i class="gantt-holiday-mark"></i>' : ''}</span>`;
     }
     const edges = weekly ? "" : Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.start) > first && dayIndex(s.start) < first + days).map((s) => `<i class="gantt-sprint-edge" style="--from:${dayIndex(s.start) - first}"></i>`).join("");
     const rowOf = new Map(shown.map((x, i) => [x.row.id, i]));
@@ -1737,11 +1749,11 @@
     const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";
     if (editing) lanes.push(blankLane("root"));
     const todayFrom = dayIndex(D.today) - first;
-    return `<div class="gantt${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}">
+    return `${ganttCalendarDetails([...holidays], sprints)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}">
       <table class="gantt-table"><colgroup><col class="is-title"><col class="is-who"><col class="is-state"></colgroup>${head}<tbody>${body.join("")}</tbody>${footer}</table>
       <div class="gantt-scroll" tabindex="0" role="group" aria-label="${t("task")}の期間の時間軸（横に送れる）" data-gantt-scroll data-today="${todayFrom}">
-        <div class="gantt-time">${ganttAxis(g, scale, weekly)}
-          <div class="gantt-body"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${lanes.join("")}${deps}</div>
+        <div class="gantt-time"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${ganttAxis(g, scale, holidays, sprints)}
+          <div class="gantt-body">${lanes.join("")}${deps}</div>
           <i class="gantt-today" style="--from:${todayFrom}" aria-hidden="true"></i><span class="gantt-today-label" style="--from:${todayFrom}">今日</span>
         </div>
       </div>
@@ -1755,6 +1767,7 @@
   function ganttLegend() {
     const swatch = (cls, text, inner = "") => `<li><span class="gantt-key ${cls}" aria-hidden="true">${inner}</span>${text}</li>`;
     return `<ul class="gantt-legend">
+      ${swatch("is-weekend", "土・日")}${swatch("is-holiday", "休日", '<i class="gantt-holiday-mark"></i>')}
       ${swatch("is-task", "未完了")}${swatch("is-task is-done", t("done"), icon("check"))}${swatch("is-task is-overdue", `${t("due")}切れ`, icon("alert"))}
       ${swatch("is-task is-start-filled", `開始日を${t("sprint")}などから補った端（破線）`)}${swatch("is-mark", "片方の日付だけ（菱形）")}
     </ul>`;

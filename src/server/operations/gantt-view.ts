@@ -16,7 +16,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
       ? { previous_id: previousId, can_delete: deletable && mayDeleteOwned(creator, actor, workspace) }
       : {};
   }
-  const [settingsResult, epicsResult, storiesResult, tasksResult, sprintsResult] = await db.batch([
+  const [settingsResult, epicsResult, storiesResult, tasksResult, sprintsResult, holidaysResult] = await db.batch([
     db.statement((q) =>
       q
         .selectFrom('workspaces')
@@ -85,6 +85,15 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
         .where('deleted_at', 'is', null)
         .orderBy('start_on')
         .orderBy('id'),
+    ),
+    db.statement((q) =>
+      q
+        .selectFrom('organization_holidays')
+        .select(['holiday_on', 'name'])
+        .where('organization_id', '=', db.organizationId)
+        .where('holiday_on', '>=', from)
+        .where('holiday_on', '<=', to)
+        .orderBy('holiday_on'),
     ),
   ] as const);
 
@@ -227,6 +236,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     undated_count: undatedCount,
     ...tree(),
     parent_choices: parentChoices,
+    holidays: holidaysResult.rows,
     sprints: sprints
       .filter((sprint) => ganttOverlaps(sprint, from, to))
       .map((sprint) => ({ ...sprint, status: sprint.status as GanttView['sprints'][number]['status'] })),

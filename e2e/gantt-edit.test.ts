@@ -36,6 +36,8 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
 
   const workspace = `/aoba/w/${workspace_id}`;
   await page.goto(`${workspace}/gantt`);
+  await page.getByRole('radio', { name: '月', exact: true }).check();
+  await expect(page.locator('.gantt')).toHaveAttribute('data-scale', 'month');
   const table = page.getByRole('table', { name: 'ガントチャート' });
   const link = (title: string) => table.getByRole('link', { name: title, exact: true });
   const row = (title: string) =>
