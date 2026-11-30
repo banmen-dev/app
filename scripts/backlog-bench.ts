@@ -131,7 +131,8 @@ async function call(body: Record<string, unknown>): Promise<{ ms: number; bytes:
   const text = await res.text();
   const ms = performance.now() - started;
   if (!res.ok) throw new Error(`${operation} が ${res.status} を返した`);
-  return { ms, bytes: Buffer.byteLength(text) };
+  // backlog-tree の数字は過去の計測と比べるため、従来の文字数で出す。
+  return { ms, bytes: gantt ? Buffer.byteLength(text) : text.length };
 }
 
 // 決まった3つ（絞らない、担当、検索）の後に、ほかの絞り込みも1つずつ測る（索引の選び方で遅くならないかを見るため）
