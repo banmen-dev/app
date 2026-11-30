@@ -67,6 +67,12 @@ export const dueOnSchema = z
   .refine(isCalendarDate, { message: '期日が使えない（YYYY-MM-DD の暦の日付）' })
   .nullable();
 
+// 開始日も YYYY-MM-DD の暦の日付だけ。空は null。期日より後かの検査は、書く操作が行う（#1741）
+export const startOnSchema = z
+  .string()
+  .refine(isCalendarDate, { message: '開始日が使えない（YYYY-MM-DD の暦の日付）' })
+  .nullable();
+
 // リンクは http と https の URL だけ。2048 字まで（コードポイント）
 export const LINK_URL_MAX_LENGTH = 2048;
 

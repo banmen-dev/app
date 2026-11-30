@@ -14,6 +14,7 @@ export const backlogTaskSchema = z.object({
   points: taskPointsSchema.nullable(),
   // 期日（YYYY-MM-DD）。振っていなければ null
   due_on: z.string().nullable(),
+  start_on: z.string().nullable(),
   // 担当。いなければ null。名前は、離脱済みの人でも出す
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   // 依頼先（自分用の組織の名簿の人）。付いていなければ null。チーム用の組織では常に null
@@ -62,6 +63,7 @@ export const backlogEpicSchema = z.object({
   id: z.string(),
   title: z.string(),
   due_on: z.string().nullable(),
+  start_on: z.string().nullable(),
   link_url: z.string().nullable(),
   // 完了（クリア）した日時。入っていれば、ストーリーの親に選べない
   completed_at: z.string().nullable(),

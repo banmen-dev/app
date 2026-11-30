@@ -734,6 +734,77 @@ test('期日は、打ちかけの年は送らず、年がそろった値だけ�
   expect(requests[0]).toContain('"due_on":"2026-10-19"');
 });
 
+test('開始日は、入れて保存でき、「クリア」で消せる。期日より後の開始日と、開始日より前の期日は、開始日の欄の近くに理由を出して断る', async ({
+  page,
+}) => {
+  await createWorkspace(page, '開始日ワークスペース');
+  await addTaskRow(page, '開始日を入れる');
+  const drawer = await openDrawer(page, '開始日を入れる');
+  const start = drawer.getByLabel('開始日', { exact: true });
+  const due = drawer.getByLabel('期日', { exact: true });
+  const reason = drawer.getByText('開始日は期日以前にしてください');
+  // 期日より前の開始日は保存できる
+  await due.fill('2099-12-31');
+  await expect(due).toHaveValue('2099-12-31');
+  await start.fill('2099-12-01');
+  await expect(drawer.getByRole('button', { name: 'クリア' })).toHaveCount(2);
+  await expect(drawer.getByRole('button', { name: '開始日をクリア' })).toHaveCount(1);
+  // 期日より後の開始日は断られ、理由が開始日の欄の近くに出て、欄は保存した値へ戻る
+  await start.fill('2100-01-01');
+  await expect(reason).toBeVisible();
+  await expect(start).toHaveAttribute('aria-invalid', 'true');
+  await expect(start).toHaveValue('2099-12-01');
+  // 開始日を有効な値で保存し直して、前の理由を消してから、期日が断られたときの出し方を確かめる
+  await start.fill('2099-12-02');
+  await expect(start).toHaveValue('2099-12-02');
+  await expect(reason).toHaveCount(0);
+  // 開始日より前の期日も断られ、理由は同じく開始日の欄の近くに出る
+  await due.fill('2099-11-01');
+  await expect(reason).toBeVisible();
+  await expect(due).toHaveValue('2099-12-31');
+  // 理由は開始日の欄に結ばれ、断られた期日の欄には印を付けない
+  await expect(start).toHaveAttribute('aria-describedby', /.+/);
+  await expect(due).not.toHaveAttribute('aria-invalid', 'true');
+  // 空に戻せる（開始日を消すと、期日は開始日に縛られない）
+  await start.fill('');
+  await expect(start).toHaveValue('');
+  await due.fill('2099-11-01');
+  await expect(due).toHaveValue('2099-11-01');
+  await expect(reason).toHaveCount(0);
+});
+
+test('終了したワークスペースでは、開始日を文字で出し（空は「—」）、入力欄を出さない', async ({ page }) => {
+  await createWorkspace(page, '開始日が読み取り専用のワークスペース');
+  await addTaskRow(page, '開始日がある');
+  await addTaskRow(page, '開始日がない');
+  const drawer = await openDrawer(page, '開始日がある');
+  const saved = waitForResponses(page, '/task-update');
+  await drawer.getByLabel('開始日', { exact: true }).fill('2099-12-01');
+  await saved;
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  // ワークスペースの情報だけを閉じた状態に差し替えて開き直す
+  await rewriteOperation(page, workspaceInfo, AOBA, (output) => ({
+    ...output,
+    closed_at: '2026-10-20T00:00:00.000Z',
+  }));
+  await page.reload();
+  const startRow = (scope: Locator) =>
+    scope.locator('.props > div').filter({ has: page.locator('dt', { hasText: /^開始日$/ }) });
+
+  const filled = await openDrawer(page, '開始日がある');
+  await expect(filled.getByText('終了したワークスペースのタスクは、読み取りだけできます')).toBeVisible();
+  await expect(startRow(filled).locator('dd')).toHaveText('2099-12-01');
+  await expect(filled.getByLabel('開始日', { exact: true })).toHaveCount(0);
+  await expect(filled.getByRole('button', { name: '開始日をクリア' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(filled).toBeHidden();
+
+  const empty = await openDrawer(page, '開始日がない');
+  await expect(startRow(empty).locator('dd')).toHaveText('—');
+  await expect(empty.getByLabel('開始日', { exact: true })).toHaveCount(0);
+});
+
 test('保存を409で断られたとき、送った欄に合う文を出す。ワークスペースの読み直しが失敗しても、引き出しと書きかけは残る', async ({
   page,
 }) => {

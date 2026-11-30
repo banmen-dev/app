@@ -106,7 +106,7 @@
           <div class="book">
             {#each group.tasks as task (`${task.organization.slug}:${task.id}`)}
               <TaskEntry
-                task={{ ...task, category: null, can_delete: false }}
+                task={{ ...task, start_on: null, category: null, can_delete: false }}
                 clock={{ today: task.today, weekStart: task.week_start }}
                 done={task.completed_at !== null}
                 canComplete={false}

@@ -27,6 +27,7 @@ import {
 import { taskAssignmentStatements } from './task-assignment.ts';
 import { implement } from './implement.ts';
 import { notFoundOf } from './kind-conversion.ts';
+import { afterUpdate, assertStartNotAfterDue } from './start-on.ts';
 import { sprintRefColumns, sprintRefOf } from './sprint-refs.ts';
 import { readTaskFields } from './task-field.ts';
 import { reopenBlockOf } from './task-reopen.ts';
@@ -109,6 +110,7 @@ async function readTask(db: OrganizationDb, workspaceId: string, taskId: string)
           'tasks.body_md',
           'tasks.points',
           'tasks.due_on',
+          'tasks.start_on',
           'tasks.link_url',
           'tasks.is_imported',
           'tasks.completed_at',
@@ -193,6 +195,7 @@ function detailOf(
     body_md: row.body_md,
     points: row.points,
     due_on: row.due_on,
+    start_on: row.start_on,
     link_url: row.link_url,
     assignee: assigneeOf(row),
     delegatee: refOf(row.delegatee_id, row.delegatee_name),
@@ -295,6 +298,7 @@ type UpdatedFields = {
   title?: string;
   points?: TaskPoints;
   due_on?: string | null;
+  start_on?: string | null;
   link_url?: string | null;
   body_md?: string | null;
   category_id?: string | null;
@@ -316,7 +320,7 @@ function diffOf(current: TaskRow, input: UpdatedFields, next: { category: Ref; r
     values.points = input.points;
     changes.points = [current.points, input.points];
   }
-  for (const field of ['due_on', 'link_url', 'body_md'] as const) {
+  for (const field of ['due_on', 'start_on', 'link_url', 'body_md'] as const) {
     const next = input[field];
     if (next === undefined || next === current[field]) continue;
     values[field] = next;
@@ -359,7 +363,14 @@ function assertEditable(current: TaskRow, values: UpdatedFields): void {
 
 // 照合とまとめの欄。expected の照合と履歴のまとめは change-log-merge.ts が受け持つ（story-update、epic-update と共通）。
 // ポイントは、正規化の決まりが無い
-const MERGE_FIELDS = { title: trimmed, points: asIs, due_on: asIs, link_url: linkUrl, body_md: longText };
+const MERGE_FIELDS = {
+  title: trimmed,
+  points: asIs,
+  due_on: asIs,
+  start_on: asIs,
+  link_url: linkUrl,
+  body_md: longText,
+};
 
 export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, workspace, input }) => {
   const actorUserId = actorUserIdOf(actor);
@@ -395,6 +406,10 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
     const next = await readNextRefs(db, workspaceId, current, input);
     const { values, changes } = diffOf(current, input, next);
     await throwIfClosed(db, workspaceId);
+    // 変更の後の開始日が期日より後なら断る。閉じたワークスペースの 409 は、上の throwIfClosed（添付の検査より先に断るため、
+    // この更新の元からの呼び）が先に返すので、ここは同期の検査でよい（assertStartNotAfterDueOpen は、その呼びが無い経路用）
+    const after = afterUpdate(current, values);
+    assertStartNotAfterDue(after.startOn, after.dueOn);
     await checkAttachments(db, attachmentSave);
 
     const at = now();
@@ -428,7 +443,10 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
               ...(values.points === undefined
                 ? []
                 : [eb('points', 'is', current.points), eb('completed_at', 'is', null)]),
-              ...(values.due_on === undefined ? [] : [eb('due_on', 'is', current.due_on)]),
+              // 開始日と期日は、どちらかを書くなら両方が読んだときの値のまま（開始日が期日以前であることを、書く文の条件にも入れる）
+              ...(values.due_on === undefined && values.start_on === undefined
+                ? []
+                : [eb('due_on', 'is', current.due_on), eb('start_on', 'is', current.start_on)]),
               ...(values.link_url === undefined ? [] : [eb('link_url', 'is', current.link_url)]),
               ...(values.body_md === undefined ? [] : [eb('body_md', 'is', current.body_md)]),
               // 区分は、読んだ値のままで、親が無い（task-move が親の下へ移すと区分を空にする）

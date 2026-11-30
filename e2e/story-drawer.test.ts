@@ -274,6 +274,48 @@ test('ほかの人が先に期日を直していたら、期日の保存は断�
   await expect(due).toHaveValue('2030-05-06');
 });
 
+test('開始日は、入れて保存でき、「クリア」で消せる。期日より後の開始日と、開始日より前の期日は、開始日の欄の近くに理由を出して断る', async ({
+  page,
+}) => {
+  await createWorkspace(page, '開始日のストーリーのワークスペース');
+  await create(page, 'ストーリーを作る', '開始日を入れるストーリー');
+  const drawer = await openStory(page, '開始日を入れるストーリー');
+  const start = drawer.getByLabel('開始日', { exact: true });
+  const due = drawer.getByLabel('期日', { exact: true });
+  const reason = drawer.getByText('開始日は期日以前にしてください');
+  const clear = drawer.getByRole('button', { name: '開始日をクリア' });
+  // 期日より前の開始日は保存できる。「クリア」の見える文字は変わらない
+  await due.fill('2099-12-31');
+  await expect(due).toHaveValue('2099-12-31');
+  await start.fill('2099-12-01');
+  await expect(clear).toHaveText('クリア');
+  // 期日より後の開始日は断られ、理由が開始日の欄の近くに出て、欄は保存した値へ戻る
+  await start.fill('2100-01-01');
+  await expect(reason).toBeVisible();
+  await expect(start).toHaveAttribute('aria-invalid', 'true');
+  await expect(start).toHaveValue('2099-12-01');
+  // 開始日を有効な値で保存し直して、前の理由を消してから、期日が断られたときの出し方を確かめる
+  await start.fill('2099-12-02');
+  await expect(start).toHaveValue('2099-12-02');
+  await expect(reason).toHaveCount(0);
+  // 開始日より前の期日も断られ、理由は同じく開始日の欄の近くに出る。期日の欄は保存した値へ戻る
+  await due.fill('2099-11-01');
+  await expect(reason).toBeVisible();
+  await expect(due).toHaveValue('2099-12-31');
+  // 理由は開始日の欄に結ばれ、断られた期日の欄には印を付けない
+  await expect(start).toHaveAttribute('aria-describedby', /.+/);
+  await expect(due).not.toHaveAttribute('aria-invalid', 'true');
+  // 「クリア」で空に戻せる（開始日を消すと、期日は開始日に縛られない）
+  const cleared = waitForResponses(page, '/story-update');
+  await clear.click();
+  await cleared;
+  await expect(start).toHaveValue('');
+  await expect(clear).toHaveCount(0);
+  await due.fill('2099-11-01');
+  await expect(due).toHaveValue('2099-11-01');
+  await expect(reason).toHaveCount(0);
+});
+
 test('引き出しから「完了にする」と「取り消す」ができる。未完了のタスクが残るあいだは押せず、理由を添える', async ({
   page,
 }) => {
@@ -582,6 +624,9 @@ test('検索で絞って題を直し、行が木から外れても、完了の�
 test('押せない「完了にする」を押すと完了の状態を読み直し、残りの件数か「0 件になりました」を読み上げる。連打しても重ならない', async ({
   page,
 }) => {
+  // 縦に低い画面では、作った知らせのトースト（右下に固定。数秒残る）が、引き出しの下の「完了にする」に重なり、強制のクリックもトーストに当たる。
+  // 引き出しに開始日の行が増えてから重なるようになったので、トーストの下に入らない高さにする
+  await page.setViewportSize({ width: 1280, height: 900 });
   await createWorkspace(page, '読み直すワークスペース');
   await create(page, 'ストーリーを作る', '読み直されるストーリー');
   const draft = page.getByRole('textbox', { name: 'タスクを足す: 読み直されるストーリー' });

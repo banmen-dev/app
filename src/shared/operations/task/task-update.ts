@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { attachmentIdsSchema } from '../../attachment.ts';
 import { idSchema } from '../../id.ts';
-import { dueOnSchema, linkUrlSchema, longTextSchema } from '../../story.ts';
+import { dueOnSchema, linkUrlSchema, longTextSchema, startOnSchema } from '../../story.ts';
 import { taskPointsSchema, taskTitleSchema } from '../../task.ts';
 import { defineOperation } from '../define.ts';
 import { taskDetailSchema } from './task.ts';
@@ -18,12 +18,13 @@ import { taskDetailSchema } from './task.ts';
 // 続けて直した分は履歴を1行にまとめる: 同じ人が、直前の履歴の行（同じ欄だけを直した行）の数分以内に、同じ欄だけを直すと、行を足さずに「後」の値を書き換える（「前」は最初の行のまま）。
 // 書く文は「読んだ値のままなら」という条件つきで、別の要求が先に同じ欄を変えていたら、読み直してやり直す（3 回まで。超えたら 409 の conflict）。
 //   - 親のあるタスクの区分（details.reason は has_parent。区分は親から引き継ぐ）
+// 開始日（start_on）は期日（due_on）以前。変更の後の開始日が期日より後になるときは、何も書かず 400 の invalid_input（details の path は start_on）で断る。
 // 区分（category_id）とリポジトリ（repository_id）は、同じワークスペースの削除していないものでなければ 404。
 // 担当（task-assign）は、この操作では変えない。返すのは、書いた後に読み直した値
 export const taskUpdate = defineOperation({
   name: 'task-update',
   description:
-    'タスクのタイトル、ポイント、期日、リンク、本文、リポジトリ、区分（親のないタスクだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
+    'タスクのタイトル、ポイント、期日、開始日（期日以前）、リンク、本文、リポジトリ、区分（親のないタスクだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
   mode: 'write',
   permission: 'member',
   workspace: true,
@@ -36,6 +37,7 @@ export const taskUpdate = defineOperation({
         title: taskTitleSchema.optional(),
         points: taskPointsSchema.nullable().optional(),
         due_on: dueOnSchema.optional(),
+        start_on: startOnSchema.optional(),
         link_url: linkUrlSchema.optional(),
         body_md: longTextSchema.optional(),
       })
@@ -43,6 +45,7 @@ export const taskUpdate = defineOperation({
     title: taskTitleSchema.optional(),
     points: taskPointsSchema.nullable().optional(),
     due_on: dueOnSchema.optional(),
+    start_on: startOnSchema.optional(),
     link_url: linkUrlSchema.optional(),
     body_md: longTextSchema.optional(),
     repository_id: idSchema.nullable().optional(),

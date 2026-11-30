@@ -29,6 +29,7 @@ export const epicDetail = defineOperation({
       title: z.string(),
       body_md: z.string().nullable(),
       due_on: z.string().nullable(),
+      start_on: z.string().nullable(),
       link_url: z.string().nullable(),
       // 振った区分（削除していないもの）。無ければ null
       category: definitionRefSchema.nullable(),

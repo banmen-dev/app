@@ -20,6 +20,7 @@ const detail = (patch: Partial<TaskDetail> = {}): TaskDetail => ({
   body_md: null,
   points: null,
   due_on: null,
+  start_on: null,
   link_url: null,
   assignee: null,
   delegatee: null,

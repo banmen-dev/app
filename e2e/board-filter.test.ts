@@ -199,6 +199,7 @@ test('絞っている間に追加の行で作ったタスクが絞り込みに�
         title: task.title,
         points: null,
         due_on: null,
+        start_on: null,
         assignee: null,
         delegatee: null,
         category: null,

@@ -13,6 +13,7 @@ const row = (id: string, changes: Partial<BacklogTask> = {}): BacklogTask => ({
   title: id,
   points: null,
   due_on: null,
+  start_on: null,
   assignee: null,
   delegatee: null,
   category: null,

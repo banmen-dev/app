@@ -66,7 +66,7 @@ export function taskHistoryStatement(db: OrganizationDb, workspaceId: string, ta
 }
 
 // 欄ごとの値の形。人、親、区分、リポジトリ、スプリントは { id, name }（親のストーリーは { id, title } で残っている）
-const TEXT_FIELDS = new Set(['title', 'link_url', 'due_on', 'today_on', 'completed_at', 'deleted_at']);
+const TEXT_FIELDS = new Set(['title', 'link_url', 'start_on', 'due_on', 'today_on', 'completed_at', 'deleted_at']);
 const NUMBER_FIELDS = new Set(['points']);
 const NAMED_FIELDS = new Set([
   'assignee',

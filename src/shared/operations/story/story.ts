@@ -8,6 +8,7 @@ export const storyDetailSchema = z.object({
   acceptance_criteria_md: z.string().nullable(),
   body_md: z.string().nullable(),
   due_on: z.string().nullable(),
+  start_on: z.string().nullable(),
   link_url: z.string().nullable(),
   // 親のエピック。親のあるストーリーは区分を振れない（親から引き継ぐ）
   epic_id: z.string().nullable(),

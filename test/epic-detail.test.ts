@@ -68,6 +68,7 @@ describe('epic-detail', () => {
       title: '会員ポイント制度を公開する',
       body_md: '年内に公開する',
       due_on: '2026-12-20',
+      start_on: null,
       link_url: 'https://example.com/epic',
       category: { id: category.id, name: '営業' },
       completed_at: null,

@@ -29,6 +29,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, epicId: strin
           'epics.title',
           'epics.body_md',
           'epics.due_on',
+          'epics.start_on',
           'epics.link_url',
           'epics.created_by',
           'epics.category_id',
@@ -100,6 +101,7 @@ export const epicConvertOperation = implement(epicConvert, async ({ db, actor, w
   const created: Record<string, [null, unknown]> = { title: [null, source.title] };
   if (source.body_md !== null) created.body_md = [null, source.body_md];
   if (source.due_on !== null) created.due_on = [null, source.due_on];
+  if (source.start_on !== null) created.start_on = [null, source.start_on];
   if (source.link_url !== null) created.link_url = [null, source.link_url];
   if (category !== null && category !== undefined) created.category = [null, { id: category.id, name: category.name }];
 
@@ -119,6 +121,7 @@ export const epicConvertOperation = implement(epicConvert, async ({ db, actor, w
             eb('epics.title', '=', source.title),
             sameValue('epics.body_md', source.body_md),
             sameValue('epics.due_on', source.due_on),
+            sameValue('epics.start_on', source.start_on),
             sameValue('epics.link_url', source.link_url),
             sameValue('epics.created_by', source.created_by),
             sameValue('epics.category_id', source.category_id),
@@ -147,6 +150,7 @@ export const epicConvertOperation = implement(epicConvert, async ({ db, actor, w
       title: source.title,
       bodyMd: source.body_md,
       dueOn: source.due_on,
+      startOn: source.start_on,
       linkUrl: source.link_url,
       categoryId,
       createdBy: source.created_by,

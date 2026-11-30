@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from '../../id.ts';
-import { dueOnSchema, linkUrlSchema, longTextSchema, storyTitleSchema } from '../../story.ts';
+import { dueOnSchema, linkUrlSchema, longTextSchema, startOnSchema, storyTitleSchema } from '../../story.ts';
 import { defineOperation } from '../define.ts';
 import { storyDetailSchema } from './story.ts';
 
@@ -9,11 +9,12 @@ import { storyDetailSchema } from './story.ts';
 // position は親の配下（親なしなら、親のないストーリー）の末尾。作った人（created_by）は呼んだ人。
 // 区分（category_id）は親のないストーリーだけが持つ。親と一緒に送ると 409 の conflict（has_parent）で、エピックの下では親の区分を引き継ぐ。
 // タイトル以外の欄は省略でき、空は null になる。区分（category_id）は、同じワークスペースの削除していない区分でなければ 404。
+// 開始日（start_on）は期日以前。期日より後なら 400 の invalid_input（#1741）。
 // 変更の履歴（entity_type = 'story'、create）も同時に書く
 export const storyCreate = defineOperation({
   name: 'story-create',
   description:
-    'ストーリーを作る。タイトル、親のエピック、受け入れ基準、本文、期日、リンク、区分（親のないときだけ）を指す（タイトル以外は任意）。位置は親の配下（親なしなら親のないストーリー）の末尾',
+    'ストーリーを作る。タイトル、親のエピック、受け入れ基準、本文、期日、開始日（期日以前）、リンク、区分（親のないときだけ）を指す（タイトル以外は任意）。位置は親の配下（親なしなら親のないストーリー）の末尾',
   mode: 'write',
   permission: 'member',
   workspace: true,
@@ -24,6 +25,7 @@ export const storyCreate = defineOperation({
     acceptance_criteria_md: longTextSchema.default(null),
     body_md: longTextSchema.default(null),
     due_on: dueOnSchema.default(null),
+    start_on: startOnSchema.default(null),
     link_url: linkUrlSchema.default(null),
     category_id: idSchema.nullable().default(null),
   }),

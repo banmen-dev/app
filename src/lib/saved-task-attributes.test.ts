@@ -6,6 +6,7 @@ const row: BacklogTask = {
   title: '架空の仕事',
   points: null,
   due_on: null,
+  start_on: null,
   assignee: null,
   delegatee: null,
   category: null,

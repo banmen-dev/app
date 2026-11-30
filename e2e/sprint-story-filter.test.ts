@@ -113,6 +113,7 @@ test('絞った状態の作成はそのストーリーを親にし、その場�
         title: task.title,
         points: null,
         due_on: null,
+        start_on: null,
         assignee: null,
         delegatee: null,
         category: null,
