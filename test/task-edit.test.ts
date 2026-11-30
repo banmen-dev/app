@@ -129,6 +129,7 @@ describe('task-detail', () => {
       body_md: '## 手順\n- 送る',
       points: 5,
       due_on: '2026-10-30',
+      start_on: null,
       link_url: 'https://example.com/spec',
       assignee: null,
       delegatee: null,

@@ -173,6 +173,7 @@ describe('epic-get', () => {
       title: '元のタイトル',
       body_md: '元の本文',
       due_on: '2026-10-30',
+      start_on: null,
       link_url: 'https://example.com/old',
       category_id: null,
     });
