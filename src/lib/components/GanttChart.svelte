@@ -201,7 +201,8 @@
               {@const { offset, span, leftFilled, rightFilled } = row.placement}
               {@const labelBefore = axis.days - offset - span < 5}
               {#if start && end}
-                {@const range = t('ganttBarRange', { start: shortDate(start.on), end: shortDate(end.on) })}
+                {@const [firstDate, lastDate] = start.on <= end.on ? [start.on, end.on] : [end.on, start.on]}
+                {@const range = t('ganttBarRange', { start: shortDate(firstDate), end: shortDate(lastDate) })}
                 <span
                   class="gantt-bar is-{row.kind}"
                   class:is-single-day={span === 1}

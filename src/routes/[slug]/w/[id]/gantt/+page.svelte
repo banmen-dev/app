@@ -15,7 +15,7 @@
   const base = $derived(resolve('/[slug]/w/[id]/gantt', { slug: page.params.slug ?? '', id: page.params.id ?? '' }));
 
   async function showToday() {
-    if (data.gantt?.requested !== null) await goto(base, { reset: false });
+    if (page.url.searchParams.has('week')) await goto(base, { reset: false });
     chart?.scrollToAnchor();
   }
 
