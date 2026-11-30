@@ -95,7 +95,11 @@ test('左のメニューから自分のガントを開き、所属先を1枚の�
   await expect(start).toHaveValue(addDays(today, 1));
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveCount(0);
+  await expect(page.getByRole('alert')).toContainText('前に読み込んだ内容を表示しています');
+  await expect(task).toBeVisible();
   await restore();
+  await page.getByRole('button', { name: 'もう一度試す', exact: true }).click();
+  await expect(page.getByText(/前に読み込んだ内容を表示しています/)).toHaveCount(0);
 
   const { holidays } = organizationHolidayList.output.parse(await post(organizationHolidayList.name, {}));
   const holiday = holidays.find(({ name }) => name === '文化の日')!;

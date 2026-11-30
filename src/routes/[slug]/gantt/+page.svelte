@@ -114,6 +114,17 @@
     return invalidateAfterNavigation(['app:backlog-tree']);
   }
 
+  let retrying = $state(false);
+  async function retry() {
+    if (retrying) return;
+    retrying = true;
+    try {
+      await reload();
+    } finally {
+      retrying = false;
+    }
+  }
+
   async function removed(toastId: number | null) {
     let focused = false;
     try {
@@ -187,6 +198,14 @@
   {@const previousLabel = t(scale === 'month' ? 'ganttPreviousMonth' : 'ganttPrevious')}
   {@const nextLabel = t(scale === 'month' ? 'ganttNextMonth' : 'ganttNext')}
   <PageHead title={t('myGanttTitle')} narrowEyebrow={data.organization.organization.name} focusable />
+  {#if data.ganttStale}
+    <div class="callout is-warn">
+      <span role="alert">{t('ganttRefreshFailed')}</span>
+      <button type="button" class="btn is-sm" aria-disabled={retrying} onclick={retry}>
+        {t(retrying ? 'retrying' : 'retry')}
+      </button>
+    </div>
+  {/if}
   {#if !view.has_tasks}
     {#snippet openBacklog()}
       {#if firstWorkspace}
