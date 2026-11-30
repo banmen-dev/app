@@ -496,7 +496,9 @@
           <td class="gantt-who">
             {#if !compact}{@render assignee(row)}{/if}
           </td>
-          <td class="gantt-state">{@render state(row.done, row.overdue)}</td>
+          <td class="gantt-state">
+            {#if !compact}{@render state(row.done, row.overdue)}{/if}
+          </td>
         </tr>
       {/if}
     {/each}

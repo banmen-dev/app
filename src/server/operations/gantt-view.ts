@@ -105,7 +105,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
 
   // 表示期間の外の子も、親の日付を補うために集約する。
   function tasksOf(storyId: string | null) {
-    const rows = [];
+    const rows: GanttView['tasks'] = [];
     const periods = [];
     let previousId: string | null = null;
     for (const task of tasksByStory.get(storyId) ?? []) {
@@ -132,7 +132,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
   }
 
   function storiesOf(epicId: string | null) {
-    const rows = [];
+    const rows: GanttView['stories'] = [];
     const periods = [];
     let previousId: string | null = null;
     for (const story of storiesByEpic.get(epicId) ?? []) {
@@ -159,7 +159,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     return { rows, periods };
   }
 
-  const epics = [];
+  const epics: GanttView['epics'] = [];
   let previousEpicId: string | null = null;
   for (const epic of epicsResult.rows) {
     const { id, title, completed_at, due_on } = epic;

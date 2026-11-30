@@ -138,7 +138,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await expect.poll(async () => (await page.locator('.gantt-scroll').boundingBox())?.width ?? 0).toBeGreaterThan(100);
   await page.setViewportSize({ width: 390, height: 844 });
   const compactAssignee = row(first).getByRole('button', { name: '担当: ミナト' });
-  await expect(row(first).getByText('期日切れ')).toBeVisible();
+  await expect(row(first).locator('.gantt-compact-state').getByText('期日切れ')).toBeVisible();
   await expect(compactAssignee).toBeVisible();
   await expect.poll(async () => (await compactAssignee.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
   await compactAssignee.click();
