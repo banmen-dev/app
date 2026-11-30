@@ -23,8 +23,8 @@ export const myGanttOperation = implement(myGantt, async ({ db, actor, input }) 
       .where('t.deleted_at', 'is', null);
 
   const [tasks, holidays, anyTask] = await db.batch([
-    db.statement((q) =>
-      assignedTasks(q)
+    db.statement((q) => {
+      const listing = assignedTasks(q)
         .leftJoin('sprints as s', (join) =>
           join
             .onRef('s.id', '=', 't.sprint_id')
@@ -38,33 +38,35 @@ export const myGanttOperation = implement(myGantt, async ({ db, actor, input }) 
             .on('t.due_on', 'is', null),
         )
         .select((eb) => [
-          't.id',
+          't.id as id',
           't.title',
           't.start_on',
           't.completed_at',
+          't.position as position',
           'w.id as workspace_id',
           'w.name as workspace_name',
           's.start_on as sprint_start_on',
           's.end_on as sprint_end_on',
           eb.fn.coalesce('t.due_on', 'source.source_due_on').as('due_on'),
-        ])
-        .where((eb) => {
-          const start = eb.fn.coalesce('t.start_on', 's.start_on');
-          const end = eb.fn.coalesce('t.due_on', 'source.source_due_on', 's.end_on');
-          // 完了分は表示期間に重なるものだけ読む。端が片方だけの場合や逆転した場合も同じ判定になる。
-          return eb.or([
-            eb('t.completed_at', 'is', null),
-            eb.and([
-              eb.or([eb(start, '<=', to), eb(end, '<=', to)]),
-              eb.or([eb(start, '>=', from), eb(end, '>=', from)]),
-            ]),
-          ]);
-        })
-        .orderBy('w.name')
-        .orderBy('w.id')
-        .orderBy('t.position')
-        .orderBy('t.id'),
-    ),
+        ]);
+      // 索引の completed_at まで使えるよう、完了と未完了を別々に読む。
+      const open = listing.where('t.completed_at', 'is', null);
+      const completed = listing.where('t.completed_at', 'is not', null).where((eb) => {
+        const start = eb.fn.coalesce('t.start_on', 's.start_on');
+        const end = eb.fn.coalesce('t.due_on', 'source.source_due_on', 's.end_on');
+        // 端が片方だけの場合や逆転した場合も、表示期間に重なるものを読む。
+        return eb.and([
+          eb.or([eb(start, '<=', to), eb(end, '<=', to)]),
+          eb.or([eb(start, '>=', from), eb(end, '>=', from)]),
+        ]);
+      });
+      return open
+        .unionAll(completed)
+        .orderBy('workspace_name')
+        .orderBy('workspace_id')
+        .orderBy('position')
+        .orderBy('id');
+    }),
     db.statement((q) =>
       q
         .selectFrom('organization_holidays')
