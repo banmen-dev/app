@@ -605,6 +605,7 @@ export const dictionary = defineDictionary({
   ganttTitle: 'ガントチャート',
   myGanttTitle: '自分のガント',
   myGanttEmpty: '自分が担当する{task}はありません',
+  myGanttEmptyText: '所属する{workspace}で自分が担当する{task}がここに表示されます。',
   myGanttUndatedHint: '両端の日付がない行にはバーを表示しません',
   ganttPrevious: '前の週へ',
   ganttNext: '次の週へ',

@@ -22,6 +22,7 @@
   } from '../../../lib/drawer.svelte.ts';
   import { onTaskAttributeSaved } from '../../../lib/task-attributes.svelte.ts';
   import { focusToastAction, resumeToast } from '../../../lib/toast.svelte.ts';
+  import { openWorkspaces } from '../../../lib/home-workspaces.ts';
   import { focusPageHeading } from '../../../lib/focus-heading.ts';
   import { invalidateAfterNavigation } from '../../../lib/navigation-settled.ts';
   import LoadFailed from '../../../lib/components/LoadFailed.svelte';
@@ -33,6 +34,7 @@
   let { data }: PageProps = $props();
   let chart = $state<ReturnType<typeof MyGanttChart>>();
   const slug = $derived(data.slug);
+  const firstWorkspace = $derived(openWorkspaces(data.organization?.workspaces ?? [])[0]);
   const base = $derived(resolve('/[slug]/gantt', { slug }));
   const scaleLabels = { day: 'ganttScaleDay', week: 'ganttScaleWeek', month: 'ganttScaleMonth' } as const;
 
@@ -186,7 +188,19 @@
   {@const nextLabel = t(scale === 'month' ? 'ganttNextMonth' : 'ganttNext')}
   <PageHead title={t('myGanttTitle')} narrowEyebrow={data.organization.organization.name} focusable />
   {#if !view.has_tasks}
-    <EmptyState icon="calendar" title={t('myGanttEmpty', { task: t('task') })} />
+    {#snippet openBacklog()}
+      {#if firstWorkspace}
+        <a class="btn is-sm" href={resolve('/[slug]/w/[id]', { slug, id: firstWorkspace.id })}>
+          {t('todayEmptyAction', { backlog: t('backlog') })}
+        </a>
+      {/if}
+    {/snippet}
+    <EmptyState
+      icon="calendar"
+      title={t('myGanttEmpty', { task: t('task') })}
+      text={t('myGanttEmptyText', { workspace: t('workspace'), task: t('task') })}
+      actions={firstWorkspace ? openBacklog : undefined}
+    />
   {:else}
     <div>
       <div class="gantt-toolbar" data-sveltekit-reset="false">
