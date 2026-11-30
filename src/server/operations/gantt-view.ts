@@ -1,6 +1,6 @@
 import { todayIn } from '../../shared/clock.ts';
 import { ganttBoundsOf, ganttDescendantDates, ganttOverlaps, ganttPeriodOf } from '../../shared/gantt.ts';
-import { ganttView } from '../../shared/operations/task/gantt-view.ts';
+import { ganttView, type GanttView } from '../../shared/operations/task/gantt-view.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
 
@@ -146,6 +146,8 @@ export const ganttViewOperation = implement(ganttView, async ({ db, workspace, i
     epics,
     stories,
     tasks,
-    sprints: sprints.filter((sprint) => ganttOverlaps(sprint, from, to)),
+    sprints: sprints
+      .filter((sprint) => ganttOverlaps(sprint, from, to))
+      .map((sprint) => ({ ...sprint, status: sprint.status as GanttView['sprints'][number]['status'] })),
   };
 });
