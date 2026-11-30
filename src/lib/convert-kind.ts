@@ -34,6 +34,7 @@ export type ConvertBlock =
   | 'has_comments'
   | 'has_attachments'
   | 'has_field_values'
+  | 'has_dependencies'
   | 'parent_completed'
   | 'too_long';
 
@@ -44,6 +45,7 @@ const blockKeys: Record<ConvertBlock, DictionaryKey> = {
   in_sprint: 'convertBlockedInSprint',
   has_comments: 'convertBlockedHasComments',
   has_attachments: 'convertBlockedHasAttachments',
+  has_dependencies: 'convertBlockedHasDependencies',
   has_field_values: 'convertBlockedHasFieldValues',
   parent_completed: 'convertBlockedParentCompleted',
   too_long: 'convertBlockedTooLong',

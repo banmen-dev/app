@@ -6,8 +6,20 @@ type From = Pick<QueryCreator<OrganizationTables>, 'selectFrom'>;
 
 // INDEXED BY は候補ではなく必須。部分索引の条件は下の問い合わせと一緒に保つ。
 // 索引を消すときは、先にこの指定を外した版を出してから別のマイグレーションで消す。
+const activeTasksByWorkspace = sql<OrganizationTables['tasks']>`tasks`.as<'tasks'>(
+  sql`tasks INDEXED BY tasks_workspace_tray`,
+);
 const activeTasksByStory = sql<OrganizationTables['tasks']>`tasks`.as<'tasks'>(sql`tasks INDEXED BY tasks_story`);
 const openTasksByStory = sql<OrganizationTables['tasks']>`tasks`.as<'tasks'>(sql`tasks INDEXED BY tasks_story_open`);
+
+// 候補の続きを ID で読むときも、全組織の主キーから探さず対象のワークスペースから絞る。
+export function backlogTasksInWorkspace(from: From, workspaceId: string) {
+  return from
+    .selectFrom(activeTasksByWorkspace)
+    .where('tasks.workspace_id', '=', workspaceId)
+    .where('tasks.tray', '=', 'backlog')
+    .where('tasks.deleted_at', 'is', null);
+}
 
 // ストーリー内の位置順では tasks_story を使い、ID が分かる場合は主キーで引けるようにする。
 // 親なしの story_id を索引に使わせると、別ワークスペースの NULL 行まで読まれる。

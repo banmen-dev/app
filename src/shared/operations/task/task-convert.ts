@@ -19,6 +19,7 @@ export const taskConvertConflictReasons = [
   'has_comments',
   'has_attachments',
   'has_field_values',
+  'has_dependencies',
   'parent_completed',
   'changed',
 ] as const;

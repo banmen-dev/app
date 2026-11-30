@@ -98,3 +98,35 @@ describe('入力が union（最上位の oneOf）の操作を、最上位の単�
     expect(JSON.parse(result.stdout)).toMatchObject({ login_name: 'kogane.hotaru@example.com' });
   });
 });
+
+test('bop でタスクの前後関係を付け、両側を読み、外す', async () => {
+  const target = await createTarget();
+  const task = await createTask(target.organization, target.workspace.id, target.admin.userId!);
+  const prerequisite = await createTask(target.organization, target.workspace.id, target.admin.userId!, {
+    is_imported: 1,
+  });
+  const args = ['--task_id', task.id, '--prerequisite_task_id', prerequisite.id];
+  async function call(name: string, flags: string[]) {
+    const result = await bop(['call', name, ...flags], target.member, target);
+    expect(result.code, result.stderr).toBe(0);
+    return JSON.parse(result.stdout);
+  }
+  await call('task-dependency-add', args);
+  expect((await call('task-detail', ['--task_id', task.id])).dependencies.prerequisites).toMatchObject([
+    { id: prerequisite.id },
+  ]);
+  expect((await call('task-detail', ['--task_id', prerequisite.id])).dependencies.dependents).toMatchObject([
+    { id: task.id },
+  ]);
+  await call('task-archive', [JSON.stringify({ task_ids: [prerequisite.id] })]);
+  expect((await call('task-detail', ['--task_id', task.id])).dependencies.prerequisites).toEqual([]);
+  expect(
+    (await call('task-detail', ['--task_id', task.id, '--include_hidden_dependencies', 'true'])).dependencies
+      .prerequisites,
+  ).toMatchObject([{ id: prerequisite.id }]);
+  await call('task-dependency-remove', args);
+  expect(
+    (await call('task-detail', ['--task_id', task.id, '--include_hidden_dependencies', 'true'])).dependencies
+      .prerequisites,
+  ).toEqual([]);
+});

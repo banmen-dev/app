@@ -71,6 +71,8 @@ const NUMBER_FIELDS = new Set(['points']);
 const NAMED_FIELDS = new Set([
   'assignee',
   'delegatee',
+  'prerequisite_task',
+  'dependent_task',
   'completed_by',
   'story',
   'category',

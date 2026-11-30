@@ -100,6 +100,18 @@ async function fillOrganization(organization: Awaited<ReturnType<typeof createOr
   await createSprintEntry(organization, ws, sprint.id, task.id, admin.id);
   await createTaskFieldValue(organization, task.id, field.id, member.id);
   const conversionDb = orgDb(env, organization.verified);
+  const prerequisite = await createTask(organization, ws, admin.id, { position: 'a1' });
+  await conversionDb.run(
+    conversionDb.statement((q) =>
+      q.insertInto('task_dependencies').values({
+        workspace_id: ws,
+        prerequisite_task_id: prerequisite.id,
+        task_id: task.id,
+        created_by: admin.id,
+        created_at: task.created_at,
+      }),
+    ),
+  );
   await conversionDb.run(
     conversionDb.statement((q) =>
       q.insertInto('kind_conversions').values({

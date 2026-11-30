@@ -16,6 +16,7 @@ import {
   tailPositionOf,
 } from './kind-conversion.ts';
 import { categoryRow } from './definition-refs.ts';
+import { dependenciesOf } from './task-dependency.ts';
 import { implement } from './implement.ts';
 import { actorUserIdOf, mayDeleteOwned, openWorkspace, throwIfClosed } from './write-guards.ts';
 
@@ -38,6 +39,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, taskId: strin
             .on('epics.deleted_at', 'is', null),
         )
         .select((eb) => [
+          eb.exists(dependenciesOf(q, workspaceId, taskId)).as('has_dependencies'),
           'tasks.title',
           'tasks.body_md',
           'tasks.due_on',
@@ -103,6 +105,7 @@ export function convertBlockOf(source: Source, kind: TaskConvertKind): TaskConve
   if (source.sprint_id !== null) return 'in_sprint';
   if (source.has_comments) return 'has_comments';
   if (source.has_attachments) return 'has_attachments';
+  if (source.has_dependencies) return 'has_dependencies';
   if (source.has_field_values) return 'has_field_values';
   if (kind === 'story' && source.epic_id !== null && source.epic_completed_at !== null) return 'parent_completed';
   return null;
@@ -183,6 +186,7 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
             sameValue('tasks.category_id', source.category_id),
             sameValue('tasks.story_id', source.story_id),
             eb.exists(openWorkspace(q, organizationId, workspaceId)),
+            eb.not(eb.exists(dependenciesOf(q, workspaceId, taskId))),
             eb.not(
               eb.exists(
                 eb

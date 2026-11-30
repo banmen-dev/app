@@ -12,6 +12,7 @@ import { taskComplete } from './task-complete.ts';
 import { taskConvert } from './task-convert.ts';
 import { taskCreate } from './task-create.ts';
 import { taskDelete } from './task-delete.ts';
+import { taskDependencyAdd, taskDependencyCandidates, taskDependencyRemove } from './task-dependency.ts';
 import { taskDetail } from './task-detail.ts';
 import { taskFieldSet } from './task-field-set.ts';
 import { taskHistory } from './task-history.ts';
@@ -123,6 +124,9 @@ export const taskOperations: readonly AnyOperationDefinition[] = [
   taskDelegate,
   taskTodayMark,
   taskDelete,
+  taskDependencyAdd,
+  taskDependencyCandidates,
+  taskDependencyRemove,
   taskRestore,
   taskConvert,
   taskMove,

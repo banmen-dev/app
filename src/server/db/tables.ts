@@ -434,6 +434,13 @@ export const organizationTableColumns = {
     updated_at: text,
     deleted_at: textOrNull,
   },
+  task_dependencies: {
+    workspace_id: text,
+    prerequisite_task_id: text,
+    task_id: text,
+    created_by: text,
+    created_at: text,
+  },
   // migrations/0016_add_task_field_values.sql で足した
   task_field_values: {
     task_id: text,
