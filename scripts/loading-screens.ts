@@ -69,6 +69,11 @@ export const screens: Screen[] = [
     note: '主の群の完了後に招待件数を開始し、通知・件数の完了は枠の表示を待たせない。招待だけの人の一覧は主として待つ別経路。',
   },
   { route: '/[slug]', operations: [op('today'), op('first-steps', {}, true)] },
+  {
+    route: '/[slug]/gantt',
+    operations: [op('my-gantt', { from: '2027-01-04', to: '2027-02-14' })],
+    note: 'ブラウザの週を月曜日に揃えて6週間を読む。引き出しを開いたときのワークスペース情報は load 外。',
+  },
   { route: '/[slug]/admin', operations: [], note: 'parent() の権限確認だけ。節の部品の読み込みは load 外。' },
   {
     route: '/[slug]/invitations',
