@@ -296,7 +296,7 @@
     const result = await createGanttRow(editing, kind, title, storyId);
     if (!alive) return null;
     if (result.ok) {
-      if (!(await editing.reload()) && alive) showToast(t('ganttCreateReloadFailed'), 'alert');
+      if (!(await editing.reload(false)) && alive) showToast(t('ganttCreateReloadFailed'), 'alert');
       return null;
     }
     if (result.status === 401) editing.onstale();

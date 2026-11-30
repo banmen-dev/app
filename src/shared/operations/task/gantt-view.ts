@@ -39,7 +39,12 @@ export const ganttView = defineOperation({
       workspace_id: idSchema,
       from: z.iso.date().describe('表示期間の初日（YYYY-MM-DD、両端を含めて最長 366 日）'),
       to: z.iso.date().describe('表示期間の最終日（YYYY-MM-DD）'),
-      include_undated: z.boolean().optional().describe('日付が決まらない行も木に含め、木を編集するための親候補を返す'),
+      include_undated: z
+        .boolean()
+        .optional()
+        .describe(
+          '日付のない行は新しい1,000件とその祖先を木に含める。undated_count は全件。開いているワークスペースでは親候補も返す',
+        ),
     })
     .refine(
       ({ from, to }) => !isCalendarDate(from) || !isCalendarDate(to) || (from <= to && daysBetween(from, to) < 366),

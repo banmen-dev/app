@@ -187,31 +187,51 @@ test('日付なしを含めると、期間外の親の下でも日付なしの�
   expect(result.undated_count).toBe(4);
 });
 
-test('日付なしが表示上限を超えても、最近の起票と親を残し全件を数える', async () => {
+test('日付なしの上限に達した後も、同じ時刻の順、最近の起票と親、全件数を保つ', async () => {
   const target = await createTarget();
   const { organization, workspace, member } = target;
   const userId = member.userId!;
-  const old = await createTask(organization, workspace.id, userId, { created_at: '2026-11-01T00:00:00.000Z' });
-  const parent = await createStory(organization, workspace.id, userId, { due_on: '2026-10-02' });
+  const first = await createTask(organization, workspace.id, userId, { id: uuidv7(1), created_at: at });
+  const db = orgDb(testEnv, organization.verified);
+  const batchSize = 50;
+  for (let i = 0; i < GANTT_UNDATED_LIMIT - 1; i += batchSize) {
+    const batch = Array.from({ length: Math.min(batchSize, GANTT_UNDATED_LIMIT - 1 - i) }, () => {
+      const id = uuidv7();
+      return db.statement((q) => q.insertInto('tasks').values({ ...first, id }));
+    });
+    await db.batch(batch);
+  }
+  async function current(): Promise<GanttView> {
+    const response = await read(target, '2026-11-01', '2026-11-30', true);
+    expect(response.status).toBe(200);
+    return response.json();
+  }
+
+  const atLimit = await current();
+  expect(atLimit.undated_count).toBe(GANTT_UNDATED_LIMIT);
+  expect(atLimit.tasks).toHaveLength(GANTT_UNDATED_LIMIT);
+  expect(atLimit.tasks.some(({ id }) => id === first.id)).toBe(true);
+
+  await createTask(organization, workspace.id, userId, { created_at: at });
+  const aboveLimit = await current();
+  expect(aboveLimit.undated_count).toBe(GANTT_UNDATED_LIMIT + 1);
+  expect(aboveLimit.tasks).toHaveLength(GANTT_UNDATED_LIMIT);
+  expect(aboveLimit.tasks.some(({ id }) => id === first.id)).toBe(false);
+
+  const older = { created_at: '2026-11-01T00:00:00.000Z' };
+  const epic = await createEpic(organization, workspace.id, userId, older);
+  const parent = await createStory(organization, workspace.id, userId, { ...older, epic_id: epic.id });
   const newest = await createTask(organization, workspace.id, userId, {
     story_id: parent.id,
     created_at: '2026-11-11T00:00:00.000Z',
   });
-  const db = orgDb(testEnv, organization.verified);
-  const batchSize = 50;
-  for (let i = 0; i < GANTT_UNDATED_LIMIT; i += batchSize) {
-    const batch = Array.from({ length: Math.min(batchSize, GANTT_UNDATED_LIMIT - i) }, () => {
-      const id = uuidv7();
-      return db.statement((q) => q.insertInto('tasks').values({ ...old, id, created_at: at }));
-    });
-    await db.batch(batch);
-  }
-
-  const result: GanttView = await (await read(target, '2026-11-01', '2026-11-30', true)).json();
-  expect(result.undated_count).toBe(GANTT_UNDATED_LIMIT + 2);
+  await createEpic(organization, workspace.id, userId, older);
+  const result = await current();
+  expect(result.undated_count).toBe(GANTT_UNDATED_LIMIT + 5);
   expect(result.tasks).toHaveLength(GANTT_UNDATED_LIMIT - 1);
-  expect(result.tasks.some(({ id }) => id === old.id)).toBe(false);
-  expect(result.stories).toMatchObject([{ id: parent.id, tasks: [{ id: newest.id, period: null }] }]);
+  expect(result.epics).toMatchObject([
+    { id: epic.id, period: null, stories: [{ id: parent.id, period: null, tasks: [{ id: newest.id, period: null }] }] },
+  ]);
 });
 
 test('日付が期間外の親も、当たった子の道筋として残す。期日は取り込み元より自分で振った値を優先する', async () => {

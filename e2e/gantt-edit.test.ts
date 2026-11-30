@@ -81,6 +81,14 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
 
   const tasks = table.locator('[data-task-id]');
   await expect(tasks).toHaveText([second, first]);
+  await rowMenuToggle(table, first).press('Enter');
+  await rowMenuItem(table, first, '親を移す').press('Enter');
+  const firstMove = page.getByRole('combobox', { name: '移す先' });
+  const parentId = await link(parent).getAttribute('data-story-id');
+  expect(parentId).not.toBeNull();
+  await expect(firstMove).toHaveValue(parentId!);
+  await firstMove.press('Escape');
+
   const grip = row(first).locator('.grip');
   await dragTo(page, grip, row(closed.title), 'middle');
   await expect(page.getByRole('status').filter({ hasText: '完了したストーリーの下へは移せません。' })).toBeVisible();

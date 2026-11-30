@@ -34,12 +34,12 @@
       : undefined,
   );
 
-  async function reloadTree() {
+  async function reloadTree(notifyOnError = true) {
     try {
       await invalidate('app:backlog-tree');
       return data.gantt !== null && !data.ganttStale;
     } catch {
-      showToast(t('taskListReloadFailed'), 'alert');
+      if (notifyOnError) showToast(t('taskListReloadFailed'), 'alert');
       return false;
     }
   }

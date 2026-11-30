@@ -187,7 +187,11 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     // 新しく作った行を、木の並びや表示期間によらず残す。
     const recent = new Set(
       undated
-        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id))
+        .sort((a, b) => {
+          if (a.created_at !== b.created_at) return a.created_at > b.created_at ? -1 : 1;
+          if (a.id === b.id) return 0;
+          return a.id > b.id ? -1 : 1;
+        })
         .slice(0, GANTT_UNDATED_LIMIT)
         .map(({ id }) => id),
     );

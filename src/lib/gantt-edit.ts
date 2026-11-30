@@ -19,7 +19,7 @@ export type GanttEditing = {
   loadedAt: number;
   canMove: boolean;
   stale: boolean;
-  reload: () => Promise<boolean>;
+  reload: (notifyOnError?: boolean) => Promise<boolean>;
   onstale: () => void;
 };
 
