@@ -365,8 +365,9 @@
       {#if hint !== undefined}<span class="field-hint" id={hintId}>{hint}</span>{/if}
       {#if error !== null}
         <span class="field-error" id={errorId} role="alert"><Icon name="alert" />{error}</span>
-        <button class="btn is-sm is-quiet" type="button" aria-disabled={saving} onclick={retry}>{t('editRetry')}</button
-        >
+        <button class="btn is-sm is-quiet" type="button" aria-disabled={saving} onclick={retry}>
+          {t('editRetry')}
+        </button>
       {/if}
     </div>
   </div>

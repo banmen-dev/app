@@ -593,8 +593,10 @@
                     type="button"
                     aria-disabled={saving}
                     aria-describedby={`connection-name-${connection.id}`}
-                    onclick={() => openScope(connection)}>{t('connectionChooseScope')}</button
+                    onclick={() => openScope(connection)}
                   >
+                    {t('connectionChooseScope')}
+                  </button>
                 {:else if mine && connection.status !== 'stopped' && connection.scopes.length > 0}
                   <button
                     class="btn is-sm"
@@ -603,10 +605,11 @@
                     aria-busy={syncingId === connection.id}
                     aria-describedby={`connection-name-${connection.id}`}
                     onclick={() => syncNow(connection)}
-                    ><Icon name="refresh" />{syncingId === connection.id
-                      ? t('connectionSyncing')
-                      : t('connectionSyncNow')}</button
                   >
+                    <Icon name="refresh" />{syncingId === connection.id
+                      ? t('connectionSyncing')
+                      : t('connectionSyncNow')}
+                  </button>
                 {/if}
                 {#if mine && !scopeBlocked}
                   <button
@@ -616,8 +619,9 @@
                     aria-expanded={mappingId === connection.id}
                     aria-disabled={mappingSaving}
                     onclick={() => openMapping(connection)}
-                    >{t('connectionMappingOpen', { column: t('column') })}</button
                   >
+                    {t('connectionMappingOpen', { column: t('column') })}
+                  </button>
                 {/if}
                 {#if mine}
                   <button
@@ -627,8 +631,10 @@
                     aria-expanded={editingId === connection.id}
                     aria-describedby={`connection-name-${connection.id}`}
                     aria-disabled={updating}
-                    onclick={() => openEdit(connection)}>{t('connectionEdit')}</button
+                    onclick={() => openEdit(connection)}
                   >
+                    {t('connectionEdit')}
+                  </button>
                 {/if}
                 {#if connection.status !== 'stopped' || resumesOnCredential(connection)}
                   <button
@@ -637,8 +643,10 @@
                     data-action="connection-stop"
                     aria-disabled={busyElsewhere}
                     aria-describedby={`connection-name-${connection.id}`}
-                    onclick={(event) => manage('stop', connection, event.currentTarget)}>{t('connectionStop')}</button
+                    onclick={(event) => manage('stop', connection, event.currentTarget)}
                   >
+                    {t('connectionStop')}
+                  </button>
                 {/if}
                 <button
                   class="btn is-sm is-quiet is-danger"
@@ -646,28 +654,30 @@
                   data-action="connection-delete"
                   aria-disabled={busyElsewhere}
                   aria-describedby={`connection-name-${connection.id}`}
-                  onclick={(event) => manage('delete', connection, event.currentTarget)}>{t('connectionDelete')}</button
+                  onclick={(event) => manage('delete', connection, event.currentTarget)}
                 >
+                  {t('connectionDelete')}
+                </button>
               </span>
             {/if}
           </div>
           {#if connection.last_error_message && !(connection.stopped_reason === 'owner' || connection.stopped_reason === 'leader')}
             <div class="callout is-warn">
-              <Icon name="alert" /><span
-                >{connection.last_error_at === null || connection.consecutive_failures === 0
+              <Icon name="alert" /><span>
+                {connection.last_error_at === null || connection.consecutive_failures === 0
                   ? t('connectionErrorCalloutPlain', { message: connection.last_error_message })
                   : t('connectionErrorCallout', {
                       message: connection.last_error_message,
                       at: formatLocalDateTime(connection.last_error_at),
                       count: connection.consecutive_failures,
-                    })}{connection.status === 'error' ? ' ' + t('connectionNextError', { who }) : ''}</span
-              >
+                    })}{connection.status === 'error' ? ' ' + t('connectionNextError', { who }) : ''}
+              </span>
             </div>
           {/if}
           {#if connection.status === 'stopped'}
             <div class="callout is-danger">
-              <Icon name="alert" /><span
-                >{#if connection.stopped_reason === 'owner'}
+              <Icon name="alert" /><span>
+                {#if connection.stopped_reason === 'owner'}
                   {t('connectionStoppedOwner')}
                 {:else if connection.stopped_reason === 'leader'}
                   {t('connectionStoppedLeader', { leader: t('leader') })}
@@ -683,8 +693,8 @@
                           : t('connectionStoppedOther')}{mine && canWrite && isMember && resumesOnCredential(connection)
                     ? t('connectionStoppedEditHint')
                     : t('connectionNextStopped', { who })}
-                {/if}</span
-              >
+                {/if}
+              </span>
             </div>
           {/if}
           <dl class="facts">
@@ -713,12 +723,12 @@
               <dt>{t('connectionFactMapping', { column: t('column') })}</dt>
               <dd>
                 {#each connection.status_mappings as mapping (mapping.source_status)}
-                  <span class="tag"
-                    >{t('connectionFactMappingArrow', {
+                  <span class="tag">
+                    {t('connectionFactMappingArrow', {
                       status: mapping.source_status,
                       column: columnNames.get(mapping.column_id) ?? '—',
-                    })}</span
-                  >
+                    })}
+                  </span>
                 {:else}
                   {t('connectionFactMappingNone', { sprint: t('sprint'), column: t('column') })}
                 {/each}
@@ -742,9 +752,9 @@
                 {#if connection.credential_last4 === null}
                   —
                 {:else}
-                  <span aria-hidden="true">••••</span><span class="visually-hidden"
-                    >{t('connectionCredentialLast4')}</span
-                  >{connection.credential_last4}
+                  <span aria-hidden="true">••••</span><span class="visually-hidden">
+                    {t('connectionCredentialLast4')}
+                  </span>{connection.credential_last4}
                 {/if}
               </dd>
             </div>
@@ -772,15 +782,15 @@
                       aria-describedby={editNameFailure !== null ? 'connection-edit-name-error' : undefined}
                     />
                     {#if editNameFailure !== null}
-                      <span class="field-error" id="connection-edit-name-error" role="alert"
-                        ><Icon name="alert" />{t(editNameFailure)}</span
-                      >
+                      <span class="field-error" id="connection-edit-name-error" role="alert">
+                        <Icon name="alert" />{t(editNameFailure)}
+                      </span>
                     {/if}
                   </div>
                   <div class="field">
-                    <label class="field-label" for="connection-edit-credential"
-                      >{t('connectionEditCredentialLabel')}</label
-                    >
+                    <label class="field-label" for="connection-edit-credential">
+                      {t('connectionEditCredentialLabel')}
+                    </label>
                     <input
                       class="input"
                       id="connection-edit-credential"
@@ -802,19 +812,19 @@
                         .join(' ')}
                     />
                     {#if editCredentialFailure !== null}
-                      <span class="field-error" id="connection-edit-credential-error" role="alert"
-                        ><Icon name="alert" />{t(editCredentialFailure)}</span
-                      >
+                      <span class="field-error" id="connection-edit-credential-error" role="alert">
+                        <Icon name="alert" />{t(editCredentialFailure)}
+                      </span>
                     {/if}
-                    <span class="field-hint" id="connection-edit-credential-hint"
-                      >{connection.status === 'stopped' && !staysStopped
+                    <span class="field-hint" id="connection-edit-credential-hint">
+                      {connection.status === 'stopped' && !staysStopped
                         ? t('connectionEditResumeHint', { connection: t('connection') })
-                        : t('connectionEditCredentialHint')}</span
-                    >
+                        : t('connectionEditCredentialHint')}
+                    </span>
                     {#if staysStopped}
-                      <span class="field-hint" id="connection-edit-still-stopped"
-                        >{t('connectionEditStillStopped', { connection: t('connection') })}</span
-                      >
+                      <span class="field-hint" id="connection-edit-still-stopped">
+                        {t('connectionEditStillStopped', { connection: t('connection') })}
+                      </span>
                     {/if}
                   </div>
                 </div>
@@ -829,14 +839,18 @@
                   class="btn is-primary"
                   type="submit"
                   aria-disabled={updating || (saving && choosing?.id === connection.id)}
-                  aria-busy={updating}>{updating ? t('connectionEditSaving') : t('connectionEditSave')}</button
+                  aria-busy={updating}
                 >
+                  {updating ? t('connectionEditSaving') : t('connectionEditSave')}
+                </button>
                 <button
                   class="btn is-quiet"
                   type="button"
                   aria-disabled={updating}
-                  onclick={() => !updating && closeEdit(connection.id)}>{t('cancel')}</button
+                  onclick={() => !updating && closeEdit(connection.id)}
                 >
+                  {t('cancel')}
+                </button>
               </div>
             </form>
           {/if}
@@ -849,21 +863,21 @@
               novalidate
             >
               <fieldset class="form-fields">
-                <legend class="step-title" id="connection-mapping-title" tabindex="-1"
-                  >{t('connectionMappingTitle', { column: t('column') })}</legend
-                >
-                <span class="field-hint"
-                  >{t('connectionMappingHint', { task: t('task'), sprint: t('sprint'), column: t('column') })}</span
-                >
+                <legend class="step-title" id="connection-mapping-title" tabindex="-1">
+                  {t('connectionMappingTitle', { column: t('column') })}
+                </legend>
+                <span class="field-hint">
+                  {t('connectionMappingHint', { task: t('task'), sprint: t('sprint'), column: t('column') })}
+                </span>
                 {#if mappingColumns !== null}
                   {#if connection.source_statuses.length === 0}
                     <span class="field-hint" role="status">{t('connectionMappingNoStatus', { task: t('task') })}</span>
                   {/if}
                   {#each connection.source_statuses as status, index (status)}
                     <div class="field">
-                      <label class="field-label" for={`connection-mapping-select-${index}`}
-                        >{t('connectionMappingColumnLabel', { status, column: t('column') })}</label
-                      >
+                      <label class="field-label" for={`connection-mapping-select-${index}`}>
+                        {t('connectionMappingColumnLabel', { status, column: t('column') })}
+                      </label>
                       <select
                         class="select"
                         id={`connection-mapping-select-${index}`}
@@ -878,35 +892,36 @@
                   {/each}
                 {/if}
                 <label class="toggle">
-                  <input type="checkbox" bind:checked={mappingIgnoreDue} /><span>{t('connectionMappingIgnoreDue')}</span
-                  >
+                  <input type="checkbox" bind:checked={mappingIgnoreDue} /><span>
+                    {t('connectionMappingIgnoreDue')}
+                  </span>
                 </label>
                 <span class="field-hint">{t('connectionMappingIgnoreDueHint', { task: t('task') })}</span>
                 {#if mappingFailure !== null}
                   <div class="callout is-warn" role="alert">
-                    <Icon name="alert" /><span
-                      >{t(mappingFailure, {
+                    <Icon name="alert" /><span>
+                      {t(mappingFailure, {
                         connection: t('connection'),
                         workspace: t('workspace'),
                         column: t('column'),
-                      })}</span
-                    >
+                      })}
+                    </span>
                   </div>
                 {/if}
               </fieldset>
               <div class="form-actions">
                 {#if mappingColumns !== null}
-                  <button class="btn is-primary" type="submit" aria-disabled={mappingSaving} aria-busy={mappingSaving}
-                    >{mappingSaving ? t('connectionMappingSaving') : t('connectionMappingSave')}</button
-                  >
+                  <button class="btn is-primary" type="submit" aria-disabled={mappingSaving} aria-busy={mappingSaving}>
+                    {mappingSaving ? t('connectionMappingSaving') : t('connectionMappingSave')}
+                  </button>
                 {:else}
-                  <button class="btn" type="button" onclick={retryMappingColumns}
-                    >{t('connectionMappingRetry', { column: t('column') })}</button
-                  >
+                  <button class="btn" type="button" onclick={retryMappingColumns}>
+                    {t('connectionMappingRetry', { column: t('column') })}
+                  </button>
                 {/if}
-                <button class="btn is-quiet" type="button" aria-disabled={mappingSaving} onclick={closeMapping}
-                  >{t('connectionMappingCancel')}</button
-                >
+                <button class="btn is-quiet" type="button" aria-disabled={mappingSaving} onclick={closeMapping}>
+                  {t('connectionMappingCancel')}
+                </button>
               </div>
             </form>
           {/if}
@@ -947,9 +962,9 @@
                     aria-describedby={nameFailure !== null ? 'connection-name-error' : undefined}
                   />
                   {#if nameFailure !== null}
-                    <span class="field-error" id="connection-name-error" role="alert"
-                      ><Icon name="alert" />{t(nameFailure)}</span
-                    >
+                    <span class="field-error" id="connection-name-error" role="alert">
+                      <Icon name="alert" />{t(nameFailure)}
+                    </span>
                   {/if}
                 </div>
                 <div class="field">
@@ -973,9 +988,9 @@
                       : 'connection-credential-hint'}
                   />
                   {#if credentialFailure !== null}
-                    <span class="field-error" id="connection-credential-error" role="alert"
-                      ><Icon name="alert" />{t(credentialFailure)}</span
-                    >
+                    <span class="field-error" id="connection-credential-error" role="alert">
+                      <Icon name="alert" />{t(credentialFailure)}
+                    </span>
                   {/if}
                 </div>
               </div>
@@ -988,15 +1003,15 @@
               </div>
               {#if formFailure !== null}
                 <div class="callout is-warn" role="alert">
-                  <Icon name="alert" /><span
-                    >{t(formFailure, { workspace: t('workspace'), connection: t('connection') })}</span
-                  >
+                  <Icon name="alert" /><span>
+                    {t(formFailure, { workspace: t('workspace'), connection: t('connection') })}
+                  </span>
                 </div>
               {/if}
               <div class="form-actions">
-                <button class="btn is-primary" type="submit" aria-disabled={creating}
-                  >{creating ? t('connectionSubmitting') : t('connectionSubmit')}</button
-                >
+                <button class="btn is-primary" type="submit" aria-disabled={creating}>
+                  {creating ? t('connectionSubmitting') : t('connectionSubmit')}
+                </button>
               </div>
             </form>
           </li>
@@ -1027,19 +1042,19 @@
                         </label>
                       {/each}
                     </fieldset>
-                    <span class="field-hint" role="status"
-                      >{overLimit
+                    <span class="field-hint" role="status">
+                      {overLimit
                         ? t('connectionScopeLimit', { limit: CONNECTION_SCOPES_MAX })
-                        : t('connectionScopeCount', { count: chosen.length })}</span
-                    >
+                        : t('connectionScopeCount', { count: chosen.length })}
+                    </span>
                   {/if}
                   <span class="field-hint">{t('connectionScopeHint')}</span>
                 {/if}
                 {#if scopeFailure !== null}
                   <div class="callout is-warn" role="alert">
-                    <Icon name="alert" /><span
-                      >{t(scopeFailure, { connection: t('connection'), workspace: t('workspace') })}</span
-                    >
+                    <Icon name="alert" /><span>
+                      {t(scopeFailure, { connection: t('connection'), workspace: t('workspace') })}
+                    </span>
                   </div>
                 {/if}
                 <div class="form-actions">
@@ -1048,14 +1063,16 @@
                       class="btn is-primary"
                       type="button"
                       aria-disabled={saving || overLimit || (updating && editingId === choosing.id)}
-                      onclick={saveScope}>{saving ? t('connectionScopeSaving') : t('connectionScopeSave')}</button
+                      onclick={saveScope}
                     >
+                      {saving ? t('connectionScopeSaving') : t('connectionScopeSave')}
+                    </button>
                   {:else if !loadingCandidates}
                     <button class="btn" type="button" onclick={loadCandidates}>{t('connectionScopeRetry')}</button>
                   {/if}
-                  <button class="btn is-quiet" type="button" aria-disabled={saving} onclick={() => closeScope()}
-                    >{t('connectionScopeCancel')}</button
-                  >
+                  <button class="btn is-quiet" type="button" aria-disabled={saving} onclick={() => closeScope()}>
+                    {t('connectionScopeCancel')}
+                  </button>
                 </div>
               {/if}
             </div>

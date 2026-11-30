@@ -168,19 +168,19 @@
           />
           <div class="file-main">
             {#if attachmentMedia(file.content_type) !== null}
-              <button class="file-name" type="button" onclick={(event) => open(file, event.currentTarget)}
-                >{file.file_name}</button
-              >
+              <button class="file-name" type="button" onclick={(event) => open(file, event.currentTarget)}>
+                {file.file_name}
+              </button>
             {:else}
               <!-- eslint-disable-next-line svelte/no-navigation-without-resolve 添付の配信 URL は API の定義から作る -->
               <a class="file-name" href={url(file)} download={file.file_name}>{file.file_name}</a>
             {/if}
-            <span class="file-meta"
-              ><span class="mono">{attachmentSize(file.size_bytes)}</span>・{file.uploaded_by_name ??
-                t('attachmentUploaderUnknown')}・<time class="mono" datetime={file.created_at}
-                >{formatDateTime(file.created_at)}</time
-              ></span
-            >
+            <span class="file-meta">
+              <span class="mono">{attachmentSize(file.size_bytes)}</span>・{file.uploaded_by_name ??
+                t('attachmentUploaderUnknown')}・<time class="mono" datetime={file.created_at}>
+                {formatDateTime(file.created_at)}
+              </time>
+            </span>
           </div>
           <div class="file-actions">
             <!-- eslint-disable svelte/no-navigation-without-resolve 添付の配信 URL -->
@@ -188,8 +188,10 @@
               class="icon-btn"
               href={url(file)}
               download={file.file_name}
-              aria-label={t('attachmentDownloadLabel', { name: file.file_name })}><Icon name="download" /></a
+              aria-label={t('attachmentDownloadLabel', { name: file.file_name })}
             >
+              <Icon name="download" />
+            </a>
             <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {#if canWrite && file.deletable}
               <button
@@ -197,8 +199,10 @@
                 type="button"
                 disabled={deleting}
                 aria-label={t('attachmentDeleteLabel', { name: file.file_name })}
-                onclick={(event) => void remove(file, event.currentTarget)}><Icon name="trash" /></button
+                onclick={(event) => void remove(file, event.currentTarget)}
               >
+                <Icon name="trash" />
+              </button>
             {/if}
           </div>
         </div>
@@ -211,19 +215,20 @@
             type="button"
             aria-disabled={loadingMore || deleting}
             onclick={() => void load(true)}
-            >{loadingMore ? t('retrying') : moreFailed ? t('retry') : t('attachmentLoadMore')}</button
           >
+            {loadingMore ? t('retrying') : moreFailed ? t('retry') : t('attachmentLoadMore')}
+          </button>
         </div>
       {/if}
       {#if canWrite}
         <div class="dropzone is-disabled">
           <Icon name="upload" />
-          <span class="dropzone-text"
-            ><b>{t('attachmentUploadPlace')}</b><span id={`${headingId}-add`}>{t('attachmentAddViaBody')}</span></span
-          >
-          <button class="btn is-sm" type="button" disabled aria-describedby={`${headingId}-add`}
-            >{t('attachmentChoose')}</button
-          >
+          <span class="dropzone-text">
+            <b>{t('attachmentUploadPlace')}</b><span id={`${headingId}-add`}>{t('attachmentAddViaBody')}</span>
+          </span>
+          <button class="btn is-sm" type="button" disabled aria-describedby={`${headingId}-add`}>
+            {t('attachmentChoose')}
+          </button>
         </div>
       {/if}
     </div>
@@ -256,8 +261,10 @@
         class="btn"
         href={url(selected)}
         download={selected.file_name}
-        aria-label={t('attachmentDownloadLabel', { name: selected.file_name })}>{t('attachmentDownloadAction')}</a
+        aria-label={t('attachmentDownloadLabel', { name: selected.file_name })}
       >
+        {t('attachmentDownloadAction')}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
       {#if canWrite && selected.deletable}
         <button
@@ -265,8 +272,9 @@
           type="button"
           disabled={deleting}
           onclick={(event) => selected !== null && void remove(selected, event.currentTarget)}
-          >{t('attachmentDeleteAction')}</button
         >
+          {t('attachmentDeleteAction')}
+        </button>
       {/if}
     {/if}
   {/snippet}

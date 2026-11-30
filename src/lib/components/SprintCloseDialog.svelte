@@ -270,9 +270,9 @@
         <div class="callout is-danger" role="alert">
           <Icon name="alert" /><span>{t('sprintCloseLoadFailed', { sprint: t('sprint') })}</span>
           <div class="callout-actions">
-            <button class="btn is-sm" type="button" aria-disabled={loading} onclick={() => !loading && void load()}
-              >{loading ? t('retrying') : t('retry')}</button
-            >
+            <button class="btn is-sm" type="button" aria-disabled={loading} onclick={() => !loading && void load()}>
+              {loading ? t('retrying') : t('retry')}
+            </button>
           </div>
         </div>
       {:else if current === null}
@@ -281,9 +281,9 @@
         <fieldset class="form-fields" disabled={submitting}>
           {#if openCount > 0}
             <div class="field">
-              <span class="field-label" id={carryLegendId}
-                >{t('sprintCloseCarryLegend', { task: t('task'), count: openCount })}</span
-              >
+              <span class="field-label" id={carryLegendId}>
+                {t('sprintCloseCarryLegend', { task: t('task'), count: openCount })}
+              </span>
               <div class="choice-list" role="radiogroup" aria-labelledby={carryLegendId}>
                 {#each candidates as candidate (candidate.id)}
                   <label class="choice">
@@ -295,12 +295,12 @@
                       onchange={() => (chosenByUser = true)}
                     />
                     <div>
-                      <b
-                        >{t('sprintCloseCarryTo', {
+                      <b>
+                        {t('sprintCloseCarryTo', {
                           sprint: t('sprint'),
                           label: sprintLabelWithPeriod(candidate, t),
-                        })}</b
-                      >
+                        })}
+                      </b>
                       <span>{t('sprintCloseCarryToNote', { task: t('task') })}</span>
                     </div>
                   </label>
@@ -320,9 +320,9 @@
                 </label>
               </div>
               {#if candidates.length === 0}
-                <span class="field-hint"
-                  >{t('sprintCloseCarryNoTarget', { sprint: t('sprint'), backlog: t('backlog') })}</span
-                >
+                <span class="field-hint">
+                  {t('sprintCloseCarryNoTarget', { sprint: t('sprint'), backlog: t('backlog') })}
+                </span>
               {/if}
             </div>
           {:else}
@@ -330,9 +330,9 @@
           {/if}
           {#if hasGoal}
             <div class="field">
-              <span class="field-label" id={goalLegendId}
-                >{t('sprintCloseGoalLegend', { sprintGoal: t('sprintGoal') })}</span
-              >
+              <span class="field-label" id={goalLegendId}>
+                {t('sprintCloseGoalLegend', { sprintGoal: t('sprintGoal') })}
+              </span>
               <p class="props-note">{current.goal}</p>
               <div class="segmented" role="radiogroup" aria-labelledby={goalLegendId}>
                 <label>

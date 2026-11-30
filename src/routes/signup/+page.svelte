@@ -68,16 +68,18 @@
         data-sveltekit-reload
         aria-disabled={externalAuth.moving !== null}
         onclick={(event) => externalAuth.start(event, 'github')}
-        ><GithubMark />{externalAuth.moving === 'github' ? t('authMoving') : t('signupWithGithub')}</a
       >
+        <GithubMark />{externalAuth.moving === 'github' ? t('authMoving') : t('signupWithGithub')}
+      </a>
       <a
         class="btn is-wide is-google"
         href={googleStartHref}
         data-sveltekit-reload
         aria-disabled={externalAuth.moving !== null}
         onclick={(event) => externalAuth.start(event, 'google')}
-        ><GoogleMark />{externalAuth.moving === 'google' ? t('authMoving') : t('signupWithGoogle')}</a
       >
+        <GoogleMark />{externalAuth.moving === 'google' ? t('authMoving') : t('signupWithGoogle')}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
       <p class="gate-note">{t('signupNote', words)}</p>
       <div class="form-actions">

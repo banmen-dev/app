@@ -102,13 +102,13 @@
   <GateSheet brand title={t('consentTitle')}>
     {#if error}
       <div class="callout is-warn" role="alert">
-        <Icon name="alert" /><span
-          >{error === 'load'
+        <Icon name="alert" /><span>
+          {error === 'load'
             ? t('consentLoadFailed')
             : error === 'record'
               ? t('consentRecordFailed')
-              : t('consentUpdated')}</span
-        >
+              : t('consentUpdated')}
+        </span>
       </div>
     {/if}
     {#if status === undefined}
@@ -134,22 +134,22 @@
           {t('consentRecordedAt')} <span class="mono">{formatDateTime(status.latest.consented_at)}</span>
         </p>{/if}
       <div class="form-actions">
-        <button class="btn is-primary" type="button" onclick={() => location.replace(returnTo)}
-          >{t('consentContinue')}</button
-        >
+        <button class="btn is-primary" type="button" onclick={() => location.replace(returnTo)}>
+          {t('consentContinue')}
+        </button>
         <LogoutButton />
       </div>
     {:else}
       {#if revised.length > 0}
         <div class="callout is-info">
-          <Icon name="file" /><span
-            ><b>{t(revisedHeading)}</b>
+          <Icon name="file" /><span>
+            <b>{t(revisedHeading)}</b>
             {#each revised as doc (doc.kind)}
               {@const title = t(doc.kind === 'terms' ? 'termsTitle' : 'privacyTitle')}
               <br />{title}
               <span class="mono keep-together">{t('legalRevised', { date: doc.version })}</span>
-            {/each}</span
-          >
+            {/each}
+          </span>
         </div>
       {/if}
       {@render consentForm(status.terms_version, status.privacy_version)}

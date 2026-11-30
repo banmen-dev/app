@@ -70,12 +70,12 @@
 
       {#if step === 0}
         <div class="onboarding-fields">
-          <button class="btn is-wide is-google" type="button" onclick={() => move(1)}
-            ><GoogleMark />{t('onboardingGoogle')}</button
-          >
-          <button class="btn is-wide" type="button" onclick={() => move(1)}
-            ><GithubMark />{t('onboardingGithubAccount')}</button
-          >
+          <button class="btn is-wide is-google" type="button" onclick={() => move(1)}>
+            <GoogleMark />{t('onboardingGoogle')}
+          </button>
+          <button class="btn is-wide" type="button" onclick={() => move(1)}>
+            <GithubMark />{t('onboardingGithubAccount')}
+          </button>
           <p class="field-hint">{t('onboardingAuthNote')}</p>
         </div>
       {:else if step === 1}
@@ -132,8 +132,10 @@
               onclick={() => {
                 withTeam = true;
                 void move(3);
-              }}>{t('onboardingAddTeam')}</button
+              }}
             >
+              {t('onboardingAddTeam')}
+            </button>
           </div>
         </div>
       {:else if step === 3}
@@ -183,9 +185,9 @@
               maxlength="2000"></textarea>
             <p class="field-hint" id="onboarding-invite-hint">{t('onboardingInviteNote')}</p>
           </div>
-          <button class="btn is-quiet" type="button" onclick={() => (notice = t('onboardingLinkNote'))}
-            ><Icon name="link" />{t('onboardingLinkPreview')}</button
-          >
+          <button class="btn is-quiet" type="button" onclick={() => (notice = t('onboardingLinkNote'))}>
+            <Icon name="link" />{t('onboardingLinkPreview')}
+          </button>
           <div class="onboarding-actions">
             <a class="btn is-quiet" href={resolve('/signup')}>{t('onboardingSkipFinish')}</a>
             <a class="btn is-primary" href={resolve('/signup')}>{t('onboardingFinish')}</a>
@@ -196,15 +198,16 @@
     </section>
   </div>
   <footer class="onboarding-footer">
-    <button class="btn is-quiet" type="button" aria-disabled={step === 0} onclick={() => step > 0 && move(step - 1)}
-      >{t('onboardingBack')}</button
-    >
+    <button class="btn is-quiet" type="button" aria-disabled={step === 0} onclick={() => step > 0 && move(step - 1)}>
+      {t('onboardingBack')}
+    </button>
     <ol class="onboarding-progress" aria-label={t('onboardingProgress')}>
       {#each titles as title, index (title)}
         <li aria-current={index === step ? 'step' : undefined}>
-          <span class="onboarding-dot" aria-hidden="true"></span><span class="visually-hidden"
-            >{t('onboardingStep', { current: index + 1, total: titles.length })} {t(title, words)}</span
-          >
+          <span class="onboarding-dot" aria-hidden="true"></span><span class="visually-hidden">
+            {t('onboardingStep', { current: index + 1, total: titles.length })}
+            {t(title, words)}
+          </span>
         </li>
       {/each}
     </ol>

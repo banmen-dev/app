@@ -114,22 +114,22 @@
       oninput={() => (error = null)}
       onkeydown={submitOnEnter}
     />
-    {#if error?.field === 'slug'}<span class="field-error" id="create-personal-organization-slug-error" role="alert"
-        ><Icon name="alert" />{t(error.key, words)}</span
-      >{/if}
+    {#if error?.field === 'slug'}<span class="field-error" id="create-personal-organization-slug-error" role="alert">
+        <Icon name="alert" />{t(error.key, words)}
+      </span>{/if}
     <span class="field-hint" id="create-personal-organization-slug-hint">{t('createMyOrganizationSlugHint')}</span>
     <span class="field-hint" id="create-personal-organization-slug-url">{t('createMyOrganizationSlugUrl', words)}</span>
   </div>
   {#if error?.field === 'form'}<div bind:this={formCallout} class="callout is-warn" role="alert" tabindex="-1">
-      <Icon name="alert" /><span
-        >{t(error.key, words)}{#if error.key === 'createPersonalOrganizationLimit'}
-          <a href={resolve('/')} data-sveltekit-reload>{t('createMyOrganizationTrialLimitLink', words)}</a>{/if}</span
-      >
+      <Icon name="alert" /><span>
+        {t(error.key, words)}{#if error.key === 'createPersonalOrganizationLimit'}
+          <a href={resolve('/')} data-sveltekit-reload>{t('createMyOrganizationTrialLimitLink', words)}</a>{/if}
+      </span>
     </div>{/if}
   {#snippet footer(close)}
     <button class="btn is-quiet" type="button" aria-disabled={busy} onclick={close}>{t('cancel')}</button>
-    <button class="btn is-primary" type="button" aria-disabled={busy} onclick={() => void submit()}
-      >{busy ? t('createPersonalOrganizationSubmitting', words) : t('createPersonalOrganizationSubmit', words)}</button
-    >
+    <button class="btn is-primary" type="button" aria-disabled={busy} onclick={() => void submit()}>
+      {busy ? t('createPersonalOrganizationSubmitting', words) : t('createPersonalOrganizationSubmit', words)}
+    </button>
   {/snippet}
 </Dialog>

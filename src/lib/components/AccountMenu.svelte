@@ -98,10 +98,10 @@
     <span class="me">
       <Avatar {userId} {name} {image} />
       <!-- 760px 以下では隠してアバターだけにする（読み上げの名前は aria-label に残る） -->
-      <span class="me-detail"
-        >{name}
-        {#if isAdmin}<span class="chip">{t('admin')}</span>{/if}</span
-      >
+      <span class="me-detail">
+        {name}
+        {#if isAdmin}<span class="chip">{t('admin')}</span>{/if}
+      </span>
     </span>
     {#if invitationCount > 0}<span class="account-menu-invite" aria-hidden="true"></span>{/if}
     <Icon name="chevron" />
@@ -118,9 +118,9 @@
       >
         <span class="org-menu-name">{t('pageMe')}</span>
         {#if invitationCount > 0}
-          <span class="account-menu-badge" aria-hidden="true"
-            >{t('navInvitationsBadge', { count: invitationCount })}</span
-          >
+          <span class="account-menu-badge" aria-hidden="true">
+            {t('navInvitationsBadge', { count: invitationCount })}
+          </span>
           <span class="visually-hidden">{t('navInvitationsLabel', { count: invitationCount })}</span>
         {/if}
       </a>

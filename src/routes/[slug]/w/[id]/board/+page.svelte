@@ -1403,15 +1403,16 @@
                 <div class="popover-head">
                   <h2 class="popover-title">{sprintLabel(sprint, t)}</h2>
                   <div class="popover-meta">
-                    <span
-                      >{t('sprintPopoverPeriod', {
+                    <span>
+                      {t('sprintPopoverPeriod', {
                         period: sprintPeriod(sprint, t),
                         length: progress.length,
                         day: progress.day,
-                      })}</span
-                    >
-                    {#if sprint.extended_days > 0}<span>{t('sprintExtended', { days: sprint.extended_days })}</span
-                      >{/if}
+                      })}
+                    </span>
+                    {#if sprint.extended_days > 0}<span>
+                        {t('sprintExtended', { days: sprint.extended_days })}
+                      </span>{/if}
                   </div>
                 </div>
                 <div class="progress-summary">
@@ -1443,16 +1444,20 @@
                       onclick={() => {
                         close(false);
                         editDialog?.show(trigger, sprint);
-                      }}>{t('sprintHeaderEditAction')}</button
+                      }}
                     >
+                      {t('sprintHeaderEditAction')}
+                    </button>
                     <button
                       class="btn is-sm"
                       type="button"
                       onclick={() => {
                         close(false);
                         extendDialog?.show(trigger, sprint);
-                      }}>{t('sprintExtendAction')}</button
+                      }}
                     >
+                      {t('sprintExtendAction')}
+                    </button>
                     <button
                       class="btn is-sm"
                       type="button"
@@ -1460,8 +1465,10 @@
                       onclick={() => {
                         close(false);
                         openClose(trigger);
-                      }}>{t('sprintCloseAction')}</button
+                      }}
                     >
+                      {t('sprintCloseAction')}
+                    </button>
                   </div>
                 {/if}
               {/snippet}

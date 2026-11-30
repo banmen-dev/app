@@ -277,11 +277,11 @@
             aria-describedby={keepBlocked(target) ? clearedId : undefined}
           />
           <div>
-            <b>{t('treeDeleteKeep')}</b><span
-              >{target.kind === 'epic'
+            <b>{t('treeDeleteKeep')}</b><span>
+              {target.kind === 'epic'
                 ? t('epicDeleteKeepHint', { ...words, ...counts })
-                : t('storyDeleteKeepHint', { ...words, ...counts })}</span
-            >
+                : t('storyDeleteKeepHint', { ...words, ...counts })}
+            </span>
           </div>
         </label>
         <label class="choice">
@@ -294,11 +294,11 @@
             aria-describedby={target.canDeleteChildren ? undefined : leaderOnlyId}
           />
           <div>
-            <b>{t('treeDeleteAll')}</b><span
-              >{target.kind === 'epic'
+            <b>{t('treeDeleteAll')}</b><span>
+              {target.kind === 'epic'
                 ? t('epicDeleteAllHint', { ...words, ...counts })
-                : t('storyDeleteAllHint', { ...words, ...counts })}</span
-            >
+                : t('storyDeleteAllHint', { ...words, ...counts })}
+            </span>
           </div>
         </label>
       </div>
@@ -322,9 +322,9 @@
   {/if}
   <span class="visually-hidden" role="status">{status}</span>
   {#snippet footer(close)}
-    <button class="btn is-quiet" type="button" aria-disabled={submitting} onclick={close} bind:this={cancelButton}
-      >{t('taskDeleteCancel')}</button
-    >
+    <button class="btn is-quiet" type="button" aria-disabled={submitting} onclick={close} bind:this={cancelButton}>
+      {t('taskDeleteCancel')}
+    </button>
     <button
       class="btn is-danger"
       type="button"

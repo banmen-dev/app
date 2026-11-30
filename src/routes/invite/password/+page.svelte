@@ -225,9 +225,9 @@
           </label>
         {/if}
         <div class="field">
-          <label class="field-label" for="nomination-password"
-            >{t(nomination.existing_account ? 'mePasswordCurrent' : 'loginPasswordLabel')}</label
-          >
+          <label class="field-label" for="nomination-password">
+            {t(nomination.existing_account ? 'mePasswordCurrent' : 'loginPasswordLabel')}
+          </label>
           <input
             class="input"
             id="nomination-password"

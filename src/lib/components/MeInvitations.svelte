@@ -134,8 +134,10 @@
         type="button"
         aria-label={retrying ? t('loading') : t('retrySection', { section: t('invitationsHeading') })}
         aria-disabled={retrying}
-        onclick={retry}>{retrying ? t('loading') : t('retry')}</button
+        onclick={retry}
       >
+        {retrying ? t('loading') : t('retry')}
+      </button>
     </div>
   </div>
 {:else}

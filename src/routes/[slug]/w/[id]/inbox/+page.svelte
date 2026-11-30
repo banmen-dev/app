@@ -197,9 +197,9 @@
     narrowEyebrow={workspace.name}
     tallies={[{ icon: 'inbox', label: t('inboxTallyArrived'), count: inbox.total }]}
   />
-  <a class="solo-link" href={resolve('/[slug]/w/[id]/archive', { slug, id: workspace.id })}
-    ><Icon name="archive" />{t('inboxArchiveLink', { archive: t('archive') })}</a
-  >
+  <a class="solo-link" href={resolve('/[slug]/w/[id]/archive', { slug, id: workspace.id })}>
+    <Icon name="archive" />{t('inboxArchiveLink', { archive: t('archive') })}
+  </a>
 
   {#if inbox.connection_count === 0 && tasks.length === 0}
     <EmptyState
@@ -210,14 +210,14 @@
     />
   {:else}
     <div class="callout is-info">
-      <Icon name="refresh" /><span
-        >{inbox.last_success_at === null
+      <Icon name="refresh" /><span>
+        {inbox.last_success_at === null
           ? t('inboxNeverSynced', { workspace: t('workspace') })
           : t('inboxSynced', {
               date: formatLocalDateTime(inbox.last_success_at),
               workspace: t('workspace'),
-            })}</span
-      >
+            })}
+      </span>
     </div>
     {#if tasks.length === 0}
       <EmptyState icon="inbox" title={t('inboxEmptyTitle')} text={t('inboxEmptyText', { task: t('task') })} />
@@ -235,28 +235,30 @@
                 if (working) event.currentTarget.checked = allChosen;
                 else toggleAll(event.currentTarget.checked);
               }}
-            /><span
-              >{tasks.length > INBOX_MOVE_LIMIT
+            /><span>
+              {tasks.length > INBOX_MOVE_LIMIT
                 ? t('inboxSelectFirst', { limit: INBOX_MOVE_LIMIT })
-                : t('inboxSelectAll')}</span
-            >
+                : t('inboxSelectAll')}
+            </span>
           </label>
           <button
             class="btn is-sm"
             type="button"
             aria-disabled={working || chosen.length === 0 || overLimit}
             onclick={() => moveTasks(tasks.filter((task) => chosen.includes(task.id)))}
-            >{t('inboxMoveSelected', { backlog: t('backlog') })}</button
           >
+            {t('inboxMoveSelected', { backlog: t('backlog') })}
+          </button>
           <button
             class="btn is-sm"
             type="button"
             aria-disabled={working || chosen.length === 0 || overLimit}
             onclick={() => archiveTasks(tasks.filter((task) => chosen.includes(task.id)))}
-            >{t('inboxArchiveSelected', { archive: t('archive') })}</button
           >
-          <span class="field-hint" role="status"
-            >{overLimit
+            {t('inboxArchiveSelected', { archive: t('archive') })}
+          </button>
+          <span class="field-hint" role="status">
+            {overLimit
               ? t('inboxSelectLimit', { limit: INBOX_MOVE_LIMIT })
               : chosen.length > 0
                 ? t('inboxSelectedCount', { count: chosen.length })
@@ -264,8 +266,8 @@
                   ? archiving
                     ? t('inboxArchiveWorking', { archive: t('archive') })
                     : t('inboxMoveWorking', { backlog: t('backlog') })
-                  : t('inboxSelectHint', { task: t('task') })}</span
-          >
+                  : t('inboxSelectHint', { task: t('task') })}
+          </span>
         </div>
       {/if}
       <div class="book" role="list" aria-label={t('inboxListLabel', { inbox: t('inbox'), task: t('task') })}>
@@ -292,9 +294,10 @@
               <span class="entry-meta">
                 {#if /^https?:\/\//i.test(task.source_url)}
                   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 取り込み元の絶対 URL（http か https のものだけリンクにする） -->
-                  <a class="source-key is-wrap" href={task.source_url} target="_blank" rel="noopener noreferrer"
-                    ><Icon name="link" /> {task.source_key}</a
-                  >
+                  <a class="source-key is-wrap" href={task.source_url} target="_blank" rel="noopener noreferrer">
+                    <Icon name="link" />
+                    {task.source_key}
+                  </a>
                 {:else}
                   <span class="source-key is-wrap"><Icon name="link" /> {task.source_key}</span>
                 {/if}
@@ -304,11 +307,11 @@
                   <span class="chip is-ok"><Icon name="check" />{t('inboxSourceDone')}</span>
                 {/if}
                 {#if task.missing_since_at !== null}
-                  <span class="chip is-warn is-name"
-                    ><Icon name="alert" />{t('inboxSourceMissing', {
+                  <span class="chip is-warn is-name">
+                    <Icon name="alert" />{t('inboxSourceMissing', {
                       date: formatLocalDateTime(task.last_seen_at),
-                    })}</span
-                  >
+                    })}
+                  </span>
                 {/if}
                 {#if canWrite && inbox.repositories.length > 0}
                   <select
@@ -341,15 +344,19 @@
                   type="button"
                   aria-disabled={working}
                   aria-label={t('inboxMoveRowLabel', { title: task.title, backlog: t('backlog') })}
-                  onclick={() => moveTasks([task])}>{t('inboxMoveRow', { backlog: t('backlog') })}</button
+                  onclick={() => moveTasks([task])}
                 >
+                  {t('inboxMoveRow', { backlog: t('backlog') })}
+                </button>
                 <button
                   class="btn is-sm"
                   type="button"
                   aria-disabled={working}
                   aria-label={t('inboxArchiveRowLabel', { title: task.title, archive: t('archive') })}
-                  onclick={() => archiveTasks([task])}>{t('inboxArchiveRow', { archive: t('archive') })}</button
+                  onclick={() => archiveTasks([task])}
                 >
+                  {t('inboxArchiveRow', { archive: t('archive') })}
+                </button>
               {/if}
             </div>
           </div>

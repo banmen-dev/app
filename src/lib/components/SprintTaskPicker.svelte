@@ -277,8 +277,8 @@
         <Icon name={outcome.added > 0 ? 'check' : 'alert'} /><span>{outcomeText(outcome)}</span>
       </div>
     {/if}
-    <label class="search"
-      ><Icon name="search" /><input
+    <label class="search">
+      <Icon name="search" /><input
         type="search"
         bind:this={searchInput}
         bind:value={query}
@@ -289,15 +289,15 @@
         aria-label={t('sprintTaskPickSearch', { task: t('task'), story: t('story') })}
         placeholder={t('sprintTaskPickSearchPlaceholder')}
         autocomplete="off"
-      /></label
-    >
+      />
+    </label>
     {#if loadFailed}
       <div class="callout is-warn">
         <Icon name="alert" /><span role="alert">{t('sprintTaskTreeFailed', { backlog: t('backlog') })}</span>
         <div class="callout-actions">
-          <button class="btn is-sm" type="button" aria-disabled={loading} onclick={() => !loading && void load(true)}
-            >{loading ? t('retrying') : t('retry')}</button
-          >
+          <button class="btn is-sm" type="button" aria-disabled={loading} onclick={() => !loading && void load(true)}>
+            {loading ? t('retrying') : t('retry')}
+          </button>
         </div>
       </div>
     {:else if loading}
@@ -319,11 +319,11 @@
                     {@attach partial(group)}
                     onchange={(event) => toggleGroup(group, event.currentTarget.checked)}
                   />
-                  <span
-                    >{group.title}<span class="pick-meta"
-                      >{t('sprintTaskAddStoryMeta', { task: t('task'), count: group.shown.length })}</span
-                    ></span
-                  >
+                  <span>
+                    {group.title}<span class="pick-meta">
+                      {t('sprintTaskAddStoryMeta', { task: t('task'), count: group.shown.length })}
+                    </span>
+                  </span>
                 </label>
               {:else}
                 <div class="pick-row is-head"><span>{group.title}</span></div>
@@ -336,9 +336,9 @@
                     checked={picked.has(task.id)}
                     onchange={(event) => toggleTask(task.id, event.currentTarget.checked)}
                   />
-                  <span
-                    >{task.title}{#if meta !== ''}<span class="pick-meta">{meta}</span>{/if}</span
-                  >
+                  <span>
+                    {task.title}{#if meta !== ''}<span class="pick-meta">{meta}</span>{/if}
+                  </span>
                 </label>
               {/each}
             </div>

@@ -67,44 +67,52 @@
   >
     <canvas width="256" height="256" bind:this={canvas} aria-hidden="true"></canvas>
   </div>
-  <span class="field-hint" id="{ids}-position" role="status" aria-live="polite" aria-atomic="true"
-    >{t('avatarCropPosition', {
+  <span class="field-hint" id="{ids}-position" role="status" aria-live="polite" aria-atomic="true">
+    {t('avatarCropPosition', {
       x: Math.round(((crop.x + crop.size / 2) / image.width) * 100),
       y: Math.round(((crop.y + crop.size / 2) / image.height) * 100),
-    })}</span
-  >
+    })}
+  </span>
   <div class="form-actions" role="group" aria-label={t('avatarCropMove')}>
     <button
       class="btn"
       type="button"
       aria-disabled={disabled}
       onkeydown={keydown}
-      onclick={() => move(-crop.size / 10, 0)}>{t('avatarCropLeft')}</button
+      onclick={() => move(-crop.size / 10, 0)}
     >
+      {t('avatarCropLeft')}
+    </button>
     <button
       class="btn"
       type="button"
       aria-disabled={disabled}
       onkeydown={keydown}
-      onclick={() => move(crop.size / 10, 0)}>{t('avatarCropRight')}</button
+      onclick={() => move(crop.size / 10, 0)}
     >
+      {t('avatarCropRight')}
+    </button>
     <button
       class="btn"
       type="button"
       aria-disabled={disabled}
       onkeydown={keydown}
-      onclick={() => move(0, -crop.size / 10)}>{t('avatarCropUp')}</button
+      onclick={() => move(0, -crop.size / 10)}
     >
+      {t('avatarCropUp')}
+    </button>
     <button
       class="btn"
       type="button"
       aria-disabled={disabled}
       onkeydown={keydown}
-      onclick={() => move(0, crop.size / 10)}>{t('avatarCropDown')}</button
+      onclick={() => move(0, crop.size / 10)}
     >
+      {t('avatarCropDown')}
+    </button>
   </div>
-  <label class="field" for="{ids}-zoom"
-    ><span class="field-label">{t('avatarCropZoom')}</span>
+  <label class="field" for="{ids}-zoom">
+    <span class="field-label">{t('avatarCropZoom')}</span>
     <input
       id="{ids}-zoom"
       type="range"

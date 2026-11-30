@@ -204,8 +204,9 @@
 >
   {#if refreshFailed}
     <p class="field-error" role="alert"><Icon name="alert" />{t('sprintNamingLoadFailed')}</p>
-    <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={() => void onretry()}>{t('retry')}</button
-    >
+    <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={() => void onretry()}>
+      {t('retry')}
+    </button>
     <span class="field-hint" role="status">{retrying ? t('retrying') : retryFailed ? t('retryFailed') : ''}</span>
   {/if}
   {#if canWrite}

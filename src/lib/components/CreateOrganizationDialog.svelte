@@ -455,9 +455,9 @@
         oninput={() => changeNameOrSlug('slug')}
       />
       {#if errors.slug}
-        <span class="field-error" id="operator-slug-error" role="alert"
-          ><Icon name="alert" />{t(errors.slug, words)}</span
-        >
+        <span class="field-error" id="operator-slug-error" role="alert">
+          <Icon name="alert" />{t(errors.slug, words)}
+        </span>
       {/if}
       <span class="field-hint" id="operator-slug-hint">{t('operatorSlugHint')}</span>
     </div>
@@ -476,9 +476,9 @@
         oninput={() => changeNameOrSlug('name')}
       />
       {#if errors.name}
-        <span class="field-error" id="operator-name-error" role="alert"
-          ><Icon name="alert" />{t(errors.name, words)}</span
-        >
+        <span class="field-error" id="operator-name-error" role="alert">
+          <Icon name="alert" />{t(errors.name, words)}
+        </span>
       {/if}
     </div>
     <div class="field">
@@ -549,9 +549,9 @@
           </button>
         </div>
         {#if errors.username}
-          <span class="field-error" id="operator-username-error" role="alert"
-            ><Icon name="alert" />{t(errors.username, words)}</span
-          >
+          <span class="field-error" id="operator-username-error" role="alert">
+            <Icon name="alert" />{t(errors.username, words)}
+          </span>
         {/if}
         <span class="field-hint" id="operator-username-hint">{t('operatorGithubUserHint')}</span>
       </div>
@@ -570,9 +570,9 @@
       {/if}
     {:else}
       <div class="field" class:is-invalid={errors.email}>
-        <label class="field-label" for="operator-email"
-          >{t(password ? 'loginEmailLabel' : 'operatorGoogleEmailLabel')}</label
-        >
+        <label class="field-label" for="operator-email">
+          {t(password ? 'loginEmailLabel' : 'operatorGoogleEmailLabel')}
+        </label>
         <input
           class="input mono"
           id="operator-email"
@@ -594,13 +594,13 @@
           }}
         />
         {#if errors.email}
-          <span class="field-error" id="operator-email-error" role="alert"
-            ><Icon name="alert" />{t(errors.email, words)}</span
-          >
+          <span class="field-error" id="operator-email-error" role="alert">
+            <Icon name="alert" />{t(errors.email, words)}
+          </span>
         {/if}
-        <span class="field-hint" id="operator-email-hint"
-          >{t(password ? 'operatorPasswordEmailHint' : 'operatorGoogleEmailHint', words)}</span
-        >
+        <span class="field-hint" id="operator-email-hint">
+          {t(password ? 'operatorPasswordEmailHint' : 'operatorGoogleEmailHint', words)}
+        </span>
       </div>
     {/if}
     {#if errors.form}
@@ -631,9 +631,9 @@
       {t(created.admin.password ? 'operatorPasswordInviteLead' : 'operatorInviteLead', words)}
     </p>
     <div class="field">
-      <label class="field-label" for="operator-invite-url"
-        >{t(created.admin.password ? 'operatorPasswordInviteUrlLabel' : 'operatorInviteUrlLabel')}</label
-      >
+      <label class="field-label" for="operator-invite-url">
+        {t(created.admin.password ? 'operatorPasswordInviteUrlLabel' : 'operatorInviteUrlLabel')}
+      </label>
       <div class="input-row">
         <input
           class="input mono"
@@ -650,8 +650,10 @@
             copy(
               created.admin.inviteUrl,
               created.admin.password ? 'operatorPasswordInviteCopied' : 'operatorInviteCopied',
-            )}><Icon name="link" />{t('operatorCopy')}</button
+            )}
         >
+          <Icon name="link" />{t('operatorCopy')}
+        </button>
       </div>
     </div>
     <div class="callout is-info">
@@ -675,9 +677,9 @@
       <label class="field-label" for="operator-url">{t('operatorDoneUrlLabel', words)}</label>
       <div class="input-row">
         <input class="input mono" id="operator-url" value={organizationUrl} readonly bind:this={urlInput} />
-        <button class="btn" type="button" onclick={() => copy(organizationUrl, 'operatorCopied')}
-          ><Icon name="link" />{t('operatorCopy')}</button
-        >
+        <button class="btn" type="button" onclick={() => copy(organizationUrl, 'operatorCopied')}>
+          <Icon name="link" />{t('operatorCopy')}
+        </button>
       </div>
     </div>
     {#if created.admin.kind === 'named'}

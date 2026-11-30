@@ -1250,9 +1250,9 @@
           <span class="field-label">{label}</span>
           <!-- 描いた文そのものを押せば書ける。面いっぱいに透明なボタンを敷き、キーボードと読み上げの入口にする（中のリンクは上に重なり、押せるまま） -->
           <div class="edit-surface" onclick={(event) => beginFromSurface(event, begin)} role="presentation">
-            <button class="edit-surface-button" type="button" onclick={begin}
-              >{t('bodyEditLabel', { field: label })}</button
-            >
+            <button class="edit-surface-button" type="button" onclick={begin}>
+              {t('bodyEditLabel', { field: label })}
+            </button>
             <div class="edit-surface-body">{@render textView(value)}</div>
           </div>
         {/snippet}
@@ -1353,8 +1353,10 @@
                 class="link-btn"
                 type="button"
                 aria-label={t('startClearLabel', { start: t('start') })}
-                onclick={clearStart}>{t('startClear')}</button
+                onclick={clearStart}
               >
+                {t('startClear')}
+              </button>
             {/if}
           {:else}
             <!-- 読み取り専用では、入力欄にせず文字で出す（空は「—」） -->
@@ -1419,9 +1421,9 @@
                 .filter((id) => id !== null)
                 .join(' ') || undefined}
             >
-              <option value="" selected={categoryShownId === ''}
-                >{t('categoryNone', { category: t('category') })}</option
-              >
+              <option value="" selected={categoryShownId === ''}>
+                {t('categoryNone', { category: t('category') })}
+              </option>
               {#each categoryOptions as option (option.id)}
                 <option value={option.id} selected={option.id === categoryShownId}>{option.name}</option>
               {/each}
@@ -1431,9 +1433,9 @@
               <span class="props-note" role="status">{t('loading')}</span>
             {/if}
             {#if definitionsFailed}
-              <span class="props-note" id={definitionsNoteId}
-                >{t('definitionsLoadFailed', { category: t('category') })}</span
-              >
+              <span class="props-note" id={definitionsNoteId}>
+                {t('definitionsLoadFailed', { category: t('category') })}
+              </span>
               <button
                 class="btn is-sm is-quiet"
                 type="button"
@@ -1488,8 +1490,10 @@
                     href={story.link_url}
                     target="_blank"
                     rel="external noopener noreferrer"
-                    aria-label={t('storyLinkOpenLabel')}>{t('storyLinkOpen')}</a
+                    aria-label={t('storyLinkOpenLabel')}
                   >
+                    {t('storyLinkOpen')}
+                  </a>
                 {/if}
               {/snippet}
             </AutoSaveEdit>
@@ -1500,8 +1504,10 @@
               href={story.link_url}
               target="_blank"
               rel="external noopener noreferrer"
-              aria-label={t('storyLinkOpenLabel')}>{t('storyLinkOpen')}</a
+              aria-label={t('storyLinkOpenLabel')}
             >
+              {t('storyLinkOpen')}
+            </a>
           {:else}
             —
           {/if}
@@ -1532,17 +1538,17 @@
         {#if facts.completedAt !== null}
           <span class="done-bar-done">
             <!-- tabindex="-1" は、完了にした後にフォーカスを置くため（キーボードの Tab 順には入らない） -->
-            <span class="hanko" role="img" aria-label={t('done')} tabindex="-1" bind:this={doneMark}
-              ><Icon name="check" /></span
-            >
-            <time datetime={facts.completedAt}
-              >{t('taskCompletedAt', { done: t('done'), at: formatDateTime(facts.completedAt) })}</time
-            >
+            <span class="hanko" role="img" aria-label={t('done')} tabindex="-1" bind:this={doneMark}>
+              <Icon name="check" />
+            </span>
+            <time datetime={facts.completedAt}>
+              {t('taskCompletedAt', { done: t('done'), at: formatDateTime(facts.completedAt) })}
+            </time>
             {#if canWrite}
               {#if parentFinished}
-                <span class="props-note" id={blockedId}
-                  >{t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}</span
-                >
+                <span class="props-note" id={blockedId}>
+                  {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+                </span>
               {/if}
               <button
                 class="link-btn"
@@ -1552,21 +1558,24 @@
                 aria-disabled={reopening || parentFinished}
                 onclick={() => {
                   if (!parentFinished) void setCompletion('reopen');
-                }}>{t('storyReopen')}</button
+                }}
               >
+                {t('storyReopen')}
+              </button>
             {/if}
           </span>
         {:else}
           {#if parentFinished}
-            <span class="props-note" id={blockedId}
-              >{t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}</span
-            >
+            <span class="props-note" id={blockedId}>
+              {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+            </span>
           {:else if remaining > 0}
-            <span class="props-note" id={remainingId}>{t('storyRemaining', { count: remaining, task: t('task') })}</span
-            >
-            <span class="visually-hidden" id={reasonId}
-              >{t('storyRemainingNote', { task: t('task'), done: t('done') })}</span
-            >
+            <span class="props-note" id={remainingId}>
+              {t('storyRemaining', { count: remaining, task: t('task') })}
+            </span>
+            <span class="visually-hidden" id={reasonId}>
+              {t('storyRemainingNote', { task: t('task'), done: t('done') })}
+            </span>
           {/if}
           <button
             class="btn is-primary"

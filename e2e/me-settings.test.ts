@@ -5,7 +5,7 @@
 // 招待は seed に、あおば開発の一般のユーザーへ届いたものが無いので、招待の一覧（invitation-list）と組織の選択（my-organizations）の応答を差し替える。
 // サーバーの承諾と辞退の処理は test/invitation-response.test.ts が確かめる
 import type { Page } from '@playwright/test';
-import { meThemeUpdate, myOrganizations } from '../src/shared/operations/organization/index.ts';
+import { meThemeUpdate, myOrganizations, organizationInfo } from '../src/shared/operations/organization/index.ts';
 import { invitationAccept, invitationDecline, invitationList } from '../src/shared/operations/workspace/index.ts';
 import { expect, test } from './fixtures.ts';
 import { signIn, watchViolations } from './helpers.ts';
@@ -24,6 +24,11 @@ test.describe('テーマの節（ハルカ）', () => {
   });
 
   test('選択肢は3つのテーマだけで、選んだ瞬間に保存して画面に当て、開き直しても続く', async ({ page }) => {
+    // 並列の画像テストがハルカの画像を差し替えるため、このテストでは組織の応答から画像だけを除く。
+    await rewriteOperation(page, organizationInfo, { slug: 'aoba' }, (output) => ({
+      ...output,
+      me: { ...output.me, avatar_url: null },
+    }));
     const collect = await watchViolations(page);
     await page.goto('/aoba/me');
     const section = themeSection(page);

@@ -225,21 +225,21 @@
             <label class="choice">
               <input type="radio" name="{ids}-tier" value={tier.id} bind:group={choice} onchange={choose} />
               <div>
-                <b>{tierNames[tier.id]}</b><span
-                  >{t('operatorQuotaTierValue', {
+                <b>{tierNames[tier.id]}</b><span>
+                  {t('operatorQuotaTierValue', {
                     members: tier.member_limit,
                     quota: sizeText(tier.attachment_quota_bytes),
-                  })}</span
-                >
+                  })}
+                </span>
               </div>
             </label>
           {/each}
           <label class="choice">
             <input type="radio" name="{ids}-tier" value="other" bind:group={choice} onchange={choose} />
             <div>
-              <b>{t('operatorQuotaTierOther')}</b><span
-                >{t('operatorQuotaTierOtherHint', { organization: t('organization') })}</span
-              >
+              <b>{t('operatorQuotaTierOther')}</b><span>
+                {t('operatorQuotaTierOtherHint', { organization: t('organization') })}
+              </span>
             </div>
           </label>
         </div>

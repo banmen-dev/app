@@ -195,9 +195,9 @@
       <div class="callout is-danger" role="alert">
         <Icon name="alert" /><span>{t('sprintExtendLoadFailed')}</span>
         <div class="callout-actions">
-          <button class="btn is-sm" type="button" aria-disabled={loading} onclick={() => !loading && void load()}
-            >{loading ? t('retrying') : t('retry')}</button
-          >
+          <button class="btn is-sm" type="button" aria-disabled={loading} onclick={() => !loading && void load()}>
+            {loading ? t('retrying') : t('retry')}
+          </button>
         </div>
       </div>
     {:else if current === null}
@@ -233,31 +233,31 @@
               aria-describedby="{daysId}-hint{fieldError !== null ? ` ${daysId}-error` : ''}"
             />
             <p class="field-hint" id="{daysId}-hint">{t('sprintExtendRange', { max: maxDays })}</p>
-            {#if fieldError !== null}<span class="field-error" id="{daysId}-error" role="alert"
-                ><Icon name="alert" />{fieldError}</span
-              >{/if}
+            {#if fieldError !== null}<span class="field-error" id="{daysId}-error" role="alert">
+                <Icon name="alert" />{fieldError}
+              </span>{/if}
           </div>
           <span class="visually-hidden" aria-live="polite">{preview === null ? invalidMessage : previewSummary}</span>
           <div class="form-fields">
             {#if preview !== null}
               <div class="field">
-                <span class="field-label">{t('sprintExtendEnd')}</span><span class="mono" data-sprint-extend-end
-                  >{preview.end_on}</span
-                >
+                <span class="field-label">{t('sprintExtendEnd')}</span><span class="mono" data-sprint-extend-end>
+                  {preview.end_on}
+                </span>
               </div>
               {#each shownShifts as shifted (shifted.id)}
                 {@const original = sprints.find((sprint) => sprint.id === shifted.id)!}
                 <div class="field">
                   <span class="field-label">{sprintLabel(original, t)}</span>
-                  <span
-                    ><span class="mono" data-sprint-shift
-                      >{t('sprintExtendShift', {
+                  <span>
+                    <span class="mono" data-sprint-shift>
+                      {t('sprintExtendShift', {
                         before: sprintPeriod(original, t),
                         after: sprintPeriod(shifted, t),
-                      })}</span
-                    >
-                    <span data-sprint-shift-days>{t('sprintExtendShiftDays', { days: shifted.days })}</span></span
-                  >
+                      })}
+                    </span>
+                    <span data-sprint-shift-days>{t('sprintExtendShiftDays', { days: shifted.days })}</span>
+                  </span>
                 </div>
               {:else}<p class="props-note">{t('sprintExtendNoShift', { sprint: t('sprint') })}</p>{/each}
               {#if hiddenShiftCount > 0}<p class="props-note" data-sprint-shift-more>
@@ -280,7 +280,9 @@
       type="submit"
       form={formId}
       aria-disabled={submitting || loading || loadFailed || current === null || maxDays < 1}
-      bind:this={submitButton}>{submitLabel}</button
+      bind:this={submitButton}
     >
+      {submitLabel}
+    </button>
   {/snippet}
 </Dialog>

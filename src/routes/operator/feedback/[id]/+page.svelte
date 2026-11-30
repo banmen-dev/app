@@ -56,15 +56,18 @@
             <dt>{t('operatorFeedbackUrl')}</dt>
             <dd>
               {#if feedback.url === null}<span class="props-note">{t('operatorFeedbackUrlNone')}</span>{:else}<span
-                  class="mono">{feedback.url}</span
-                >{/if}
+                  class="mono"
+                >
+                  {feedback.url}
+                </span>{/if}
             </dd>
           </div>
           <div>
             <dt>{t('operatorFeedbackRoute')}</dt>
             <dd>
-              {#if feedback.route_id === null}<span class="props-note">{t('operatorFeedbackRouteNone')}</span
-                >{:else}<span class="mono">{feedback.route_id}</span>{/if}
+              {#if feedback.route_id === null}<span class="props-note">
+                  {t('operatorFeedbackRouteNone')}
+                </span>{:else}<span class="mono">{feedback.route_id}</span>{/if}
             </dd>
           </div>
         </dl>
@@ -96,13 +99,13 @@
                 </div>
               {/if}
               <!-- eslint-disable svelte/no-navigation-without-resolve 画像の配信 URL は API の定義から作る -->
-              <a class="btn" href={src} download
-                ><Icon name="download" />{t('operatorFeedbackImageDownload', {
+              <a class="btn" href={src} download>
+                <Icon name="download" />{t('operatorFeedbackImageDownload', {
                   number: index + 1,
                   type: image.content_type,
                   size: attachmentSize(image.bytes),
-                })}</a
-              >
+                })}
+              </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             </figure>
           {/each}

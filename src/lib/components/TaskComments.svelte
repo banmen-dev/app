@@ -567,9 +567,9 @@
           <!-- 「編集」「削除」の説明（aria-describedby）は、どのコメントかが分かる名前と日時 -->
           <div class="comment-head">
             <b id="{headId}-name">{comment.author.name === '' ? t('historyUnknownName') : comment.author.name}</b>
-            <time class="mono" id="{headId}-at" datetime={comment.created_at}
-              >{formatHistoryTime(comment.created_at, timezone)}</time
-            >
+            <time class="mono" id="{headId}-at" datetime={comment.created_at}>
+              {formatHistoryTime(comment.created_at, timezone)}
+            </time>
             {#if comment.edited_at !== null && !deleted}<span>{t('commentEdited')}</span>{/if}
             {#if showEdit || showDelete}
               <span class="comment-actions">
@@ -579,8 +579,10 @@
                     type="button"
                     data-comment-edit={comment.id}
                     aria-describedby="{headId}-name {headId}-at"
-                    onclick={() => void startEdit(comment)}>{t('commentEdit')}</button
+                    onclick={() => void startEdit(comment)}
                   >
+                    {t('commentEdit')}
+                  </button>
                 {/if}
                 {#if showDelete}
                   <button
@@ -588,8 +590,10 @@
                     type="button"
                     data-comment-delete={comment.id}
                     aria-describedby="{headId}-name {headId}-at"
-                    onclick={() => remove(comment)}>{t('commentDelete')}</button
+                    onclick={() => remove(comment)}
                   >
+                    {t('commentDelete')}
+                  </button>
                 {/if}
               </span>
             {/if}
@@ -620,16 +624,18 @@
               </div>
               <div class="edit-actions">
                 {#if !edit.blocked}
-                  <button class="btn is-primary is-sm" type="submit" aria-disabled={edit.saving || edit.uploading}
-                    >{t('editSave')}</button
-                  >
+                  <button class="btn is-primary is-sm" type="submit" aria-disabled={edit.saving || edit.uploading}>
+                    {t('editSave')}
+                  </button>
                 {/if}
                 <button
                   class="btn is-sm is-quiet"
                   type="button"
                   aria-disabled={edit.saving}
-                  onclick={() => cancelEdit(comment.id)}>{t('editCancel')}</button
+                  onclick={() => cancelEdit(comment.id)}
                 >
+                  {t('editCancel')}
+                </button>
               </div>
             </form>
           {:else if deleted}
@@ -664,9 +670,9 @@
           invalid={newError !== null}
           describedby={[newHintId, newError !== null ? newErrorId : null].filter((id) => id !== null).join(' ')}
         />
-        <span class="field-hint" id={newHintId}
-          >{canWrite ? t('bodyEditHint') : t('commentDraftReadOnly', { workspace: t('workspace') })}</span
-        >
+        <span class="field-hint" id={newHintId}>
+          {canWrite ? t('bodyEditHint') : t('commentDraftReadOnly', { workspace: t('workspace') })}
+        </span>
         {#if newError !== null}
           <span class="field-error" id={newErrorId} role="alert"><Icon name="alert" />{newError}</span>
         {/if}

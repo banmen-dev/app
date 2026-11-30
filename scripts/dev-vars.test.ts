@@ -31,11 +31,13 @@ test('wrangler 同梱の dotenv の版と LINE が、写した正規表現から
   const bundle = readFileSync(new URL(import.meta.resolve('wrangler')), 'utf8');
   // バンドルは実行しない。同梱物の構成が変わり抽出できなくなったときも、黙って通さず見直す。
   const modules = [
-    ...bundle.matchAll(/\/\/ [^\n]*dotenv@([^/]+)\/node_modules\/dotenv\/lib\/main\.js\n([\s\S]*?)(?=\n\/\/ )/g),
+    ...bundle.matchAll(
+      /^\/\/#region [^\n]*dotenv@([^/]+)\/node_modules\/dotenv\/lib\/main\.js\n([\s\S]*?)^\/\/#endregion$/gm,
+    ),
   ];
   assert.equal(modules.length, 1, `dotenv の同梱モジュールを一意に抽出できない: ${review}`);
   assert.equal(modules[0]![1], '16.3.1', `dotenv の版が変わった: ${review}`);
-  const upstream = modules[0]![2]!.match(/var LINE = \/(.+)\/([a-z]+);/);
+  const upstream = modules[0]![2]!.match(/^\s*const LINE = \/(.+)\/([a-z]+);$/m);
   const local = readFileSync(new URL('./dev-vars.ts', import.meta.url), 'utf8').match(
     /const DOTENV_LINE =\s*\/(.+)\/([a-z]+);/,
   );

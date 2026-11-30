@@ -278,9 +278,9 @@
 
 <!-- 契約の印。読み上げでは「プラン: 」を前に添える -->
 {#snippet planChip(organization: (typeof data & { failed: false })['organizations'][number])}
-  <span class="chip"
-    ><span class="visually-hidden">{t('operatorPlanChipPrefix')}</span>{planLabel(organization, t)}</span
-  >
+  <span class="chip">
+    <span class="visually-hidden">{t('operatorPlanChipPrefix')}</span>{planLabel(organization, t)}
+  </span>
 {/snippet}
 
 <svelte:head>
@@ -325,18 +325,17 @@
                       <details class="table-details">
                         <summary>
                           <span class="visually-hidden">{organization.name} </span>
-                          <span class="chip"
-                            >{organization.kind === 'personal'
-                              ? t('operatorKindPersonal')
-                              : t('operatorKindTeam')}</span
-                          >
+                          <span class="chip">
+                            {organization.kind === 'personal' ? t('operatorKindPersonal') : t('operatorKindTeam')}
+                          </span>
                           {#if primaryStatus}
                             <span
                               class="table-details-alert"
                               class:is-danger={primaryStatus.tone === 'danger'}
                               class:is-warn={primaryStatus.tone === 'warn'}
-                              ><Icon name={primaryStatus.icon} />{t(primaryStatus.label, words)}</span
                             >
+                              <Icon name={primaryStatus.icon} />{t(primaryStatus.label, words)}
+                            </span>
                             {#each statuses.slice(1) as status (status.code)}
                               <span class="visually-hidden">、{t(status.label, words)}</span>
                             {/each}
@@ -346,19 +345,19 @@
                         <div class="table-details-body">
                           {#if organization.self_created}<span class="chip">{t('operatorSelfCreated')}</span>{/if}
                           {#if organization.trial_ends_on !== null}
-                            <span class="chip"
-                              >{t('orgTrialEndsOn', {
+                            <span class="chip">
+                              {t('orgTrialEndsOn', {
                                 datetime: formatTrialStopDateTime(organization.trial_ends_on),
-                              })}</span
-                            >
-                            {#if organization.trial_expired}<span class="chip is-danger"
-                                ><Icon name="alert" />{t('trialExpired')}</span
-                              >{/if}
+                              })}
+                            </span>
+                            {#if organization.trial_expired}<span class="chip is-danger">
+                                <Icon name="alert" />{t('trialExpired')}
+                              </span>{/if}
                           {/if}
                           {#if organization.suspended_at}
-                            <span class="chip is-warn"
-                              >{t('operatorSuspended', { date: formatUtcDate(organization.suspended_at) })}</span
-                            >
+                            <span class="chip is-warn">
+                              {t('operatorSuspended', { date: formatUtcDate(organization.suspended_at) })}
+                            </span>
                           {/if}
                           {#if organization.suspended_at && organization.purge_on}
                             <span class="chip is-danger">{t('operatorPurgeOn', { date: organization.purge_on })}</span>
@@ -370,24 +369,25 @@
                             {:else if organization.admin_status === 'pending'}
                               <span class="chip is-warn"><Icon name="clock" />{t('operatorAdminPending', words)}</span>
                             {:else if organization.admin_status === 'expired'}
-                              <span class="chip is-danger"><Icon name="alert" />{t('operatorAdminExpired', words)}</span
-                              >
+                              <span class="chip is-danger">
+                                <Icon name="alert" />{t('operatorAdminExpired', words)}
+                              </span>
                             {/if}
                           {/if}
                         </div>
                       </details>
                     {:else}
                       <div>
-                        <span class="chip"
-                          >{organization.kind === 'personal' ? t('operatorKindPersonal') : t('operatorKindTeam')}</span
-                        >
+                        <span class="chip">
+                          {organization.kind === 'personal' ? t('operatorKindPersonal') : t('operatorKindTeam')}
+                        </span>
                       </div>
                     {/if}
                     <!-- slug と日時はキーと日付なので等幅の書体（.mono）で出す -->
-                    <span class="props-note"
-                      ><span class="mono">{organization.slug}</span> · {t('operatorCreatedLabel')}
-                      <span class="mono">{formatDateTime(organization.created_at)}</span></span
-                    >
+                    <span class="props-note">
+                      <span class="mono">{organization.slug}</span> · {t('operatorCreatedLabel')}
+                      <span class="mono">{formatDateTime(organization.created_at)}</span>
+                    </span>
                   </td>
                   <td class="is-num" data-label={t('operatorColumnSeats')}>
                     {#if organization.kind === 'personal'}
@@ -401,34 +401,34 @@
                       {/if}
                     {/if}
                   </td>
-                  <td class="is-num" data-label={t('operatorColumnWorkspaces', words)}
-                    >{formatCount(organization.workspace_count)}</td
-                  >
-                  <td class="is-num" data-label={t('operatorColumnTasks', words)}
-                    >{formatCount(organization.task_count)}</td
-                  >
+                  <td class="is-num" data-label={t('operatorColumnWorkspaces', words)}>
+                    {formatCount(organization.workspace_count)}
+                  </td>
+                  <td class="is-num" data-label={t('operatorColumnTasks', words)}>
+                    {formatCount(organization.task_count)}
+                  </td>
                   <td class="is-num" data-label={t('operatorColumnQuota')}>
                     {usageText(organization.attachment_used_bytes)} / {quotaText(organization.attachment_quota_bytes)}
                     <!-- 上限を決める契約の印 -->
                     <br />{@render planChip(organization)}
                     {#if organization.contract?.plan === 'custom' && organization.contract.custom_member_limit !== null && organization.contract.custom_attachment_quota_bytes !== null}
-                      <br /><span class="props-note"
-                        >{t('operatorPlanCustomBase', {
+                      <br /><span class="props-note">
+                        {t('operatorPlanCustomBase', {
                           members: formatCount(organization.contract.custom_member_limit),
                           quota: formatCount(organization.contract.custom_attachment_quota_bytes / QUOTA_GIB),
-                        })}</span
-                      >
+                        })}
+                      </span>
                     {/if}
                     {#if organization.contract !== null}
-                      <br /><span class="props-note"
-                        >{t('orgPlanExtraUnits', {
+                      <br /><span class="props-note">
+                        {t('orgPlanExtraUnits', {
                           size: 10,
                           units: formatCount(organization.contract.extra_10gb_units),
                         })}、{t('orgPlanExtraUnits', {
                           size: 50,
                           units: formatCount(organization.contract.extra_50gb_units),
-                        })}</span
-                      >
+                        })}
+                      </span>
                     {/if}
                     {#if !organization.purge_due}
                       {#if !needsCustomContractLimits(organization.contract) && ((organization.kind === 'personal' && organization.contract?.plan !== 'custom') || (organization.kind === 'team' && organization.contract !== null))}
@@ -438,8 +438,9 @@
                           aria-disabled={resumingSlug !== null}
                           aria-label={t('operatorStorageLabel', { name: organization.name })}
                           onclick={(event) => changeStorage(organization, event.currentTarget)}
-                          >{t('operatorStorageTitle')}</button
                         >
+                          {t('operatorStorageTitle')}
+                        </button>
                       {:else if organization.kind === 'team' && needsCustomContractLimits(organization.contract)}
                         <br /><span class="props-note">{t('operatorStorageCustomLimitsRequired')}</span>
                       {:else if organization.contract === null}
@@ -456,8 +457,9 @@
                           aria-disabled={resumingSlug !== null}
                           aria-label={t('operatorQuotaLabel', { name: organization.name })}
                           onclick={(event) => changeQuota(organization, event.currentTarget)}
-                          >{t('operatorQuotaAction')}</button
                         >
+                          {t('operatorQuotaAction')}
+                        </button>
                       {/if}
                       <!-- 消す予定日を過ぎた解約の組織は、契約を変えられない（サーバーは 409 の purge_due）ので置かない -->
                       {#if !organization.purge_due}
@@ -467,17 +469,18 @@
                           aria-disabled={resumingSlug !== null}
                           aria-label={t('operatorPlanLabel', { name: organization.name })}
                           onclick={(event) => changePlan(organization, event.currentTarget)}
-                          >{t('operatorPlanAction')}</button
                         >
+                          {t('operatorPlanAction')}
+                        </button>
                       {/if}
                     {/if}
                   </td>
                   {#if organization.last_used_at === null}
                     <td class="props-note" data-label={t('operatorColumnLastUsed')}>{t('operatorNeverUsed')}</td>
                   {:else}
-                    <td class="mono" data-label={t('operatorColumnLastUsed')}
-                      >{formatDateTime(organization.last_used_at)}</td
-                    >
+                    <td class="mono" data-label={t('operatorColumnLastUsed')}>
+                      {formatDateTime(organization.last_used_at)}
+                    </td>
                   {/if}
                   <td class="is-actions">
                     <!-- 停止中の行は「停止の理由を変える」と「再開する」、それ以外は「停止する」。右端のボタンは同じ要素のまま
@@ -488,11 +491,11 @@
                       {#if organization.purge_due}
                         <!-- 消す予定日を過ぎた組織は、管理者の指名、停止の理由の切り替え、再開を出さず、できない理由を出す
                              （サーバーはどれも 409 の purge_due で断る）。断られた後のフォーカスの移し先にするので、tabindex="-1" -->
-                        <span class="props-note" id={purgeDueId(organization.slug)} tabindex="-1"
-                          >{organization.kind === 'personal'
+                        <span class="props-note" id={purgeDueId(organization.slug)} tabindex="-1">
+                          {organization.kind === 'personal'
                             ? t('operatorPurgeDuePersonal')
-                            : t('operatorPurgeDue', words)}</span
-                        >
+                            : t('operatorPurgeDue', words)}
+                        </span>
                       {:else if organization.kind !== 'personal'}
                         <button
                           class="btn is-sm is-quiet"

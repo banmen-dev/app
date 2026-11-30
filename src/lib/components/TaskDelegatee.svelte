@@ -171,16 +171,16 @@
             placeholder={t('delegateeNew')}
           />
           {#if name.trim()}<div class="form-actions">
-              <button class="btn is-sm" type="submit" aria-disabled={busy}
-                >{t('delegateeAdd', { name: name.trim() })}</button
-              >
+              <button class="btn is-sm" type="submit" aria-disabled={busy}>
+                {t('delegateeAdd', { name: name.trim() })}
+              </button>
             </div>{/if}
         </form>
       {:else}
         <span>{value?.name ?? t('delegateeNone')}</span>
-        <span class="props-note" role="status"
-          >{t(section.state === 'loading' ? 'delegateeLoading' : 'delegateeLoadFailed')}</span
-        >
+        <span class="props-note" role="status">
+          {t(section.state === 'loading' ? 'delegateeLoading' : 'delegateeLoadFailed')}
+        </span>
       {/if}
       {#if section.refreshFailed}<span class="props-note" id={`${id}-refresh`}>{t('delegateeRefreshFailed')}</span>{/if}
       {#if section.state === 'failed' || section.refreshFailed}
@@ -190,17 +190,19 @@
             type="button"
             aria-disabled={section.retrying}
             aria-describedby={section.refreshFailed ? `${id}-refresh` : undefined}
-            onclick={() => section.retry()}>{t('retry')}</button
+            onclick={() => section.retry()}
           >
+            {t('retry')}
+          </button>
         </div>
       {/if}
     {:else}
       <span>{value?.name ?? t('delegateeNone')}</span>
       <span class="props-note">{t('delegateeReadonly')}</span>
     {/if}
-    <span id={`${id}-error`} role="alert"
-      >{#if error}<span class="field-error"><Icon name="alert" />{error}</span>{/if}</span
-    >
+    <span id={`${id}-error`} role="alert">
+      {#if error}<span class="field-error"><Icon name="alert" />{error}</span>{/if}
+    </span>
     <span role="status" class="visually-hidden">{busy ? t('delegateeBusy') : ''}</span>
   </dd>
 </div>

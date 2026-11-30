@@ -274,9 +274,9 @@
             {@const self = user.id === meId}
             <tr>
               <td class="is-name">
-                <span class="person is-wrap"
-                  ><Avatar userId={user.id} name={user.name} image={user.avatar_url} decorative />{user.name}</span
-                >
+                <span class="person is-wrap">
+                  <Avatar userId={user.id} name={user.name} image={user.avatar_url} decorative />{user.name}
+                </span>
                 {#if user.disabled_at !== null}
                   <span class="chip">{t('userDisabledChip')}</span>
                 {/if}
@@ -300,23 +300,23 @@
                 </label>
                 {#if personal}
                   <!-- 押せない理由。読み上げだけに出す（表の上のコールアウトにも同じ趣旨を目で読める形で出している） -->
-                  <span class="visually-hidden" id={`${uid}-personal-${user.id}`}
-                    >{t('userAdminToggleDisabledPersonalNote', words)}</span
-                  >
+                  <span class="visually-hidden" id={`${uid}-personal-${user.id}`}>
+                    {t('userAdminToggleDisabledPersonalNote', words)}
+                  </span>
                 {:else if user.disabled_at !== null}
                   <!-- 押せない理由。読み上げだけに出す（無効の印は名前の列にある） -->
-                  <span class="visually-hidden" id={`${uid}-disabled-${user.id}`}
-                    >{t('userAdminToggleDisabledNote', words)}</span
-                  >
+                  <span class="visually-hidden" id={`${uid}-disabled-${user.id}`}>
+                    {t('userAdminToggleDisabledNote', words)}
+                  </span>
                 {/if}
               </td>
               <td class="is-num" data-label={t('userWorkspaceCountHeader')}>{user.workspace_count}</td>
               <td class="mono" data-label={t('userLastSeenHeader')}>
                 {#if user.last_seen_at === null}
                   <!-- 「—」は読み上げで意味を持たないので、見えない文字で添える -->
-                  <span aria-hidden="true">{t('userNeverSeen')}</span><span class="visually-hidden"
-                    >{t('userNeverSeenText')}</span
-                  >
+                  <span aria-hidden="true">{t('userNeverSeen')}</span><span class="visually-hidden">
+                    {t('userNeverSeenText')}
+                  </span>
                 {:else}
                   {formatLocalDate(user.last_seen_at)}
                 {/if}
@@ -329,8 +329,10 @@
                     data-user-action={user.id}
                     aria-disabled={busyId !== null}
                     aria-label={t('userEnableLabel', { name: user.name })}
-                    onclick={(event) => void toggleDisabled(user, event.currentTarget)}>{t('userEnableAction')}</button
+                    onclick={(event) => void toggleDisabled(user, event.currentTarget)}
                   >
+                    {t('userEnableAction')}
+                  </button>
                 {:else if !self}
                   <button
                     class="btn is-sm is-quiet is-danger"
@@ -338,8 +340,10 @@
                     data-user-action={user.id}
                     aria-disabled={busyId !== null}
                     aria-label={t('userDisableLabel', { name: user.name })}
-                    onclick={(event) => void toggleDisabled(user, event.currentTarget)}>{t('userDisableAction')}</button
+                    onclick={(event) => void toggleDisabled(user, event.currentTarget)}
                   >
+                    {t('userDisableAction')}
+                  </button>
                 {/if}
               </td>
             </tr>

@@ -57,8 +57,10 @@
       ]
         .filter(Boolean)
         .join(' ') || undefined}
-      onclick={toggle}><Icon name="star" /></button
+      onclick={toggle}
     >
+      <Icon name="star" />
+    </button>
     <FavoriteLoadStatus
       id={favorites.loadFailed || !favorites.available ? errorId : undefined}
       onrecovered={() => star?.focus()}

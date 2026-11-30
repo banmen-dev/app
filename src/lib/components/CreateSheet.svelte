@@ -256,8 +256,10 @@
           type="button"
           aria-label={t('close')}
           aria-disabled={busy || confirming}
-          onclick={() => void close()}><Icon name="x" /></button
+          onclick={() => void close()}
         >
+          <Icon name="x" />
+        </button>
         <div class="create-sheet-kind" role="group" aria-label={t('createKind')}>
           <button
             class="btn is-sm"
@@ -265,16 +267,20 @@
             type="button"
             aria-pressed={kind === 'task'}
             disabled={busy}
-            onclick={() => (kind = 'task')}>{t('task')}</button
+            onclick={() => (kind = 'task')}
           >
+            {t('task')}
+          </button>
           <button
             class="btn is-sm"
             class:is-on={kind === 'story'}
             type="button"
             aria-pressed={kind === 'story'}
             disabled={busy}
-            onclick={() => (kind = 'story')}>{t('story')}</button
+            onclick={() => (kind = 'story')}
           >
+            {t('story')}
+          </button>
         </div>
         <button
           class="btn is-primary create-sheet-submit"
@@ -282,22 +288,23 @@
           aria-label={t(busy ? 'storyCreating' : 'storyCreateSubmit')}
           aria-disabled={busy || reconciling || !title.trim()}
           aria-describedby={reconciling ? `${uid}-choices-status` : !title.trim() ? `${uid}-reason` : undefined}
-          ><Icon name="up" /></button
         >
+          <Icon name="up" />
+        </button>
       </header>
       <div class="create-sheet-body">
         {#if !title.trim()}<p class="muted" id={`${uid}-reason`}>{t('taskTitleRequired')}</p>{/if}
         {#if failure}<p class="callout is-danger" role="alert" tabindex="-1" bind:this={failureNote}>{failure}</p>{/if}
-        <label class="field"
-          ><span class="field-label">{t('fieldTitle')}</span><input
+        <label class="field">
+          <span class="field-label">{t('fieldTitle')}</span><input
             class="input create-sheet-title"
             id={`${uid}-title`}
             bind:this={titleInput}
             bind:value={title}
             readonly={busy}
             placeholder={t(kind === 'task' ? 'taskTitlePlaceholder' : 'storyTitlePlaceholder')}
-          /></label
-        >
+          />
+        </label>
         <div class="field">
           <label class="field-label" for={`${uid}-body`}>{t('fieldBody')}</label><MarkdownEditor
             id={`${uid}-body`}
@@ -371,8 +378,8 @@
               locked={busy ? t('storyCreating') : undefined}
             >
               {#snippet panel(closePanel)}
-                <label class="field"
-                  ><span class="field-label">{t('due')}</span><input
+                <label class="field">
+                  <span class="field-label">{t('due')}</span><input
                     class="input"
                     type="date"
                     onkeydown={(event) => {
@@ -383,29 +390,31 @@
                       }
                     }}
                     bind:value={due}
-                  /></label
-                >
+                  />
+                </label>
                 <button
                   class="btn"
                   type="button"
                   onclick={() => {
                     due = '';
                     closePanel();
-                  }}>{t('dueClear')}</button
+                  }}
                 >
+                  {t('dueClear')}
+                </button>
                 <button class="btn" type="button" onclick={closePanel}>{t('close')}</button>
               {/snippet}
             </AttrChip>
           {/if}
         </div>
-        <span class="visually-hidden" id={`${uid}-choices-status`} role="status"
-          >{loading || reconciling ? t('loading') : ''}</span
-        >
+        <span class="visually-hidden" id={`${uid}-choices-status`} role="status">
+          {loading || reconciling ? t('loading') : ''}
+        </span>
         {#if loading}<p aria-hidden="true">{t('loading')}</p>{/if}
         {#if choicesFailed}<p class="field-error" role="alert">{t('createChoicesFailed')}</p>
-          <button class="btn" type="button" disabled={loading || busy} onclick={() => void loadChoices()}
-            >{t('retry')}</button
-          >{/if}
+          <button class="btn" type="button" disabled={loading || busy} onclick={() => void loadChoices()}>
+            {t('retry')}
+          </button>{/if}
       </div>
     </form>
     <ToastRegion inDialog />
@@ -415,5 +424,7 @@
   bind:this={discard}
   title={t('discardTitle')}
   confirmLabel={t('discardConfirm')}
-  cancelLabel={t('discardKeep')}><p>{t('discardText')}</p></ConfirmDialog
+  cancelLabel={t('discardKeep')}
 >
+  <p>{t('discardText')}</p>
+</ConfirmDialog>

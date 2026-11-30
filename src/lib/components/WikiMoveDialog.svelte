@@ -39,9 +39,9 @@
       <label for={id}>{t('moveParentField')}</label>
       <select {id} class="select" bind:value={choice} aria-describedby={`${id}-hint`}>
         <option value="">{t('wikiMoveRoot')}</option>
-        {#each options as parent (parent.id)}<option value={parent.id} disabled={parent.disabled}
-            >{'　'.repeat(parent.depth - 1)}{parent.title}{parent.disabled ? t('wikiMoveUnavailable') : ''}</option
-          >{/each}
+        {#each options as parent (parent.id)}<option value={parent.id} disabled={parent.disabled}>
+            {'　'.repeat(parent.depth - 1)}{parent.title}{parent.disabled ? t('wikiMoveUnavailable') : ''}
+          </option>{/each}
       </select>
       <p class="field-hint" id={`${id}-hint`}>
         {t('wikiMoveHint')}

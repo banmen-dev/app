@@ -74,9 +74,9 @@
           }
         : undefined}
     >
-      {#if toast.icon}<Icon name={toast.icon} />{/if}<span id={action ? `toast-message-${toast.id}` : undefined}
-        >{toast.message}</span
-      >
+      {#if toast.icon}<Icon name={toast.icon} />{/if}<span id={action ? `toast-message-${toast.id}` : undefined}>
+        {toast.message}
+      </span>
       {#if action}
         <!-- 名前が「取り消す: 題」だけでも、フォーカスが着いたときに、消した知らせの本文まで読まれるよう説明に結ぶ -->
         <button
@@ -87,8 +87,9 @@
           onclick={(event) =>
             // キーボード由来（detail が 0）でフォーカスがあるときだけ true。マウスで押した人のフォーカスは動かさない
             runToastAction(toast.id, event.detail === 0 && event.currentTarget === document.activeElement)}
-          >{action.label}</button
         >
+          {action.label}
+        </button>
       {/if}
     </div>
   {/each}

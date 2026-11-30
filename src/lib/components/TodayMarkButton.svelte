@@ -26,5 +26,7 @@
   aria-describedby={describedby}
   onclick={() => {
     if (!disabled) onclick();
-  }}><Icon name="sun" /></button
+  }}
 >
+  <Icon name="sun" />
+</button>

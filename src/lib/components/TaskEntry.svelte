@@ -575,9 +575,9 @@
 >
   {#if hasGrip}
     {#if movable}
-      <span class="grip" aria-hidden="true" {@attach dnd?.handle({ kind: 'task', id: task.id })}
-        ><Icon name="grip" /></span
-      >
+      <span class="grip" aria-hidden="true" {@attach dnd?.handle({ kind: 'task', id: task.id })}>
+        <Icon name="grip" />
+      </span>
     {:else}
       <span class="grip is-off" aria-hidden="true"></span>
     {/if}
@@ -597,8 +597,10 @@
         `${taskHref}${organization === undefined ? taskQuery : '?task='}${encodeURIComponent(task.id)}`,
       )}
       data-task-id={task.id}
-      {...taskLinkAttrs(organization === undefined)}>{task.title}</a
+      {...taskLinkAttrs(organization === undefined)}
     >
+      {task.title}
+    </a>
     <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {#if organization !== undefined || workspaceName !== undefined || (attrs === undefined && (task.repository !== null || category !== null)) || task.sprint !== null || metaChip !== undefined || metaText !== undefined}
       <span class="entry-meta">
@@ -663,8 +665,10 @@
                       clearTimeout(dueTimer);
                       close();
                       chooseField('due_on', null);
-                    }}>{t('dueClear')}</button
+                    }}
                   >
+                    {t('dueClear')}
+                  </button>
                 {/if}
               </div>
             {/snippet}
@@ -730,16 +734,18 @@
             />
           {/if}
         {:else if task.points === null}
-          <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}
-            >{t('pointsUnsetMark')}</span
-          >
+          <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
+            {t('pointsUnsetMark')}
+          </span>
         {:else}
           <span
             class="pts"
             role="img"
             aria-label={t('pointsLabel', { points: t('points'), value: task.points })}
-            title={t('pointsLabel', { points: t('points'), value: task.points })}>{task.points}</span
+            title={t('pointsLabel', { points: t('points'), value: task.points })}
           >
+            {task.points}
+          </span>
         {/if}
         {#if attrs !== undefined}
           <!-- 担当は、上のチップが出している -->
@@ -774,8 +780,10 @@
             aria-disabled={pending}
             onclick={() => {
               if (!pending) onReopen(task);
-            }}>{t('taskReopen')}</button
+            }}
           >
+            {t('taskReopen')}
+          </button>
         {/if}
       {:else if canComplete}
         <button

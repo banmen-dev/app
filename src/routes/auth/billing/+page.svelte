@@ -158,25 +158,21 @@
 <svelte:head><title>{t('pageTitle', { page: t('billingTitle'), app: t('appName') })}</title></svelte:head>
 
 {#if data.failed}
-  <LoadFailed
-    >{#snippet extra()}{#if message === 'billingSaved' || message === 'billingRefreshFailed'}<p
+  <LoadFailed>
+    {#snippet extra()}{#if message === 'billingSaved' || message === 'billingRefreshFailed'}<p
           class="field-error"
           role="alert"
         >
           {t('billingRefreshFailed')}
-        </p>{/if}{/snippet}</LoadFailed
-  >
+        </p>{/if}{/snippet}
+  </LoadFailed>
 {:else}
   <Gate>
     <GateSheet brand title={t('billingTitle')}>
       <p>{t('billingLead')}</p>
-      <label class="field"
-        ><span class="field-label">{t('billingAccountId')}</span><input
-          class="input"
-          readonly
-          value={data.account_id}
-        /></label
-      >
+      <label class="field">
+        <span class="field-label">{t('billingAccountId')}</span><input class="input" readonly value={data.account_id} />
+      </label>
       <p class="field-hint">{t('billingAccountHint')}</p>
       <div class="form-actions">
         <a class="btn is-sm" href={resolve('/')}>{t('organizationList')}</a><LogoutButton />
@@ -190,8 +186,9 @@
             {t(selected.summaryRateLimited ? 'billingRateLimited' : 'billingSummaryLoadFailed')}
           </p>
           <div class="form-actions">
-            <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={retrySummary}>{t('retry')}</button
-            >
+            <button class="btn is-sm" type="button" aria-disabled={retrying} onclick={retrySummary}>
+              {t('retry')}
+            </button>
           </div>
           <p id="billing-status-summary" class:field-error={retryFailed} role="status">
             {retrying ? t('billingSummaryRetrying') : retryFailed ? t('billingSummaryRetryFailed') : ''}
@@ -206,8 +203,9 @@
           {#each selected.administrators as person (person.id)}
             <div class="choice is-static">
               <div>
-                <b>{person.name}</b><span>{person.status === 'active' ? t('billingActive') : t('billingPending')}</span
-                ><span class="field-hint">{person.account_id}</span>
+                <b>{person.name}</b><span>
+                  {person.status === 'active' ? t('billingActive') : t('billingPending')}
+                </span><span class="field-hint">{person.account_id}</span>
               </div>
               <div class="form-actions">
                 <button
@@ -216,8 +214,9 @@
                   aria-disabled={busy}
                   aria-label={t('billingRemoveFor', { name: personLabel(person.name, person.account_id) })}
                   onclick={(event) => remove(selected.slug, person.id, person.name, event.currentTarget)}
-                  >{t('billingRemove')}</button
                 >
+                  {t('billingRemove')}
+                </button>
               </div>
             </div>
           {/each}
@@ -232,16 +231,16 @@
             );
           }}
         >
-          <label class="field"
-            ><span class="field-label">{t('billingTargetAccount')}</span><input
+          <label class="field">
+            <span class="field-label">{t('billingTargetAccount')}</span><input
               class="input"
               bind:value={accountId}
               aria-describedby="billing-status-invite"
               aria-invalid={failed && actionArea === 'invite'}
               required
               maxlength="36"
-            /></label
-          >
+            />
+          </label>
           <div class="form-actions">
             <button class="btn is-primary" type="submit" disabled={busy}>{t('billingInvite')}</button>
           </div>
@@ -253,9 +252,9 @@
         {#each selected.events as entry (entry.id)}
           <div class="choice is-static">
             <div>
-              <b>{t(eventKeys[entry.action])}</b><span class="mono">{formatDateTime(entry.created_at)}</span><span
-                >{t('billingTarget')}: {entry.target_name ?? entry.target_account_id}</span
-              ><span>{t('billingActor')}: {entry.actor_name ?? entry.actor_account_id}</span>
+              <b>{t(eventKeys[entry.action])}</b><span class="mono">{formatDateTime(entry.created_at)}</span><span>
+                {t('billingTarget')}: {entry.target_name ?? entry.target_account_id}
+              </span><span>{t('billingActor')}: {entry.actor_name ?? entry.actor_account_id}</span>
             </div>
           </div>
         {/each}
@@ -279,8 +278,10 @@
                     () => callOperation(billingInvitationRespond, { invitation_id: invitation.id, accept: true }),
                     'invitations',
                     true,
-                  )}>{t('billingAccept')}</button
-              ><button
+                  )}
+              >
+                {t('billingAccept')}
+              </button><button
                 class="btn"
                 type="button"
                 aria-disabled={busy}
@@ -290,8 +291,10 @@
                     () => callOperation(billingInvitationRespond, { invitation_id: invitation.id, accept: false }),
                     'invitations',
                     true,
-                  )}>{t('billingDecline')}</button
+                  )}
               >
+                {t('billingDecline')}
+              </button>
             </div>
           </div>
         {/each}
@@ -304,19 +307,20 @@
               class="choice"
               data-sveltekit-preload-data="false"
               href={resolve(`/auth/billing?organization=${encodeURIComponent(organization.slug)}`)}
-              ><div>
+            >
+              <div>
                 <b>{organizationName(organization)}</b>
                 <!-- 自分用の組織はどれも「自分用」なので、ほかの人の自分用を複数担当しても見分けられるよう slug を添える -->
                 {#if organization.kind === 'personal'}<span class="mono">{organization.slug}</span>{/if}
                 <div class="entry-meta">
                   <span class="chip">{planName(organization, t)}</span>
-                  <span class="chip" class:is-warn={organization.state !== 'active'}
-                    >{t(billingStateKeys[organization.state])}</span
-                  >
+                  <span class="chip" class:is-warn={organization.state !== 'active'}>
+                    {t(billingStateKeys[organization.state])}
+                  </span>
                 </div>
               </div>
-              <Icon name="chevron" /></a
-            >{/each}
+              <Icon name="chevron" />
+            </a>{/each}
         </div>
       </GateSheet>
       {#if data.operator}
@@ -335,26 +339,26 @@
               );
             }}
           >
-            <label class="field"
-              ><span class="field-label">{t('billingSlug')}</span><input
+            <label class="field">
+              <span class="field-label">{t('billingSlug')}</span><input
                 class="input"
                 bind:value={bootstrapSlug}
                 aria-describedby="billing-status-bootstrap"
                 aria-invalid={failed && actionArea === 'bootstrap'}
                 required
                 maxlength="63"
-              /></label
-            >
-            <label class="field"
-              ><span class="field-label">{t('billingTargetAccount')}</span><input
+              />
+            </label>
+            <label class="field">
+              <span class="field-label">{t('billingTargetAccount')}</span><input
                 class="input"
                 bind:value={bootstrapAccount}
                 aria-describedby="billing-status-bootstrap"
                 aria-invalid={failed && actionArea === 'bootstrap'}
                 required
                 maxlength="36"
-              /></label
-            >
+              />
+            </label>
             <div class="form-actions">
               <button class="btn is-primary" type="submit" disabled={busy}>{t('billingInvite')}</button>
             </div>
@@ -371,5 +375,7 @@
   title={t('billingRemoveTitle')}
   confirmLabel={t('billingRemove')}
   cancelLabel={t('cancel')}
-  danger><p>{t('billingRemoveText', { name: removeName })}</p></ConfirmDialog
+  danger
 >
+  <p>{t('billingRemoveText', { name: removeName })}</p>
+</ConfirmDialog>

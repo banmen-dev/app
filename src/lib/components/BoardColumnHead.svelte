@@ -232,8 +232,10 @@
     data-column-toggle={column.id}
     aria-label={t('sprintBoardColumnToggle', { column: name })}
     aria-expanded={!collapsed}
-    onclick={ontoggle}><Icon name="chevron" /></button
+    onclick={ontoggle}
   >
+    <Icon name="chevron" />
+  </button>
   {#if column.is_done}<Icon name="check" />{/if}
   {#if editing}
     <input
@@ -253,15 +255,17 @@
       bind:this={nameButton}
       aria-label={t('boardColumnRenameLabel', { column: t('column'), name: shownName })}
       aria-disabled={sending !== null ? 'true' : undefined}
-      onclick={() => void beginRename()}>{shownName}</button
+      onclick={() => void beginRename()}
     >
+      {shownName}
+    </button>
   {:else}
     <span class="board-col-name">{shownName}</span>
   {/if}
   <!-- 見た目の札は数だけ（読み上げは隣の文）。札の文字は「件数」か「件数 / 上限」 -->
-  <span class="board-col-n" class:is-over={over} aria-hidden="true"
-    >{#if over}<Icon name="alert" />{/if}{limit === null ? count : `${total} / ${limit}`}</span
-  ><span class="visually-hidden">{countLabel}</span>
+  <span class="board-col-n" class:is-over={over} aria-hidden="true">
+    {#if over}<Icon name="alert" />{/if}{limit === null ? count : `${total} / ${limit}`}
+  </span><span class="visually-hidden">{countLabel}</span>
   <span class="board-col-pts">{t('sprintBoardColumnPoints', { points })}</span>
   {#if lead !== undefined}
     <RowMenu bind:this={menu} title={t('boardColumnMenu', { column: t('column'), name: shownName })} {items} />

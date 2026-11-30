@@ -120,9 +120,9 @@
       oninput={() => (error = null)}
       onkeydown={submitOnEnter}
     />
-    {#if error?.field === 'slug'}<span class="field-error" id="create-my-organization-slug-error" role="alert"
-        ><Icon name="alert" />{t(error.key, words)}</span
-      >{/if}
+    {#if error?.field === 'slug'}<span class="field-error" id="create-my-organization-slug-error" role="alert">
+        <Icon name="alert" />{t(error.key, words)}
+      </span>{/if}
     <span class="field-hint" id="create-my-organization-slug-hint">{t('createMyOrganizationSlugHint')}</span>
     <span class="field-hint" id="create-my-organization-slug-url">{t('createMyOrganizationSlugUrl', words)}</span>
   </div>
@@ -143,21 +143,21 @@
       oninput={() => (error = null)}
       onkeydown={submitOnEnter}
     />
-    {#if error?.field === 'name'}<span class="field-error" id="create-my-organization-name-error" role="alert"
-        ><Icon name="alert" />{t(error.key, words)}</span
-      >{/if}
+    {#if error?.field === 'name'}<span class="field-error" id="create-my-organization-name-error" role="alert">
+        <Icon name="alert" />{t(error.key, words)}
+      </span>{/if}
     <span class="field-hint" id="create-my-organization-name-hint">{t('createMyOrganizationNameHint', words)}</span>
   </div>
   {#if error?.field === 'form'}<div bind:this={formCallout} class="callout is-warn" role="alert" tabindex="-1">
-      <Icon name="alert" /><span
-        >{t(error.key, words)}{#if error.key === 'createMyOrganizationTrialLimit'}
-          <a href={resolve('/')} data-sveltekit-reload>{t('createMyOrganizationTrialLimitLink', words)}</a>{/if}</span
-      >
+      <Icon name="alert" /><span>
+        {t(error.key, words)}{#if error.key === 'createMyOrganizationTrialLimit'}
+          <a href={resolve('/')} data-sveltekit-reload>{t('createMyOrganizationTrialLimitLink', words)}</a>{/if}
+      </span>
     </div>{/if}
   {#snippet footer(close)}
     <button class="btn is-quiet" type="button" aria-disabled={busy} onclick={close}>{t('cancel')}</button>
-    <button class="btn is-primary" type="button" aria-disabled={busy} onclick={() => void submit()}
-      >{busy ? t('createMyOrganizationSubmitting', words) : t('createMyOrganizationSubmit', words)}</button
-    >
+    <button class="btn is-primary" type="button" aria-disabled={busy} onclick={() => void submit()}>
+      {busy ? t('createMyOrganizationSubmitting', words) : t('createMyOrganizationSubmit', words)}
+    </button>
   {/snippet}
 </Dialog>

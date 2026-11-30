@@ -292,24 +292,20 @@
               <th class="is-name">{t('fieldName')}</th>
               <th>{t('memberRoleHeader')}</th>
               <th>{t('memberJoinedHeader')}</th>
-              {#if canWrite}<th class="is-actions"><span class="visually-hidden">{t('memberActionsHeader')}</span></th
-                >{/if}
+              {#if canWrite}<th class="is-actions">
+                  <span class="visually-hidden">{t('memberActionsHeader')}</span>
+                </th>{/if}
             </tr>
           </thead>
           <tbody>
             {#each members as member (member.id)}
               {@const self = me !== null && member.id === me.id}
               <tr>
-                <td class="is-name"
-                  ><span class="person is-wrap"
-                    ><Avatar
-                      userId={member.id}
-                      name={member.name}
-                      image={member.avatar_url}
-                      decorative
-                    />{member.name}</span
-                  ></td
-                >
+                <td class="is-name">
+                  <span class="person is-wrap">
+                    <Avatar userId={member.id} name={member.name} image={member.avatar_url} decorative />{member.name}
+                  </span>
+                </td>
                 <td data-label={t('memberRoleHeader')}>
                   {#if canManage && canWrite}
                     <select
@@ -336,8 +332,10 @@
                         data-member-action={member.id}
                         aria-label={t('memberLeaveLabel', { workspaceName: workspace.name })}
                         aria-disabled={changing !== null}
-                        onclick={(event) => removeMember(event, member)}>{t('memberLeave')}</button
+                        onclick={(event) => removeMember(event, member)}
                       >
+                        {t('memberLeave')}
+                      </button>
                     {:else if canManage}
                       <button
                         class="btn is-sm is-quiet is-danger"
@@ -345,8 +343,10 @@
                         data-member-action={member.id}
                         aria-label={t('memberRemoveLabel', { name: member.name })}
                         aria-disabled={changing !== null}
-                        onclick={(event) => removeMember(event, member)}>{t('memberRemove')}</button
+                        onclick={(event) => removeMember(event, member)}
                       >
+                        {t('memberRemove')}
+                      </button>
                     {/if}
                   </td>
                 {/if}
@@ -448,9 +448,9 @@
                 <th>{t('invitationViaHeader')}</th>
                 <th>{t('memberRoleHeader')}</th>
                 <th>{t('invitedOnHeader')}</th>
-                {#if canWrite}<th class="is-actions"
-                    ><span class="visually-hidden">{t('invitationActionsHeader')}</span></th
-                  >{/if}
+                {#if canWrite}<th class="is-actions">
+                    <span class="visually-hidden">{t('invitationActionsHeader')}</span>
+                  </th>{/if}
               </tr>
             </thead>
             <tbody>
@@ -475,8 +475,10 @@
                         data-revoke-invitation
                         aria-label={t('invitationRevokeLabel', { name: invitation.login_name })}
                         aria-disabled={revoking !== null}
-                        onclick={() => revoke(invitation.id)}>{t('invitationRevoke')}</button
+                        onclick={() => revoke(invitation.id)}
                       >
+                        {t('invitationRevoke')}
+                      </button>
                     </td>
                   {/if}
                 </tr>

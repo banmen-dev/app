@@ -212,9 +212,9 @@
       >
         <option value="">{t('wikiMoveRoot')}</option>
         {#each parents as item (item.id)}
-          <option value={item.id} disabled={item.disabled}
-            >{'　'.repeat(item.depth - 1)}{item.title}{item.disabled ? t('wikiMoveUnavailable') : ''}</option
-          >
+          <option value={item.id} disabled={item.disabled}>
+            {'　'.repeat(item.depth - 1)}{item.title}{item.disabled ? t('wikiMoveUnavailable') : ''}
+          </option>
         {/each}
       </select>
       <p class="field-hint" id={`${id}-parent-hint`}>
@@ -260,21 +260,23 @@
         aria-disabled={busy || reading}
         onclick={() => {
           if (!busy && !reading) picker.click();
-        }}>{t('wikiUploadChoose')}</button
+        }}
       >
+        {t('wikiUploadChoose')}
+      </button>
     </div>
     {#each files as file (file.key)}
       <div class="file-row" class:is-error={file.problem !== null}>
         <Icon name={file.problem ? 'alert' : 'file'} />
         <div class="file-main">
           <span class="file-name">{file.file_name}</span>
-          {#if file.contentRead}<span class="file-meta"
-              >{t('wikiUploadTitle', { title: wikiUploadTitle(file) ?? '—' })}
+          {#if file.contentRead}<span class="file-meta">
+              {t('wikiUploadTitle', { title: wikiUploadTitle(file) ?? '—' })}
               {t(parseWikiFrontmatter(file.body_md).title ? 'wikiUploadFromTitle' : 'wikiUploadFromName')}・{t(
                 'wikiUploadLength',
                 { count: [...file.body_md].length },
-              )}</span
-            >{:else}<span class="file-meta">{t('wikiUploadUnread')}</span>{/if}
+              )}
+            </span>{:else}<span class="file-meta">{t('wikiUploadUnread')}</span>{/if}
           {#if file.problem}<span class="file-meta">{problem(file)}</span>{/if}
         </div>
         <div class="file-actions">
@@ -283,8 +285,10 @@
             class="btn is-sm is-quiet"
             aria-label={t('wikiUploadRemoveLabel', { name: file.file_name })}
             aria-disabled={busy || reading}
-            onclick={() => removeFile(file.key)}>{t('wikiUploadRemove')}</button
+            onclick={() => removeFile(file.key)}
           >
+            {t('wikiUploadRemove')}
+          </button>
         </div>
       </div>
     {/each}
@@ -302,17 +306,17 @@
           {#if addedPages.length}<ul>
               {#each addedPages as item (item.id)}<li class="wrap-anywhere">{item.title}</li>{/each}
             </ul>{/if}
-          <label
-            ><input type="checkbox" bind:checked={acknowledged} disabled={busy} />{t('wikiUploadAcknowledge')}</label
-          >
+          <label>
+            <input type="checkbox" bind:checked={acknowledged} disabled={busy} />{t('wikiUploadAcknowledge')}
+          </label>
         {/if}
       </section>
     {/if}
   </form>
   {#snippet footer(close)}
     <button type="button" class="btn" aria-disabled={busy} onclick={close}>{t('cancel')}</button>
-    <button type="submit" form={id} class="btn is-primary" aria-disabled={!allowed}
-      >{busy ? t('wikiUploadSaving') : t('wikiUploadSubmit', { count: files.length })}</button
-    >
+    <button type="submit" form={id} class="btn is-primary" aria-disabled={!allowed}>
+      {busy ? t('wikiUploadSaving') : t('wikiUploadSubmit', { count: files.length })}
+    </button>
   {/snippet}
 </Dialog>

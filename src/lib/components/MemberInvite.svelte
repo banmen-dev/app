@@ -326,11 +326,11 @@
   <div class="visually-hidden" role="status">{live}</div>
   {#if full || limitAlert}
     <div class="callout is-warn" role={limitAlert ? 'alert' : undefined} tabindex="-1" bind:this={limitCallout}>
-      <Icon name="alert" /><span
-        >{t('inviteLimitReached', { ...words, limit: String(seats.limit) })}{#if !github}{t(
+      <Icon name="alert" /><span>
+        {t('inviteLimitReached', { ...words, limit: String(seats.limit) })}{#if !github}{t(
             'inviteLimitReachedGoogle',
-          )}{/if}</span
-      >
+          )}{/if}
+      </span>
     </div>
   {/if}
   <div class="form-row is-start">
@@ -389,9 +389,9 @@
           </button>
         </div>
         {#if error?.field === 'username'}
-          <span class="field-error" id="invite-username-error" role="alert"
-            ><Icon name="alert" />{t(error.key, words)}</span
-          >
+          <span class="field-error" id="invite-username-error" role="alert">
+            <Icon name="alert" />{t(error.key, words)}
+          </span>
         {/if}
         <span class="field-hint" id="invite-username-hint">{t('inviteGithubUserHint')}</span>
       </div>
@@ -420,9 +420,9 @@
           }}
         />
         {#if error?.field === 'email'}
-          <span class="field-error" id="invite-email-error" role="alert"
-            ><Icon name="alert" />{t(error.key, words)}</span
-          >
+          <span class="field-error" id="invite-email-error" role="alert">
+            <Icon name="alert" />{t(error.key, words)}
+          </span>
         {/if}
         <span class="field-hint" id="invite-email-hint">{t('inviteGoogleEmailHint', words)}</span>
       </div>
@@ -485,9 +485,9 @@
       <label class="field-label" for="invite-url">{t('inviteUrlLabel')}</label>
       <div class="input-row">
         <input class="input mono" id="invite-url" value={issued.inviteUrl} readonly bind:this={urlInput} />
-        <button class="btn" type="button" onclick={() => issued && copy(issued.inviteUrl)}
-          ><Icon name="link" />{t('inviteCopy')}</button
-        >
+        <button class="btn" type="button" onclick={() => issued && copy(issued.inviteUrl)}>
+          <Icon name="link" />{t('inviteCopy')}
+        </button>
       </div>
     </div>
     <div class="callout is-info">

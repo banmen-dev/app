@@ -130,11 +130,11 @@
     </form>
   {/if}
   {#snippet footer(close)}
-    <button class="btn is-quiet" type="button" aria-disabled={saving} onclick={() => !saving && close()}
-      >{t('cancel')}</button
-    >
-    <button class="btn is-primary" type="submit" form="{ids}-form" aria-disabled={saving}
-      >{t('boardColumnLimitSave')}</button
-    >
+    <button class="btn is-quiet" type="button" aria-disabled={saving} onclick={() => !saving && close()}>
+      {t('cancel')}
+    </button>
+    <button class="btn is-primary" type="submit" form="{ids}-form" aria-disabled={saving}>
+      {t('boardColumnLimitSave')}
+    </button>
   {/snippet}
 </Dialog>

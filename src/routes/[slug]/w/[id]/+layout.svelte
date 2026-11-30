@@ -394,9 +394,9 @@
       <span>
         {t('workspaceClosedBanner', { date: formatLocalDate(workspace.closedAt) })}
         {#if isAdmin}
-          <a href={resolve('/[slug]/w/[id]/settings#workspace-state', { slug: data.slug, id: workspace.id })}
-            >{t('workspaceClosedBannerLink', { page: t('pageSettings') })}</a
-          >
+          <a href={resolve('/[slug]/w/[id]/settings#workspace-state', { slug: data.slug, id: workspace.id })}>
+            {t('workspaceClosedBannerLink', { page: t('pageSettings') })}
+          </a>
         {/if}
       </span>
     </div>

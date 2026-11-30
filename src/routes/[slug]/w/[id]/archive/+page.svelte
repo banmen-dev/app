@@ -113,23 +113,24 @@
             <span class="entry-meta">
               {#if /^https?:\/\//i.test(task.source_url)}
                 <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 取り込み元の絶対 URL（http か https のものだけリンクにする） -->
-                <a class="source-key is-wrap" href={task.source_url} target="_blank" rel="noopener noreferrer"
-                  ><Icon name="link" /> {task.source_key}</a
-                >
+                <a class="source-key is-wrap" href={task.source_url} target="_blank" rel="noopener noreferrer">
+                  <Icon name="link" />
+                  {task.source_key}
+                </a>
               {:else}
                 <span class="source-key is-wrap"><Icon name="link" /> {task.source_key}</span>
               {/if}
               <span>{task.connection_name}</span>
               {#if task.archived_at !== null}
-                <span
-                  >{task.archived_by === null
+                <span>
+                  {task.archived_by === null
                     ? t('archivedAt', { date: formatLocalDateTime(task.archived_at), archive: t('archive') })
                     : t('archivedBy', {
                         name: task.archived_by.name,
                         date: formatLocalDateTime(task.archived_at),
                         archive: t('archive'),
-                      })}</span
-                >
+                      })}
+                </span>
               {/if}
               {#if task.is_source_done}
                 <span class="chip is-ok"><Icon name="check" />{t('inboxSourceDone')}</span>
@@ -151,8 +152,10 @@
                 type="button"
                 aria-disabled={working}
                 aria-label={t('archiveBackLabel', { title: task.title, inbox: t('inbox') })}
-                onclick={() => restore(task)}>{t('archiveBack', { inbox: t('inbox') })}</button
+                onclick={() => restore(task)}
               >
+                {t('archiveBack', { inbox: t('inbox') })}
+              </button>
             {/if}
           </div>
         </div>

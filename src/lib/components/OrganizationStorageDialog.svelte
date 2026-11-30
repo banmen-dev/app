@@ -149,9 +149,9 @@
           aria-invalid={errors.units10 !== undefined}
           aria-describedby={errors.units10 !== undefined ? `${ids}-10-error ${ids}-hint` : `${ids}-hint`}
         />
-        {#if errors.units10 !== undefined}<span class="field-error" id="{ids}-10-error" role="alert"
-            ><Icon name="alert" />{errors.units10}</span
-          >{/if}
+        {#if errors.units10 !== undefined}<span class="field-error" id="{ids}-10-error" role="alert">
+            <Icon name="alert" />{errors.units10}
+          </span>{/if}
       </div>
       <div class="field" class:is-invalid={errors.units50 !== undefined}>
         <label class="field-label" for="{ids}-50">{t('operatorStorage50')}</label>
@@ -172,9 +172,9 @@
           aria-invalid={errors.units50 !== undefined}
           aria-describedby={errors.units50 !== undefined ? `${ids}-50-error ${ids}-hint` : `${ids}-hint`}
         />
-        {#if errors.units50 !== undefined}<span class="field-error" id="{ids}-50-error" role="alert"
-            ><Icon name="alert" />{errors.units50}</span
-          >{/if}
+        {#if errors.units50 !== undefined}<span class="field-error" id="{ids}-50-error" role="alert">
+            <Icon name="alert" />{errors.units50}
+          </span>{/if}
       </div>
       <p class="field-hint" id="{ids}-hint">{t('operatorStorageUnitsHint')}</p>
       {#if target?.kind === 'personal'}
@@ -182,10 +182,10 @@
           <span class="field-label" id="{ids}-interval">{t('operatorPlanIntervalChoices')}</span>
           <div class="choice-list" role="radiogroup" aria-labelledby="{ids}-interval">
             {#each billingIntervals as value (value)}
-              <label class="choice"
-                ><input type="radio" name="{ids}-interval" {value} bind:group={interval} disabled={submitting} />
-                <div><b>{intervalNames[value]}</b></div></label
-              >
+              <label class="choice">
+                <input type="radio" name="{ids}-interval" {value} bind:group={interval} disabled={submitting} />
+                <div><b>{intervalNames[value]}</b></div>
+              </label>
             {/each}
           </div>
         </div>
@@ -199,12 +199,12 @@
       {#if unchanged}<p class="field-hint">{t('operatorStorageUnchanged')}</p>{/if}
       {#if valid && target?.kind === 'personal' && target.contract === null && next.attachment_quota_bytes < target.attachment_quota_bytes}
         <div class="callout is-warn">
-          <Icon name="alert" /><span
-            >{t('operatorStoragePersonalLower', {
+          <Icon name="alert" /><span>
+            {t('operatorStoragePersonalLower', {
               current: sizeText(target.attachment_quota_bytes),
               next: sizeText(next.attachment_quota_bytes),
-            })}</span
-          >
+            })}
+          </span>
         </div>
       {/if}
       {#if valid && target !== null && next.attachment_quota_bytes < target.attachment_used_bytes}
@@ -220,8 +220,8 @@
   <span class="visually-hidden" role="status">{submitting ? t('operatorChanging') : ''}</span>
   {#snippet footer(close)}
     <button class="btn is-quiet" type="button" aria-disabled={submitting} onclick={close}>{t('cancel')}</button>
-    <button class="btn is-primary" type="submit" form="{ids}-form" aria-disabled={submitting || unchanged}
-      >{submitting ? t('operatorChanging') : t('operatorChangeSubmit')}</button
-    >
+    <button class="btn is-primary" type="submit" form="{ids}-form" aria-disabled={submitting || unchanged}>
+      {submitting ? t('operatorChanging') : t('operatorChangeSubmit')}
+    </button>
   {/snippet}
 </Dialog>

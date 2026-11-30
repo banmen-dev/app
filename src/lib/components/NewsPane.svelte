@@ -19,11 +19,11 @@
           <time class="news-date" datetime={item.date}>{item.date}</time>
           <h3 class="news-title">
             {#if item.href !== undefined && isNewsHref(item.href)}
-              <a class="news-link" href={item.href} target="_blank" rel="external noopener noreferrer"
-                ><span>{item.title}<Icon name="external" /></span><span class="visually-hidden">
-                  {t('markdownNewTab')}</span
-                ></a
-              >
+              <a class="news-link" href={item.href} target="_blank" rel="external noopener noreferrer">
+                <span>{item.title}<Icon name="external" /></span><span class="visually-hidden">
+                  {t('markdownNewTab')}
+                </span>
+              </a>
             {:else}
               {item.title}
             {/if}

@@ -348,8 +348,10 @@
               aria-label={t('moveUpLabel', { title: item.name })}
               title={t('moveUp')}
               aria-disabled={busy || index === 0}
-              onclick={() => void move(index, -1)}><Icon name="up" /></button
+              onclick={() => void move(index, -1)}
             >
+              <Icon name="up" />
+            </button>
             <button
               class="icon-btn"
               type="button"
@@ -357,8 +359,10 @@
               aria-label={t('moveDownLabel', { title: item.name })}
               title={t('moveDown')}
               aria-disabled={busy || index === items.length - 1}
-              onclick={() => void move(index, 1)}><Icon name="down" /></button
+              onclick={() => void move(index, 1)}
             >
+              <Icon name="down" />
+            </button>
             <button
               class="icon-btn is-danger"
               type="button"
@@ -367,8 +371,10 @@
               title={t('definitionDeleteAction')}
               aria-disabled={busy || items.length <= 1}
               aria-describedby={items.length <= 1 ? lastHintId : undefined}
-              onclick={(event) => void remove(item, index, event.currentTarget)}><Icon name="trash" /></button
+              onclick={(event) => void remove(item, index, event.currentTarget)}
             >
+              <Icon name="trash" />
+            </button>
           </span>
         {/if}
       </li>

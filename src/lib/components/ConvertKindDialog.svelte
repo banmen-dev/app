@@ -257,16 +257,17 @@
     <span class="visually-hidden" role="status">{status}</span>
   </form>
   {#snippet footer(close)}
-    <button class="btn is-quiet" type="button" aria-disabled={submitting} onclick={close} bind:this={cancelButton}
-      >{t('cancel')}</button
-    >
+    <button class="btn is-quiet" type="button" aria-disabled={submitting} onclick={close} bind:this={cancelButton}>
+      {t('cancel')}
+    </button>
     <button
       class="btn is-primary"
       type="submit"
       form="{ids}-form"
       aria-disabled={submitting || loading || noneUsable || chosen === null}
       aria-describedby={noneUsable && reasonText !== null ? reasonId : undefined}
-      >{submitting ? t('convertKindSubmitting') : t('convertKindSubmit')}</button
     >
+      {submitting ? t('convertKindSubmitting') : t('convertKindSubmit')}
+    </button>
   {/snippet}
 </Dialog>

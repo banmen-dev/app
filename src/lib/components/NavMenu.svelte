@@ -140,22 +140,22 @@
           aria-describedby={GO_KEYS[item.label] === undefined ? undefined : `nav-go-${item.label}`}
           aria-current={isNavItemCurrent(item.label, href, current) ? 'page' : undefined}
         >
-          <Icon name={item.icon} /><span class="nav-item-label"
-            >{item.label === 'orgWiki'
+          <Icon name={item.icon} /><span class="nav-item-label">
+            {item.label === 'orgWiki'
               ? t('orgWiki', {
                   organization: page.data.organization ? organizationLabel(page.data.organization.organization) : '',
                 })
-              : t(item.label)}</span
-          >
+              : t(item.label)}
+          </span>
         </a>
         {#if GO_KEYS[item.label] !== undefined}
           <!-- 続けて押すキーは aria-keyshortcuts に書けないので、リンクの説明として伝える（目には見せない） -->
-          <span class="visually-hidden" id="nav-go-{item.label}"
-            >{t('shortcutGoHint', {
+          <span class="visually-hidden" id="nav-go-{item.label}">
+            {t('shortcutGoHint', {
               first: GO_KEYS[item.label]!.split(' ')[0],
               next: GO_KEYS[item.label]!.split(' ')[1],
-            })}</span
-          >
+            })}
+          </span>
         {/if}
       {/if}
     {/each}

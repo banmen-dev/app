@@ -29,13 +29,13 @@
   <div class="lane-fill-text">
     <span>{t('planFilled', { points })}</span>
     {#if over && average !== null}
-      <span class="chip is-danger" data-lane-over
-        ><Icon name="alert" />{t('planFilledOver', {
+      <span class="chip is-danger" data-lane-over>
+        <Icon name="alert" />{t('planFilledOver', {
           over: t('over'),
           velocity: velocityWord,
           gap: formatPoints(overBy(points, average)),
-        })}</span
-      >
+        })}
+      </span>
     {/if}
     {#if average !== null}
       <span>{t('planFilledVelocity', { velocity: velocityWord, value: formatPoints(average) })}</span>

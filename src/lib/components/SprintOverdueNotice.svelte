@@ -35,8 +35,10 @@
         class="btn is-sm"
         type="button"
         aria-label={t('sprintCloseLabel', { sprint: t('sprint'), label })}
-        onclick={(event) => onclose(event.currentTarget)}>{t('sprintCloseAction')}</button
+        onclick={(event) => onclose(event.currentTarget)}
       >
+        {t('sprintCloseAction')}
+      </button>
     </div>
   {/if}
 </div>

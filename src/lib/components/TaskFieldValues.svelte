@@ -155,11 +155,11 @@
         {#snippet view(begin)}
           <!-- 描いた値そのものを押せば書ける。面いっぱいに透明なボタンを敷き、キーボードと読み上げの入口にする（値の中のリンクは上に重なり、押せるまま） -->
           <div class="edit-surface" onclick={(event) => beginFromSurface(event, begin)} role="presentation">
-            <button class="edit-surface-button" type="button" onclick={begin}
-              >{field.value_md === null
+            <button class="edit-surface-button" type="button" onclick={begin}>
+              {field.value_md === null
                 ? t('fieldValueWriteLabel', { field: field.name })
-                : t('fieldValueRewriteLabel', { field: field.name })}</button
-            >
+                : t('fieldValueRewriteLabel', { field: field.name })}
+            </button>
             <div class="edit-surface-body">
               {@render label(field)}
               {@render valueView(field)}

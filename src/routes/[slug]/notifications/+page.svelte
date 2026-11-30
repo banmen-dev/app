@@ -137,22 +137,22 @@
 
 <div class="toolbar">
   <div class="segmented" role="radiogroup" aria-label={t('notificationFilter')}>
-    <label
-      ><input type="radio" name="{ids}-filter" value={false} bind:group={unreadOnly} /><span
-        >{t('notificationAll')}</span
-      ></label
-    >
-    <label
-      ><input type="radio" name="{ids}-filter" value={true} bind:group={unreadOnly} /><span
-        >{t('notificationUnreadOnly')}</span
-      ></label
-    >
+    <label>
+      <input type="radio" name="{ids}-filter" value={false} bind:group={unreadOnly} /><span>
+        {t('notificationAll')}
+      </span>
+    </label>
+    <label>
+      <input type="radio" name="{ids}-filter" value={true} bind:group={unreadOnly} /><span>
+        {t('notificationUnreadOnly')}
+      </span>
+    </label>
   </div>
 </div>
 
-<span class="visually-hidden" role="status"
-  >{loading ? t('loading') : reading !== null ? t('notificationReading') : ''}</span
->
+<span class="visually-hidden" role="status">
+  {loading ? t('loading') : reading !== null ? t('notificationReading') : ''}
+</span>
 {#if failed || moreFailed}
   <div class="callout is-warn" role="alert">
     <Icon name="alert" /><span>{t('notificationLoadFailed')}</span>
@@ -162,8 +162,10 @@
       aria-disabled={loading}
       onclick={() => {
         if (!loading) void load(moreFailed);
-      }}>{t('retry')}</button
+      }}
     >
+      {t('retry')}
+    </button>
   </div>
 {/if}
 {#if readFailed}<div class="callout is-warn" role="alert">
@@ -177,14 +179,13 @@
         <span class="feed-icon"><Icon name={row.kind === 'attachment_quota_warning' ? 'clip' : 'bell'} /></span>
         <span class="feed-main">
           <span class="feed-text">{text(row)}</span>
-          <span class="feed-at"
-            >{formatDateTime(row.created_at)}{#if row.read_at === null}・{t('notificationUnread')}{/if}</span
-          >
+          <span class="feed-at">
+            {formatDateTime(row.created_at)}{#if row.read_at === null}・{t('notificationUnread')}{/if}
+          </span>
           {#if row.kind === 'attachment_quota_warning' && data.organization?.me.is_admin}
-            <span
-              ><a class="btn is-sm is-quiet" href={resolve('/[slug]/admin', { slug })}>{t('notificationOpenAdmin')}</a
-              ></span
-            >
+            <span>
+              <a class="btn is-sm is-quiet" href={resolve('/[slug]/admin', { slug })}>{t('notificationOpenAdmin')}</a>
+            </span>
           {/if}
         </span>
         {#if row.read_at === null}
@@ -193,8 +194,10 @@
             type="button"
             data-notification-read
             aria-disabled={reading !== null || loading}
-            onclick={(event) => read(row.id, event.currentTarget)}>{t('notificationRead')}</button
+            onclick={(event) => read(row.id, event.currentTarget)}
           >
+            {t('notificationRead')}
+          </button>
         {/if}
       </li>
     {/each}
@@ -216,8 +219,10 @@
       aria-disabled={loading || reading !== null}
       onclick={() => {
         if (reading === null) void load(true);
-      }}>{loading ? t('loading') : t('notificationMore')}</button
+      }}
     >
+      {loading ? t('loading') : t('notificationMore')}
+    </button>
   </div>
 {:else if ended}
   <p class="action-note" tabindex="-1" bind:this={endNote}>{t('notificationEnd')}</p>
