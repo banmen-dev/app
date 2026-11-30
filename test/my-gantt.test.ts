@@ -11,6 +11,7 @@ import {
   createTaskSource,
   createUser,
   createWorkspace,
+  uuidv7,
 } from './factories.ts';
 import { post } from './operations/harness.ts';
 import { createTarget, testEnv } from './operations/world.ts';
@@ -81,6 +82,34 @@ test('本人の現所属のバックログをワークスペース名順で返�
   expect(view.undated_count).toBe(1);
   expect(view.has_tasks).toBe(true);
   expect(view.workspaces[1]?.tasks[1]?.completed_at).toBe(at);
+});
+
+test('完了状態が混在する行は位置順に、位置が同じ行は ID 順に並ぶ', async () => {
+  const { organization, workspace, member, slug } = await createTarget();
+  const userId = member.userId!;
+  const [first, second] = [uuidv7(), uuidv7()].sort();
+  const { id: third } = await createTask(organization, workspace.id, userId, {
+    assignee_user_id: userId,
+    due_on: range.to,
+    position: 'a1',
+  });
+  await createTask(organization, workspace.id, userId, {
+    id: second!,
+    assignee_user_id: userId,
+    due_on: range.to,
+    position: 'a0',
+  });
+  await createTask(organization, workspace.id, userId, {
+    id: first!,
+    assignee_user_id: userId,
+    due_on: range.to,
+    completed_at: at,
+    completed_by: userId,
+    position: 'a0',
+  });
+
+  const view = await read(slug, member.token);
+  expect(view.workspaces[0]?.tasks.map(({ id }) => id)).toEqual([first, second, third]);
 });
 
 test('取り込み元の期限と開始日が逆転した完了タスクも、両端の間にある期間で読める', async () => {
