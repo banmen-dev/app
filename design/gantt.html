@@ -24,9 +24,10 @@
 // ?scale=day|week|month で目盛りを、?select=t3 で選んでいるバーを開ける
 const { D, t, icon, pageHead } = SQ;
 const params = new URLSearchParams(location.search);
+const personal = params.get("view") === "personal";
 const editing = params.get("view") === "editing";
 const weekly = editing || params.get("view") === "weekly";
-const gantt = weekly ? {
+const gantt = personal ? D.myGantt : weekly ? {
   ...D.gantt,
   rows: [
     ...D.gantt.rows,
@@ -42,10 +43,10 @@ function centerOnToday(smooth) {
   box.scrollTo({ left: Math.max(0, day - box.clientWidth / 2), behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
 }
 
-SQ.mount("gantt", () => {
+SQ.mount(personal ? "my-gantt" : "gantt", () => {
   const mark = params.get("select") ? { [params.get("select")]: "is-selected" } : {};
   return `
-    ${pageHead({ narrow: D.workspaces.wa.name }, "ガントチャート", [])}
+    ${pageHead(personal ? {} : { narrow: D.workspaces.wa.name }, personal ? "自分のガント" : "ガントチャート", [])}
     <div>
       ${editing ? `<p class="field-hint">編集できる左表の配置の見本です。</p>` : ""}
       ${weekly ? `<div class="gantt-toolbar">
@@ -54,7 +55,7 @@ SQ.mount("gantt", () => {
         <button class="btn is-sm" type="button" data-gantt-shift="1">${t("ganttNext")}</button>
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
-      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing })}
+      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal })}
       ${SQ.ganttLegend()}
     </div>`;
 });

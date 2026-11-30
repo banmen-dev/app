@@ -3050,7 +3050,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt.is-personal .gantt-bg,
 .gantt.is-personal .gantt-today { inset-block-start: var(--gantt-axis); }
 .gantt.is-personal .gantt-today-label { inset-block-start: calc(var(--gantt-axis) + var(--space-half)); }
-.gantt.is-personal .gantt-group { background: var(--surface-panel); }
+.gantt.is-personal .gantt-group { background: var(--color-sunken); }
 .gantt.is-personal .gantt-group th { font-weight: 600; }
 .gantt-calendar-details { margin-block-end: var(--space-2); font-size: var(--text-sm); }
 .gantt-calendar-details summary { width: fit-content; }

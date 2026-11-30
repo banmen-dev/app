@@ -2,7 +2,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 type ScreenReviewOptions = {
-  screen: 'today' | 'gantt';
+  screen: 'today' | 'gantt' | 'my-gantt';
   state: 'list';
   round: string;
   exclusions: string | undefined;
@@ -15,8 +15,14 @@ export function screenReviewOptions(args: string[]): ScreenReviewOptions {
     options: { round: { type: 'string', default: '1' }, exclusions: { type: 'string' } },
   });
   const [screen, ...states] = positionals;
-  if ((screen !== 'today' && screen !== 'gantt') || states.some((state) => state !== 'list') || states.length > 1)
-    throw new Error('使い方: pnpm screen-review <today|gantt> [list] [--round <1–3>] [--exclusions <ファイル>]');
+  if (
+    (screen !== 'today' && screen !== 'gantt' && screen !== 'my-gantt') ||
+    states.some((state) => state !== 'list') ||
+    states.length > 1
+  )
+    throw new Error(
+      '使い方: pnpm screen-review <today|gantt|my-gantt> [list] [--round <1–3>] [--exclusions <ファイル>]',
+    );
   if (!/^[123]$/.test(values.round)) throw new Error('--round は 1、2、3 のいずれかを指定してください');
   return { screen, state: 'list', round: values.round, exclusions: values.exclusions };
 }
