@@ -6,7 +6,12 @@ import { epicConvert, epicCreate, epicGet, epicUpdate } from '../src/shared/oper
 import { storyConvert, storyCreate, storyGet, storyUpdate } from '../src/shared/operations/story/index.ts';
 import { taskConvert, taskCreate, taskDetail, taskUpdate } from '../src/shared/operations/task/index.ts';
 import { createApp } from '../src/server/app.ts';
-import { orgDb } from '../src/server/db/index.ts';
+import { orgDb, verifyWorkspace } from '../src/server/db/index.ts';
+import { epicUpdateOperation } from '../src/server/operations/epic.ts';
+import { storyUpdateOperation } from '../src/server/operations/story.ts';
+import { taskUpdateOperation } from '../src/server/operations/task-edit.ts';
+import { backlogTree } from '../src/shared/operations/task/index.ts';
+import { epicDetail } from '../src/shared/operations/epic/index.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import { createEpic, createStory, createTask } from './factories.ts';
 import { errorCodeOf, post } from './operations/harness.ts';
@@ -141,10 +146,12 @@ describe.each(KINDS)('%s の開始日', (kind) => {
     expect(cleared.status).toBe(200);
     expect(await rowOf(target, kind, row.id)).toMatchObject({ start_on: null, due_on: '2026-11-20' });
 
-    // 続けて直した分は1行にまとまり、前は最初の値のまま（空 → 後の値）
+    // 入れてから空に戻す変更は、元の値へ戻す変更なのでまとめず、2行になる（前、後の順）
     const logs = await logsOf(target, kind, row.id);
-    expect(logs.at(-1)).toMatchObject({ action: 'update' });
-    expect(JSON.stringify(logs)).toContain('start_on');
+    expect(logs.map((log) => log.changes)).toEqual([
+      { start_on: [null, '2026-11-05'] },
+      { start_on: ['2026-11-05', null] },
+    ]);
   });
 
   test('変更の履歴は、前の値と後の値を残す', async () => {
@@ -290,5 +297,108 @@ describe('終了したワークスペースでは、前後の食い違いより 
     });
     expect(res.status).toBe(409);
     expect(await errorCodeOf(res)).toBe('workspace_closed');
+  });
+});
+
+// 読んだ後、書く前に、別の要求がもう一方の欄を動かす。書く文が、開始日と期日の両方を読んだ値のままであることを条件にしていれば、
+// 通らずに読み直して、前後が逆になる書き込みは 400 で断られる
+const UPDATE_OPERATIONS = {
+  task: taskUpdateOperation,
+  story: storyUpdateOperation,
+  epic: epicUpdateOperation,
+} as const;
+
+async function updateWithRace(target: Target, kind: Kind, input: Record<string, unknown>, race: () => Promise<void>) {
+  const db = orgDb(env, target.organization.verified);
+  const actor = {
+    accountId: target.member.accountId,
+    userId: target.member.userId,
+    isAdmin: false,
+    invitedOnly: false,
+  };
+  const workspace = await verifyWorkspace(db, actor, target.workspace.id);
+  let reads = 0;
+  const racing = new Proxy(db, {
+    get(base, key) {
+      const value = Reflect.get(base, key, base);
+      if (typeof value !== 'function') return value;
+      if (key !== 'first') return value.bind(base);
+      return async (...args: unknown[]) => {
+        const result = await (value as (...a: unknown[]) => Promise<unknown>).apply(base, args);
+        // 対象の行を返した最初の読み取りの直後だけ、競う要求を走らせる
+        if ((result as { title?: string } | undefined)?.title !== undefined && ++reads === 1) await race();
+        return result;
+      };
+    },
+  });
+  const context = {
+    db: racing,
+    actor,
+    workspace,
+    input: { workspace_id: target.workspace.id, ...input },
+    defer: () => {},
+  } as never;
+  return (UPDATE_OPERATIONS[kind] as { handler: (context: never) => Promise<unknown> }).handler(context);
+}
+
+describe.each(KINDS)('%s の更新が競ったとき、開始日が期日より後になる書き込みは通らない', (kind) => {
+  test('開始日を書く最中に、別の要求が期日を前へ動かす', async () => {
+    const target = await createTarget();
+    const row = await seed(target, kind, { start_on: '2026-11-01', due_on: '2026-11-20' });
+    await expect(
+      updateWithRace(target, kind, { [OPERATIONS[kind].id]: row.id, start_on: '2026-11-10' }, async () => {
+        expect((await update(target, kind, row.id, { due_on: '2026-11-05' })).status).toBe(200);
+      }),
+    ).rejects.toMatchObject({ status: 400, code: 'invalid_input' });
+    expect(await rowOf(target, kind, row.id)).toMatchObject({ start_on: '2026-11-01', due_on: '2026-11-05' });
+  });
+
+  test('期日を書く最中に、別の要求が開始日を後ろへ動かす', async () => {
+    const target = await createTarget();
+    const row = await seed(target, kind, { start_on: '2026-11-10', due_on: '2026-11-20' });
+    await expect(
+      updateWithRace(target, kind, { [OPERATIONS[kind].id]: row.id, due_on: '2026-11-12' }, async () => {
+        expect((await update(target, kind, row.id, { start_on: '2026-11-18' })).status).toBe(200);
+      }),
+    ).rejects.toMatchObject({ status: 400, code: 'invalid_input' });
+    expect(await rowOf(target, kind, row.id)).toMatchObject({ start_on: '2026-11-18', due_on: '2026-11-20' });
+  });
+});
+
+describe('開始日を一覧と詳細の読み取りが返す', () => {
+  test('backlog-tree のエピック、ストーリー、タスク（親のあるものと親のないもの）と、epic-detail が start_on を返す', async () => {
+    const target = await createTarget();
+    const creator = target.admin.userId!;
+    const epic = await createEpic(target.organization, target.workspace.id, creator, { start_on: '2026-11-04' });
+    const story = await createStory(target.organization, target.workspace.id, creator, {
+      epic_id: epic.id,
+      start_on: '2026-11-05',
+    });
+    const child = await createTask(target.organization, target.workspace.id, creator, {
+      story_id: story.id,
+      start_on: '2026-11-06',
+    });
+    const loose = await createTask(target.organization, target.workspace.id, creator, { start_on: '2026-11-07' });
+    const common = { slug: target.slug, token: target.member.token };
+    const tree = (await (
+      await post(app, backlogTree, { ...common, body: { workspace_id: target.workspace.id } })
+    ).json()) as {
+      epics: {
+        id: string;
+        start_on: string | null;
+        stories: { id: string; start_on: string | null; tasks: { id: string; start_on: string | null }[] }[];
+      }[];
+      tasks: { id: string; start_on: string | null }[];
+    };
+    const treeEpic = tree.epics.find((e) => e.id === epic.id)!;
+    expect(treeEpic.start_on).toBe('2026-11-04');
+    expect(treeEpic.stories[0]).toMatchObject({ id: story.id, start_on: '2026-11-05' });
+    expect(treeEpic.stories[0]!.tasks[0]).toMatchObject({ id: child.id, start_on: '2026-11-06' });
+    expect(tree.tasks.find((t) => t.id === loose.id)!.start_on).toBe('2026-11-07');
+
+    const detail = (await (
+      await post(app, epicDetail, { ...common, body: { workspace_id: target.workspace.id, epic_id: epic.id } })
+    ).json()) as { epic: { start_on: string | null } };
+    expect(detail.epic.start_on).toBe('2026-11-04');
   });
 });
