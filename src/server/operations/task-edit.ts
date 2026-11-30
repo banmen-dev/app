@@ -14,6 +14,7 @@ import {
   mergeTargetConditions,
   readMergeTarget,
   staleFields,
+  openDatesConflict,
   trimmed,
 } from './change-log-merge.ts';
 import {
@@ -394,6 +395,11 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
       await throwIfClosed(db, workspaceId);
       throw new ApiError(404, 'not_found');
     }
+    const dateConflict = openDatesConflict(current, input.expected);
+    if (dateConflict !== null) {
+      await throwIfClosed(db, workspaceId);
+      throw dateConflict;
+    }
     const draft = diffOf(current, input, { category: null, repository: null });
     if (draft.isEmpty && attachmentSave.ids.length === 0) {
       // 書くものが無くても、閉じたワークスペースは断る
@@ -417,6 +423,9 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
     assertStartNotAfterDue(after.startOn, after.dueOn);
     await checkAttachments(db, attachmentSave);
 
+    const expectedDates =
+      input.expected?.completed_at === null &&
+      (input.expected.start_on !== undefined || input.expected.due_on !== undefined);
     const at = now();
     const updatedAt = at.toISOString();
     // 添付を足すときは、履歴に欄の変更以外も残すのでまとめない
@@ -441,6 +450,7 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
               eb('deleted_at', 'is', null),
               attachmentsReady(eb, attachmentSave),
               eb.exists(openWorkspace(q, organizationId, workspaceId)),
+              ...(input.expected?.completed_at === null ? [eb('completed_at', 'is', null)] : []),
               // まとめる行が、読んだときのまま、かつ、まだこのタスクの最新の履歴の行（変わっていたら何も書かず、読み直してやり直す）
               ...mergeTargetConditions(eb, organizationId, entity, mergeTarget),
               // 書く欄が、読んだときの値のまま
@@ -449,7 +459,7 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
                 ? []
                 : [eb('points', 'is', current.points), eb('completed_at', 'is', null)]),
               // 開始日と期日は、どちらかを書くなら両方が読んだときの値のまま（開始日が期日以前であることを、書く文の条件にも入れる）
-              ...(values.due_on === undefined && values.start_on === undefined
+              ...(!expectedDates && values.due_on === undefined && values.start_on === undefined
                 ? []
                 : [eb('due_on', 'is', current.due_on), eb('start_on', 'is', current.start_on)]),
               ...(values.link_url === undefined ? [] : [eb('link_url', 'is', current.link_url)]),

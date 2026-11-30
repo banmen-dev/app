@@ -33,6 +33,7 @@ export const storyUpdate = defineOperation({
         body_md: longTextSchema.optional(),
         due_on: dueOnSchema.optional(),
         start_on: startOnSchema.optional(),
+        completed_at: z.null().optional().describe('未完了で、指定した日付の元の値が一致するときだけ書く'),
         link_url: linkUrlSchema.optional(),
       })
       .optional(),

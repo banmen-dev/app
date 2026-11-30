@@ -28,6 +28,7 @@ import {
   mergeTargetConditions,
   readMergeTarget,
   staleFields,
+  openDatesConflict,
   trimmed,
 } from './change-log-merge.ts';
 import { categoryConflict, categoryRow, readCategoryRef, refOf } from './definition-refs.ts';
@@ -424,6 +425,11 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
       await throwIfClosed(db, workspaceId);
       throw new ApiError(404, 'not_found');
     }
+    const dateConflict = openDatesConflict(current, input.expected);
+    if (dateConflict !== null) {
+      await throwIfClosed(db, workspaceId);
+      throw dateConflict;
+    }
     // 区分は親のないストーリーだけが持つ（エピックの下では引き継ぐ）。振る区分は、同じワークスペースの削除していない区分だけ（無ければ 404）
     const categoryChanging = input.category_id !== undefined && input.category_id !== current.category_id;
     if (categoryChanging && current.epic_id !== null) throw categoryConflict('has_parent');
@@ -445,6 +451,9 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
     const after = afterUpdate(current, values);
     await assertStartNotAfterDueOpen(db, workspaceId, after.startOn, after.dueOn);
 
+    const expectedDates =
+      input.expected?.completed_at === null &&
+      (input.expected.start_on !== undefined || input.expected.due_on !== undefined);
     const at = now();
     const updatedAt = at.toISOString();
     const mergeTarget = await readMergeTarget(db, MERGE_FIELDS, entity, actorUserId, changes, at);
@@ -459,6 +468,7 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
               eb('workspace_id', '=', workspaceId),
               eb('deleted_at', 'is', null),
               eb.exists(openWorkspace(q, organizationId, workspaceId)),
+              ...(input.expected?.completed_at === null ? [eb('completed_at', 'is', null)] : []),
               // まとめる行が、読んだときのまま、かつ、まだこのストーリーの最新の履歴の行（変わっていたら何も書かず、読み直してやり直す）
               ...mergeTargetConditions(eb, organizationId, entity, mergeTarget),
               // 書く欄が、読んだときの値のまま
@@ -468,7 +478,7 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
                 : [eb('acceptance_criteria_md', 'is', current.acceptance_criteria_md)]),
               ...(values.body_md === undefined ? [] : [eb('body_md', 'is', current.body_md)]),
               // 開始日と期日は、どちらかを書くなら両方が読んだときの値のまま（開始日が期日以前であることを、書く文の条件にも入れる）
-              ...(values.due_on === undefined && values.start_on === undefined
+              ...(!expectedDates && values.due_on === undefined && values.start_on === undefined
                 ? []
                 : [eb('due_on', 'is', current.due_on), eb('start_on', 'is', current.start_on)]),
               ...(values.link_url === undefined ? [] : [eb('link_url', 'is', current.link_url)]),

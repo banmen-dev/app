@@ -16,6 +16,8 @@ const ganttRowSchema = z.object({
   period: z.object({ start: endpointSchema.nullable(), end: endpointSchema.nullable() }).nullable(),
 });
 const ganttTaskSchema = ganttRowSchema.extend({
+  // 取り込み元の期日を表示するときだけ、書き込みの照合に使う自分の値も返す。
+  own_due_on: z.string().nullable().optional(),
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   sprint_id: z.string().nullable(),
 });

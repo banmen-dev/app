@@ -6,12 +6,19 @@
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
+  import type { GanttBarTarget } from '../../../../../lib/gantt-bar-drag.svelte.ts';
+  import { updateGanttBar } from '../../../../../lib/gantt-bar-save.ts';
+  import { invalidateAfterNavigation } from '../../../../../lib/navigation-settled.ts';
+  import { showToast } from '../../../../../lib/toast.svelte.ts';
+  import type { GanttDates } from '../../../../../shared/gantt.ts';
   import { GANTT_SCALES, ganttWindow, shiftGanttAnchor, type GanttScale } from '../../../../../lib/gantt-display.ts';
   import { t } from '../../../../../lib/vocabulary.svelte.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
   let chart = $state<ReturnType<typeof GanttChart>>();
+  let pendingBarSaves = $state(0);
+  let barSaveQueue = Promise.resolve();
   const base = $derived(resolve('/[slug]/w/[id]/gantt', { slug: page.params.slug ?? '', id: page.params.id ?? '' }));
   const scaleLabels = { day: 'ganttScaleDay', week: 'ganttScaleWeek', month: 'ganttScaleMonth' } as const;
 
@@ -36,6 +43,54 @@
       await navigateChart(null, data.gantt.scale);
     }
     chart?.scrollToAnchor();
+  }
+
+  function changeBar(target: GanttBarTarget, dates: Partial<GanttDates>, expected: Partial<GanttDates>) {
+    const workspace = data.workspace;
+    if (!workspace || workspace.closedAt !== null || !page.params.slug) return;
+    const slug = page.params.slug;
+    const workspaceId = workspace.id;
+    const stillInWorkspace = () => page.params.slug === slug && page.params.id === workspaceId;
+
+    async function save(undo: boolean) {
+      const result = await updateGanttBar(slug, workspaceId, target, undo ? expected : dates, undo ? dates : expected);
+      if (!result.ok && result.error?.code === 'workspace_closed') {
+        showToast(t('workspaceClosedReadOnly', { workspace: t('workspace') }), 'alert');
+      } else if (!result.ok && result.error?.code === 'conflict') {
+        showToast(t(undo ? 'ganttDatesUndoConflict' : 'ganttDatesConflict'), 'alert');
+      } else if (!result.ok) {
+        showToast(t(undo ? 'ganttDatesUndoFailed' : 'ganttDatesSaveFailed'), 'alert');
+      }
+      await invalidateAfterNavigation(
+        !result.ok && result.error?.code === 'workspace_closed' ? ['app:workspace'] : ['app:backlog-tree'],
+        stillInWorkspace,
+      );
+      if (result.ok) {
+        if (undo) showToast(t('ganttDatesUndone'), 'check');
+        else {
+          showToast(t('ganttDatesSaved', { title: target.title }), 'check', {
+            label: t('taskRestoreAction'),
+            ariaLabel: t('ganttDatesUndo', { title: target.title }),
+            run: (focused) => {
+              if (focused && stillInWorkspace()) chart?.focusTimeAxis();
+              enqueue(true);
+            },
+          });
+        }
+      }
+    }
+
+    function enqueue(undo: boolean) {
+      pendingBarSaves++;
+      barSaveQueue = barSaveQueue
+        .then(() => save(undo))
+        .catch(() => showToast(t(undo ? 'ganttDatesUndoFailed' : 'ganttDatesSaveFailed'), 'alert'))
+        .then(() => {
+          pendingBarSaves--;
+        });
+    }
+
+    enqueue(false);
   }
 
   function shiftHref(delta: -1 | 1) {
@@ -87,7 +142,15 @@
       <span class="field-hint" role="status">{t('ganttRange', { start: window.from, end: window.to })}</span>
     </div>
     {#key base}
-      <GanttChart bind:this={chart} {view} visibleWindow={window} {scale} href={chartHref(requested, scale)} />
+      <GanttChart
+        bind:this={chart}
+        {view}
+        visibleWindow={window}
+        {scale}
+        href={chartHref(requested, scale)}
+        onBarChange={data.workspace.closedAt === null ? changeBar : undefined}
+        savingBar={pendingBarSaves > 0}
+      />
     {/key}
   </div>
 {:else if data.workspace}

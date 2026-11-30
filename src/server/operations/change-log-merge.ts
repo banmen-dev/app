@@ -9,6 +9,8 @@ import {
   type OrganizationDb,
   type OrganizationTables,
 } from '../db/index.ts';
+import type { GanttDates } from '../../shared/gantt.ts';
+import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { changeLogColumns } from './write-guards.ts';
 
@@ -50,6 +52,17 @@ export function staleFields<F extends string>(
     if (expected[field] !== (typeof value === 'string' ? fields[field](value) : value)) stale[field] = value;
   }
   return stale;
+}
+
+// バーの保存と取り消しは、同じ値を他の人が先に保存した場合も断る。
+export function openDatesConflict(
+  current: GanttDates & { completed_at: string | null },
+  expected: (Partial<GanttDates> & { completed_at?: null }) | undefined,
+): ApiError | null {
+  if (expected?.completed_at !== null) return null;
+  if (current.completed_at !== null) return new ApiError(409, 'conflict', { reason: 'completed' });
+  const stale = staleFields({ start_on: asIs, due_on: asIs }, current, expected, expected);
+  return Object.keys(stale).length > 0 ? new ApiError(409, 'conflict', { reason: 'stale', current: stale }) : null;
 }
 
 export type MergeTarget<F extends string> = {

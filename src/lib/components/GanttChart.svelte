@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { daysBetween } from '../../shared/due.ts';
-  import type { GanttEndpoint, GanttPeriod } from '../../shared/gantt.ts';
+  import type { GanttDates, GanttEndpoint, GanttPeriod } from '../../shared/gantt.ts';
   import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
   import {
     DAYS_PER_WEEK,
@@ -15,9 +15,11 @@
     type GanttScale,
     type GanttWindow,
   } from '../gantt-display.ts';
+  import { GanttBarDrag, type GanttBarTarget } from '../gantt-bar-drag.svelte.ts';
   import { trackStoryOrder, trackTaskOrder } from '../task-order.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Avatar from './Avatar.svelte';
+  import GanttBar from './GanttBar.svelte';
   import GanttCalendar from './GanttCalendar.svelte';
   import Icon from './Icon.svelte';
 
@@ -26,11 +28,15 @@
     visibleWindow,
     scale,
     href,
+    onBarChange,
+    savingBar = false,
   }: {
     view: GanttView;
     visibleWindow: GanttWindow;
     scale: GanttScale;
     href: string;
+    onBarChange?: (target: GanttBarTarget, dates: Partial<GanttDates>, expected: Partial<GanttDates>) => void;
+    savingBar?: boolean;
   } = $props();
 
   const collapsed = new SvelteSet<string>();
@@ -55,11 +61,33 @@
   const descriptionId = $props.id();
   let scroller = $state<HTMLDivElement>();
   let timeline = $state<HTMLDivElement>();
+  const barDrag = new GanttBarDrag({
+    timeline: () => timeline,
+    scroller: () => scroller,
+    days: () => axis.days,
+    onDrop: (target, dates, expected) => onBarChange?.(target, dates, expected),
+  });
+
+  const dragTip = $derived(barDrag.tip);
+
+  $effect(() => {
+    // 表示期間や読み取った木が替わったら、つかんでいたバーを離す。
+    void view;
+    void visibleWindow;
+    void scale;
+    void collapsed.size;
+    void onBarChange;
+    untrack(() => barDrag.reset());
+  });
 
   function center(offset: number, weeks: number) {
     if (!scroller || !timeline) return;
     const column = timeline.getBoundingClientRect().width / (weeks * DAYS_PER_WEEK);
     scroller.scrollLeft = (offset + 0.5) * column - scroller.clientWidth / 2;
+  }
+
+  export function focusTimeAxis() {
+    scroller?.focus({ preventScroll: true });
   }
 
   export function scrollToAnchor() {
@@ -103,6 +131,8 @@
     return `${href}${separator}${parameter}=${encodeURIComponent(row.id)}`;
   }
 </script>
+
+<svelte:window onkeydown={(event) => event.key === 'Escape' && barDrag.reset()} />
 
 {#snippet assignee(row: GanttRow)}
   {#if row.assignee}
@@ -213,40 +243,26 @@
   <div class="gantt-scroll" role="group" tabindex="0" aria-label={t('ganttAxis')} bind:this={scroller}>
     <div class="gantt-time" bind:this={timeline}>
       <GanttCalendar {axis} {scale} {visibleWindow} sprints={view.sprints} {holidays} {shortDate} />
-      <div class="gantt-body" aria-hidden="true">
+      <div class="gantt-body" aria-hidden="true" {@attach onBarChange ? barDrag.monitor : undefined}>
         {#each rows as row (row.id)}
           <div class="gantt-lane">
             {#if row.placement && row.period}
               {@const { start, end } = row.period}
-              {@const { offset, span, leftFilled, rightFilled } = row.placement}
+              {@const { offset, span } = row.placement}
               {@const labelBefore = axis.days - offset - span < scaleLayout.labelDays}
               {#if start && end}
-                {@const [firstDate, lastDate] = start.on <= end.on ? [start.on, end.on] : [end.on, start.on]}
-                {@const range = t('ganttBarRange', { start: shortDate(firstDate), end: shortDate(lastDate) })}
-                <span
-                  class="gantt-bar is-{row.kind}"
-                  class:is-single-day={span === 1}
-                  class:is-done={row.done}
-                  class:is-overdue={row.overdue}
-                  class:is-start-filled={leftFilled}
-                  class:is-end-filled={rightFilled}
-                  style:--from={offset}
-                  style:--span={span}
-                  title={row.description}
-                >
-                  {#if row.done}<Icon name="check" />{:else if row.overdue}<Icon name="alert" />{/if}
-                  {#if span >= scaleLayout.labelDays}<span>{range}</span>{/if}
-                </span>
-                {#if span < scaleLayout.labelDays}
-                  <span
-                    class="gantt-short-label"
-                    class:is-before={labelBefore}
-                    style:--from={offset}
-                    style:--span={span}
-                  >
-                    {range}
-                  </span>
-                {/if}
+                <GanttBar
+                  {row}
+                  period={{ start, end }}
+                  description={row.description}
+                  window={visibleWindow}
+                  axisDays={axis.days}
+                  labelDays={scaleLayout.labelDays}
+                  {shortDate}
+                  today={view.today}
+                  drag={onBarChange ? barDrag : undefined}
+                  busy={savingBar}
+                />
               {:else if start ?? end}
                 <span
                   class="gantt-mark"
@@ -270,6 +286,15 @@
       {/if}
     </div>
   </div>
+  {#if dragTip}
+    <span
+      class="gantt-tip gantt-drag-tip"
+      style:--tip-left={`${dragTip.tipLeft}px`}
+      style:--tip-top={`${dragTip.tipTop}px`}
+    >
+      {t('ganttDragDates', { start: dragTip.period.start.on, end: dragTip.period.end.on })}
+    </span>
+  {/if}
 </div>
 {#if rows.length === 0}
   <p class="gantt-undated">{t('ganttEmpty')}</p>
@@ -281,5 +306,8 @@
     <span class="gantt-key is-holiday" aria-hidden="true"><i class="gantt-holiday-mark"></i></span>{t('ganttHoliday')}
   </li>
   <li><span class="gantt-key is-start-filled" aria-hidden="true"></span>{t('ganttFilledKey')}</li>
+  {#if onBarChange}
+    <li class="gantt-drag-hint">{t('ganttDragFilledHint')}</li>
+  {/if}
   <li><span class="gantt-key is-mark" aria-hidden="true"></span>{t('ganttPointKey')}</li>
 </ul>
