@@ -728,6 +728,21 @@ export const pointers: Pointers = {
       })
     ).id,
   }),
+  'task-dependency-add': async (target) => ({
+    workspace_id: target.workspace.id,
+    task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+    prerequisite_task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+  }),
+  'task-dependency-remove': async (target) => ({
+    workspace_id: target.workspace.id,
+    task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+    prerequisite_task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+  }),
+  'task-dependency-candidates': async (target) => ({
+    workspace_id: target.workspace.id,
+    task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,
+    query: '',
+  }),
   'task-detail': async (target) => ({
     workspace_id: target.workspace.id,
     task_id: (await createTask(target.organization, target.workspace.id, target.admin.userId!)).id,

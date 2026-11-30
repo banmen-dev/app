@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { idSchema } from '../../id.ts';
 import { defineOperation } from '../define.ts';
+import { taskDependenciesSchema } from './task-dependency.ts';
 import { taskFieldValueSchema } from './task-field-set.ts';
 import { taskDetailSchema } from './task.ts';
 
@@ -24,6 +25,7 @@ export const taskDetail = defineOperation({
     epic: z.object({ id: z.string(), title: z.string() }).nullable(),
     today_on: z.string().nullable(),
     fields: z.array(taskFieldValueSchema),
+    dependencies: taskDependenciesSchema,
     // バックログのタスクか（受信箱とアーカイブでは偽）。引き出しは、今日やるの印と依頼先を直せるかを決めるのに使う
     in_backlog: z.boolean(),
     today: z.string(),

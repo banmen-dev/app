@@ -136,6 +136,11 @@ import {
   storyReopenOperation,
   storyUpdateOperation,
 } from './story.ts';
+import {
+  taskDependencyAddOperation,
+  taskDependencyCandidatesOperation,
+  taskDependencyRemoveOperation,
+} from './task-dependency.ts';
 import { taskAssignOperation, taskDeleteOperation, taskDetailOperation, taskUpdateOperation } from './task-edit.ts';
 import { taskFieldSetOperation } from './task-field.ts';
 import { archiveListOperation, archiveToInboxOperation, taskArchiveOperation } from './archive.ts';
@@ -287,6 +292,9 @@ const listedOperations: readonly ImplementedOperation[] = [
   taskAssignOperation,
   taskTodayMarkOperation,
   taskDeleteOperation,
+  taskDependencyAddOperation,
+  taskDependencyCandidatesOperation,
+  taskDependencyRemoveOperation,
   taskRestoreOperation,
   taskConvertOperation,
   storyConvertOperation,
