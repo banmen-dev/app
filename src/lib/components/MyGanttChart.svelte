@@ -123,7 +123,7 @@
           <tr>
             <th scope="row" class="gantt-title">
               <span class="gantt-title-in" style:--row-indent="var(--space-3)">
-                <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- href は画面で resolve 済み -->
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面で resolve 済み -->
                 <a
                   href={taskHref(task.id)}
                   data-task-id={task.id}
@@ -133,6 +133,7 @@
                 >
                   <span>{task.title}</span>
                 </a>
+                <!-- eslint-enable svelte/no-navigation-without-resolve -->
               </span>
               <span class="gantt-compact-meta">{@render status(task.completed_at !== null, overdue(task))}</span>
               <span class="visually-hidden" id={`${descriptionId}-${task.id}`}>{periodDescription(task.period)}</span>
