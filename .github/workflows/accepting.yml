@@ -47,7 +47,7 @@ jobs:
             echo "指している Issue は無い"
             exit 0
           fi
-          # 1件につき API を最大5回呼ぶ。本文に Refs を並べてトークンの呼び出しの上限を使い切らせないよう、数を絞る
+          # 1件につき API を最大6回呼ぶ。本文に Refs を並べてトークンの呼び出しの上限を使い切らせないよう、数を絞る
           count=$(printf '%s\n' "$numbers" | wc -l | tr -d ' ')
           if [ "$count" -gt 20 ]; then
             echo "::error::Refs が ${count} 件ある。20 件までにしか付けないので、付けずに止める。要る Issue には人が付ける"
@@ -107,17 +107,17 @@ jobs:
             fi
             echo "#$n に status:accepting を付けた"
             removed=true
-            for label in status%3Ain-progress status%3Arefining; do
+            for label in status%3Ain-progress status%3Arefining status%3Aready; do
               # 付いていないラベルを外すと 404 が返る。それは成功と同じに扱う
               if gh api -X DELETE "repos/$REPO/issues/$n/labels/$label" --silent 2>"$err"; then
-                echo "#$n から $label を外した"
+                echo "#$n から ${label//%3A/:} を外した"
               elif ! grep -q 'HTTP 404' "$err"; then
-                echo "::error::#$n から $label を外せなかった: $(cat "$err")"
+                echo "::error::#$n から ${label//%3A/:} を外せなかった: $(cat "$err")"
                 failed=$((failed + 1))
                 removed=false
               fi
             done
-            # 外し損ねたまま閉じると、走らせ直しても閉じた Issue は対象外になり、作業中のラベルが残り続ける
+            # 外し損ねたまま閉じると、走らせ直しても閉じた Issue は対象外になり、以前の状態ラベルが残り続ける
             if [ "$removed" != "true" ]; then
               continue
             fi
