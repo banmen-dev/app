@@ -5,6 +5,9 @@
   import { page } from '$app/state';
   import AccountMenu from '../../lib/components/AccountMenu.svelte';
   import { InvitationCount } from '../../lib/invitation-count.svelte.ts';
+  import { callOperation } from '../../lib/api.ts';
+  import { NotificationCount, provideNotificationCount } from '../../lib/notification-count.svelte.ts';
+  import { notificationUnreadCount } from '../../shared/operations/notification.ts';
   import AppShell from '../../lib/components/AppShell.svelte';
   import CreateMyOrganizationDialog from '../../lib/components/CreateMyOrganizationDialog.svelte';
   import CreatePersonalOrganizationDialog from '../../lib/components/CreatePersonalOrganizationDialog.svelte';
@@ -32,6 +35,7 @@
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
   const organization = $derived(data.organization);
+  const slug = $derived(data.slug);
   const emptyFavorites: import('../../lib/favorites.svelte.ts').Favorite[] = [];
   const favorites = provideFavorites(() => ({
     scope: `${data.slug}/${organization?.me.id ?? ''}`,
@@ -57,7 +61,17 @@
   // 所属していない管理者には印を出す。ワークスペースの画面の外では null
   const openWorkspace = $derived(workspaceViewOf(page.data));
   const navigation = new WorkspaceNavigation();
-  const navigationScope = $derived(`${data.slug}/${organization?.me.id ?? ''}`);
+  const navigationScope = $derived(`${slug}/${organization?.me.id ?? ''}`);
+  const notificationScope = $derived(organization ? navigationScope : null);
+  const notifications = $derived(notificationScope === null ? null : new NotificationCount());
+  provideNotificationCount(() => notifications);
+  $effect(() => {
+    if (!notifications || invitationPage) return;
+    const apply = notifications.observe();
+    void callOperation(notificationUnreadCount, {}, { slug }).then((result) => {
+      if (result.ok) apply(result.data.unread_count);
+    });
+  });
   const navigationWorkspace = $derived(
     organization ? navigation.select(navigationScope, organization.workspaces, openWorkspace) : null,
   );
@@ -168,6 +182,7 @@
     {organizationSwitcher}
     workspaces={organization.workspaces}
     inWorkspaceScreen={openWorkspace !== null}
+    notificationCount={notifications?.count ?? null}
     {account}
     {notice}
   >

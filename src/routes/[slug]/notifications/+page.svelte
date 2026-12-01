@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { notificationList, notificationRead } from '../../../shared/operations/notification.ts';
   import type { OutputOf } from '../../../shared/operations/define.ts';
   import { callOperation } from '../../../lib/api.ts';
@@ -11,6 +11,7 @@
   import { formatCount } from '../../../lib/format.ts';
   import { formatDateTime } from '../../../lib/format-datetime.ts';
   import { isUnauthenticated, loginUrl } from '../../../lib/login-redirect.ts';
+  import { getNotificationCount } from '../../../lib/notification-count.svelte.ts';
   import { t } from '../../../lib/vocabulary.svelte.ts';
   import type { PageProps } from './$types';
 
@@ -18,12 +19,12 @@
   type Listing = OutputOf<typeof notificationList>;
   let rows = $state<Listing['notifications']>([]);
   let next = $state<Listing['next']>(null);
-  let unreadCount = $state(0);
+  const notifications = getNotificationCount();
   let unreadOnly = $state(false);
   let loading = $state(true);
   let failed = $state(false);
   let moreFailed = $state(false);
-  let reading = $state<string | null>(null);
+  const reading = $derived(notifications()?.pendingWrite != null);
   let readFailed = $state(false);
   let ended = $state(false);
   let endNote = $state<HTMLElement>();
@@ -42,6 +43,7 @@
     const token = generation;
     const before = more ? next : null;
     if (more && (loading || before === null)) return;
+    const applyCount = notifications()?.observe();
     loading = true;
     if (more) moreFailed = false;
     else failed = false;
@@ -60,7 +62,7 @@
       const seen = new Set(more ? rows.map((row) => row.id) : []);
       rows = [...(more ? rows : []), ...result.data.notifications.filter((row) => !seen.has(row.id))];
       next = result.data.next;
-      unreadCount = result.data.unread_count;
+      applyCount?.(result.data.unread_count);
       ended = more && next === null;
       if (ended) {
         await tick();
@@ -74,27 +76,36 @@
   $effect(() => {
     void slug;
     void unreadOnly;
-    generation++;
+    const count = notifications();
+    const token = ++generation;
     rows = [];
     next = null;
-    unreadCount = 0;
-    reading = null;
     readFailed = false;
     ended = false;
     moreFailed = false;
-    void load();
+    untrack(() => void load());
+    // 絞り込みや再訪を先に表示する。表示中の一覧だけ、先に送った既読が終わった後でもう一度読む。
+    const pending = untrack(() => count?.pendingWrite);
+    void pending?.then(() => {
+      if (token !== generation) return;
+      generation++;
+      void load();
+    });
     return () => {
       generation++;
     };
   });
 
   async function read(id: string, source: HTMLElement): Promise<void> {
-    if (reading !== null || loading) return;
+    if (loading) return;
     const token = generation;
-    reading = id;
+    const count = notifications();
+    const finish = count?.beginWrite();
+    if (!finish) return;
     readFailed = false;
     try {
       const result = await callOperation(notificationRead, { id }, { slug });
+      if (result.ok) count?.afterWrite(result.data.unread_count);
       if (token !== generation || login(result)) return;
       if (!result.ok) {
         readFailed = true;
@@ -103,7 +114,6 @@
       // 保存を待つ間にほかの操作へ移っていたら、その人のフォーカスを保つ。
       const restoreFocus = document.activeElement === source;
       rows = rows.map((row) => (row.id === id ? { ...row, read_at: result.data.read_at } : row));
-      unreadCount = Math.max(0, unreadCount - 1);
       // 押したボタンが消えるので、次の未読の操作、なければ見出しへ戻す。
       await tick();
       if (token === generation && restoreFocus) {
@@ -113,7 +123,7 @@
         )?.focus();
       }
     } finally {
-      if (token === generation) reading = null;
+      finish();
     }
   }
 
@@ -131,7 +141,7 @@
 
 <PageHead
   title={t('pageNotifications')}
-  tallies={[{ icon: 'bell', label: t('notificationUnread'), count: unreadCount }]}
+  tallies={[{ icon: 'bell', label: t('notificationUnread'), count: notifications()?.count ?? 0 }]}
   focusable
 />
 
@@ -151,7 +161,7 @@
 </div>
 
 <span class="visually-hidden" role="status">
-  {loading ? t('loading') : reading !== null ? t('notificationReading') : ''}
+  {loading ? t('loading') : reading ? t('notificationReading') : ''}
 </span>
 {#if failed || moreFailed}
   <div class="callout is-warn" role="alert">
@@ -193,7 +203,7 @@
             class="btn is-sm is-quiet"
             type="button"
             data-notification-read
-            aria-disabled={reading !== null || loading}
+            aria-disabled={reading || loading}
             onclick={(event) => read(row.id, event.currentTarget)}
           >
             {t('notificationRead')}
@@ -216,9 +226,9 @@
     <button
       class="btn is-sm"
       type="button"
-      aria-disabled={loading || reading !== null}
+      aria-disabled={loading || reading}
       onclick={() => {
-        if (reading === null) void load(true);
+        if (!reading) void load(true);
       }}
     >
       {loading ? t('loading') : t('notificationMore')}

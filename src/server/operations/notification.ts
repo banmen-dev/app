@@ -1,8 +1,26 @@
 import { now } from '../../shared/clock.ts';
-import { notificationList, notificationRead } from '../../shared/operations/notification.ts';
+import { notificationList, notificationRead, notificationUnreadCount } from '../../shared/operations/notification.ts';
+import type { OrganizationDb } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
 import { actorUserIdOf } from './write-guards.ts';
+
+function unreadCountStatement(db: OrganizationDb, userId: string) {
+  return db.statement((q) =>
+    q
+      .selectFrom('notifications as n')
+      .innerJoin('users as recipient', 'recipient.id', 'n.user_id')
+      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .where('recipient.organization_id', '=', db.organizationId)
+      .where('recipient.id', '=', userId)
+      .where('n.read_at', 'is', null),
+  );
+}
+
+export const notificationUnreadCountOperation = implement(notificationUnreadCount, async ({ db, actor }) => {
+  const [count] = await db.batch([unreadCountStatement(db, actorUserIdOf(actor))]);
+  return { unread_count: Number(count.rows[0]?.count ?? 0) };
+});
 
 export const notificationListOperation = implement(notificationList, async ({ db, actor, input }) => {
   const userId = actorUserIdOf(actor);
@@ -26,15 +44,7 @@ export const notificationListOperation = implement(notificationList, async ({ db
         );
       return query.orderBy('n.created_at', 'desc').orderBy('n.id', 'desc').limit(51);
     }),
-    db.statement((q) =>
-      q
-        .selectFrom('notifications as n')
-        .innerJoin('users as recipient', 'recipient.id', 'n.user_id')
-        .select((eb) => eb.fn.countAll<number>().as('count'))
-        .where('recipient.organization_id', '=', db.organizationId)
-        .where('recipient.id', '=', userId)
-        .where('n.read_at', 'is', null),
-    ),
+    unreadCountStatement(db, userId),
   ]);
   const rows = list.rows.slice(0, 50);
   const last = rows.at(-1);
@@ -74,7 +84,7 @@ function payloadOf(json: string): { used_bytes: number; quota_bytes: number } {
 
 export const notificationReadOperation = implement(notificationRead, async ({ db, actor, input }) => {
   const userId = actorUserIdOf(actor);
-  const [result] = await db.batch([
+  const [result, count] = await db.batch([
     db.statement((q) =>
       q
         .updateTable('notifications')
@@ -93,8 +103,9 @@ export const notificationReadOperation = implement(notificationRead, async ({ db
         )
         .returning(['id', 'read_at']),
     ),
+    unreadCountStatement(db, userId),
   ]);
   const row = result.rows[0];
   if (row === undefined || row.read_at === null) throw new ApiError(404, 'not_found');
-  return { id: row.id, read_at: row.read_at };
+  return { id: row.id, read_at: row.read_at, unread_count: Number(count.rows[0]?.count ?? 0) };
 });

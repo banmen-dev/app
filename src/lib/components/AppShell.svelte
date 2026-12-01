@@ -25,6 +25,7 @@
   import { useShortcut } from '../shortcuts.svelte.ts';
   import { GO_KEYS, isNavItemCurrent, isWorkspaceId, isWorkspaceRoute, visibleNav } from '../nav.ts';
   import { organizationLabel } from '../organization-label.ts';
+  import { formatCount } from '../format.ts';
   import BrandSymbol from './BrandSymbol.svelte';
   import Breadcrumb from './Breadcrumb.svelte';
   import NavMenu from './NavMenu.svelte';
@@ -41,10 +42,10 @@
   // 左のメニュー（綴じ）と本文（帳面）が並ぶ。slug は今の組織で、組織の中の画面だけが使う。
   // 組織の切り替え（上の帯の右、アカウントの左。760px 以下は浮きメニューの先頭）、アシスタントのボタンは置き場所だけで、中身は snippet で渡す。
   // workspace はメニューの対象。「今日やること」など組織の画面でも渡す。
-  // 761px 以上は、上の帯の左に開閉のボタンとマーク、右に検索、assistant、組織の切り替え、account を寄せて並べ、パンくず（組織 › ワークスペース › 画面）は本文の見出しの上の帯（.sheet-crumbs）に出す。
+  // 761px 以上は、上の帯の左に開閉のボタンとマーク、右に検索、assistant、通知、組織の切り替え、account を寄せて並べ、パンくず（組織 › ワークスペース › 画面）は本文の見出しの上の帯（.sheet-crumbs）に出す。
   // ワークスペースの画面では、機能のタブ（WorkspaceTabs、.sheet-tabs）を本文の見出しの上に出し（761px 以上はパンくずの帯の下、760px 以下は上の帯の下。幅が足りなければ「その他」にまとめる）、
   // 左のメニューにも浮きメニューにもワークスペースの機能の項目を出さない（#1514、#1516）。
-  // スマホは PageHead の右に検索と account を移し、PageHead が無い画面だけ代わりの見出しを置く
+  // スマホは PageHead の右に検索、通知、account を移し、PageHead が無い画面だけ代わりの見出しを置く
   let {
     current,
     slug,
@@ -54,6 +55,7 @@
     organizationSwitcher,
     workspaces,
     inWorkspaceScreen,
+    notificationCount = null,
     assistant,
     account,
     notice,
@@ -67,6 +69,7 @@
     organizationSwitcher?: Snippet;
     workspaces?: readonly { id: string; name: string }[];
     inWorkspaceScreen: boolean;
+    notificationCount?: number | null;
     assistant?: Snippet;
     account?: Snippet<[narrow?: boolean]>;
     notice?: Snippet<[narrow?: boolean]>;
@@ -286,9 +289,26 @@
   );
 </script>
 
+{#snippet notificationLink()}
+  {@const count = notificationCount === null ? null : formatCount(notificationCount)}
+  <a
+    class="pill shell-notifications"
+    href={resolve('/[slug]/notifications', { slug })}
+    aria-label={count === null ? t('pageNotifications') : t('notificationLinkCount', { count })}
+    aria-current={current === resolve('/[slug]/notifications', { slug }) ? 'page' : undefined}
+    title={t('pageNotifications')}
+  >
+    <Icon name="bell" />
+    {#if count !== null && notificationCount !== 0}
+      <span class="pill-count" aria-hidden="true">{count}</span>
+    {/if}
+  </a>
+{/snippet}
+
 {#snippet mobileTools()}
   <div class="mobile-page-tools" role="group" aria-label={t('mobilePageToolsLabel')}>
     <NavSearch screens={navScreens} {backlogHref} />
+    {@render notificationLink()}
     {#if account}{@render account(true)}{/if}
   </div>
 {/snippet}
@@ -330,6 +350,7 @@
       </div>
       <NavSearch screens={navScreens} {backlogHref} />
       {#if assistant}{@render assistant()}{/if}
+      {@render notificationLink()}
       {#if organizationSwitcher}{@render organizationSwitcher()}{/if}
       {#if account}{@render account()}{/if}
     </div>
