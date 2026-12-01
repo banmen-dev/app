@@ -18,6 +18,7 @@ export async function recordScheduledSuccess(bucket: R2Bucket, cron: string): Pr
   try {
     await bucket.put(markerKeys[cron], '');
   } catch {
+    console.error(JSON.stringify({ level: 'error', job: 'scheduled-success', reason: 'write_failed', cron }));
     throw new Error('定期処理の成功時刻を保存できなかった');
   }
 }

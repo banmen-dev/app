@@ -64,6 +64,7 @@ test('取り込みを同じ式で実行するとき、取り込みだけが失�
 });
 
 test('成功時刻の書き込みに失敗すると定期実行は失敗し、前回の時刻を保つ', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {});
   await tick(MINUTE);
   const previous = await times();
   expect(previous[MINUTE]).toBeTypeOf('string');
@@ -71,6 +72,10 @@ test('成功時刻の書き込みに失敗すると定期実行は失敗し、�
   await expect(tick(MINUTE, withR2Failure('put', MINUTE_MARKER))).rejects.toThrow(
     /^定期処理の成功時刻を保存できなかった$/,
   );
+  expect(error).toHaveBeenCalledWith(
+    JSON.stringify({ level: 'error', job: 'scheduled-success', reason: 'write_failed', cron: MINUTE }),
+  );
+  expect(error).not.toHaveBeenCalledWith(expect.stringContaining(INTERNAL_DETAIL));
   expect(await times()).toEqual(previous);
 });
 
