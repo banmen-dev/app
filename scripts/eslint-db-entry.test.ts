@@ -370,6 +370,35 @@ describe('未添付ファイルを消す定期処理の関数（deleteExpiredAtt
   });
 });
 
+describe('取り込み元の応答を消去する定期処理の関数', () => {
+  for (const name of ['deleteSourcePayloadChunk', 'readDueSourcePayloadCleanups', 'settleSourcePayloadCleanup']) {
+    const forms = [
+      `import { ${name} as cleanup } from '../db/index.ts'; export const a = cleanup;`,
+      `export { ${name} } from '../db/index.ts';`,
+      `import * as db from '../db/index.ts'; export const a = db['${name}'];`,
+      `const { ${name}: cleanup } = await import('../db/index.ts'); export const a = cleanup;`,
+    ];
+
+    test(`${name}: 定期処理の外では落ちる`, async () => {
+      for (const file of ['src/server/operations/operator-tools.ts', 'src/server/import/sync.ts']) {
+        for (const code of forms) assert.equal(await violations(file, code), 1, `${file}: ${code}`);
+      }
+    });
+
+    test(`${name}: 定期処理と db 内部は使える`, async () => {
+      for (const file of ['src/server/scheduled/cleanup-source-payloads.ts', 'src/server/db/index.ts']) {
+        for (const code of forms) assert.equal(await violations(file, code), 0, `${file}: ${code}`);
+      }
+    });
+  }
+
+  test('保存世代の読み取りと書き込み条件は同期処理から使える', async () => {
+    const code = `import { readSourcePayloadGeneration, sourcePayloadGenerationAllowed } from '../db/index.ts';
+export const a = [readSourcePayloadGeneration, sourcePayloadGenerationAllowed];`;
+    assert.equal(await violations('src/server/import/sync.ts', code), 0);
+  });
+});
+
 describe('請求管理者に見せる使用量の集計の関数（readBillingOrganizationSummary）', () => {
   const forms: Record<string, string> = {
     import: `import { readBillingOrganizationSummary } from './db/index.ts'; export const a = readBillingOrganizationSummary;`,

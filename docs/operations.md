@@ -605,7 +605,7 @@ rollback で戻るのは、版が持つものすべて。コードと設定の�
 次のものは戻らない。
 
 - D1 のデータとスキーマ（下の「DB を戻す」）
-- cron やルート（triggers）の変更。`wrangler deploy` が版と一緒に反映する。triggers を変えた版を戻すときは、手元（上の「手元の準備」）で戻し先の版のコミットを checkout し、その `wrangler.jsonc` で `wrangler triggers deploy` を実行して当て直す。今の `production` で実行すると、戻したい triggers をもう一度当てるだけになる。`wrangler.jsonc` の triggers は、毎分（`* * * * *`）の期限切れ・保持期限後の行の掃除と容量警告の再試行、毎時 0 分（`0 * * * *`）のお試しの期限切れの停止と未添付ファイルの掃除、および取り込みの同期（既定 `*/15 * * * *`）
+- cron やルート（triggers）の変更。`wrangler deploy` が版と一緒に反映する。triggers を変えた版を戻すときは、手元（上の「手元の準備」）で戻し先の版のコミットを checkout し、その `wrangler.jsonc` で `wrangler triggers deploy` を実行して当て直す。今の `production` で実行すると、戻したい triggers をもう一度当てるだけになる。`wrangler.jsonc` の triggers は、毎分（`* * * * *`）の期限切れ・保持期限後の行の掃除、取り込み元応答の消去、容量警告の再試行、毎時 0 分（`0 * * * *`）のお試しの期限切れの停止と未添付ファイルの掃除、および取り込みの同期（既定 `*/15 * * * *`）
 
 ### 外部キー検査用の索引を適用したあとで旧版を使う
 
@@ -677,9 +677,9 @@ WHERE tbl = 'tasks' AND idx = 'tasks_workspace_tray';
 
 ### 取り込み元の応答の定期消去
 
-毎分の cron（`* * * * *`）は、取り込み元の応答を保存しない設定に切り替えた組織の古い応答を消す。消去対象は設定を切り替えたときに記録される。接続が無い組織も対象になる。件数や時間の上限に達した場合や消去に失敗した場合は、残った分を次の回から再試行する。
+毎分の cron（`* * * * *`）は、取り込み元の応答を保存しない設定に切り替えた組織の古い応答を消す。消去対象は設定を切り替えたときに記録される。接続が無い組織や、保存を無効にした後に停止した組織も対象になる。件数や時間の上限に達した場合や消去に失敗した場合は、残った分を次の回から再試行する。
 
-動作は Workers Logs の `job: "cleanup-source-payloads"` で確認する。1回に最大8組織を扱い、1組織あたり32行までの削除を最大4回行う。開始から10秒を過ぎたら新たな削除を開始しない。`deleted` は削除行数、`deferred` は消去を続ける組織数、`remaining` は一覧に読んだ未着手の組織数。`listFailures`、`deleteFailures`、`settleFailures` は一覧の読み取り、組織 DB の削除、共通 DB の予定更新の失敗件数を表す。
+動作は Workers Logs の `job: "cleanup-source-payloads"` で確認する。1回に最大8組織を扱い、1組織あたり32行までの削除を最大4回行う。開始から10秒を過ぎたら新たな削除を開始しない。5万行を処理する場合、上限の毎分128行で約6時間半かかる。ほかの組織の待ちや失敗があればさらにかかる。`deleted` は削除行数、`deferred` は消去を続ける組織数、`remaining` は一覧に読んだ未着手の組織数。エラーの `stage` は `list`（一覧の読み取り）、`delete`（組織 DB の削除）、`settle`（共通 DB の予定更新）のいずれか。`cause` は「期限切れの行の掃除」と同じ固定の原因分類。`deleteFailures` と `settleFailures` はその回の失敗件数。
 
 ## ドメインへ移す
 
@@ -840,7 +840,7 @@ D1 はスキーマも `d1_migrations` もそのまま写すので、写した後
    - Workers Logs で、毎分の cron がエラーを出さない
    - `pnpm exec wrangler r2 bucket dev-url get banmen-attachments` が無効と返し、`pnpm exec wrangler r2 bucket domain list banmen-attachments` が空を返す
 8. チームに再開を告げる
-9. publish の後の最初の毎時 0 分を待つ。お試しの停止と添付の掃除は毎時 0 分にしか動かず、毎分の cron は消す行が無いとログを出さないので、手順 7 では新しい資源で動いたかを確かめられない。Workers Logs で `job` が `cleanup-attachments` の info のログに `complete: true` が出て、同じ時刻に error が無いことを見てから次へ進む
+9. publish の後の最初の毎時 0 分を待つ。お試しの停止と添付の掃除は毎時 0 分にしか動かず、毎分の cron は期限切れの行や消去対象の応答などが無い回に掃除のログを出さないので、手順 7 では新しい資源で動いたかを確かめられない。Workers Logs で `job` が `cleanup-attachments` の info のログに `complete: true` が出て、同じ時刻に error が無いことを見てから次へ進む
 10. 旧 D1 `scrum-guild` を消す。旧バケットは、`rclone size r2:scrum-guild-attachments` と `rclone size r2:banmen-attachments` で対象と中身を確かめてから、`rclone purge r2:scrum-guild-attachments` で空にし、ダッシュボードで消す（一時のトークンはバケットを消す権限を持たないので、`rclone purge` の最後のバケットの削除は失敗してよい）。ダッシュボードの D1 と R2 の一覧に旧名が残っていないことを確かめる
 11. 後始末をする。一時の R2 のトークンを失効させ、`rm -r "$dir"` で書き出したファイルを消し、`RCLONE_CONFIG_R2_*` の環境変数を外す
 

@@ -296,7 +296,7 @@
 | slug | TEXT | NOT NULL、UNIQUE、`CHECK (slug GLOB '[a-z0-9]*' AND slug NOT GLOB '*[^a-z0-9-]*' AND length(slug) BETWEEN 2 AND 40)` | URL の先頭に入れる名前。後から変えない |
 | name | TEXT | NOT NULL | 組織の表示名 |
 | kind | TEXT | NOT NULL、`team` か `personal`、既定 `team`（`CHECK (kind IN ('team', 'personal'))`） | 組織の種類。`team` はチーム用、`personal` は会員が自分だけで使う自分用。自分用は人数が本人1人（`member_limit` 1）、添付ファイルが 1GB、`trial_ends_on` が空で、招待と管理者の指名ができない。名前は固定の「自分用」。後から変えない（マイグレーション `0017_add_organization_kind.sql`。既存の行は `team`） |
-| suspended_at | TEXT | | 停止した日時。入っていれば誰も入れず、定期処理も止める |
+| suspended_at | TEXT | | 停止した日時。入っていれば誰も入れず、取り込みの同期など利用中の組織向けの定期処理も止める。既に依頼された取り込み元応答の消去は継続する |
 | purge_on | TEXT | | 解約で停止したときの、データを消す予定日（解約で停止した日か、停止中に解約へ切り替えた日の30日後）。一時的な停止では空 |
 | member_limit | INTEGER | NOT NULL、既定 15、`CHECK (member_limit > 0)` | 人数の上限。契約（`organization_contracts`）のある組織は、契約を書く操作がプランの値を入れる（「書き込みの単位」の契約の変更）。未契約の組織は運用者が値で決める（`organization-quota-update`。「書き込みの単位」の人数と添付ファイルの上限の変更） |
 | attachment_quota_bytes | INTEGER | NOT NULL、既定 32212254720 | 添付ファイルと Wiki の最新本文・過去版（30日保持分を含む）の合計の上限（既定 30GB）。決め方は `member_limit` と同じで、契約のある組織はプランの標準の容量に追加容量の口数を足した値 |
@@ -305,7 +305,7 @@
 | attachment_quota_check_pending_at | TEXT | | 保存後の容量確認待ち日時。通常の応答はこの安価な印の更新だけを待ち、本文と過去版の集計・配信は defer で続ける。非NULLの間は日時を単調に更新し、読んだ世代と日時が一致するときだけ空に戻す |
 | attachment_quota_check_generation | INTEGER | NOT NULL、既定 0、0〜9007199254740991 の CHECK | 確認待ちを登録する同じ UPDATE で増やす世代。印を空に戻しても残す。周期の確保と印の消去で読み取った世代を照合し、古い集計が新しい周期を使い切ったり変更待ちを消したりする ABA を防ぐ |
 | stores_source_payload | INTEGER | NOT NULL、既定 0 | 取り込み元の応答（`task_source_payloads`）を保存するか。管理者が組織の設定で選ぶ |
-| source_payload_generation | INTEGER | NOT NULL、既定 0 | 保存設定を 1 から 0 に変えた回数 |
+| source_payload_generation | INTEGER | NOT NULL、既定 0、0 以上の安全な整数 | 保存設定を 1 から 0 に変えた回数 |
 | source_payload_cleanup_due_at | TEXT | NULL 可 | 応答の消去が残っている場合の次回処理日時（UTC）。空なら処理待ちなし |
 | created_by_operator | TEXT | NOT NULL | 作った運用者のログインの ID（`github:12345`、`google:<sub>` の形）。会員が自分で作った組織は `'self-service'`（運用者のログインの ID と重ならない） |
 | created_by_account_id | TEXT | FK accounts | 会員が自分で作った組織の作成者。運用者が作る組織は空 |
@@ -1140,12 +1140,12 @@
 | payload_json | TEXT | NOT NULL、`json_valid` | 本文とラベルを含む応答。大きすぎる分は、大きい項目を落として JSON として有効な形のまま切り詰める |
 | is_truncated | INTEGER | NOT NULL、既定 0 | |
 | updated_at | TEXT | NOT NULL | |
-| storage_generation | INTEGER | NOT NULL、既定 0 | 取得を始めたときの組織の保存世代。既存の応答は世代 0 |
+| storage_generation | INTEGER | NOT NULL、既定 0、0 以上の安全な整数 | 取得を始めたときの組織の保存世代。既存の応答は世代 0 |
 
 切り詰めは D1 の行の上限（2MB）より十分小さい 512KB を目安にする。
 
 - 行を書くのは、組織の `organizations.stores_source_payload` が 1 のときだけ。0 の組織では同期で応答を読んでも、この表に書かない。
-- 1 から 0 に切り替える共通 DB の更新は `updated_at` も書く。同じ更新のトリガーで世代を1つ進め、`updated_at` を消去の予定日時にする。0 から 1 に戻しても、消去の予定は残る。
+- 1 から 0 に切り替える共通 DB の更新と同じトランザクションで、トリガーが世代を1つ進め、DB の現在時刻を消去の予定日時にする。0 から 1 に戻しても、消去の予定は残る。
 - 毎分の定期処理は消去予定を過ぎた組織を古い予定から処理する。接続や稼働状態を問わず、ワークスペースの所属で絞り、記録した世代より前の応答を1文32件ずつ消す。処理は組織 DB の `batch()` で行う。失敗や上限で残った分は、次の回から再試行する。共通 DB で予定を更新・解除する場合は、読んだ世代と予定日時の両方が一致することを条件にする。
 - 1 に切り替えても取り直さない。次に同期で更新された項目から、その同期が取得を始めたときの世代で保存する。消去処理より先に再有効化した場合も、新しい世代の応答は残る。
 
@@ -1156,9 +1156,9 @@
 | 列 | 型 | 制約 | 説明 |
 | --- | --- | --- | --- |
 | organization_id | TEXT | PK | 組織の ID |
-| minimum_generation | INTEGER | NOT NULL | 保存できる最低世代。消去の `batch()` で進め、古い処理が遅れても戻さない |
+| minimum_generation | INTEGER | NOT NULL、0 以上の安全な整数 | 保存できる最低世代。消去の `batch()` で進め、古い処理が遅れても戻さない |
 
-同期は取得前に `readSourcePayloadGeneration` で保存が有効な場合の世代を読み、書き込みの直前にも共通 DB で同じ世代が有効か確かめる。組織 DB では応答を書く SQL 自体に `sourcePayloadGenerationAllowed` を入れる。既存の応答を更新するときは、既存行より古い世代で上書きしない条件も加える。共通 DB の読み直しの直後に無効化された場合も、消去の `batch()` より前に書いた旧世代の行は消去され、後に書こうとした行は SQL で外れる。
+#1764 の実装・レビューでは、同期が取得前に `readSourcePayloadGeneration` で保存が有効な場合の世代を読み、書き込みの直前にも共通 DB で同じ世代が有効か確かめる。組織 DB では応答を書く SQL 自体に `sourcePayloadGenerationAllowed` を入れる。既存の応答を更新するときは、既存行より古い世代で上書きしない条件も加える。新規・既存タスク、個別照合、レビュー依頼の各経路でこの条件が応答を書く SQL に入ることを確認する。共通 DB の読み直しの直後に無効化された場合も、消去の `batch()` より前に書いた旧世代の行は消去され、後に書こうとした行は SQL で外れる。消去と世代のマイグレーション（#1763）、同期の保存（#1764）の順で揃え、設定の公開（#1765）はその後に行う。
 
 ### task_field_values
 
