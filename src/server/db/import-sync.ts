@@ -607,8 +607,8 @@ export type SyncOutcome =
   | { kind: 'auth_failed'; message: string; syncStateJson?: string }
   | { kind: 'error'; message: string; syncStateJson?: string };
 
-// 接続の状態を1文で書く。接続が今も削除されておらず、止まっていないことが条件
-// （同期の最中に止められた接続や削除された接続を、成功で書き戻さない）。ほかの失敗の回数は、読み直さず SQL の中で足す
+// 接続の状態を1文で書く。接続が今も削除されておらず、止まっておらず、ワークスペースが開いていることが条件
+// （同期の最中に止められた接続、削除された接続、閉じられたワークスペースの接続を書き換えない）。ほかの失敗の回数は、読み直さず SQL の中で足す
 export function syncOutcomeStatement(
   db: OrganizationDb,
   connection: {
@@ -689,6 +689,7 @@ export function syncOutcomeStatement(
             .select('workspaces.id')
             .where('workspaces.id', '=', connection.workspaceId)
             .where('workspaces.organization_id', '=', db.organizationId)
+            .where('workspaces.closed_at', 'is', null)
             .where('workspaces.deleted_at', 'is', null),
         ),
       );

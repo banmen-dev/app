@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
-import { orgDb, readSyncConnection, syncOutcomeStatement } from '../src/server/db/index.ts';
+import { orgDb, readSyncConnection, syncOutcomeStatement, type SyncOutcome } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import { invitationDecline, workspaceClose, workspaceDelete } from '../src/shared/operations/workspace/index.ts';
@@ -49,6 +49,47 @@ test('削除前に読み取った同期の結果は、削除後の接続に書�
   );
   expect(result.changes).toBe(0);
   expect(await readSyncConnection(db, workspace.id, connection.id)).toBeUndefined();
+  const retained = await db.first(
+    db.statement((q) =>
+      q.selectFrom('connections').selectAll().where('id', '=', connection.id).where('workspace_id', '=', workspace.id),
+    ),
+  );
+  expect(retained).toEqual(connection);
+});
+
+test.each<{ name: string; outcome: SyncOutcome }>([
+  { name: '成功', outcome: { kind: 'success', syncStateJson: '{"next":"later"}' } },
+  { name: '認証の失敗', outcome: { kind: 'auth_failed', message: 'unauthorized' } },
+  { name: 'ほかの失敗', outcome: { kind: 'error', message: 'timeout' } },
+])('読み取った後にワークスペースを閉じると、同期の結果（$name）を接続に書き込まない', async ({ outcome }) => {
+  const { organization, workspace, leader, admin, slug } = await createTarget();
+  const db = orgDb(env, organization.verified);
+  const connection = await createConnection(organization, workspace.id, leader.userId!);
+  const read = await readSyncConnection(db, workspace.id, connection.id);
+  expect(read).toBeDefined();
+
+  const closed = await post(app, workspaceClose, {
+    slug,
+    token: admin.token,
+    body: { workspace_id: workspace.id },
+  });
+  expect(closed.status).toBe(200);
+
+  const result = await db.run(
+    syncOutcomeStatement(
+      db,
+      {
+        id: read!.connection.id,
+        workspaceId: read!.connection.workspace_id,
+        credential: read!.connection.credential_ciphertext,
+        keyVersion: read!.connection.credential_key_version,
+        ignoreSourceDueGeneration: read!.connection.ignore_source_due_generation,
+      },
+      outcome,
+      '2026-11-23T00:00:00.000Z',
+    ),
+  );
+  expect(result.changes).toBe(0);
   const retained = await db.first(
     db.statement((q) =>
       q.selectFrom('connections').selectAll().where('id', '=', connection.id).where('workspace_id', '=', workspace.id),
