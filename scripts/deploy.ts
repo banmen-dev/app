@@ -4,7 +4,7 @@
 import { SEED_BEARER_TOKENS } from '../seed/api-tokens.ts';
 import { SEED_SESSIONS } from '../seed/sessions.ts';
 import { isErrorBody } from '../src/shared/errors.ts';
-import { isHealth } from '../src/shared/health.ts';
+import { isHealthStatus } from '../src/shared/health.ts';
 import { operationPath } from '../src/shared/operations/define.ts';
 import { logout, me } from '../src/shared/operations/session/index.ts';
 import { sessionCookieName } from '../src/shared/session-cookie.ts';
@@ -87,7 +87,7 @@ export function rollbackTarget(result: WranglerResult): RollbackTarget {
 export async function versionFromHealth(res: Response): Promise<string> {
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) throw new Error(isErrorBody(body) ? `HTTP ${res.status}（${body.error.code}）` : `HTTP ${res.status}`);
-  if (!isHealth(body)) throw new Error('health の形ではありません');
+  if (!isHealthStatus(body)) throw new Error('health の形ではありません');
   return body.version;
 }
 

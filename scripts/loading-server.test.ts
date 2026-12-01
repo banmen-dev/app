@@ -4,7 +4,17 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { isBenchHealth, trackServer } from './loading-server.ts';
 test('別の開発サーバーの health を受け付けない', () => {
-  const health = { status: 'ok', database: 'ok', credentialKeys: 'ok', version: 'dev' };
+  const health = {
+    status: 'ok',
+    database: 'ok',
+    credentialKeys: 'ok',
+    version: 'dev',
+    lastScheduledSuccess: {
+      '* * * * *': '2026-12-01T00:00:00.000Z',
+      '*/15 * * * *': null,
+      '0 * * * *': null,
+    },
+  };
   assert.equal(isBenchHealth(health, 'unique-bench'), false);
   assert.equal(isBenchHealth({ ...health, version: 'unique-bench' }, 'unique-bench'), true);
   assert.equal(isBenchHealth({ status: 'ok', database: 'ok', version: 'unique-bench' }, 'unique-bench'), false);
@@ -13,6 +23,20 @@ test('別の開発サーバーの health を受け付けない', () => {
     false,
   );
   assert.equal(isBenchHealth({ version: 'unique-bench' }, 'unique-bench'), false);
+});
+test('成功時刻は3つの式の UTC ミリ秒精度または null に限る', () => {
+  const health = { status: 'ok', database: 'ok', credentialKeys: 'ok', version: 'unique-bench' };
+  const times = { '* * * * *': null, '*/15 * * * *': null, '0 * * * *': null };
+  assert.equal(isBenchHealth({ ...health, lastScheduledSuccess: times }, health.version), true);
+  assert.equal(isBenchHealth(health, health.version), false);
+  for (const lastScheduledSuccess of [
+    { '* * * * *': null, '0 * * * *': null },
+    { ...times, '*/5 * * * *': null },
+    { ...times, '* * * * *': '2026-12-01T00:00:00Z' },
+    { ...times, '* * * * *': '2026-02-31T00:00:00.000Z' },
+  ]) {
+    assert.equal(isBenchHealth({ ...health, lastScheduledSuccess }, health.version), false);
+  }
 });
 test('シグナル終了済みでも後片付けが完了する', { timeout: 3000 }, async () => {
   const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });

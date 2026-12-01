@@ -27,7 +27,11 @@ describe('R2 を持たない共有プレビュー', () => {
     const target = await createTarget();
     const health = await app.request('/api/health', {}, previewEnv);
     expect(health.status).toBe(200);
-    expect(await health.json()).toMatchObject({ status: 'ok', database: 'ok' });
+    expect(await health.json()).toMatchObject({
+      status: 'ok',
+      database: 'ok',
+      lastScheduledSuccess: { '* * * * *': null, '*/15 * * * *': null, '0 * * * *': null },
+    });
     const session = await post(app, me, { token: target.member.token, env: previewEnv });
     expect(session.status).toBe(200);
     expect(await session.json()).toMatchObject({ account_id: target.member.accountId });

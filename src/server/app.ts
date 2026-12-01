@@ -24,6 +24,7 @@ import { errorBody, knownError } from './errors.ts';
 import type { ImplementedOperation } from './operations/implement.ts';
 import { implementedOperations } from './operations/index.ts';
 import { operationsApp } from './operations/register.ts';
+import { readScheduledSuccess } from './scheduled/success.ts';
 
 export type AppOptions = {
   // ログイン、ユーザー名の解決、フィードバックの起票で GitHub と通信する。テストが差し替える
@@ -160,7 +161,8 @@ export function createApp(
         503,
       );
     }
-    const body: Health = { status: 'ok', database: 'ok', credentialKeys: 'ok', version };
+    const lastScheduledSuccess = await readScheduledSuccess(c.env.ATTACHMENTS);
+    const body: Health = { status: 'ok', database: 'ok', credentialKeys: 'ok', version, lastScheduledSuccess };
     return c.json(body);
   });
 

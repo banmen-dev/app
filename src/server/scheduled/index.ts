@@ -6,6 +6,7 @@ import { cleanupApiTokens } from './cleanup-api-tokens.ts';
 import { cleanupExpired } from './cleanup-expired.ts';
 import { cleanupSourcePayloads } from './cleanup-source-payloads.ts';
 import { rotateCredentialKeys } from './rotate-credential-keys.ts';
+import { recordScheduledSuccess } from './success.ts';
 import { suspendExpiredTrialsJob } from './suspend-expired-trials.ts';
 import { syncImports } from './sync-imports.ts';
 
@@ -40,12 +41,14 @@ const scheduledJobs: ReadonlyMap<string, ScheduledJob> = new Map<string, Schedul
 ]);
 
 export async function runScheduled(controller: ScheduledController, env: Env): Promise<void> {
-  const job = scheduledJobs.get(controller.cron);
+  const { cron } = controller;
+  const job = scheduledJobs.get(cron);
   const scheduledTime = new Date(controller.scheduledTime);
-  if (controller.cron === env.IMPORT_SYNC_CRON) {
+  if (cron === env.IMPORT_SYNC_CRON) {
     await runJobs(job === undefined ? [syncImports] : [job, syncImports], env, scheduledTime);
-    return;
+  } else {
+    if (job === undefined) throw new Error(`定期処理の表に無い cron の式: ${cron}`);
+    await job(env, scheduledTime);
   }
-  if (job === undefined) throw new Error(`定期処理の表に無い cron の式: ${controller.cron}`);
-  await job(env, scheduledTime);
+  await recordScheduledSuccess(env.ATTACHMENTS, cron);
 }

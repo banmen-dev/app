@@ -756,6 +756,7 @@ CI は既存のものを使う。
 | スキル、エージェント | 扱い |
 | --- | --- |
 | `pr`、`done-check`、`japanese-tech-writing` | 残す。`pr` の改善の提案の手順は `retro` に移した（2026-10-27、#315）。`pr` の、`gh` が使えないときの MCP の表とスタック PR は、同じディレクトリの `github-mcp.md` と `stack.md` に分けた |
+| [`incident`](../.claude/skills/incident/SKILL.md) | 本番障害の調査と復旧を運用者に案内する（#1795）。Workers Logs、Monitors の通知、Worker の rollback、D1 の Time Travel を扱う |
 | `issue-create` | `backlog-add` として残した。人が書いた計画を見るレビューモードと、Backlog を読む手順、文体の癖を覚える手順は外した（2026-10-27、#315）。2026-11-23 に名前を `issue-create` に改め、`backlog-refine` の詰める手順を同じディレクトリの `refine.md` に取り込んだ。計画の点検は `refine.md` で詰める |
 | `issue-audit` | 足した（2026-11-23）。開いている Issue を全件読み、階層、親子、末端だけの `pt:` と `sprint:`、状態のラベルの同居、マイルストーンと `area:` の欠けを検査する。機械的に直せるものは承認を得て直し、判断が要るものは人に値を聞いてから直す。`status:ready` は `ready.yml` に任せて触らない |
 | `retro` | 足した（2026-10-27、#315）。セッションの訂正、下書きと実物の差、つまずきから次も効く学びを拾い、スキル、チェックリスト、`CLAUDE.md` への取り入れを2件まで提案する。頼まれたときだけ動き、ほかのスキルからは呼ばない。PR ごとに提案で止まらないようにするため |
@@ -817,15 +818,6 @@ CI は既存のものを使う。
 | PR 作成、指摘への対応 | `pr` | スクラムの外の技術の作業 | 変えていない |
 | 受け入れ | `sprint-review` | スプリントレビューの流れで、マージしたインクリメントを、受け入れ条件で確かめて閉じる（Done を決める） | 無し（新しく足した） |
 | 振り返り | `retro` | スキルと決まりに学びを取り入れる | 各スキルの改善の提案 |
-
-### 新しく作るもの
-
-作る順に並べる。
-
-| スキル | 中身 | 時期 |
-| --- | --- | --- |
-| `incident` | 本番で壊れたときの手順。Workers Logs を読む、`wrangler rollback` で戻す、D1 の Time Travel を使う | 運用の手順書と一緒に |
-
 
 ## 開発の流れ
 
@@ -1058,7 +1050,7 @@ CI の e2e では、手元の `wrangler dev` がまとめて数秒応答しな�
 | --- | --- | --- |
 | `asset` | `/theme-init.js` | assets だけ（Worker を通らない） |
 | `worker` | `/api/e2e-stall-probe`（操作の無いパスの 404） | Worker（D1 に触れない） |
-| `d1` | `/api/health` | Worker と D1 |
+| `d1` | `/api/health` | Worker、D1、成功時刻を読む R2（最長1秒待つ） |
 
 `localhost` を渡した計測は IPv4 の loopback を通る。`::1` だけで待ち受けるサーバーでは接続できないので、`TypeError` が続くときは、同じポートの `http://127.0.0.1:<port>/api/health` と `http://localhost:<port>/api/health` の両方へ接続できるかを先に確かめる。後者だけが返る場合は待ち受けるアドレスの違いであり、workerd の停止の根拠にはしない。IPv6 の数値アドレスを計測へ直接渡した場合は置き換えず、そのアドレスを使う。
 
@@ -1131,7 +1123,7 @@ PR で変えていない領域のテストが、前の head では通ってい�
 
 - 版は `wrangler deploy` の1回で上げる。`wrangler versions upload` と `versions deploy` の2段にしないのは、`versions upload` が Worker のまだ無い初回に失敗し、cron やルート（triggers）の変更も反映しないため。版を段階的に流さないので、2段に分ける得も無い
 - rollback には必ず版の ID を渡す。`wrangler rollback` は版を指定しないと、直近のデプロイを除いた履歴から 100% で動いていた版を選ぶ。その間に別のデプロイが挟まると、このスクリプトが切り替える直前の版とずれるため
-- 煙のテストが確かめるのは版、DB への疎通、接続の認証情報の鍵の形。`/api/health` は共通の入口で `SELECT 1` を送り、届いて鍵の形も正しければ 200 の `{ status, database, credentialKeys, version }`、DB に届かなければ 503 の `unavailable` を返す。鍵が無いか形が違うときも 503 を返し、`credentialKeys` は `unavailable` になる。鍵の数、版、値は返さない。503 は失敗として数えるので、D1 に届かない版は上の rollback で戻る（`versionFromHealth` が応答を読む）
+- 煙のテストが確かめるのは版、DB への疎通、接続の認証情報の鍵の形。`/api/health` は共通の入口で `SELECT 1` を送り、届いて鍵の形も正しければ 200 の `{ status, database, credentialKeys, version, lastScheduledSuccess }`、DB に届かなければ 503 の `unavailable` を返す。鍵が無いか形が違うときも 503 を返し、`credentialKeys` は `unavailable` になる。鍵の数、版、値は返さない。503 は失敗として数えるので、D1 に届かない版は上の rollback で戻る（`versionFromHealth` が応答を読む）
 - 煙のテストの URL はスクリプトの定数（`PRODUCTION_URL`）。Worker の名前かドメインを変えるときに、`wrangler.jsonc` の `name` と `PUBLIC_ORIGIN` と同じ Release で直す（`scripts/deploy.test.ts` が揃っていることを確かめる）
 - マイグレーションは自動では戻さない。戻すかは人が決め、ログのブックマークで Time Travel から戻す（`docs/operations.md` の「戻し方」）
 
@@ -1214,7 +1206,8 @@ PR の版は、本番を載せない専用 Cloudflare アカウントの Worker 
   - 送る側: `src/lib/client-error-report.ts`。画面の hooks（`src/hooks.client.ts`）の `init` が `window` の `error` と `unhandledrejection` に付けるので、ログイン前の画面（`/login`、`/invite`）も含む全画面で、最初の描画より前から動く。SvelteKit が受けた例外（`load` と描画の失敗）は `window` に出ないことがあるので、hooks の `handleError` からも同じ送り手に渡す（`kind` は `error`。送るのはコードが投げた例外だけで、`error()` で投げたものと SvelteKit が作る 404 などは送らない。`handleError` を定義すると SvelteKit の既定の `console.error` が動かないので、送る例外はコンソールにも出す）。`window` の `error` と同じ例外が両方に届いても、下の重複の除去で1回にまとまる。root のレイアウトの `onMount` で付けると、最初の描画と `load` の例外を拾えない（`e2e/client-errors-hooks.test.ts`）。送るのは、種類、名前、メッセージの先頭（1,000字までに切り、送る本文の JSON が4KiB に収まるまで縮める。制御文字は JSON で6バイトになり、1,000字でも上限を超えうるため）、場所（`error` は `filename`、`lineno`、`colno`、Promise の拒否は `stack` の先頭のフレームの1か所だけ。同じオリジンの `/_app/` の下のパスからオリジンとクエリを落としたもの。ほかは `external`）、`page.route.id`（slug、ID、クエリ、招待の秘密は元から入らない）、画面の版（`kit.version.name`）だけ。スタックの残り、関数名、画面の URL、Cookie は送らない。メッセージは入力の値や URL を含みうるが、画面は切って送るだけで、伏せるのはサーバー（画面を信じない。下の「受ける側」）。種類、名前、メッセージ、場所が同じものはページを読み直すまで1回だけ、全体でも5件まで送る（数はメモリだけに持つ）。`fetch` の `keepalive` で送り、失敗してもやり直さない。送る処理の例外は握りつぶす
   - 受ける側: `POST /api/client-errors`（`src/server/client-errors.ts`。操作の定義の外に直に書く例外）。検査の順は Origin → 回数の上限 → Content-Type → 本文を読む（4KiB）→ 形（zod の strict。`src/shared/client-error.ts`）→ 1行を出す → 204。Origin の不一致は 403 の `forbidden`、回数の上限は 429 の `rate_limited`、Content-Type が `application/json` でなければ 400 の `invalid_input`、4KiB を超えれば 413 の `invalid_input`、形が合わなければ 400 の `invalid_input`（`details` なし）。セッションは読まない。画面の値は信じず、サーバーがメッセージを伏せ、名前、ファイル、経路、画面の版（英数字と `.`、`_`、`-` の64字までに合わなければ `invalid`）を置き換える
   - 回数の上限: 10分の窓で、同じ IP（IPv4、IPv6 は /64）から20回、IPv6 の /48 は40回、全部の IP を合わせて300回（`src/server/auth/rate-limit.ts` の `CLIENT_ERROR_RATE_LIMITS`）。キーはログインと分ける（`docs/data-model.md` の `rate_limits`）。ログインの開始と同じく、全体の枠を覗き → IP の枠を覗いてから数え → 通った呼び出しだけ全体の枠を数える。上限に届いた枠は数えずに断る。最悪で1日約4万行。全体の枠を埋められると、その10分は他の人のエラーが落ちる（ログインは止まらない）
-- GitHub Actions の定期実行で、1時間ごとに本番の `/api/health` と定期処理の最後の成功時刻を確かめ、落ちていたら Issue を立てる
+- `GET /api/health` の 200 応答は `lastScheduledSuccess` に毎分（`* * * * *`）、15分ごと（`*/15 * * * *`）、毎時（`0 * * * *`）の最後の成功時刻を返す。式に属する仕事がすべて成功した後に、R2 の `system/scheduled-success/` にある式別の空オブジェクトを更新する。応答はその書き込み時刻（UTC、ISO 8601）か `null` だけを持つ。R2 の読み取りに失敗した項目は `null` にし、D1 と鍵の疎通の結果は同じ HTTP 状態で返す。確認手順は `docs/operations.md` の「定期処理の成功時刻」
+- GitHub Actions で1時間ごとに本番の疎通と成功時刻を確かめ、異常時に Issue を立てる定期監視は #1792 で足す
 - Cloudflare の Platform Notifications に、Workers のエラー率の通知は無い（2026-10-25）。Observability の Monitors なら、データセット `Workers Logs`、`Workers Real-Time Issues`、`HTTP Requests` への問い合わせにしきい値を置き、メールなどへ送れる。作るのは、エラーのログの形が決まってから
 - 請求の通知は設定済み（`docs/operations.md` の「Cloudflare のアカウント」）
 
@@ -1513,9 +1506,9 @@ Issue はエピック、ストーリー、タスクの3階層にし、親子は�
 - 戻し方: `wrangler rollback`、D1 の Time Travel、定期の書き出しからの戻し
 - 組織: 作成、停止と再開、解約と30日後の消去（R2 のファイルを含む）
 - 鍵の入れ替え: 接続の認証情報の暗号鍵
-- 本番で壊れたとき: Workers Logs の見方、定期の確認の Issue が立ったときにすること
+- 本番で壊れたとき: Workers Logs の見方、Monitors の通知や定期の確認の Issue を受けたときの調査、復旧と確認
 
-後で作る `incident` のスキルは、この文書の「戻し方」と「本番で壊れたとき」を手順として読む。
+`incident` スキルは、運用の手順書の[戻し方](operations.md#戻し方)と[本番で壊れたとき](operations.md#本番で壊れたとき)を使って運用者を案内する。
 
 ## セキュリティのヘッダー
 

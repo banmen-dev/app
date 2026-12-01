@@ -24,7 +24,13 @@ describe('API', () => {
   test('/api/health は D1 に届けば 200 で版を返す', async () => {
     const res = await exports.default.fetch('http://example.com/api/health');
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ status: 'ok', database: 'ok', credentialKeys: 'ok', version: 'dev' });
+    expect(await res.json()).toEqual({
+      status: 'ok',
+      database: 'ok',
+      credentialKeys: 'ok',
+      version: 'dev',
+      lastScheduledSuccess: { '* * * * *': null, '*/15 * * * *': null, '0 * * * *': null },
+    });
     expect(res.headers.get(APP_VERSION_HEADER)).toBe('dev');
     expectApiHeaders(res);
   });
