@@ -31,6 +31,7 @@ import { issueVerifiedOrganization, type VerifiedOrganization } from './verify-o
 
 export type { ColumnSpec } from './column-spec.ts';
 export { commonTableColumns, organizationTableColumns } from './tables.ts';
+export { sourcePayloadStatement as sourcePayloadStatementForTest } from './source-payload.ts';
 
 export function verifiedOrganizationForTest(organizationId: string): VerifiedOrganization {
   return issueVerifiedOrganization(organizationId);

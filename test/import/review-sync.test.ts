@@ -1,6 +1,12 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
-import { orgDb, readReviewTarget, reviewUpdateStatements, readSyncConnection } from '../../src/server/db/index.ts';
+import {
+  commonDb,
+  orgDb,
+  readReviewTarget,
+  reviewUpdateStatements,
+  readSyncConnection,
+} from '../../src/server/db/index.ts';
 import { encryptCredential } from '../../src/server/crypto/credential.ts';
 import { syncConnection } from '../../src/server/import/sync.ts';
 import {
@@ -45,8 +51,8 @@ function item(overrides: Partial<ImportItem> = {}): ImportItem {
     ...overrides,
   };
 }
-async function setup() {
-  const organization = await createOrganization();
+async function setup(storesSourcePayload: 0 | 1 = 0) {
+  const organization = await createOrganization({ stores_source_payload: storesSourcePayload });
   const owner = await createUser(organization, { name: '星野 澪' });
   const workspace = await createWorkspace(organization, owner.id);
   await createMembership(organization, workspace.id, owner.id);
@@ -106,6 +112,71 @@ async function moveToBacklog(ctx: Awaited<ReturnType<typeof setup>>, taskId: str
 }
 
 describe('レビュー依頼の同期と保存', () => {
+  test('新規依頼と target の更新は同じタスクの応答を保存する', async () => {
+    const ctx = await setup(1);
+    const f = fake();
+    const labels = [{ name: '確認' }];
+    f.state.discovery = [item({ payload: { body: '新規依頼の本文', labels } })];
+    await sync(ctx, f.source);
+    const [task] = await rows(ctx);
+    const readPayload = () =>
+      ctx.db.first(
+        ctx.db.statement((q) =>
+          q.selectFrom('task_source_payloads').select('payload_json').where('task_id', '=', task!.id),
+        ),
+      );
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '新規依頼の本文', labels });
+
+    f.state.target = [item({ payload: { body: '未更新の応答', labels } })];
+    await sync(ctx, f.source);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '新規依頼の本文', labels });
+
+    f.state.target = [item({ updatedAt: AT, payload: { body: '更新した本文', labels } })];
+    await sync(ctx, f.source);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '更新した本文', labels });
+    expect(await rows(ctx)).toEqual([task]);
+
+    f.state.target = [item({ updatedAt: AT, reviewCycle: 'cycle-2', payload: { body: '再依頼の本文', labels } })];
+    await sync(ctx, f.source);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '再依頼の本文', labels });
+    expect(await sources(ctx)).toMatchObject([{ task_id: task!.id, review_cycle: 'cycle-2' }]);
+
+    f.state.target = [
+      item({ updatedAt: AT, reviewCycle: 'cycle-2', isDone: true, payload: { body: '確認済みの本文', labels } }),
+    ];
+    await sync(ctx, f.source);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '確認済みの本文', labels });
+    expect(await sources(ctx)).toMatchObject([{ task_id: task!.id, is_source_done: 1 }]);
+  });
+
+  test('レビュー依頼の取得中に無効化すると、応答を書き換えず完了の印を同期する', async () => {
+    const ctx = await setup(1);
+    const f = fake();
+    const payload = { body: '最初の応答' };
+    f.state.discovery = [item({ payload })];
+    await sync(ctx, f.source);
+    const [task] = await rows(ctx);
+    f.state.page = async (input) => {
+      if (!input.target) return { items: [], next: null };
+      const common = commonDb(env);
+      await common.batch([
+        common.statement((q) =>
+          q.updateTable('organizations').set({ stores_source_payload: 0 }).where('id', '=', ctx.organization.id),
+        ),
+      ]);
+      return { items: [item({ isDone: true, updatedAt: AT, payload: { body: '保存しない応答' } })], next: null };
+    };
+
+    expect(await sync(ctx, f.source)).toMatchObject({ outcome: 'success' });
+    expect(await sources(ctx)).toMatchObject([{ is_source_done: 1 }]);
+    const stored = await ctx.db.first(
+      ctx.db.statement((q) =>
+        q.selectFrom('task_source_payloads').select('payload_json').where('task_id', '=', task!.id),
+      ),
+    );
+    expect(JSON.parse(stored!.payload_json)).toEqual(payload);
+  });
+
   test('PR・レビュー依頼・レビュアー違いは別件で、完了済みの新規依頼を作らない', async () => {
     const ctx = await setup();
     const f = fake();

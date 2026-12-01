@@ -56,11 +56,15 @@ export type ImportItem = {
   dueOn: string | null;
   updatedAt: string;
   isDone: boolean;
+  // 取り込み元の項目の応答。保存を選んだ組織でだけ JSON として書く。
+  payload?: Readonly<Record<string, unknown>>;
 };
 
 export type FetchPageInput = {
   credential: string;
   fetcher: typeof fetch;
+  // 保存を選んだ組織では、項目の元になった応答も返す。
+  includePayload?: boolean;
   // 接続の設定（connections.settings_json を解釈した値）。GitHub の「自分」など、取り込み元に固有の設定
   settings: Record<string, unknown>;
   scope: ScopeCandidate;
@@ -87,6 +91,7 @@ export type FetchPageResult = { items: ImportItem[]; next: string | null };
 export type KnownItemInput = {
   credential: string;
   fetcher: typeof fetch;
+  includePayload?: boolean;
   settings: Record<string, unknown>;
   target: {
     kind: 'issue' | 'pull_request';

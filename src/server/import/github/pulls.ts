@@ -22,7 +22,12 @@ function isoOf(value: unknown): string {
   return new Date(value).toISOString();
 }
 
-export function convertPull(raw: unknown, scope: ScopeCandidate, owner: GithubOwner | null): ImportItem | null {
+export function convertPull(
+  raw: unknown,
+  scope: ScopeCandidate,
+  owner: GithubOwner | null,
+  includePayload = false,
+): ImportItem | null {
   if (!isRecord(raw) || (raw.state !== 'open' && raw.state !== 'closed')) throw fail('unavailable');
   const closed = raw.state === 'closed';
   // owner が null のときは作者と担当を見ない（保存済みの項目を ID で取る場合。担当が外れた項目も返す）
@@ -74,6 +79,7 @@ export function convertPull(raw: unknown, scope: ScopeCandidate, owner: GithubOw
     dueOn,
     updatedAt: isoOf(raw.updated_at),
     isDone: closed,
+    ...(includePayload ? { payload: raw } : {}),
   };
 }
 
@@ -105,7 +111,7 @@ export async function fetchOwnPullsPage(
       reachedOlder = true;
       break;
     }
-    const item = convertPull(raw, input.scope, owner);
+    const item = convertPull(raw, input.scope, owner, input.includePayload);
     if (item !== null) found.set(item.sourceId, item);
   }
   const last = !reachedOlder && body.length === PAGE_SIZE;

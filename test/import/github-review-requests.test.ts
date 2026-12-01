@@ -25,6 +25,8 @@ function fixture() {
       id: 9001,
       number: 7,
       title: '架空の PR',
+      body: '架空の本文',
+      labels: [{ name: '確認' }],
       html_url: `https://github.com/${scope.name}/pull/7`,
       state: 'open',
       updated_at: at,
@@ -95,6 +97,13 @@ function fixture() {
 }
 
 describe('レビュー依頼の取得', () => {
+  test('応答を要求したときはレビュー依頼の元の PR の本文とラベルを返す', async () => {
+    const f = fixture();
+    expect(await f.drain({ target, includePayload: true })).toMatchObject([
+      { kind: 'review_request', payload: f.data.pull },
+    ]);
+  });
+
   test('自分の不変 ID と依頼イベント ID を共通項目へ渡す', async () => {
     const f = fixture();
     expect(await f.drain()).toEqual([

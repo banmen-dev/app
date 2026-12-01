@@ -74,7 +74,12 @@ function partsOfIssueUrl(url: string): { key: string; url: string; number: strin
 }
 
 // null は、返さない項目（PR、担当が他人）。閉じた Issue は完了（isDone）の印つきで返す（同期の仕組みが、取り込み済みの項目の印を付け、開き直されたら外す）
-export function convertIssue(raw: unknown, scope: ScopeCandidate, login: string | null): ImportItem | null {
+export function convertIssue(
+  raw: unknown,
+  scope: ScopeCandidate,
+  login: string | null,
+  includePayload = false,
+): ImportItem | null {
   if (!isRecord(raw)) throw fail('unavailable');
   // 一覧は PR も返す。PR は次のストーリーで扱う
   if (raw.pull_request !== undefined) return null;
@@ -112,6 +117,7 @@ export function convertIssue(raw: unknown, scope: ScopeCandidate, login: string 
     dueOn,
     updatedAt: isoOf(raw.updated_at),
     isDone: closed,
+    ...(includePayload ? { payload: raw } : {}),
   };
 }
 
@@ -166,7 +172,7 @@ export async function fetchAssignedIssuesPage(input: FetchPageInput): Promise<Fe
   // 境目の項目が重なるので、1頁の中では sourceId で除く（後に読んだ方を残す）
   const found = new Map<string, ImportItem>();
   for (const raw of body as unknown[]) {
-    const item = convertIssue(raw, scope, login);
+    const item = convertIssue(raw, scope, login, input.includePayload);
     if (item !== null) found.set(item.sourceId, item);
   }
   const items = [...found.values()];

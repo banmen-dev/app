@@ -40,10 +40,11 @@ afterEach(async () => {
 
 type ConnectionOverrides = NonNullable<Parameters<typeof createConnection>[3]>;
 
-async function setup(options: { suspended?: boolean; closed?: boolean } = {}) {
+async function setup(options: { suspended?: boolean; closed?: boolean; storesSourcePayload?: boolean } = {}) {
   const organization = await createOrganization({
     id: uuidv7(Date.parse(NEWER) + organizationIds.length),
     ...(options.suspended ? { suspended_at: NEWER } : {}),
+    stores_source_payload: options.storesSourcePayload ? 1 : 0,
   });
   organizationIds.push(organization.id);
   const owner = await createUser(organization);
@@ -83,6 +84,19 @@ async function setup(options: { suspended?: boolean; closed?: boolean } = {}) {
         ),
       );
     },
+    async payloads() {
+      return db.rows(
+        db.statement((q) =>
+          q
+            .selectFrom('task_source_payloads as p')
+            .innerJoin('tasks as t', 't.id', 'p.task_id')
+            .innerJoin('workspaces as w', 'w.id', 't.workspace_id')
+            .select('p.payload_json')
+            .where('w.organization_id', '=', db.organizationId)
+            .where('t.workspace_id', '=', workspace.id),
+        ),
+      );
+    },
     async tasks() {
       return db.rows(
         db.statement((q) =>
@@ -118,6 +132,31 @@ function tick(cron: string, target: Env = env) {
 }
 
 describe('取り込みの定期処理', () => {
+  test('保存する組織の応答だけを GitHub の本文とラベルつきで保存する', async () => {
+    const off = await setup();
+    const on = await setup({ storesSourcePayload: true });
+    const [offConnection, onConnection] = await Promise.all([off.connection(1107), on.connection(1108)]);
+    const fake = github();
+    const body = '架空の GitHub 本文';
+    const labels = [{ id: 1, name: '確認' }];
+    for (const [connection, repo] of [
+      [offConnection, 1107],
+      [onConnection, 1108],
+    ] as const) {
+      fake.add(connection.pat, repo);
+      const issue = { ...fakeIssue(repoName(repo), repo), body, labels };
+      fake.addIssues(repo, [issue]);
+    }
+    vi.stubGlobal('fetch', fake.fetcher);
+
+    await tick(env.IMPORT_SYNC_CRON);
+
+    expect(await off.tasks()).toHaveLength(1);
+    expect(await on.tasks()).toHaveLength(1);
+    expect(await off.payloads()).toEqual([]);
+    expect((await on.payloads()).map(({ payload_json }) => JSON.parse(payload_json))).toMatchObject([{ body, labels }]);
+  });
+
   test('設定した cron から GitHub の担当項目が受信箱に届き、対象外の接続は同期しない', async () => {
     const active = await setup();
     const closed = await setup({ closed: true });

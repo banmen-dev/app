@@ -1,14 +1,15 @@
 // 取り込み元に依らない同期の仕組み（docs/requirements.md の「取り込み」、docs/data-model.md の「書き込みの単位」）。
-// 接続を1つ、範囲ごとに続きの位置で頁を取り、頁ごとに1回の batch() で、新しい項目をタスクと task_sources に書く。
+// 接続を1つ、範囲ごとに続きの位置で頁を取り、新しい項目をタスクと task_sources に書く。
 // 「今すぐ同期」と、後の定期処理が同じ関数を呼ぶ。取り込み元ごとの違いは ImportSource の実装の中に閉じ、ここは取り込み元の名前を知らない。
 // 通常項目は新規未完了だけを取り込み、既にある項目は取り込み元が持つ属性（タイトル、状態、期限、URL、完了の印）だけを更新する。
-// レビュー依頼は target で照合し、完了印と再依頼時の復帰を保存する。応答保存は別工程。
+// レビュー依頼は target で照合し、完了印と再依頼時の復帰を保存する。保存を選んだ組織では、タスクの作成・更新と一緒に応答も書く。
 //
 // 人が差分を読む領域（docs/development.md の「マージの判定」）
 import { generateNKeysBetween } from 'fractional-indexing';
 import {
   importTaskStatements,
   readKnownTarget,
+  readSourcePayloadGeneration,
   readReviewTarget,
   reviewUpdateStatements,
   updateImportedStatements,
@@ -21,9 +22,11 @@ import {
   type ImportedTask,
   type OrganizationDb,
   type SyncOutcome,
+  type Statement,
 } from '../db/index.ts';
 import { decryptCredential } from '../crypto/credential.ts';
 import { credentialStampOf } from './credential-stamp.ts';
+import { serializeSourcePayload, type SourcePayload } from './source-payload.ts';
 import { uuidv7 } from '../uuid.ts';
 import { stripHiddenCharacters } from '../../shared/hidden-characters.ts';
 import { TASK_TITLE_MAX_LENGTH } from '../../shared/task.ts';
@@ -43,6 +46,8 @@ export const DEFAULT_MAX_PAGES = 10;
 export const DEFAULT_MAX_DURATION_MS = 60_000;
 // 1頁の項目の数の上限。超える応答は想定と違うものとして断る（1回の batch() の文を抑える）
 export const MAX_ITEMS_PER_PAGE = 100;
+// 束縛値の JSON 化でメモリを使うため、応答の文字列は1 batch あたり 2 MiB を目安に分ける。
+const MAX_BATCH_PAYLOAD_BYTES = 2 * 1024 * 1024;
 // 発見の走査が予算を使い切っても、取り込み済みの項目の段が1回の同期で最低これだけの項目を取れるようにする
 const KNOWN_RESERVE = 3;
 // 照合（取り込み済みの項目を不変の ID で確かめ、「取り込み元で見つからない」の印を付け外す。#914）の間隔と、1回の同期で確かめる項目の上限。
@@ -331,21 +336,21 @@ async function scopesOf(
 }
 
 export function syncConnection(
-  env: object,
+  env: Env,
   db: OrganizationDb,
   workspaceId: string,
   connectionId: string,
   options: ScheduledSyncOptions,
 ): Promise<SyncResult | DeferredSync>;
 export function syncConnection(
-  env: object,
+  env: Env,
   db: OrganizationDb,
   workspaceId: string,
   connectionId: string,
   options?: SyncOptions & { absoluteDeadline?: never },
 ): Promise<SyncResult>;
 export async function syncConnection(
-  env: object,
+  env: Env,
   db: OrganizationDb,
   workspaceId: string,
   connectionId: string,
@@ -468,6 +473,14 @@ export async function syncConnection(
       options.source ?? (isImportSourceKind(connection.provider) ? importSourceOf(connection.provider) : undefined);
     if (source === undefined) throw invalid();
 
+    const payloadGeneration = await readSourcePayloadGeneration(env, db.organizationId);
+    const includePayload = payloadGeneration !== undefined;
+    const payloadOf = (item: ImportItem) => serializeSourcePayload(item.payload, payloadGeneration);
+    // 別々の DB なので共通の設定を応答の書き込みごとに確かめ、消去後は組織 DB の条件でも拒む。
+    const canWritePayload = async () =>
+      includePayload && (await readSourcePayloadGeneration(env, db.organizationId)) === payloadGeneration;
+    const payloadForWrite = async (item: ImportItem) =>
+      item.payload !== undefined && (await canWritePayload()) ? payloadOf(item) : undefined;
     const credential = await credentialOf(env, connection);
     if (jobTimeExpired()) return { outcome: 'budget_exhausted' };
     const settings = parseSettings(connection.settings_json);
@@ -535,6 +548,7 @@ export async function syncConnection(
             let item: ImportItem;
             try {
               item = await source.fetchKnownItem({
+                includePayload,
                 credential,
                 fetcher,
                 settings,
@@ -579,7 +593,9 @@ export async function syncConnection(
             streak = 0;
             // 別の項目が返った応答は、確かめられたことにしない（不変の ID と種別が保存した値と同じ項目だけ）
             if (isValidItem(item) && item.kind === target.source_kind && item.sourceId === target.source_id) {
-              await writeKnown(db, connection, workspaceId, item, now, [mark('confirmed')]);
+              await writeKnown(db, connection, workspaceId, item, now, await payloadForWrite(item), [
+                mark('confirmed'),
+              ]);
               checked++;
             }
             state = { ...state, after: target.task_id };
@@ -676,7 +692,7 @@ export async function syncConnection(
           if (pages >= maxPages || requests >= requestLimit || Date.now() >= deadline) {
             return await pause();
           }
-          const input = { credential, fetcher, settings, scope, cursor: current.cursor, since };
+          const input = { credential, fetcher, settings, scope, cursor: current.cursor, since, includePayload };
           if (current.phase === 'targets') {
             const target = await readReviewTarget(db, connection, scope.id, current.after);
             if (jobTimeExpired()) return await pause();
@@ -723,7 +739,17 @@ export async function syncConnection(
                 continue;
               const tail = await readInboxTailPosition(db, workspaceId);
               const [position] = generateNKeysBetween(tail ?? null, null, 1);
-              await db.batch(reviewUpdateStatements(db, connection, target, item, position!, now().toISOString()));
+              await db.batch(
+                reviewUpdateStatements(
+                  db,
+                  connection,
+                  target,
+                  item,
+                  position!,
+                  now().toISOString(),
+                  await payloadForWrite(item),
+                ),
+              );
             }
             current =
               page.next === null
@@ -740,7 +766,19 @@ export async function syncConnection(
             current.phase === 'reviews'
               ? page.items.filter((item) => item.containerId === scope.id && item.kind === 'review_request')
               : page.items;
-          imported += await writePage(db, connection, workspaceId, items, repositories, now);
+          await writePage(
+            db,
+            connection,
+            workspaceId,
+            items,
+            repositories,
+            now,
+            payloadOf,
+            canWritePayload,
+            (created) => {
+              imported += created;
+            },
+          );
           if (page.next !== null) {
             current = { ...current, cursor: page.next };
             continue;
@@ -798,6 +836,7 @@ export async function syncConnection(
         let item: ImportItem;
         try {
           item = await source.fetchKnownItem({
+            includePayload,
             credential,
             fetcher,
             settings,
@@ -838,7 +877,7 @@ export async function syncConnection(
         streak = 0;
         // 別の項目が返った応答は使わない（不変の ID と種別が保存した値と同じ項目だけ更新する）
         if (isValidItem(item) && item.kind === target.source_kind && item.sourceId === target.source_id) {
-          await writeKnown(db, connection, workspaceId, item, now);
+          await writeKnown(db, connection, workspaceId, item, now, await payloadForWrite(item));
         }
         known = { after: target.task_id };
       }
@@ -921,7 +960,7 @@ function failureOf(error: unknown): { stop: boolean; message: string } {
   return { stop: false, message: UNKNOWN_FAILURE_MESSAGE };
 }
 
-// 1頁を、1回の batch() で書く。入れたタスクの数を返す。
+// 頁を書き、成功した batch() ごとに入れたタスクの数を渡す。
 // 既にある項目（Issue と PR）は、取り込み元が持つ属性だけを更新する（完了した項目の完了の印と、開き直された項目の印の取り外しもここ）。
 // 新しく入れるのは未完了の項目だけ（取り込んでいない項目が完了していたら取り込まない）。形の合わない項目は飛ばす
 async function writePage(
@@ -937,18 +976,14 @@ async function writePage(
   items: readonly ImportItem[],
   repositories: ReadonlyMap<string, string>,
   now: () => Date,
-): Promise<number> {
+  payloadOf: (item: ImportItem) => SourcePayload | undefined,
+  canWritePayload: () => Promise<boolean>,
+  onImported: (created: number) => void,
+): Promise<void> {
   const valid = items.filter((item) => isValidItem(item));
   const open = valid.filter((item) => !item.isDone);
   const at = now();
-  // 更新の文を先に流す（新しい項目の行はまだ無いので0件になり、入れた直後の行を書き直さない）。レビュー依頼は個別の照合が持つので対象にしない
-  const updates = valid.flatMap((item) => updateStatementsOf(db, connection, workspaceId, item, at));
-  if (open.length === 0) {
-    if (updates.length > 0) await db.batch(updates);
-    return 0;
-  }
-
-  const tail = await readInboxTailPosition(db, workspaceId);
+  const tail = open.length > 0 ? await readInboxTailPosition(db, workspaceId) : null;
   const positions = generateNKeysBetween(tail ?? null, null, open.length);
   const tasks: ImportedTask[] = open.map((item, index) => ({
     taskId: uuidv7(at),
@@ -973,16 +1008,49 @@ async function writePage(
     dueOn: item.dueOn,
     updatedAt: isoInstant(item.updatedAt)!,
   }));
-  const groups = tasks.map((task) => importTaskStatements(db, task, at.toISOString()));
-  const results = await db.batch([...updates, ...groups.flat()]);
-  // 各組の先頭（tasks）が書いた数が、入れたタスクの数。レビュー依頼は依頼回の記録も含む。更新の文の結果は数えない
-  let imported = 0;
-  let index = updates.length;
-  for (const group of groups) {
-    imported += results[index]!.changes;
-    index += group.length;
+  // 同じ取り込み元 ID に対する更新と挿入は、頁を分けても同じ batch に置く。
+  type WriteItem = { item: ImportItem; task: ImportedTask | undefined };
+  const groups = new Map<string, WriteItem[]>();
+  let openIndex = 0;
+  for (const item of valid) {
+    const key = JSON.stringify([item.kind, item.sourceId, item.reviewerSourceId]);
+    const entry = { item, task: item.isDone ? undefined : tasks[openIndex++] };
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [entry]);
+    else group.push(entry);
   }
-  return imported;
+  let entries: (WriteItem & { payload: SourcePayload | undefined })[] = [];
+  let bytes = 0;
+  const flush = async () => {
+    if (entries.length === 0) return;
+    const storePayload = bytes > 0 && (await canWritePayload());
+    const statements: Statement<'organization'>[] = entries.flatMap(({ item, payload }) =>
+      updateStatementsOf(db, connection, workspaceId, item, at, storePayload ? payload : undefined),
+    );
+    const insertedAt: number[] = [];
+    for (const { task, payload } of entries) {
+      if (!task) continue;
+      insertedAt.push(statements.length);
+      statements.push(...importTaskStatements(db, task, at.toISOString(), storePayload ? payload : undefined));
+    }
+    const results = await db.batch(statements);
+    onImported(insertedAt.reduce((total, index) => total + results[index]!.changes, 0));
+    entries = [];
+    bytes = 0;
+  };
+
+  for (const group of groups.values()) {
+    const next = group.map((entry) => ({ ...entry, payload: payloadOf(entry.item) }));
+    const size = next.reduce((total, { item, payload }) => {
+      // 対象の有無は batch の中で決まる。未完了の通常項目は更新と挿入の両方に応答を束縛する。
+      const copies = Number(item.kind !== 'review_request') + Number(!item.isDone);
+      return total + (payload?.bytes ?? 0) * copies;
+    }, 0);
+    if (bytes + size > MAX_BATCH_PAYLOAD_BYTES) await flush();
+    entries.push(...next);
+    bytes += size;
+  }
+  await flush();
 }
 
 type UpdateConnection = Parameters<typeof writePage>[1];
@@ -994,6 +1062,7 @@ function updateStatementsOf(
   workspaceId: string,
   item: ImportItem,
   at: Date,
+  payload?: SourcePayload,
 ) {
   // レビュー依頼は対象にしない（個別の照合が持つ）
   if (item.kind === 'review_request') return [];
@@ -1015,6 +1084,7 @@ function updateStatementsOf(
       updatedAt: isoInstant(item.updatedAt)!,
     },
     at.toISOString(),
+    payload,
   );
 }
 
@@ -1025,10 +1095,11 @@ async function writeKnown(
   workspaceId: string,
   item: ImportItem,
   now: () => Date,
+  payload: SourcePayload | undefined,
   // 属性の更新と同じ batch() に足す文（照合が、確かめられた印を同じ書き込みで付け外すため）
   extra: ReturnType<typeof reconcileMarkStatement>[] = [],
 ): Promise<void> {
-  const statements = [...updateStatementsOf(db, connection, workspaceId, item, now()), ...extra];
+  const statements = [...updateStatementsOf(db, connection, workspaceId, item, now(), payload), ...extra];
   if (statements.length > 0) await db.batch(statements);
 }
 

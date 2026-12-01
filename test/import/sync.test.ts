@@ -2,7 +2,9 @@
 // 同期の関数を直に呼ぶ。取り込み元の通信は fetcher に偽物を差さず、ImportSource の実装そのものを偽にする
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
-import { orgDb, syncOutcomeStatement, type SyncOutcome } from '../../src/server/db/index.ts';
+import { commonDb, orgDb, syncOutcomeStatement, type SyncOutcome } from '../../src/server/db/index.ts';
+import { envWithD1Hooks } from '../../src/server/db/testing.ts';
+import { cleanupSourcePayloads } from '../../src/server/scheduled/cleanup-source-payloads.ts';
 import { encryptCredential } from '../../src/server/crypto/credential.ts';
 import { syncConnection } from '../../src/server/import/sync.ts';
 import {
@@ -71,8 +73,8 @@ function fakeSource(pages: Record<string, Page[]>, hooks: { fail?: ImportSourceF
   return { source, calls };
 }
 
-async function setup() {
-  const organization = await createOrganization();
+async function setup(storesSourcePayload: 0 | 1 = 0) {
+  const organization = await createOrganization({ stores_source_payload: storesSourcePayload });
   const owner = await createUser(organization, { name: '星野 澪' });
   const workspace = await createWorkspace(organization, owner.id);
   await createMembership(organization, workspace.id, owner.id);
@@ -137,6 +139,241 @@ async function saveIgnoreSourceDue(db: ReturnType<typeof orgDb>, id: string, val
     ),
   );
 }
+
+async function payloadRows(db: ReturnType<typeof orgDb>, workspaceId: string) {
+  return db.rows(
+    db.statement((q) =>
+      q
+        .selectFrom('task_source_payloads as p')
+        .innerJoin('tasks as t', 't.id', 'p.task_id')
+        .innerJoin('workspaces as w', 'w.id', 't.workspace_id')
+        .selectAll('p')
+        .where('w.organization_id', '=', db.organizationId)
+        .where('t.workspace_id', '=', workspaceId),
+    ),
+  );
+}
+
+describe('取り込み元の応答', () => {
+  test('保存を有効にしても既存の未更新項目は保存せず、新規・更新・古い応答を区別する', async () => {
+    const { db, workspace, connection } = await setup();
+    const payload = { body: '本文', labels: [{ name: '確認' }] };
+    const existing = item(1, { payload });
+    const run = (items: ImportItem[]) =>
+      syncConnection(env, db, workspace.id, connection.id, {
+        source: fakeSource({ '501': [{ items, next: null }] }).source,
+      });
+    expect(await run([existing])).toMatchObject({ outcome: 'success', imported: 1 });
+    expect(await payloadRows(db, workspace.id)).toEqual([]);
+    const common = commonDb(env);
+    await common.batch([
+      common.statement((q) =>
+        q.updateTable('organizations').set({ stores_source_payload: 1 }).where('id', '=', db.organizationId),
+      ),
+    ]);
+
+    const enabled = fakeSource({
+      '501': [{ items: [existing, item(2, { payload }), item(3, { payload, isDone: true })], next: null }],
+    });
+    expect(await syncConnection(env, db, workspace.id, connection.id, { source: enabled.source })).toMatchObject({
+      outcome: 'success',
+      imported: 1,
+    });
+    expect(enabled.calls[0]?.since).toEqual(expect.any(String));
+    expect((await payloadRows(db, workspace.id)).map((row) => JSON.parse(row.payload_json))).toEqual([payload]);
+
+    const update = item(2, {
+      updatedAt: '2026-11-02T00:00:00.000Z',
+      payload: { ...payload, body: '更新した本文' },
+    });
+    await run([update]);
+    await run([item(2, { payload })]);
+    const result = await payloadRows(db, workspace.id);
+    expect(result).toHaveLength(1);
+    expect(JSON.parse(result[0]!.payload_json)).toEqual(update.payload);
+  });
+
+  test('UTF-8 の上限を超える項目を落とし、残りを JSON として保存する', async () => {
+    const { db, workspace, connection } = await setup(1);
+    const labels = [{ name: '大きい項目' }];
+    const source = fakeSource({
+      '501': [{ items: [item(1, { payload: { body: '😀'.repeat(150_000), labels, number: 1 } })], next: null }],
+    }).source;
+    expect(await syncConnection(env, db, workspace.id, connection.id, { source })).toMatchObject({ imported: 1 });
+    const [row] = await payloadRows(db, workspace.id);
+    expect(row!.is_truncated).toBe(1);
+    expect(JSON.parse(row!.payload_json)).toEqual({ labels, number: 1 });
+  });
+
+  test('大きい応答が同じ頁に並んでもタスクと応答をすべて保存する', async () => {
+    const { db, workspace, connection } = await setup(1);
+    const body = 'あ'.repeat(150_000);
+    const items = Array.from({ length: 6 }, (_, i) => item(i + 1, { payload: { body } }));
+    const { source } = fakeSource({ '501': [{ items, next: null }] });
+    expect(await syncConnection(env, db, workspace.id, connection.id, { source })).toEqual({
+      outcome: 'success',
+      imported: 6,
+      more: false,
+    });
+    const payloads = await payloadRows(db, workspace.id);
+    expect(payloads).toHaveLength(6);
+    expect(payloads.every((row) => JSON.parse(row.payload_json).body === body && row.is_truncated === 0)).toBe(true);
+  });
+
+  test('大きい頁の途中で失敗しても作成済みの件数を返し、次の同期で重複なく続ける', async () => {
+    const { db, organization, workspace, connection } = await setup(1);
+    const body = 'あ'.repeat(150_000);
+    const items = Array.from({ length: 4 }, (_, i) => item(i + 1, { payload: { body } }));
+    const { source } = fakeSource({ '501': [{ items, next: null }] });
+    let writes = 0;
+    const hooked = envWithD1Hooks(env, {
+      beforeBatch(sqls) {
+        if (sqls.some((sql) => sql.includes('insert into "tasks"')) && ++writes === 2) {
+          throw new Error('2回目の書き込みに失敗');
+        }
+      },
+    });
+    expect(
+      await syncConnection(hooked, orgDb(hooked, organization.verified), workspace.id, connection.id, { source }),
+    ).toEqual({ outcome: 'error', imported: 2 });
+    expect(await payloadRows(db, workspace.id)).toHaveLength(2);
+
+    expect(await syncConnection(env, db, workspace.id, connection.id, { source })).toEqual({
+      outcome: 'success',
+      imported: 2,
+      more: false,
+    });
+    expect(await tasksOf(db, workspace.id)).toHaveLength(4);
+    expect(await payloadRows(db, workspace.id)).toHaveLength(4);
+  });
+
+  test('不変 ID で取り直した既存項目が変わったときも応答を更新する', async () => {
+    const { db, workspace, connection } = await setup(1);
+    const first = fakeSource({ '501': [{ items: [item(1, { payload: { body: '初回' } })], next: null }] }).source;
+    await syncConnection(env, db, workspace.id, connection.id, { source: first });
+    const source = fakeSource({}).source;
+    source.fetchKnownItem = async (input) => {
+      expect(input.includePayload).toBe(true);
+      expect(input.target.sourceId).toBe('src-1');
+      return item(1, { updatedAt: '2026-11-02T00:00:00.000Z', payload: { body: '個別に取得した本文' } });
+    };
+    await syncConnection(env, db, workspace.id, connection.id, { source });
+    expect(await payloadRows(db, workspace.id)).toMatchObject([{ payload_json: '{"body":"個別に取得した本文"}' }]);
+  });
+
+  test('消去前も古い世代はすでに保存した新しい世代の応答を上書きしない', async () => {
+    const { db, organization, workspace, connection } = await setup(1);
+    const common = commonDb(env);
+    const payload = { body: '古い世代の応答' };
+    const source = fakeSource({
+      '501': [{ items: [item(1, { title: '旧同期の項目', payload })], next: null }],
+    }).source;
+    await syncConnection(env, db, workspace.id, connection.id, { source });
+
+    let fetched = false;
+    let switched = false;
+    const fetchPage = source.fetchPage;
+    source.fetchPage = async (input) => {
+      fetched = true;
+      return fetchPage(input);
+    };
+    const hooked = envWithD1Hooks(env, {
+      async afterQuery(sql) {
+        if (!fetched || switched || !sql.includes('select "source_payload_generation" from "organizations"')) return;
+        switched = true;
+        for (const value of [0, 1] as const) {
+          await common.batch([
+            common.statement((q) =>
+              q.updateTable('organizations').set({ stores_source_payload: value }).where('id', '=', db.organizationId),
+            ),
+          ]);
+        }
+        const next = fakeSource({
+          '501': [
+            { items: [item(1, { title: '再有効化後の項目', payload: { body: '新しい世代の応答' } })], next: null },
+          ],
+        }).source;
+        await syncConnection(env, db, workspace.id, connection.id, { source: next });
+      },
+    });
+    expect(
+      await syncConnection(hooked, orgDb(hooked, organization.verified), workspace.id, connection.id, { source }),
+    ).toMatchObject({ outcome: 'success' });
+    expect(await payloadRows(db, workspace.id)).toMatchObject([
+      { storage_generation: 1, payload_json: '{"body":"新しい世代の応答"}' },
+    ]);
+  });
+
+  test.each(['取得中', '書き込み前の再確認後'])(
+    '無効化が%sに起きても消去後に古い応答を復活させない',
+    async (timing) => {
+      const { db, organization, workspace, connection } = await setup(1);
+      const common = commonDb(env);
+      const payload = { body: '前の世代の本文', labels: [] };
+      const source = fakeSource({ '501': [{ items: [item(1, { payload })], next: null }] }).source;
+      await syncConnection(env, db, workspace.id, connection.id, { source });
+      const [old] = await payloadRows(db, workspace.id);
+      expect(old!.storage_generation).toBe(0);
+
+      const setCommon = (value: 0 | 1) =>
+        common.batch([
+          common.statement((q) =>
+            q.updateTable('organizations').set({ stores_source_payload: value }).where('id', '=', db.organizationId),
+          ),
+        ]);
+      const switchGeneration = async () => {
+        await setCommon(0);
+        const row = await common.first(
+          common.statement((q) =>
+            q.selectFrom('organizations').select('source_payload_cleanup_due_at').where('id', '=', db.organizationId),
+          ),
+        );
+        expect(row?.source_payload_cleanup_due_at).toBeTruthy();
+        await cleanupSourcePayloads(env, new Date(row!.source_payload_cleanup_due_at!));
+        await setCommon(1);
+      };
+
+      let fetched = false;
+      let switched = false;
+      source.fetchPage = async () => {
+        fetched = true;
+        if (timing === '取得中') await switchGeneration();
+        return { items: [item(1, { title: '同期済み', payload })], next: null };
+      };
+      let attemptedPayloadWrite = false;
+      const hooked = envWithD1Hooks(env, {
+        async afterQuery(sql) {
+          if (
+            sql.includes('select "source_payload_generation" from "organizations"') &&
+            fetched &&
+            !switched &&
+            timing === '書き込み前の再確認後'
+          ) {
+            switched = true;
+            await switchGeneration();
+          }
+        },
+        beforeBatch(sqls) {
+          attemptedPayloadWrite ||= sqls.some((sql) => sql.includes('insert into "task_source_payloads"'));
+        },
+      });
+      expect(
+        await syncConnection(hooked, orgDb(hooked, organization.verified), workspace.id, connection.id, { source }),
+      ).toMatchObject({ outcome: 'success' });
+      expect(attemptedPayloadWrite).toBe(timing === '書き込み前の再確認後');
+      expect(await payloadRows(db, workspace.id)).toEqual([]);
+      expect(await tasksOf(db, workspace.id)).toMatchObject([{ title: '同期済み' }]);
+
+      const next = fakeSource({
+        '501': [{ items: [item(1, { title: '再有効化後の同期', payload: { body: '新しい世代の本文' } })], next: null }],
+      }).source;
+      await syncConnection(env, db, workspace.id, connection.id, { source: next });
+      expect(await payloadRows(db, workspace.id)).toMatchObject([
+        { storage_generation: 1, payload_json: '{"body":"新しい世代の本文"}' },
+      ]);
+    },
+  );
+});
 
 describe('取り込みの同期', () => {
   test('未完了の項目が受信箱のタスクとして入り、担当は接続の登録者になる', async () => {
