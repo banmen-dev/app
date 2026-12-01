@@ -218,6 +218,33 @@ describe('取り込み元の応答', () => {
     expect(payloads.every((row) => JSON.parse(row.payload_json).body === body && row.is_truncated === 0)).toBe(true);
   });
 
+  test('大きい頁の途中で失敗しても作成済みの件数を返し、次の同期で重複なく続ける', async () => {
+    const { db, organization, workspace, connection } = await setup(1);
+    const body = 'あ'.repeat(150_000);
+    const items = Array.from({ length: 4 }, (_, i) => item(i + 1, { payload: { body } }));
+    const { source } = fakeSource({ '501': [{ items, next: null }] });
+    let writes = 0;
+    const hooked = envWithD1Hooks(env, {
+      beforeBatch(sqls) {
+        if (sqls.some((sql) => sql.includes('insert into "tasks"')) && ++writes === 2) {
+          throw new Error('2回目の書き込みに失敗');
+        }
+      },
+    });
+    expect(
+      await syncConnection(hooked, orgDb(hooked, organization.verified), workspace.id, connection.id, { source }),
+    ).toEqual({ outcome: 'error', imported: 2 });
+    expect(await payloadRows(db, workspace.id)).toHaveLength(2);
+
+    expect(await syncConnection(env, db, workspace.id, connection.id, { source })).toEqual({
+      outcome: 'success',
+      imported: 2,
+      more: false,
+    });
+    expect(await tasksOf(db, workspace.id)).toHaveLength(4);
+    expect(await payloadRows(db, workspace.id)).toHaveLength(4);
+  });
+
   test('不変 ID で取り直した既存項目が変わったときも応答を更新する', async () => {
     const { db, workspace, connection } = await setup(1);
     const first = fakeSource({ '501': [{ items: [item(1, { payload: { body: '初回' } })], next: null }] }).source;
@@ -279,19 +306,21 @@ describe('取り込み元の応答', () => {
       const [old] = await payloadRows(db, workspace.id);
       expect(old!.storage_generation).toBe(0);
 
-      const at = new Date('2026-11-03T00:00:00.000Z');
       const setCommon = (value: 0 | 1) =>
         common.batch([
           common.statement((q) =>
-            q
-              .updateTable('organizations')
-              .set({ stores_source_payload: value, updated_at: at.toISOString() })
-              .where('id', '=', db.organizationId),
+            q.updateTable('organizations').set({ stores_source_payload: value }).where('id', '=', db.organizationId),
           ),
         ]);
       const switchGeneration = async () => {
         await setCommon(0);
-        await cleanupSourcePayloads(env, at);
+        const row = await common.first(
+          common.statement((q) =>
+            q.selectFrom('organizations').select('source_payload_cleanup_due_at').where('id', '=', db.organizationId),
+          ),
+        );
+        expect(row?.source_payload_cleanup_due_at).toBeTruthy();
+        await cleanupSourcePayloads(env, new Date(row!.source_payload_cleanup_due_at!));
         await setCommon(1);
       };
 
