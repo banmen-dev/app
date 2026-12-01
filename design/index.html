@@ -442,7 +442,8 @@ const SECTIONS = [
     };
     const marks = { c4: "is-selected", c5: "is-dragging", c13: "is-saving", c6: "is-focus" };
     return block("gantt", "ガントチャート", "左の表（題の木、担当、状態）と右の時間軸を並べ、1行を1つのバーか印で描く。バーは開始日から期日まで。空の端はスプリントなどから補い、補った端は破線の縁にする。",
-    `<div class="field"><span class="field-label">本番の週表示</span><a href="gantt.html?view=weekly">月・スプリント・週の3段の見出しと、狭い幅の担当・状態、短いバーと右端の日付を確かめる</a></div>` +
+    `<div class="field"><span class="field-label">本番の週表示</span><a href="gantt.html?view=weekly">月・スプリント・週の見出し、「今日」の段、狭い幅の担当・状態、短いバーと右端の日付を確かめる</a></div>` +
+    `<div class="field"><span class="field-label">月初の週表示</span><a href="gantt.html?view=month-start">12月の見出しと「今日」の札を確かめる</a></div>` +
     `<div class="field"><span class="field-label">広い幅の全体（週の目盛り）。エピックは金、ほかは操作の色。破線の縁は補った端、菱形は片方の日付だけの行、細い縦線は今日、依存は直角の線と矢じり</span>${SQ.ganttToolbar("week")}${SQ.gantt(SQ.D.gantt, { scale: "week" })}${SQ.ganttLegend()}</div>` +
     `<div class="field"><span class="field-label">タスクの前後関係</span><a href="gantt.html?view=dependencies">矢印、日程の食い違いの警告、畳まれた相手の印、バーの持ち手</a></div>` +
     `<div class="field"><span class="field-label">編集できる左表</span><a href="gantt.html?view=editing">起票欄、担当チップ、行メニューを幅を変えて確かめる</a>${SQ.gantt(SQ.D.gantt, { editing: true })}</div>` +
