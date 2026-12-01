@@ -28,17 +28,21 @@ const filtered = params.get("view") === "filtered";
 const group = filtered ? (["assignee", "category"].includes(params.get("group")) ? params.get("group") : "") : undefined;
 const hideDone = filtered && params.get("hideDone") === "1";
 const personal = params.get("view") === "personal";
+const dependencies = params.get("view") === "dependencies";
 const editing = params.get("view") === "editing";
 const weekly = editing || params.get("view") === "weekly";
 const organization = D.organizations.find(({ slug }) => slug === D.organization);
-const gantt = personal ? D.myGantt : weekly ? {
+const gantt = personal ? D.myGantt : dependencies ? {
+  ...D.gantt,
+  deps: [...D.gantt.deps, ["t2", "t3"], ["t8", "t2"], ["t6", "t2"]],
+} : weekly ? {
   ...D.gantt,
   rows: [
     ...D.gantt.rows,
     { id: "weekly-end", kind: "task", title: "告知を掲載する日", end: D.gantt.end },
   ],
 } : D.gantt;
-const state = { scale: ["day", "week", "month"].includes(params.get("scale")) ? params.get("scale") : "week", collapsed: new Set(), scroll: null };
+const state = { scale: ["day", "week", "month"].includes(params.get("scale")) ? params.get("scale") : "week", collapsed: new Set(dependencies ? ["s3"] : []), scroll: null };
 
 function centerOnToday(smooth) {
   const box = document.querySelector("[data-gantt-scroll]");
@@ -60,7 +64,7 @@ SQ.mount(personal ? "my-gantt" : "gantt", () => {
         <button class="btn is-sm" type="button" data-gantt-shift="1">${t("ganttNext")}</button>
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
-      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal, group, hideDone })}
+      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal, group, hideDone, dependencies })}
       ${SQ.ganttLegend()}
     </div>`;
 });
@@ -88,7 +92,23 @@ document.addEventListener("change", (e) => {
   state.scroll = null;
   SQ.redraw();
 });
+function openGanttRelation(control) {
+  const entries = control.dataset.ganttRelation.split("\n").map((label) => `<li class="wrap-anywhere">${SQ.esc(label)}</li>`);
+  SQ.openDialog(t("taskDependencies"), `<ul class="gantt-dependency-details">${entries.join("")}</ul>`, "");
+}
+
+document.addEventListener("keydown", (e) => {
+  const line = e.target.closest("g[data-gantt-relation]");
+  if (!line || (e.key !== "Enter" && e.key !== " ")) return;
+  e.preventDefault();
+  openGanttRelation(line);
+});
 document.addEventListener("click", (e) => {
+  const relation = e.target.closest("[data-gantt-relation]");
+  if (relation) {
+    openGanttRelation(relation);
+    return;
+  }
   if (e.target.closest("[data-gantt-clear]")) {
     const url = new URL(location.href);
     url.searchParams.delete("hideDone");

@@ -38,14 +38,14 @@
   const titleId = $props.id();
   let dialog: HTMLDialogElement;
   // フォーカスを戻す先。show() が渡した要素か、開いた時点でフォーカスのあった要素
-  let opener: HTMLElement | null = null;
-  let requestedOpener: HTMLElement | null = null;
+  let opener: HTMLElement | SVGElement | null = null;
+  let requestedOpener: HTMLElement | SVGElement | null = null;
   // 背景（dialog 自身）を押し始めたか、離したか。押し始めと離した所が違うと、click は共通の祖先の
   // dialog に届くので、click の target だけでは中と外をまたいだドラッグを見分けられない
   let pressedOnBackdrop = false;
   let releasedOnBackdrop = false;
 
-  export function show(trigger?: HTMLElement | null): void {
+  export function show(trigger?: HTMLElement | SVGElement | null): void {
     requestedOpener = trigger ?? null;
     open = true;
   }

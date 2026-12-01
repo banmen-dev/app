@@ -2526,6 +2526,13 @@ export const dictionary = defineDictionary({
   taskDependencyQueryInvalid: '検索する言葉を短くするか、数を減らしてください。',
   taskDependencySearchFailed: '候補を読めませんでした。',
   taskDependencySaveFailed: '関係を保存できませんでした。',
+  ganttDependencyConnect: '別のタスクのバーへ引いて、前後の関係を付ける',
+  ganttDependencyRelation: '「{first}」を先に終え、「{waiting}」が待つ',
+  ganttDependencyConflict: '待つタスクの開始日が、先に終えるタスクの終了日より前です。',
+  ganttDependencyWarnLabel: '{relation}。{warning}',
+  ganttDependencyHidden: '「{title}」と表示されていないタスクの関係を読む',
+  ganttDependencyRemove: '関係を外す',
+  ganttDependencySaving: 'タスクの前後関係を保存しています',
   taskDependencyRefreshFailed: '保存しました。関係の一覧を読み直してください。',
   // 変更の履歴（引き出しの「変更の履歴」の節。src/lib/task-history.ts が列の名前と値を文にする）
   historyTitle: '変更の履歴',

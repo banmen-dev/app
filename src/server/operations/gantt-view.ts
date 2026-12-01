@@ -1,6 +1,12 @@
 import { todayIn } from '../../shared/clock.ts';
 import { ganttBoundsOf, ganttDescendantDates, ganttOverlaps, ganttPeriodOf } from '../../shared/gantt.ts';
-import { GANTT_UNDATED_LIMIT, ganttView, type GanttView } from '../../shared/operations/task/gantt-view.ts';
+import {
+  GANTT_UNDATED_LIMIT,
+  ganttView,
+  type GanttDependency,
+  type GanttView,
+} from '../../shared/operations/task/gantt-view.ts';
+import { jsonList } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
 import { mayDeleteOwned } from './write-guards.ts';
@@ -114,9 +120,20 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
         .where('workspace_id', '=', workspaceId)
         .where('deleted_at', 'is', null),
     ),
+    db.statement((q) =>
+      q.selectFrom('task_dependencies').select('workspace_id').where('workspace_id', '=', workspaceId).limit(1),
+    ),
   ] as const);
-  const [settingsResult, epicsResult, storiesResult, tasksResult, sprintsResult, holidaysResult, categoriesResult] =
-    results;
+  const [
+    settingsResult,
+    epicsResult,
+    storiesResult,
+    tasksResult,
+    sprintsResult,
+    holidaysResult,
+    categoriesResult,
+    dependencyExists,
+  ] = results;
 
   const settings = settingsResult.rows[0];
   if (settings === undefined) throw new ApiError(404, 'not_found');
@@ -261,11 +278,46 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
       }
     : undefined;
 
+  const returnedTree = tree();
+  const dependencies: GanttDependency[] = [];
+  if (dependencyExists.rows.length > 0) {
+    const taskIds = returnedTree.tasks.map(({ id }) => id);
+    const allStories = [returnedTree.stories, ...returnedTree.epics.map(({ stories }) => stories)].flat();
+    for (const story of allStories) {
+      for (const { id } of story.tasks) taskIds.push(id);
+    }
+    if (taskIds.length > 1) {
+      // 先行側は索引で絞り、待つ側は集合で照合する。各文にすべての ID を渡さず、JSON の総量を抑える。
+      const selected = new Set(taskIds);
+      const chunkSize = 10_000;
+      const statements = [];
+      for (let offset = 0; offset < taskIds.length; offset += chunkSize) {
+        const ids = jsonList(taskIds.slice(offset, offset + chunkSize));
+        statements.push(
+          db.statement((q) =>
+            q
+              .selectFrom('task_dependencies')
+              .select(['prerequisite_task_id', 'task_id'])
+              .where('workspace_id', '=', workspaceId)
+              .where('prerequisite_task_id', 'in', ids)
+              .orderBy(['prerequisite_task_id', 'task_id']),
+          ),
+        );
+      }
+      for (const { rows } of await db.batch(statements)) {
+        for (const edge of rows) {
+          if (selected.has(edge.task_id)) dependencies.push(edge);
+        }
+      }
+    }
+  }
+
   return {
     today: todayIn(settings.timezone),
     week_start: settings.week_start,
     undated_count: undatedCount,
-    ...tree(),
+    ...returnedTree,
+    dependencies,
     parent_choices: parentChoices,
     holidays: holidaysResult.rows,
     sprints: sprints
