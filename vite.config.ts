@@ -53,8 +53,9 @@ export default defineConfig({
                     /src[\\/]shared[\\/]operations[\\/](attachment|column|definition|epic|operator|organization|session|story|task|workspace)[\\/]/.test(
                       id,
                     ) ||
+                    /src[\\/]shared[\\/]operations[\\/]notification\.ts$/.test(id) ||
                     /src[\\/]shared[\\/](backlog-filter|workspace|organization-slug|errors|return-to)\.ts$/.test(id) ||
-                    /src[\\/]lib[\\/]workspace\.ts$/.test(id),
+                    /src[\\/]lib[\\/](notification-count\.svelte|workspace)\.ts$/.test(id),
                 },
                 {
                   name: 'controls',
