@@ -10,6 +10,7 @@ import { connectionListOperation } from '../src/server/operations/connection.ts'
 import { myGanttOperation } from '../src/server/operations/my-gantt.ts';
 import { todayOperation } from '../src/server/operations/today.ts';
 import {
+  createCategory,
   createComment,
   createDelegatee,
   createEpic,
@@ -404,16 +405,29 @@ describe('0053_drop_epics_unused_columns', () => {
       'created_at',
       'updated_at',
     ]);
+    // 名前だけでなく定義（列の並び、部分索引の WHERE）まで、作り直す前の 0049 と同じであること
     const { results: indexes } = await env.DB.prepare(
-      `SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'epics' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
-    ).all<{ name: string }>();
-    expect(indexes.map((index) => index.name)).toEqual([
-      'epics_category_fk',
-      'epics_completed_by',
-      'epics_created_by',
-      'epics_requester_user',
-      'epics_workspace',
-      'epics_workspace_fk',
+      `SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'epics' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
+    ).all<{ name: string; sql: string }>();
+    expect(indexes).toEqual([
+      {
+        name: 'epics_category_fk',
+        sql: 'CREATE INDEX epics_category_fk ON epics (category_id) WHERE category_id IS NOT NULL',
+      },
+      {
+        name: 'epics_completed_by',
+        sql: 'CREATE INDEX epics_completed_by ON epics (completed_by) WHERE completed_by IS NOT NULL',
+      },
+      { name: 'epics_created_by', sql: 'CREATE INDEX epics_created_by ON epics (created_by)' },
+      { name: 'epics_requester_user', sql: 'CREATE INDEX epics_requester_user ON epics (requester_user_id)' },
+      {
+        name: 'epics_workspace',
+        sql: 'CREATE INDEX epics_workspace ON epics (workspace_id, position) WHERE deleted_at IS NULL',
+      },
+      {
+        name: 'epics_workspace_fk',
+        sql: 'CREATE INDEX epics_workspace_fk ON epics (workspace_id, deleted_at, position)',
+      },
     ]);
     const table = await env.DB.prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'epics'`).first<{
       sql: string;
@@ -439,32 +453,93 @@ describe('0053_drop_epics_unused_columns', () => {
     await expect(createEpic(organization, workspace.id, user.id, { completed_by: id() })).rejects.toThrow(
       /FOREIGN KEY constraint failed/,
     );
+    const { results: foreignKeys } = await env.DB.prepare(
+      `SELECT "from", "table", "to" FROM pragma_foreign_key_list('epics') ORDER BY "from"`,
+    ).all();
+    expect(foreignKeys).toEqual([
+      { from: 'category_id', table: 'categories', to: 'id' },
+      { from: 'completed_by', table: 'users', to: 'id' },
+      { from: 'created_by', table: 'users', to: 'id' },
+      { from: 'requester_user_id', table: 'users', to: 'id' },
+      { from: 'workspace_id', table: 'workspaces', to: 'id' },
+    ]);
+    const { results: notNull } = await env.DB.prepare(
+      `SELECT name FROM pragma_table_info('epics') WHERE "notnull" = 1 ORDER BY name`,
+    ).all<{ name: string }>();
+    expect(notNull.map((column) => column.name)).toEqual([
+      'created_at',
+      'created_by',
+      'id',
+      'position',
+      'requester_user_id',
+      'title',
+      'updated_at',
+      'workspace_id',
+    ]);
   });
 
-  // 行と、epics を指す子の行が入った状態で 0053 を当て直す（テストの D1 には全マイグレーションが当て済み）
-  test('0053 を行の入った epics に当て直しても、行も子の行も変わらず、外部キーの違反も出ない', async () => {
+  // 消す3列を足し直して前の形に戻し、列ごとに別の値を入れた行と epics を指す子の行がある状態で 0053 を当て直す
+  // （テストの D1 には全マイグレーションが当て済み）。INSERT ... SELECT で列を取り違えると、値が食い違って落ちる
+  test('0053 を前の形の epics に当てると、3列だけが消え、ほかの列の値も子の行も変わらず、外部キーの違反も出ない', async () => {
     const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0053_drop_epics_unused_columns'));
     expect(migration).toBeDefined();
     const organization = await createOrganization();
-    const user = await createUser(organization);
-    const workspace = await createWorkspace(organization, user.id);
-    const epic = await createEpic(organization, workspace.id, user.id, {
+    const creator = await createUser(organization);
+    const requester = await createUser(organization);
+    const completer = await createUser(organization);
+    const canceler = await createUser(organization);
+    const workspace = await createWorkspace(organization, creator.id);
+    const category = await createCategory(organization, workspace.id);
+    const epic = await createEpic(organization, workspace.id, creator.id, {
+      title: '前の形のエピック',
       body_md: '本文',
+      category_id: category.id,
       due_on: '2026-12-01',
       start_on: '2026-11-01',
       link_url: 'https://example.com/e',
-      completed_at: AT,
-      completed_by: user.id,
-      deleted_at: AT,
+      requester_user_id: requester.id,
+      completed_at: '2026-10-22T00:00:00.000Z',
+      completed_by: completer.id,
+      position: 'a7',
+      deleted_at: '2026-10-23T00:00:00.000Z',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-21T00:00:00.000Z',
     });
-    const story = await createStory(organization, workspace.id, user.id, { epic_id: epic.id });
-    const read = () => env.DB.prepare('SELECT * FROM epics WHERE id = ?').bind(epic.id).first();
-    const before = await read();
+    const story = await createStory(organization, workspace.id, creator.id, { epic_id: epic.id });
+    await env.DB.batch([
+      env.DB.prepare(
+        `ALTER TABLE epics ADD COLUMN reward_tier TEXT CHECK (reward_tier IN ('small', 'medium', 'large'))`,
+      ),
+      env.DB.prepare('ALTER TABLE epics ADD COLUMN canceled_at TEXT'),
+      env.DB.prepare('ALTER TABLE epics ADD COLUMN canceled_by TEXT REFERENCES users (id)'),
+    ]);
+    await env.DB.prepare(
+      `UPDATE epics SET reward_tier = 'large', canceled_at = '2026-10-24T00:00:00.000Z', canceled_by = ? WHERE id = ?`,
+    )
+      .bind(canceler.id, epic.id)
+      .run();
     const countBefore = await env.DB.prepare('SELECT count(*) AS n FROM epics').first<{ n: number }>();
 
     await env.DB.batch(migration!.queries.map((query) => env.DB.prepare(query)));
 
-    expect(await read()).toEqual(before);
+    expect(await env.DB.prepare('SELECT * FROM epics WHERE id = ?').bind(epic.id).first()).toEqual({
+      id: epic.id,
+      workspace_id: workspace.id,
+      title: '前の形のエピック',
+      body_md: '本文',
+      category_id: category.id,
+      due_on: '2026-12-01',
+      start_on: '2026-11-01',
+      link_url: 'https://example.com/e',
+      requester_user_id: requester.id,
+      created_by: creator.id,
+      completed_at: '2026-10-22T00:00:00.000Z',
+      completed_by: completer.id,
+      position: 'a7',
+      deleted_at: '2026-10-23T00:00:00.000Z',
+      created_at: '2026-10-20T00:00:00.000Z',
+      updated_at: '2026-10-21T00:00:00.000Z',
+    });
     expect(await env.DB.prepare('SELECT count(*) AS n FROM epics').first()).toEqual(countBefore);
     expect(await env.DB.prepare('SELECT epic_id FROM stories WHERE id = ?').bind(story.id).first()).toEqual({
       epic_id: epic.id,

@@ -385,8 +385,8 @@ describe('story-reopen', () => {
       expect((await storyRow(target, story.id))!.completed_at).toBe(AT);
     }
     // 開いているエピックの下なら取り消せる
-    const open = await createEpic(target.organization, target.workspace.id, adminId);
-    const inOpen = await emptyStory(target, { epic_id: open.id, completed_at: AT, completed_by: adminId });
+    const openEpic = await createEpic(target.organization, target.workspace.id, adminId);
+    const inOpen = await emptyStory(target, { epic_id: openEpic.id, completed_at: AT, completed_by: adminId });
     expect((await reopen(target, inOpen.id)).status).toBe(200);
     // 削除したエピックは親として数えない（クリアしてから削除したものも）。409 の changed にならずに取り消せる
     for (const overrides of [{ deleted_at: AT }, { completed_at: AT, completed_by: adminId, deleted_at: AT }]) {

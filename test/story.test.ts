@@ -933,12 +933,12 @@ describe('story-get', () => {
     const cleared = await createEpic(target.organization, target.workspace.id, adminId, {
       completed_at: '2026-10-20T00:00:00.000Z',
     });
-    const open = await createEpic(target.organization, target.workspace.id, adminId);
+    const openEpic = await createEpic(target.organization, target.workspace.id, adminId);
     const done = await createStory(target.organization, target.workspace.id, adminId, {
       epic_id: cleared.id,
       completed_at: '2026-10-21T00:00:00.000Z',
     });
-    const inOpen = await createStory(target.organization, target.workspace.id, adminId, { epic_id: open.id });
+    const inOpen = await createStory(target.organization, target.workspace.id, adminId, { epic_id: openEpic.id });
     const first = (await (await get(target, done.id)).json()) as Record<string, unknown>;
     const second = (await (await get(target, inOpen.id)).json()) as Record<string, unknown>;
     expect(first).toMatchObject({
