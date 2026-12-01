@@ -603,8 +603,8 @@ export type SyncOutcome =
   | { kind: 'auth_failed'; message: string; syncStateJson?: string }
   | { kind: 'error'; message: string; syncStateJson?: string };
 
-// 接続の状態を1文で書く。接続が今も削除されておらず、止まっておらず、ワークスペースが開いていることが条件
-// （同期の最中に止められた接続、削除された接続、閉じられたワークスペースの接続を書き換えない）。ほかの失敗の回数は、読み直さず SQL の中で足す
+// 接続の状態を1文で書く。接続が削除されておらず止まっていないこと、ワークスペースが開いていること、
+// 登録者が無効でなく今もワークスペースに所属していることが条件。ほかの失敗の回数は、読み直さず SQL の中で足す
 export function syncOutcomeStatement(
   db: OrganizationDb,
   connection: {
@@ -688,7 +688,8 @@ export function syncOutcomeStatement(
             .where('workspaces.closed_at', 'is', null)
             .where('workspaces.deleted_at', 'is', null),
         ),
-      );
+      )
+      .where((eb) => ownerIsActive(eb, q, 'connections.owner_user_id', 'connections.workspace_id'));
   });
 }
 
