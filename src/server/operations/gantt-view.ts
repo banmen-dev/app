@@ -289,7 +289,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     if (taskIds.length > 1) {
       // D1 の文字列長の上限を避けつつ、両端が応答の木にある関係だけを D1 から読む。
       const chunkSize = 20_000;
-      const idLists = [];
+      const idLists: ReturnType<typeof jsonList>[] = [];
       for (let offset = 0; offset < taskIds.length; offset += chunkSize) {
         idLists.push(jsonList(taskIds.slice(offset, offset + chunkSize)));
       }
