@@ -3051,13 +3051,14 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt.is-weekly .gantt-axis,
 .gantt.is-weekly .gantt-table thead th { height: calc(2 * var(--gantt-axis)); }
 .gantt.is-weekly.has-calendar .gantt-time { width: max(100%, calc(var(--gantt-days) * var(--gantt-min-day, var(--space-4)))); }
-.gantt.is-weekly.has-calendar .gantt-axis,
-.gantt.is-weekly.has-calendar .gantt-table thead th { height: calc(3 * var(--gantt-axis)); }
+/* ワークスペースの「今日」の札は、月・スプリント・日付の下に専用の段を取る。 */
+.gantt.has-calendar:not(.is-personal) .gantt-axis,
+.gantt.has-calendar:not(.is-personal) .gantt-table thead th { height: calc(4 * var(--gantt-axis)); }
 .gantt.has-calendar .gantt-bg { inset-block-start: calc(2 * var(--gantt-axis)); }
 .gantt.has-calendar .gantt-axis-row:last-child .gantt-cell { border-inline-start: 0; }
 .gantt.is-weekly .gantt-col, .gantt.has-calendar .gantt-col { box-sizing: border-box; border-inline-start: 1px solid var(--color-rule); }
 .gantt.has-calendar .gantt-today { top: calc(2 * var(--gantt-axis)); }
-.gantt.has-calendar .gantt-today-label { top: calc(2 * var(--gantt-axis) + var(--space-half)); }
+.gantt.has-calendar:not(.is-personal) .gantt-today-label { top: calc(3 * var(--gantt-axis) + var(--space-half)); }
 .gantt.has-calendar .gantt-col:not(.is-tick) { border-inline-start: 0; }
 .gantt.has-calendar .gantt-band { text-overflow: ellipsis; }
 .gantt.has-calendar .gantt-band > span { overflow: hidden; max-width: 100%; text-overflow: ellipsis; vertical-align: top; }

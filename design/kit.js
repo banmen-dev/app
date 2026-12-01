@@ -1572,6 +1572,7 @@
   // 行ごとの描き方を決める。両端がそろえばバー、片方だけなら印、どちらも無ければ描かない。
   // 端は、行の日付、入っているスプリント、配下の行の順で補う（補った端は startFilled / endFilled）
   function ganttResolve(g) {
+    const today = g.today ?? D.today;
     const byId = new Map(g.rows.map((r) => [r.id, r]));
     const memo = new Map();
     const kids = (id) => g.rows.filter((r) => r.parent === id);
@@ -1599,7 +1600,7 @@
       const span = resolve(row);
       const depth = (function d(r) { return r.parent ? 1 + d(byId.get(r.parent)) : 0; })(row);
       // 期日切れは、実際の期日（補っていない終了日）を過ぎた未完了だけ。スプリントなどから補った終了日では言わない
-      const overdue = !done && !span.endFilled && Boolean(span.end) && span.end < D.today;
+      const overdue = !done && !span.endFilled && Boolean(span.end) && span.end < today;
       return { row, ref, done, overdue, depth, hasKids: kids(row.id).length > 0, ...span };
     });
   }
@@ -1678,6 +1679,7 @@
     </details>`;
   }
   function ganttAxis(g, scale, holidays, sprints, personal = false) {
+    const today = g.today ?? D.today;
     const first = dayIndex(g.start), last = dayIndex(g.end), days = last - first + 1;
     const cell = (from, span, inner, cls = "", title = "") => `<span class="gantt-cell ${cls}" style="--from:${from};--span:${span}"${title ? ` title="${esc(title)}"` : ""}>${inner}</span>`;
     let months = "";
@@ -1696,7 +1698,7 @@
     if (scale === "day") {
       for (let i = 0; i < days; i++) {
         const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
-        ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${GANTT_WEEKDAY[wd]}`, date === D.today ? "is-today" : "", holidays.get(date) || "");
+        ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${GANTT_WEEKDAY[wd]}`, date === today ? "is-today" : "", holidays.get(date) || "");
       }
     } else {
       for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), scale === "week" ? md(dayDate(first + i)) : `${+dayDate(first + i).slice(8)}`, "is-week");
@@ -1848,7 +1850,7 @@
     if (draftStory) addStoryDraft();
     const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";
     if (editing) lanes.push(blankLane("root"));
-    const todayFrom = dayIndex(D.today) - first;
+    const todayFrom = dayIndex(g.today ?? D.today) - first;
     const undatedRows = filteredExample ? (g.undated || []).map(task).filter((ref) => ref && (!opts.hideDone || !ref.doneAt)) : [];
     return `${ganttCalendarDetails([...holidays], sprints, personal)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}${personal ? " is-personal" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}${personal || filteredExample ? `;--gantt-min-day:var(--space-${{ day: 8, week: 4, month: 2 }[scale]})` : ""}">
       <table class="gantt-table"><colgroup><col class="is-title">${personal ? "" : '<col class="is-who">'}<col class="is-state"></colgroup>${head}<tbody>${body.join("")}</tbody>${footer}</table>
