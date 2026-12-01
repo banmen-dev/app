@@ -68,7 +68,7 @@ type Issue = { state: string; state_reason: string | null; labels: readonly stri
 
 // 偽の gh: 呼び出しを記録し、Issue の読み取りには、ワークフローの --jq の式を本物の jq で issue に当てて返す
 // （式の列の順を取り違えたら落ちるようにするため）。extra は特定の呼び出しを失敗させる行
-function run(t: TestContext, issue: Issue, extra = '') {
+function run(t: TestContext, issue: Issue, extra = '', action = 'closed') {
   const dir = mkdtempSync(join(tmpdir(), 'done-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const capture = join(dir, 'calls');
@@ -88,6 +88,7 @@ function run(t: TestContext, issue: Issue, extra = '') {
       ISSUE_JSON: join(dir, 'issue.json'),
       REPO: 'example/app',
       NUMBER: '12',
+      ACTION: action,
     },
   });
   const calls = readFileSync(capture, 'utf8').trim().split('\n').filter(Boolean);
@@ -108,6 +109,18 @@ describe('done の付け外し', () => {
     const { result, calls } = run(t, closed(['bug']));
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(calls, [ADD]);
+  });
+
+  test('開き直しのイベントで読み直した状態が completed で閉じていても付けない（外の人の開き直してすぐ閉じ直し）', (t) => {
+    const { result, calls } = run(t, closed(), '', 'reopened');
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(calls, []);
+  });
+
+  test('開き直しのイベントでも、付いていて開いていれば外す', (t) => {
+    const { result, calls } = run(t, open(['status:done']), '', 'reopened');
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(calls, [REMOVE]);
   });
 
   test('付いていれば付け直さない', (t) => {

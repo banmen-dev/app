@@ -36,12 +36,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.issue.number }}
+          ACTION: ${{ github.event.action }}
         run: |
           set -euo pipefail
           err=$(mktemp)
           issue=$(gh api "repos/$REPO/issues/$NUMBER" --jq '[.state, (.state_reason // "none"), ([.labels[].name] | any(. == "status:accepting")), ([.labels[].name] | any(. == "sprint-log")), ([.labels[].name] | any(. == "status:done"))] | @tsv')
           read -r state reason accepting log is_done <<< "$issue"
-          if [ "$state" = "closed" ] && [ "$reason" = "completed" ] && [ "$accepting" = "false" ] && [ "$log" = "false" ]; then
+          # 付けるのは closed のイベントだけ。reopened は作者を問わず動くので、外の人が開き直してすぐ自分で閉じ直したとき、
+          # 読み直した閉じた状態で付けてしまわないよう、外す分岐しか通さない
+          if [ "$ACTION" = "closed" ] && [ "$state" = "closed" ] && [ "$reason" = "completed" ] && [ "$accepting" = "false" ] && [ "$log" = "false" ]; then
             if [ "$is_done" = "true" ]; then
               echo "#$NUMBER には status:done が付いている"
               exit 0
