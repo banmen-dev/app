@@ -238,8 +238,8 @@ test('バーを結び、循環の拒否を読み、線を選んで外す', async
   await expect(page.locator('.gantt-dependency-line')).toHaveCount(1);
 
   const click = await line.locator('.gantt-dependency-hit').evaluate((path: SVGPathElement) => {
-    const point = path.getPointAtLength(path.getTotalLength() / 2);
-    return point.matrixTransform(path.getScreenCTM()!).toJSON() as { x: number; y: number };
+    const point = path.getPointAtLength(path.getTotalLength() / 2).matrixTransform(path.getScreenCTM()!);
+    return { x: point.x, y: point.y };
   });
   await page.mouse.click(click.x, click.y);
   const dialog = page.getByRole('dialog', { name: 'タスクの前後関係' });
