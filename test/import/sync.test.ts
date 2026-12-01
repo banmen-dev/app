@@ -1588,7 +1588,7 @@ describe('取り込みの同期', () => {
       },
     };
     const result = await syncConnection(env, db, workspace.id, connection.id, { source: leaveMidway });
-    expect(result).toMatchObject({ imported: 0 });
+    expect(result).toEqual({ outcome: 'stopped' });
     expect(await tasksOf(db, workspace.id)).toHaveLength(0);
     expect(await sourcesOf(db, workspace.id)).toHaveLength(0);
   });
