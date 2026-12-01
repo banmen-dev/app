@@ -33,10 +33,10 @@ gh api "repos/{owner}/{repo}/issues?state=open&per_page=100" --paginate --jq '.[
 gh api "repos/{owner}/{repo}/issues?labels=status:accepting&state=closed&per_page=100" --paginate --jq '.[] | select(.pull_request == null) | {number, author: .user.login, type: .user.type, association: .author_association, state_reason, labels: [.labels[].name], parent: (.parent_issue_url // "" | split("/") | last)}'
 ```
 
-`completed` で閉じていて `status:done` も `status:accepting` も無い Issue（`done.yml` の取りこぼし）も、検索で番号だけ引く（下の「状態」の軸で使う）。
+`completed` で閉じていて `status:done` も `status:accepting` も無い Issue（`done.yml` の取りこぼし）も、検索で番号と作者だけ引く（下の「状態」の軸で使う。題は引かない）。
 
 ```bash
-gh api search/issues -X GET -f q='repo:{owner}/{repo} is:issue is:closed reason:completed -label:status:done -label:status:accepting -label:sprint-log' -f per_page=100 --paginate --jq '.items[] | .number'
+gh api search/issues -X GET -f q='repo:{owner}/{repo} is:issue is:closed reason:completed -label:status:done -label:status:accepting -label:sprint-log' -f per_page=100 --paginate --jq '.items[] | {number, author: .user.login, type: .user.type, association: .author_association}'
 ```
 
 結果はスクラッチパッドのファイルに書き出してから読む。`parent` が `""` なら親が無い。親が一覧に無い（閉じている）ときは `gh api repos/{owner}/{repo}/issues/<親の番号> --jq '{state, labels: [.labels[].name]}'` で親の階層を引く。
@@ -44,7 +44,7 @@ gh api search/issues -X GET -f q='repo:{owner}/{repo} is:issue is:closed reason:
 
 ### 2. 作者で分ける
 
-手順 1 の2つの一覧（開いた Issue と、`status:accepting` の付いた閉じた Issue）の作者ごとに、`docs/development.md` の「GitHub の書き込み権限」の API で確かめる（同じ人の結果は使い回す）。閉じた Issue は判定の表の「状態」の軸にだけ当て、題を引き直す一覧（下）は開いた Issue だけでよい。閉じた Issue の題が要るときは、許可した作者のものだけ `gh api repos/{owner}/{repo}/issues/<番号> --jq '{number, title}'` で引く。許可された人と `github-actions[bot]`（`user.login` と `user.type` の `Bot` の両方）の Issue だけを手順 3 で判定する。
+手順 1 の3つの一覧（開いた Issue、`status:accepting` の付いた閉じた Issue、`status:done` の付け忘れの検索）の作者ごとに、`docs/development.md` の「GitHub の書き込み権限」の API で確かめる（同じ人の結果は使い回す）。閉じた Issue は判定の表の「状態」の軸にだけ当て、題を引き直す一覧（下）は開いた Issue だけでよい。閉じた Issue の題が要るときは、許可した作者のものだけ `gh api repos/{owner}/{repo}/issues/<番号> --jq '{number, title}'` で引く。許可された人と `github-actions[bot]`（`user.login` と `user.type` の `Bot` の両方）の Issue だけを手順 3 で判定する。
 それ以外は「外の人の Issue」として、番号、作者、区分（手順 1 の一覧の `association`。Issue を1件ずつ引き直さない）だけを分けて見せ、題は読み込まず出さない。本文は読まず、値も聞かない。手順 5 で扱うかだけを聞く（推す案は「扱わない」）。
 許可した作者の Issue の題だけを、次で引き直す（`sprint-pick` の手順 1「作者で分ける」と同じ形）。`<許可した作者>` には、許可した login を小文字にし、`"aoba", "kaede"` のように二重引用符で囲んで並べる（login は英数字とハイフンだけの形のものだけ許可する）。許可した `User` が1人もいなければ、`IN(<許可した作者>)` の中に、どの login にも当たらない `""` を1つだけ入れる（式の形は変えない）。題の一覧は、手順 1 の一覧と番号で突き合わせる。
 
@@ -77,7 +77,7 @@ gh api "repos/{owner}/{repo}/issues?state=open&per_page=100" --paginate --jq '.[
 | 状態 | 開いた末端の Issue に `status:accepting` が付いている | 判断（`accepting.yml` はラベルを付けた後に閉じるので、閉じ損ねたか、切り替えの前の残り）。`completed` で閉じるかを聞く |
 | 状態 | 閉じた Issue に `status:accepting` が残り、その親が閉じている（上の閉じた一覧で、親を `gh api repos/{owner}/{repo}/issues/<親の番号> --jq '{state, labels: [.labels[].name]}'` で引く） | 判断（親は子を受け入れてから閉じる決まりなので、子のラベルの付け替え忘れか、受け入れの前に親を閉じた）。子を受け入れ済みにするか（`status:done` に付け替えるか）を聞く |
 | 状態 | `status:accepting` と `status:done` が同居している | 機械的に `status:accepting` を外す（`sprint-review` は `status:done` を付けてから `status:accepting` を外すので、外す前に止まった残り） |
-| 状態 | `completed` で閉じていて `status:done` も `status:accepting` も `sprint-log` も無い（上の検索） | 機械的に `status:done` を付ける（受け入れ待ちの印が無く閉じているので、`done.yml` が付け損ねた済み。開発ボードの警告にも出る） |
+| 状態 | `completed` で閉じていて `status:done` も `status:accepting` も `sprint-log` も無い（上の検索） | 作者を手順 2 で許可した Issue は、機械的に `status:done` を付ける（受け入れ待ちの印が無く閉じているので、`done.yml` が付け損ねた済み。開発ボードの警告にも出る）。許可しない作者の Issue は判断（`done.yml` は外の人が自分で閉じた Issue を、受け入れずに済みにさせないため付けない。誰が閉じたかを添えて、済みにするかを聞く） |
 | 状態 | 開いた Issue に `status:done` が付いている | 機械的に外す（済みは閉じた Issue だけ。開き直したときに `done.yml` が外し損ねた残り） |
 | 状態 | `not_planned` か `duplicate` で閉じた Issue に `status:accepting` が残っている | 機械的に外す（取り下げたものは受け入れを待たない。数え方は残っていても取り下げに数えるが、ラベルの一覧に混ざる） |
 | マイルストーン | 付いていない | 判断。入るリリースを聞く |
