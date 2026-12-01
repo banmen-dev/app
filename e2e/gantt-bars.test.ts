@@ -7,6 +7,7 @@ import { storyCreate } from '../src/shared/operations/story/story-create.ts';
 import { ganttView } from '../src/shared/operations/task/gantt-view.ts';
 import { taskComplete } from '../src/shared/operations/task/task-complete.ts';
 import { taskCreate } from '../src/shared/operations/task/task-create.ts';
+import { taskDelete } from '../src/shared/operations/task/task-delete.ts';
 import { taskDependencyAdd } from '../src/shared/operations/task/task-dependency.ts';
 import { taskHistory } from '../src/shared/operations/task/task-history.ts';
 import { taskUpdate } from '../src/shared/operations/task/task-update.ts';
@@ -231,7 +232,9 @@ test('バーを結び、循環の拒否を読み、線を選んで外す', async
   await expect(line).toBeVisible();
 
   await connect(page, barFor(page, waiting.id), barFor(page, first.id));
-  await expect(page.getByText(/この関係を付けると、タスクが互いの完了を待つため/)).toBeVisible();
+  await expect(
+    page.getByRole('status').filter({ hasText: /この関係を付けると、タスクが互いの完了を待つため/ }),
+  ).toBeVisible();
   await expect(page.locator('.gantt-dependency-line')).toHaveCount(1);
 
   const click = await line.locator('.gantt-dependency-hit').evaluate((path: SVGPathElement) => {
@@ -244,8 +247,20 @@ test('バーを結び、循環の拒否を読み、線を選んで外す', async
   await dialog.getByRole('button', { name: '関係を外す' }).click();
   await expect(line).toHaveCount(0);
   await expect(dialog).toBeHidden();
+  const axis = page.getByRole('group', { name: /期間の時間軸/ });
+  await expect(axis).toBeFocused();
   await page.reload();
   await expect(page.locator('.gantt-dependency-line')).toHaveCount(0);
+
+  await post(taskDependencyAdd.name, { prerequisite_task_id: first.id, task_id: waiting.id });
+  await page.reload();
+  await line.press('Enter');
+  await expect(dialog).toBeVisible();
+  await post(taskDelete.name, { task_id: first.id });
+  await dialog.getByRole('button', { name: '関係を外す' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(axis).toBeFocused();
+  await expect(line).toHaveCount(0);
 });
 
 test('折りたたみと絞り込みで隠れた相手を読み、グループの線をスクロールしても保つ', async ({ page, baseURL }) => {

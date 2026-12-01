@@ -15,6 +15,7 @@
     drag,
     busy,
     onRemove,
+    onFocusAfterRemove,
   }: {
     body?: HTMLElement;
     labels: readonly GanttDependencyLabel[];
@@ -23,6 +24,7 @@
     drag: GanttDependencyDrag;
     busy: boolean;
     onRemove?: (edge: GanttDependency) => Promise<boolean>;
+    onFocusAfterRemove: () => void;
   } = $props();
 
   type Anchor = { left: number; right: number; y: number; reversed?: boolean; point?: boolean };
@@ -34,21 +36,18 @@
 
   const sourceId = $derived(drag.preview?.prerequisiteId);
   const targetId = $derived(drag.preview?.targetId);
-  const needed = $derived.by(() => {
-    const ids = new Set<string>();
-    for (const { first, waiting } of labels) {
-      ids.add(first.id);
-      ids.add(waiting.id);
-    }
-    if (sourceId) ids.add(sourceId);
-    if (targetId) ids.add(targetId);
-    return ids;
-  });
+  const needed = $derived(
+    new Set([
+      ...labels.flatMap(({ first, waiting }) => [first.id, waiting.id]),
+      ...(sourceId ? [sourceId] : []),
+      ...(targetId ? [targetId] : []),
+    ]),
+  );
 
   function measure(parent: HTMLElement, ids: ReadonlySet<string>, days: number) {
     const bounds = parent.getBoundingClientRect();
     width = bounds.width;
-    const next = new Map<string, Anchor>();
+    const next: [string, Anchor][] = [];
     for (const node of parent.querySelectorAll<HTMLElement>('[data-gantt-task], [data-gantt-point]')) {
       const id = node.dataset.ganttTask ?? node.dataset.ganttPoint;
       if (id === undefined || !ids.has(id)) continue;
@@ -56,17 +55,20 @@
       const y = rect.top + rect.height / 2 - bounds.top;
       if (node.dataset.ganttPoint) {
         const x = (Number(node.style.getPropertyValue('--from')) + 0.5) * (bounds.width / days);
-        next.set(id, { left: x, right: x, y, point: true });
+        next.push([id, { left: x, right: x, y, point: true }]);
       } else {
-        next.set(id, {
-          left: rect.left - bounds.left,
-          right: rect.right - bounds.left,
-          y,
-          reversed: node.hasAttribute('data-gantt-reversed'),
-        });
+        next.push([
+          id,
+          {
+            left: rect.left - bounds.left,
+            right: rect.right - bounds.left,
+            y,
+            reversed: node.hasAttribute('data-gantt-reversed'),
+          },
+        ]);
       }
     }
-    anchors = next;
+    anchors = new Map(next);
   }
 
   $effect(() => {
@@ -109,7 +111,7 @@
 
   const layout = $derived.by(() => {
     const lines = [];
-    const hidden = new Map<string, GanttDependencyLabel[]>();
+    const hidden: { id: string; label: GanttDependencyLabel }[] = [];
     for (const label of labels) {
       const from = anchors.get(label.first.id);
       const to = anchors.get(label.waiting.id);
@@ -119,13 +121,10 @@
           ...route(from, to, width),
         });
       } else if (from || to) {
-        const row = from ? label.first : label.waiting;
-        const items = hidden.get(row.id);
-        if (items) items.push(label);
-        else hidden.set(row.id, [label]);
+        hidden.push({ id: from ? label.first.id : label.waiting.id, label });
       }
     }
-    return { lines, hidden };
+    return { lines, hidden: Map.groupBy(hidden, ({ id }) => id) };
   });
 
   const previewPath = $derived.by(() => {
@@ -146,7 +145,10 @@
   }
 
   async function remove(edge: GanttDependency) {
-    if (await onRemove?.(edge)) open = false;
+    if (!(await onRemove?.(edge))) return;
+    open = false;
+    await tick();
+    onFocusAfterRemove();
   }
 </script>
 
@@ -192,7 +194,8 @@
   {/if}
 {/each}
 
-{#each layout.hidden as [id, items] (id)}
+{#each layout.hidden as [id, entries] (id)}
+  {@const items = entries.map(({ label }) => label)}
   {@const item = items[0]!}
   {@const row = item.first.id === id ? item.first : item.waiting}
   {@const anchor = anchors.get(id)!}

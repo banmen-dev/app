@@ -314,6 +314,7 @@
           updateLayout={dependencyLayout}
           drag={dependencyDrag}
           busy={savingDependency}
+          onFocusAfterRemove={focusTimeAxis}
           onRemove={onDependencyChange && ((edge) => onDependencyChange?.(edge, false) ?? Promise.resolve(false))}
         />
       </div>

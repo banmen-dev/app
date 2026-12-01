@@ -58,6 +58,11 @@
 
   // ---- 言葉の辞書（各キーはスクラムの言葉の文字列1つ） ----
   const DICT = {
+    ganttDependencyConnect: "別のタスクのバーへ引いて、前後の関係を付ける",
+    ganttDependencyRelation: "「{first}」を先に終え、「{waiting}」が待つ",
+    ganttDependencyConflict: "待つタスクの開始日が、先に終えるタスクの終了日より前です。",
+    ganttDependencyWarnLabel: "{relation}。{warning}",
+    ganttDependencyHidden: "「{title}」と表示されていないタスクの関係を読む",
     ganttDragStart: "開始日を変える", ganttDragEnd: "期日を変える",
     ganttDragReversed: "両日を動かすには、先に端を引いて日付の順序を直してください。",
     ganttDatesSaving: "日付を保存しています",
@@ -1630,7 +1635,8 @@
     // 名前は見える文字（状態と期間）から始め、題を続ける（見える文字を名前に含める。WCAG 2.5.3）
     const label = `${state ? `${state} ` : ""}${period}、${ref.title}${notes ? `（${notes}）` : ""}`;
     const editable = opts.editable && !opts.readOnly && !done && opts.state !== "is-saving";
-    const cls = ["gantt-bar", `is-${row.kind}`, opts.weekly && span === 1 && "is-single-day", done && "is-done", overdue && "is-overdue", (reversed ? endFilled : startFilled) && "is-start-filled", (reversed ? startFilled : endFilled) && "is-end-filled", editable && "is-editable", editable && reversed && "is-resize-only", opts.state].filter(Boolean).join(" ");
+    const connect = opts.dependencies && row.kind === "task";
+    const cls = ["gantt-bar", connect && "has-connect", `is-${row.kind}`, opts.weekly && span === 1 && "is-single-day", done && "is-done", overdue && "is-overdue", (reversed ? endFilled : startFilled) && "is-start-filled", (reversed ? startFilled : endFilled) && "is-end-filled", editable && "is-editable", editable && reversed && "is-resize-only", opts.state].filter(Boolean).join(" ");
     const lead = done ? icon("check") : overdue ? icon("alert") : "";
     const outside = opts.weekly && span < 5;
     const before = dayIndex(g.end) - dayIndex(last) < 5;
@@ -1639,9 +1645,10 @@
     const tip = tipText ? `<span class="gantt-tip gantt-drag-tip is-example" style="--from:${from};--span:${span}">${esc(tipText)}</span>` : "";
     const title = editable && reversed ? `${label}。 ${t("ganttDragReversed")}` : label;
     const handles = editable ? `<i class="gantt-bar-edge" data-gantt-edge="start" title="${t("ganttDragStart")}"></i><i class="gantt-bar-edge" data-gantt-edge="end" title="${t("ganttDragEnd")}"></i>` : "";
+    const connector = connect ? `<i class="gantt-dependency-grip" title="${t("ganttDependencyConnect")}"></i>` : "";
     const tag = opts.readOnly ? "span" : "a";
     const link = opts.readOnly ? "" : `${ganttHref(row)} aria-label="${esc(label)}"`;
-    return `<${tag} class="${cls}" ${link} style="--from:${from};--span:${span}" title="${esc(title)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}${handles}</${tag}>${shortLabel}${tip}`;
+    return `<${tag} class="${cls}" ${link} style="--from:${from};--span:${span}" title="${esc(title)}"${opts.state === "is-selected" ? ` aria-current="true"` : ""}>${lead}${outside ? "" : `<span>${state ? `${state} ` : ""}${period}</span>`}${handles}${connector}</${tag}>${shortLabel}${tip}`;
   }
   // 片方の日付だけの行の印。終了だけは塗った菱形（「まで」）、開始だけは枠の菱形（「から」）
   function ganttMark(item, g, weekly, readOnly = false) {
@@ -1717,6 +1724,36 @@
     return boardToolbar(null, { ganttRows: [...rows, ...(g.undated || []).map(task).filter(Boolean)], ...opts });
   }
 
+  // 依存の見本は均一な行高で描く。横は日、縦は行を単位にする。
+  function ganttDependencyExample(g, items, shown, first, days) {
+    const itemOf = new Map(items.map((item) => [item.row.id, item]));
+    const rowOf = new Map(shown.map((item, index) => [item.row.id, index + 0.5]));
+    const format = (key, fields) => t(key).replace(/\{(\w+)\}/g, (_, name) => fields[name]);
+    const lines = [], badges = [];
+    for (const [a, b] of g.deps) {
+      const from = itemOf.get(a), to = itemOf.get(b);
+      const y1 = rowOf.get(a), y2 = rowOf.get(b);
+      const conflict = to.start < from.end;
+      const relation = format("ganttDependencyRelation", { first: from.ref.title, waiting: to.ref.title });
+      const label = esc(conflict ? format("ganttDependencyWarnLabel", { relation, warning: t("ganttDependencyConflict") }) : relation);
+      if (y1 === undefined && y2 === undefined) continue;
+      if (y1 === undefined || y2 === undefined) {
+        const item = y1 === undefined ? to : from;
+        const x = dayIndex(item.start) - first;
+        badges.push(`<button class="gantt-dependency-hidden" type="button" style="--dependency-left:calc(${x} * var(--gantt-day));--dependency-y:calc(${y1 ?? y2} * var(--gantt-row))" data-gantt-relation="${label}" title="${label}" aria-label="${esc(format("ganttDependencyHidden", { title: item.ref.title }))}">${icon("link")}</button>`);
+        continue;
+      }
+      const x1 = dayIndex(from.end) - first + 1, x2 = dayIndex(to.start) - first;
+      const mid = (y1 + y2) / 2;
+      const direct = x2 - x1 >= 2;
+      const xm = (x1 + x2) / 2;
+      const path = direct ? `M${x1} ${y1}H${xm}V${y2}H${x2}` : `M${x1} ${y1}h0.5V${mid}H${x2 - 0.5}V${y2}H${x2}`;
+      lines.push(`<g class="gantt-dependency-line${conflict ? " is-conflict" : ""}" role="button" tabindex="0" aria-label="${label}" data-gantt-relation="${label}"><path class="gantt-dependency-hit" d="${path}"/><path class="gantt-dependency-stroke" d="${path}"/><path class="gantt-dependency-arrow" d="M${x2} ${y2}l-0.45 -0.125v0.25z"/></g>`);
+      if (conflict) badges.push(`<span class="gantt-dependency-warning" aria-hidden="true" style="--dependency-x:calc(${xm} * var(--gantt-day));--dependency-y:calc(${mid} * var(--gantt-row))">${icon("alert")}</span>`);
+    }
+    return `<svg class="gantt-dependency-layer" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" role="group" aria-label="${t("taskDependencies")}">${lines.join("")}</svg>${badges.join("")}`;
+  }
+
   function gantt(g, opts = {}) {
     const personal = opts.personal === true;
     const editing = opts.editing === true;
@@ -1757,7 +1794,7 @@
       const x1 = dayIndex(A.end) - first + 1, y1 = rowOf.get(a) + 0.5, x2 = dayIndex(B.start) - first, y2 = rowOf.get(b) + 0.5, xm = Math.min(x1 + 0.5, x2 - 0.5);
       return { d: `M${x1} ${y1}H${xm}V${y2}H${x2}`, x2, y2, name: `${A.ref.title} の後に ${B.ref.title}` };
     });
-    const deps = paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
+    const deps = opts.dependencies ? ganttDependencyExample(g, items, shown, first, days) : paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
     const head = `<thead><tr><th scope="col" class="gantt-title">題</th>${personal ? "" : '<th scope="col" class="gantt-who">担当</th>'}<th scope="col" class="gantt-state">状態</th></tr></thead>`;
     const body = [], lanes = [];
     const draft = (id, html, depth) => `<tr class="gantt-draft${id === "root" ? " gantt-root-draft" : ""}" data-gantt-draft-row="${id}"><td colspan="3"${id === "root" ? "" : ` style="--row-indent:calc(${depth} * var(--space-4))"`}>${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
@@ -1795,7 +1832,7 @@
       const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
       body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : opts.group ? 0 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
       const state = opts.mark && opts.mark[row.id];
-      lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
+      lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true, dependencies: opts.dependencies }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
     }
     if (draftStory) addStoryDraft();
     const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";

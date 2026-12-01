@@ -210,7 +210,8 @@
           showToast(t(result.ok ? 'taskDependencyRefreshFailed' : 'taskListReloadFailed'), 'alert');
         }
       }
-      return result.ok;
+      // 相手が消えていた場合も、読み直した後に古い関係の詳細を閉じる。
+      return result.ok || (!add && result.status === 404);
     } finally {
       savingDependency = false;
     }

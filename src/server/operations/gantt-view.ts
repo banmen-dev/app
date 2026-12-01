@@ -6,7 +6,7 @@ import {
   type GanttDependency,
   type GanttView,
 } from '../../shared/operations/task/gantt-view.ts';
-import { jsonList } from '../db/json-list.ts';
+import { jsonList } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
 import { mayDeleteOwned } from './write-guards.ts';
@@ -287,27 +287,26 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
       for (const { id } of story.tasks) taskIds.push(id);
     }
     if (taskIds.length > 1) {
-      // D1 に渡す JSON の大きさを抑え、期間外の先行タスクの関係は D1 で除く。
-      const selected = new Set(taskIds);
-      const statements = [];
-      const chunkSize = 10_000;
+      // D1 の文字列長の上限を避けつつ、両端が応答の木にある関係だけを D1 から読む。
+      const chunkSize = 20_000;
+      const idLists = [];
       for (let offset = 0; offset < taskIds.length; offset += chunkSize) {
-        const ids = jsonList(taskIds.slice(offset, offset + chunkSize));
-        statements.push(
-          db.statement((q) =>
-            q
-              .selectFrom('task_dependencies')
-              .select(['prerequisite_task_id', 'task_id'])
-              .where('workspace_id', '=', workspaceId)
-              .where('prerequisite_task_id', 'in', ids)
-              .orderBy(['prerequisite_task_id', 'task_id']),
-          ),
-        );
+        idLists.push(jsonList(taskIds.slice(offset, offset + chunkSize)));
       }
+      const statements = idLists.map((prerequisites) =>
+        db.statement((q) =>
+          q
+            .selectFrom('task_dependencies')
+            .select(['prerequisite_task_id', 'task_id'])
+            .where('workspace_id', '=', workspaceId)
+            .where('prerequisite_task_id', 'in', prerequisites)
+            // 待つ側は先行側の索引検索後に照合する。両方の ID の総当たりを避ける。
+            .where((eb) => eb.or(idLists.map((waiting) => eb(eb.cast('task_id', 'text'), 'in', waiting))))
+            .orderBy(['prerequisite_task_id', 'task_id']),
+        ),
+      );
       for (const { rows } of await db.batch(statements)) {
-        for (const edge of rows) {
-          if (selected.has(edge.task_id)) dependencies.push(edge);
-        }
+        for (const edge of rows) dependencies.push(edge);
       }
     }
   }

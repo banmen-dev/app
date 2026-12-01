@@ -108,6 +108,36 @@ test('前後関係は応答の木に両端があるものを返す', async () =>
   );
 });
 
+test('別のワークスペースと別の組織の前後関係を返さない', async () => {
+  const target = await createTarget();
+  const other = await createTarget();
+  for (const [owner, workspaceId] of [
+    [target, target.otherWorkspace.id],
+    [other, other.workspace.id],
+  ] as const) {
+    const create = (position: string) =>
+      createTask(owner.organization, workspaceId, owner.admin.userId!, { position, due_on: '2026-11-10' });
+    const first = await create('a0');
+    const waiting = await create('a1');
+    const result = await post(app, taskDependencyAdd, {
+      slug: owner.slug,
+      token: owner.admin.token,
+      body: { workspace_id: workspaceId, prerequisite_task_id: first.id, task_id: waiting.id },
+      env: devEnv,
+    });
+    expect(result.status).toBe(200);
+  }
+  for (const position of ['a0', 'a1']) {
+    await createTask(target.organization, target.workspace.id, target.admin.userId!, {
+      position,
+      due_on: '2026-11-10',
+    });
+  }
+  const result = await read(target, '2026-11-10', '2026-11-10');
+  expect(result.status).toBe(200);
+  expect(ganttView.output.parse(await result.json()).dependencies).toEqual([]);
+});
+
 test('閉じたワークスペースから、完了分も含めて日付と木を返す', async () => {
   const target = await createTarget({ closed: true });
   const { organization, workspace, member } = target;

@@ -15,7 +15,7 @@ export class GanttDependencyDrag {
   }
 
   monitor = (body: HTMLElement) => {
-    const desktop = matchMedia('(min-width: 761px) and (any-pointer: fine)');
+    const desktop = matchMedia('(width > 760px) and (any-pointer: fine)');
     const listeners = new AbortController();
     const options = { signal: listeners.signal };
     let active: { pointerId: number; prerequisiteId: string; clientX: number; clientY: number } | undefined;
