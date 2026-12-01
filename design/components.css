@@ -2917,6 +2917,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt[data-scale="day"] { --gantt-day: var(--space-8); }
 .gantt[data-scale="month"] { --gantt-day: var(--space-2); }
 .gantt { --gantt-w-title: calc(7 * var(--space-8)); --gantt-w-who: calc(var(--space-10) + var(--space-2)); --gantt-w-state: calc(3 * var(--space-8)); }
+/* 通常の見本は期日切れの札とセルの左右の余白が収まる幅を取る。is-weekly の列寸法はアプリと週表示の見本で共有する。 */
 .gantt:where(:not(.is-weekly)) { --gantt-w-state: calc(3 * var(--space-8) + var(--space-6)); }
 .gantt-table { width: calc(var(--gantt-w-title) + var(--gantt-w-who) + var(--gantt-w-state)); border-collapse: separate; border-spacing: 0; table-layout: fixed; border-right: var(--rule-double); }
 .gantt-table col.is-title { width: var(--gantt-w-title); }
@@ -2984,8 +2985,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-drag-tip { position: fixed; z-index: 6; inset-block-start: max(var(--tip-top), var(--space-10)); inset-inline-start: clamp(min(15rem, 50vw), var(--tip-left), max(50vw, 100vw - 15rem)); translate: -50% calc(-100% - var(--space-half)); inline-size: max-content; max-inline-size: calc(100vw - 2 * var(--space-4)); white-space: normal; }
 .gantt-bar.is-saving { cursor: progress; outline: 2px dashed var(--color-accent); outline-offset: var(--space-half); }
 .gantt-drag-tip.is-example { position: absolute; inset-block-start: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-2)); translate: 0 -50%; }
-/* カタログの移動中の札は、枠に収まるようバーの手前に置く。 */
-.gantt-bar.is-dragging + .gantt-drag-tip.is-example { inset-inline-start: auto; inset-inline-end: calc(100% - var(--from) * var(--gantt-day) + var(--space-2)); }
+/* カタログの移動中の例は、日の目盛りでバーの左に期間札を置ける日付を使う。 */
+.gantt-lane:has(> .gantt-bar.is-dragging) > .gantt-drag-tip.is-example { inset-inline-start: auto; inset-inline-end: calc(100% - var(--from) * var(--gantt-day) + var(--space-2)); }
 .gantt-bar-edge { display: none; }
 @media not (max-width: 760px) {
   .gantt-bar.is-editable { cursor: grab; touch-action: pan-y; user-select: none; overflow: visible; }
