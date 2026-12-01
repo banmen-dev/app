@@ -14,5 +14,21 @@
   {
     "entry": "@media (max-width: 760px), (pointer: coarse) | .entry:not(:has(.entry-meta)):has(.chip-btn) | row-gap: 22px",
     "reason": "docs/design.md「余白の刻み」「狭い幅と押せる範囲を機械で確かめる」: 題とチップの広げた範囲（それぞれ約11px）を重ねない。"
+  },
+  {
+    "entry": ".content | padding-block: var(--space-4) max(var(--content-padding-bottom), var(--app-version-notice-clearance, 0px))",
+    "reason": "docs/design.md「画面の版」: 案内の実測の高さと下端からの距離に応じて、組織の画面の本文末尾を読めるようにする。"
+  },
+  {
+    "entry": ".gate | padding-block: var(--space-8) max(var(--gate-padding-bottom), var(--app-version-notice-clearance, 0px))",
+    "reason": "docs/design.md「画面の版」: 案内の実測の高さと下端からの距離に応じて、枠の外の画面の本文末尾を読めるようにする。"
+  },
+  {
+    "entry": "html:has(.app-version-notice:not(.is-static)) | scroll-padding-block-end: var(--app-version-notice-clearance)",
+    "reason": "docs/design.md「画面の版」: フォーカスした操作にスクロールしたとき、実測した案内の覆う範囲を避ける。"
+  },
+  {
+    "entry": ".onboarding | padding: var(--space-6) max(var(--space-6), env(safe-area-inset-right, 0px)) max(var(--space-6), env(safe-area-inset-bottom, 0px), var(--app-version-notice-clearance, 0px)) max(var(--space-6), env(safe-area-inset-left, 0px))",
+    "reason": "docs/design.md「画面の版」: 案内の実測の高さと下端からの距離に応じて、利用開始の画面の本文末尾を読めるようにする。"
   }
 ]

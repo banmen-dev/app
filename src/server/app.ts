@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { routePath } from 'hono/route';
 import { hasCredentialKeys } from './crypto/credential.ts';
+import { APP_VERSION_HEADER, DEVELOPMENT_VERSION } from '../shared/app-version.ts';
 import type { Health } from '../shared/health.ts';
 import { PASSWORD_LOGIN_ENABLED } from '../shared/password-login-enabled.ts';
 import {
@@ -49,6 +50,7 @@ export function createApp(
     await next();
     // fetch() の応答などヘッダーを書き換えられない Response でも付けられるよう、作り直してから付ける
     c.res = new Response(c.res.body, c.res);
+    c.res.headers.set(APP_VERSION_HEADER, c.env.APP_VERSION || DEVELOPMENT_VERSION);
     for (const [name, value] of Object.entries(fixedHeaders)) {
       c.res.headers.set(name, value);
     }
@@ -136,7 +138,7 @@ export function createApp(
       );
       return c.json(errorBody('unavailable', 'database unavailable'), 503);
     }
-    const version = c.env.APP_VERSION || 'dev';
+    const version = c.env.APP_VERSION || DEVELOPMENT_VERSION;
     if (!hasCredentialKeys(c.env)) {
       console.error(
         JSON.stringify({

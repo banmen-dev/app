@@ -585,6 +585,9 @@
     markdownPlainNote: "整形せずに表示しています", markdownNewTab: "新しいタブで開きます", markdownCodeRegion: "コード",
     termsTitle: "利用規約", privacyTitle: "プライバシーポリシー", retry: "もう一度試す", retrying: "読み込んでいます", retryFailed: "まだ読み込めませんでした",
     reloadPage: "画面を読み直す",
+    appVersionMismatch: "画面とサービスの版が異なります。画面を読み直してください。",
+    appVersionReloadTitle: "画面を読み直しますか？",
+    appVersionReloadWarning: "読み直すと、保存していない入力は失われます。",
     consentTitle: "同意の確認", consentLead: "{app} を使うには、利用規約とプライバシーポリシーを確認してください。", consentVersion: "版: {version}",
     consentCheckLabel: "利用規約とプライバシーポリシーを確認し、同意します", consentSubmit: "同意して進む", consentContinue: "進む",
     consentUpdated: "規約が更新されました。内容を確認し直してください。", consentCurrent: "現在の版に同意しています。",
@@ -3259,6 +3262,12 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     });
   }
   const DIALOGS = {
+    appVersionReload: () => {
+      openDialog(t("appVersionReloadTitle"),
+        `<p id="app-version-reload-warning">${t("appVersionReloadWarning")}</p>`,
+        `<button class="btn is-primary" type="button" data-close-dialog>やめる</button><button class="btn" type="button" data-app-version-reload>${t("reloadPage")}</button>`);
+      document.querySelector("#dialog [role=dialog]").setAttribute("aria-describedby", "app-version-reload-warning");
+    },
     taskDependency: taskDependencyDialog,
     // 先のスプリントに入れる（本番の SprintTaskPicker）。計画の画面の「<バックログ>から入れる」から開く。
     // ストーリーを見出しにして配下の未完了のタスクを並べ、見出しのチェックで配下をまとめて選び、1件ずつ外せる（一部だけなら indeterminate）。
@@ -5434,6 +5443,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       if (body) body.hidden = opened;
       return;
     }
+    if (hit("data-app-version-reload")) { location.reload(); return; }
     if ((el = hit("data-dialog"))) {
       if (el.dataset.dialog === "createTask") delete D.files.new;
       // 切り替え（自分の管理者の解除）から開くときは、確認を待つ間、切り替えを今の値のまま保つ（本番の UsersSetting と同じ）

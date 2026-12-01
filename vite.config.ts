@@ -59,9 +59,13 @@ export default defineConfig({
                 },
                 {
                   name: 'controls',
+                  // 版の案内は、ずれを検知した時点で持っているコードだけで出す。初回の要求を増やさないよう共通部品と同じ束に置く。
                   // $app/navigation を読む LoadFailed は含めない。Kit の payload と env が
                   // 同じ束に入ると、init 前に version や base が空の値で固定されてしまう。
-                  test: /src[\\/]lib[\\/]components[\\/](Icon|Avatar|AttrChip|DefinitionChip|DueChip|RowMenu|Dialog|EmptyState|Section|PageHead|TodayMarkButton)\.svelte$/,
+                  test: (id) =>
+                    /src[\\/]lib[\\/]components[\\/](Icon|Avatar|AttrChip|DefinitionChip|DueChip|RowMenu|Dialog|EmptyState|Section|PageHead|TodayMarkButton|AppVersionNotice|ConfirmDialog)\.svelte$/.test(
+                      id,
+                    ) || /src[\\/](lib|shared)[\\/]app-version\.ts$/.test(id),
                 },
               ],
             },

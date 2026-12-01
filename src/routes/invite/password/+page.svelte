@@ -11,6 +11,7 @@
   import GateSheet from '../../../lib/components/GateSheet.svelte';
   import Icon from '../../../lib/components/Icon.svelte';
   import LegalLinks from '../../../lib/components/LegalLinks.svelte';
+  import { observeApiResponse } from '../../../lib/app-version.ts';
   import { PASSWORD_LOGIN_TIMEOUT_MS } from '../../../lib/password-login.ts';
   import { t } from '../../../lib/vocabulary.svelte.ts';
   import { CLAIM_TOKEN_PATTERN, PASSWORD_INVITE_PATH } from '../../../shared/claim-token.ts';
@@ -31,7 +32,7 @@
   let confirmation = $state('');
 
   async function request(action: 'inspect' | 'accept', body: object): Promise<Response> {
-    return fetch('/api/auth/password/nomination/' + action, {
+    const response = await fetch('/api/auth/password/nomination/' + action, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       // Origin の検査付きの POST。Referer は同じオリジンのルートだけを送る。
@@ -40,6 +41,8 @@
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(PASSWORD_LOGIN_TIMEOUT_MS),
     });
+    observeApiResponse(response);
+    return response;
   }
 
   function responseMessage(status: number): DictionaryKey {

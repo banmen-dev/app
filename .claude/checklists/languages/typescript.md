@@ -47,4 +47,4 @@
 - `redirect()` と `error()` は例外を投げるので、囲んだ `try/catch` に握りつぶされる（`isRedirect` と `isHttpError` で投げ直す）
 - load の中でグローバルの `fetch` を使っている（引数で渡される `fetch` を使う）
 - URL の値（`?next=` など）をそのまま `goto()` や遷移先に使っている（同じオリジンの相対パスか確かめる）
-- 版のずれの検知（`version.pollInterval` と `updated`）を使わず、画面の再読み込みを促す作りを別に持っている
+- 画面と API の版のずれを、静的アセットだけを調べる `version.pollInterval` や `updated` で判定している（API の応答ヘッダーと、そのタブが読み込んだ画面の版を比べる）
