@@ -59,6 +59,7 @@ test('削除前に読み取った同期の結果は、削除後の接続に書�
 
 test.each<{ name: string; outcome: SyncOutcome }>([
   { name: '成功', outcome: { kind: 'success', syncStateJson: '{"next":"later"}' } },
+  { name: '途中の保存', outcome: { kind: 'progress', syncStateJson: '{"next":"later"}' } },
   { name: '認証の失敗', outcome: { kind: 'auth_failed', message: 'unauthorized' } },
   { name: 'ほかの失敗', outcome: { kind: 'error', message: 'timeout' } },
 ])('読み取った後にワークスペースを閉じると、同期の結果（$name）を接続に書き込まない', async ({ outcome }) => {

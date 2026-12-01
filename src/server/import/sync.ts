@@ -448,7 +448,7 @@ export async function syncConnection(
       ? { outcome: 'stopped' }
       : { outcome: 'error', imported };
   };
-  // 状態の文が通らなかった（同期の最中に接続が止まった、削除された）ときは false
+  // 状態の文が通らなかった（同期の最中に接続が止まった、削除された、ワークスペースが閉じた）ときは false
   const finish = async (outcome: SyncOutcome): Promise<boolean> => {
     const result = await db.run(
       syncOutcomeStatement(

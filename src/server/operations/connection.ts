@@ -925,13 +925,15 @@ export const connectionSyncOperation = implement(connectionSync, async ({ db, ac
           .set({ last_manual_sync_at: row.last_manual_sync_at })
           .where('id', '=', row.id)
           .where('workspace_id', '=', workspaceId)
-          .where('last_manual_sync_at', '=', stamp),
+          .where('last_manual_sync_at', '=', stamp)
+          .where((eb) => eb.exists(openWorkspace(q, db.organizationId, workspaceId))),
       ),
     );
   }
+  // 錠を取った後にワークスペースが閉じると、同期は閉じた接続の行を書かずに stopped か not_found で終わる
+  if (synced.outcome === 'not_found' || synced.outcome === 'stopped') await throwIfClosed(db, workspaceId);
   if (synced.outcome === 'not_found') {
-    // 錠を取った後に、接続が削除された、持ち主が抜けた、ワークスペースが閉じた
-    await throwIfClosed(db, workspaceId);
+    // 錠を取った後に、接続が削除された、持ち主が抜けた
     throw new ApiError(404, 'not_found');
   }
   const [connection] = await readConnections(db, workspaceId, row.id);

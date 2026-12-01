@@ -1256,6 +1256,61 @@ describe('connection-sync（今すぐ同期）', () => {
     expect((await lastManual(target, id)).last_manual_sync_at).toBeNull();
   });
 
+  test('同期の最中にワークスペースが閉じられたら、409 の workspace_closed で、接続は止まらず状態も変わらない', async () => {
+    const ctx = setup();
+    const target = await createTarget();
+    const { id } = await ready(ctx, target, target.member, 'sync-close-race');
+    const db = orgDb(env, target.organization.verified);
+    const connectionOf = () =>
+      db.first(
+        db.statement((q) =>
+          q
+            .selectFrom('connections')
+            .select([
+              'status',
+              'stopped_reason',
+              'last_success_at',
+              'sync_state_json',
+              'last_manual_sync_at',
+              'updated_at',
+            ])
+            .where('id', '=', id),
+        ),
+      );
+    const before = await connectionOf();
+    let afterClaim: Awaited<ReturnType<typeof connectionOf>>;
+    let closed = false;
+    const app = createApp(implementedOperations, {
+      fetcher: async (input, init) => {
+        if (!closed) {
+          closed = true;
+          afterClaim = await connectionOf();
+          await db.run(
+            db.statement((q) =>
+              q
+                .updateTable('workspaces')
+                .set({ closed_at: new Date().toISOString() })
+                .where('id', '=', target.workspace.id),
+            ),
+          );
+        }
+        return ctx.github.fetcher(input, init);
+      },
+    });
+
+    const res = await post(app, connectionSync, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: target.workspace.id, connection_id: id },
+    });
+    expect(closed).toBe(true);
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('workspace_closed');
+    // 閉じた後は、5分の印を戻す文も含めて接続の行を書かない（印は受け付けたときのまま）
+    expect(afterClaim!.last_manual_sync_at).not.toBe(before!.last_manual_sync_at);
+    expect(await connectionOf()).toEqual(afterClaim!);
+  });
+
   test('PAT が失効していると接続が停止になり、応答の接続に理由が出る。次に押すと 409 の connection_stopped', async () => {
     const ctx = setup();
     const target = await createTarget();
