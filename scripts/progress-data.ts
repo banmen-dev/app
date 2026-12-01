@@ -19,7 +19,7 @@
 //            prs は開いた PR の番号、closeReason は閉じた Issue の state_reason
 //   history  閉じた記録のうち、書き込み権限を確かめた作者の締めのコメントのあるもの（番号の昇順）
 //            { n, log, planned: { pt, count }, velocity, accepted: [{ number, prs }] }
-//            accepted は sprint:<n> が付いて completed で閉じ、status:accepting の無い Issue で、prs はそのマージ済みの PR
+//            accepted は sprint:<n> と status:done が付いて completed で閉じた Issue で、prs はそのマージ済みの PR
 // Issue と PR の本文は、計画の表と PR の参照を読むのに使うだけで、出力に入れない
 // Issue の題と本文は、書き込み権限を API で確かめた作者と github-actions[bot] のものだけを読む。
 // それ以外の作者（外の人、権限を確かめられなかった人、画面のフィードバックを立てる App の bot）の Issue は、
@@ -116,6 +116,7 @@ export type RawData = {
 
 const SPRINT_LOG = 'sprint-log';
 const ACCEPTING = 'status:accepting';
+const DONE = 'status:done';
 const IN_PROGRESS = 'status:in-progress';
 const REFINING = 'status:refining';
 const CLOSING_HEADING = '## 締め';
@@ -130,9 +131,19 @@ export function jstIso(now: Date): string {
 
 const isDropped = (issue: RawIssue): boolean =>
   issue.state === 'closed' && issue.stateReason !== null && DROPPED_REASONS.has(issue.stateReason);
-// マージで閉じた Issue にも status:accepting が残るので、閉じただけでは済みにしない。人が受け入れでラベルを外して済みになる
+// マージで閉じた Issue は受け入れを待つので、閉じただけでは済みにしない。受け入れで status:done に付け替えて済みになる。
+// 付け替えの途中で status:accepting と同居する間は受け入れ待ちに数え、済みと二重に数えない
 const isAccepted = (issue: RawIssue): boolean =>
-  issue.state === 'closed' && issue.stateReason === 'completed' && !issue.labels.includes(ACCEPTING);
+  issue.state === 'closed' &&
+  issue.stateReason === 'completed' &&
+  issue.labels.includes(DONE) &&
+  !issue.labels.includes(ACCEPTING);
+// completed で閉じたのに済みの印も受け入れ待ちの印も無い Issue（done.yml の取りこぼし）。どの数にも入らないので警告に出す
+const isUnlabeledDone = (issue: RawIssue): boolean =>
+  issue.state === 'closed' &&
+  issue.stateReason === 'completed' &&
+  !issue.labels.includes(DONE) &&
+  !issue.labels.includes(ACCEPTING);
 // 受け入れ待ちは開閉を問わない。取り下げで閉じたものは、ラベルが残っていても受け入れを待たない
 const isAwaiting = (issue: RawIssue): boolean => issue.labels.includes(ACCEPTING) && !isDropped(issue);
 
@@ -494,6 +505,17 @@ export function buildProgress(raw: RawData, now: Date): Built {
     rejectedPullWarning('マージ済みの', merged.rejected),
   ])
     if (warning) warnings.push(warning);
+  const unlabeled = work
+    .filter(isUnlabeledDone)
+    .map((issue) => issue.number)
+    .toSorted((a, b) => a - b);
+  if (unlabeled.length > 0)
+    warnings.push(
+      `completed で閉じて status:done も status:accepting も無い Issue ${unlabeled.length} 件は、済みに数えなかった（${unlabeled
+        .slice(0, 10)
+        .map((n) => `#${n}`)
+        .join('、')}${unlabeled.length > 10 ? ' ほか' : ''}）。済みなら status:done を付ける`,
+    );
 
   // 今のスプリントは開いている記録。2つ開いていれば番号の大きいほう。題を読めない記録は飛ばし、どれも読めなければ止まる
   const openLogs = logs.filter((issue) => issue.state === 'open');

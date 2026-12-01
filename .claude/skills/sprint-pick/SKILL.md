@@ -100,7 +100,7 @@ gh api "repos/{owner}/{repo}/issues?labels=status:accepting&state=closed&per_pag
 
 今のスプリントの進み具合を出す。数え方は `docs/development.md` の「スプリントとポイント」の表に従い、計画の済み ÷ 計画、受け入れ待ち、途中で足した分（とその済み）、作業中の件数とポイントを出す。計画のポイントは記録の Issue の本文の値を使う。
 
-閉じた Issue は手順 1 の一覧に出ないので、今のスプリントの分だけ引く。計画の一覧にあってここに出ない Issue（スプリントから外したもの）は、`gh api repos/{owner}/{repo}/issues/<番号> --jq '{state, state_reason, labels: [.labels[].name]}'` で1件ずつ引き、`completed` で閉じていて `status:accepting` が無ければ計画の済み、`status:accepting` が残っていれば受け入れ待ち、ほかは取り下げに数える。ここに出た Issue も、`not_planned` か `duplicate` で閉じていれば取り下げに数える。閉じていても `status:accepting` が残るもの（マージで閉じた末端の Issue）は、済みでなく受け入れ待ちに数える。
+閉じた Issue は手順 1 の一覧に出ないので、今のスプリントの分だけ引く。計画の一覧にあってここに出ない Issue（スプリントから外したもの）は、`gh api repos/{owner}/{repo}/issues/<番号> --jq '{state, state_reason, labels: [.labels[].name]}'` で1件ずつ引き、`completed` で閉じていて `status:done` が付いていれば計画の済み（`status:done` も `status:accepting` も無ければ、済みに数えず `done.yml` の取りこぼしとして報告する）、`status:accepting` が残っていれば受け入れ待ち、ほかは取り下げに数える。ここに出た Issue も、`not_planned` か `duplicate` で閉じていれば取り下げに数える。閉じていても `status:accepting` が残るもの（マージで閉じた末端の Issue）は、済みでなく受け入れ待ちに数える。
 
 ```bash
 gh api "repos/{owner}/{repo}/issues?labels=sprint:<番号>&state=all&per_page=100" --paginate --jq '.[] | select(.pull_request | not) | {number, state, state_reason, labels: [.labels[].name]}'

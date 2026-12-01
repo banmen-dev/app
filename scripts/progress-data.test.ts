@@ -429,12 +429,12 @@ describe('スプリントの数', () => {
   function sprintOf(extra: RawIssue[] = [], patch: Partial<RawData> = {}) {
     const issues = [
       sprintLog(100, 1, planned),
-      closed(1, { labels: ['sprint:1', 'pt:3'] }),
+      closed(1, { labels: ['sprint:1', 'pt:3', 'status:done'] }),
       issue(2, { labels: ['sprint:1', 'pt:2', 'status:accepting'] }),
       issue(3, { labels: ['sprint:1', 'pt:5', 'status:in-progress'] }),
       issue(4, { labels: ['pt:1'] }),
       closed(5, { labels: ['sprint:1', 'pt:2'], stateReason: 'not_planned' }),
-      closed(6, { labels: ['sprint:1', 'pt:8'] }),
+      closed(6, { labels: ['sprint:1', 'pt:8', 'status:done'] }),
       ...extra,
     ];
     const sprint = buildProgress(raw({ issues, ...patch }), NOW).sprint;
@@ -454,17 +454,77 @@ describe('スプリントの数', () => {
 
   test('受け入れ済みのものは、sprint のラベルが無くても取り下げに数えない', () => {
     const without = buildProgress(
-      raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['pt:3'] })] }),
+      raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['pt:3', 'status:done'] })] }),
       NOW,
     ).sprint;
     assert.deepEqual(without?.withdrawn, { pt: 0, count: 0 });
     assert.deepEqual(without?.plannedDone, { pt: 3, count: 1 });
   });
 
+  test('completed で閉じていても status:done の無いものは済みに数えず、警告に出す', () => {
+    const built = buildProgress(
+      raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['sprint:1', 'pt:3'] })] }),
+      NOW,
+    );
+    assert.deepEqual(built.sprint?.plannedDone, { pt: 0, count: 0 });
+    assert.ok(
+      built.warnings.some((w) => w.includes('status:done も status:accepting も無い Issue 1 件') && w.includes('#1')),
+    );
+  });
+
+  const unlabeledWarning = (issues: RawIssue[]) =>
+    buildProgress(raw({ issues }), NOW).warnings.find((w) => w.includes('status:done も status:accepting も無い'));
+
+  for (const [name, target] of [
+    ['受け入れ待ちだけが付いた閉じた', closed(1, { labels: ['status:accepting'] })],
+    ['not_planned で閉じたラベル無しの', closed(1, { stateReason: 'not_planned' })],
+    ['duplicate で閉じたラベル無しの', closed(1, { stateReason: 'duplicate' })],
+    ['開いたラベル無しの', issue(1)],
+    ['status:done の付いた閉じた', closed(1, { labels: ['status:done'] })],
+  ] as const) {
+    test(`${name} Issue は付け忘れの警告に出さない`, () => {
+      assert.equal(unlabeledWarning([target]), undefined);
+    });
+  }
+
+  test('付け忘れの警告は番号の昇順で10件まで並べ、10件ちょうどなら「ほか」を付けない', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => closed(10 - i));
+    assert.equal(
+      unlabeledWarning(ten),
+      'completed で閉じて status:done も status:accepting も無い Issue 10 件は、済みに数えなかった（#1、#2、#3、#4、#5、#6、#7、#8、#9、#10）。済みなら status:done を付ける',
+    );
+  });
+
+  test('付け忘れが11件なら、昇順の先頭10件と「ほか」を並べる', () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => closed(11 - i));
+    assert.equal(
+      unlabeledWarning(eleven),
+      'completed で閉じて status:done も status:accepting も無い Issue 11 件は、済みに数えなかった（#1、#2、#3、#4、#5、#6、#7、#8、#9、#10 ほか）。済みなら status:done を付ける',
+    );
+  });
+
+  test('status:accepting と status:done が同居する閉じた Issue は、受け入れ待ちにだけ数える', () => {
+    const built = buildProgress(
+      raw({
+        issues: [
+          sprintLog(100, 1, ['| #1 | | a | 3 |']),
+          closed(1, { labels: ['sprint:1', 'pt:3', 'status:accepting', 'status:done'] }),
+        ],
+      }),
+      NOW,
+    );
+    assert.deepEqual(built.sprint?.plannedDone, { pt: 0, count: 0 });
+    assert.deepEqual(built.sprint?.accepting, { pt: 3, count: 1 });
+    assert.equal(
+      built.warnings.some((w) => w.includes('status:done も status:accepting も無い')),
+      false,
+    );
+  });
+
   test('途中で足した分は、計画に無い sprint のラベル付きで、その済みは受け入れ済みのもの', () => {
     const sprint = sprintOf([
       issue(7, { labels: ['sprint:1', 'pt:2'] }),
-      closed(8, { labels: ['sprint:1', 'pt:3'] }),
+      closed(8, { labels: ['sprint:1', 'pt:3', 'status:done'] }),
       closed(9, { labels: ['sprint:1', 'pt:5'], stateReason: 'not_planned' }),
       issue(10, { labels: ['sprint:2', 'pt:5'] }),
     ]);
@@ -484,7 +544,7 @@ describe('スプリントの数', () => {
       raw({
         issues: [
           sprintLog(100, 1, ['| #1 | | a | 3 |', '| #2 | | b | 2 |', '| #1 | | a | 3 |']),
-          closed(1, { labels: ['sprint:1'] }),
+          closed(1, { labels: ['sprint:1', 'status:done'] }),
         ],
       }),
       NOW,
@@ -512,7 +572,7 @@ describe('スプリントの数', () => {
         issues: [
           sprintLog(100, 1, ['| #1 | | 受け入れ待ち | 3 |', '| #2 | | 済み | 2 |']),
           closed(1, { labels: ['sprint:1', 'pt:3', 'status:accepting'] }),
-          closed(2, { labels: ['sprint:1', 'pt:2'] }),
+          closed(2, { labels: ['sprint:1', 'pt:2', 'status:done'] }),
         ],
       }),
       NOW,
@@ -677,16 +737,17 @@ describe('履歴', () => {
     assert.throws(() => buildProgress(raw({ issues }), NOW), /題を読めない/);
   });
 
-  test('受け入れ済みの Issue と、そのマージ済みの PR を当てる（status:accepting の残る閉じた Issue は入れない）', () => {
+  test('受け入れ済みの Issue と、そのマージ済みの PR を当てる（status:done の無い閉じた Issue は入れない）', () => {
     const issues = [
       closed(10, { labels: ['sprint-log'], title: 'スプリント 1（2026-10-22〜2026-10-28）' }),
-      closed(2, { labels: ['sprint:1'] }),
-      closed(1, { labels: ['sprint:1'] }),
-      closed(3, { labels: ['sprint:1'] }),
+      closed(2, { labels: ['sprint:1', 'status:done'] }),
+      closed(1, { labels: ['sprint:1', 'status:done'] }),
+      closed(3, { labels: ['sprint:1', 'status:done'] }),
       closed(4, { labels: ['sprint:1'], stateReason: 'not_planned' }),
       issue(5, { labels: ['sprint:1', 'status:accepting'] }),
-      closed(6, { labels: ['sprint:2'] }),
+      closed(6, { labels: ['sprint:2', 'status:done'] }),
       closed(7, { labels: ['sprint:1', 'status:accepting'] }),
+      closed(8, { labels: ['sprint:1'] }),
     ];
     const mergedPulls = [
       pull(70, { head: '1-a' }),
@@ -739,7 +800,7 @@ describe('外の人の PR', () => {
   test('外の人のマージ済みの PR は、履歴の accepted の prs に入らない', () => {
     const issues = [
       closed(10, { labels: ['sprint-log'], title: 'スプリント 1（2026-10-22〜2026-10-28）' }),
-      closed(1, { labels: ['sprint:1'] }),
+      closed(1, { labels: ['sprint:1', 'status:done'] }),
     ];
     const mergedPulls = [pull(70, { head: '1-a' }), outsider(71, { body: 'Closes #1' })];
     const history = buildProgress(
@@ -843,7 +904,7 @@ describe('本文を出力に入れない', () => {
     const data = raw({
       issues: [
         issue(1, { body: `${marker} issue` }),
-        closed(2, { body: `${marker} closed`, labels: ['sprint:1'] }),
+        closed(2, { body: `${marker} closed`, labels: ['sprint:1', 'status:done'] }),
         // 記録の本文はゴールと計画の表だけを読み、ほかの行は出さない
         sprintLog(100, 1, ['| #1 | | a | 3 |'], {
           body: `${logBody(['| #1 | | a | 3 |'])}\n\n## メモ\n\n${marker} log`,

@@ -1,7 +1,7 @@
 name: accepting
 
 # main へマージされた PR が指す Issue に status:accepting を付けて閉じる（docs/development.md の「Issue の状態」）。
-# 閉じても受け入れ待ちのラベルが残る間は Done に数えない。人が sprint-review で受け入れたらラベルを外す。
+# 閉じても受け入れ待ちのラベルが残る間は Done に数えない。人が sprint-review で受け入れたら status:done に付け替える。
 # マージは人が画面で行うこともありセッションが居ないので、付けるのはこのワークフローが受け持つ。
 # pull_request_target なので、このワークフローも PR のベース（main）の版で動き、PR の側で書き換えても逃れられない
 on:
