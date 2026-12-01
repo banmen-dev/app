@@ -186,11 +186,14 @@ test('ワークフローの全 node スクリプトは head に上書きされ�
   assert.equal(f.run(overlay(), env).status, 0);
   assert.equal(f.read('package.json'), '{"type":"commonjs"}');
   // 包む書き方や別ランタイムを足しても、base の起動検査を素通りさせない。
-  // .node-version のようにドットで始まる設定ファイル名は対象外。
+  // .node-version は git のパス指定に現れるため、ランタイム名の判定から除く。
   const commands = steps.flatMap((step) =>
     (step.run ?? '')
       .split('\n')
-      .filter((line) => !/^\s*#/.test(line) && /(?<!\.)\b(?:node|pnpm|npm|npx|bun|yarn|deno)\b/.test(line)),
+      .filter(
+        (line) =>
+          !/^\s*#/.test(line) && /\b(?:node|pnpm|npm|npx|bun|yarn|deno)\b/.test(line.replaceAll('.node-version', '')),
+      ),
   );
   assert.equal(commands.length, scripts.length);
   for (const command of commands) {
