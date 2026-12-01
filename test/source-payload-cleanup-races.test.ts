@@ -15,7 +15,7 @@ const FIRST_CRON = Date.parse('2029-11-03T00:01:00.000Z');
 const MINUTE = 60_000;
 const at = (offset: number) => new Date(FIRST_CRON + offset).toISOString();
 
-function runScheduled(target = env, scheduledTime = FIRST_CRON) {
+function runScheduled(target: Env = env, scheduledTime = FIRST_CRON) {
   return worker.scheduled(createScheduledController({ scheduledTime, cron: '* * * * *' }), target);
 }
 
