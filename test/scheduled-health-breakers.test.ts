@@ -34,7 +34,7 @@ function withR2Failure(operation: 'get' | 'head' | 'put', key: string, base = en
   return Object.assign({}, base, { ATTACHMENTS });
 }
 
-async function times(target = env) {
+async function times(target: Env = env) {
   const response = await app.request('/api/health', {}, target);
   expect(response.status).toBe(200);
   const body: unknown = await response.json();
@@ -43,7 +43,7 @@ async function times(target = env) {
   return body.lastScheduledSuccess;
 }
 
-function tick(cron: string, target = env) {
+function tick(cron: string, target: Env = env) {
   const controller = createScheduledController({ cron, scheduledTime: Date.now() });
   return runScheduled(controller, target);
 }

@@ -30,7 +30,7 @@ async function readSuccessTimes() {
   return times;
 }
 
-function tick(cron: string, scheduledTime: number, target = env) {
+function tick(cron: string, scheduledTime: number, target: Env = env) {
   return runScheduled(createScheduledController({ cron, scheduledTime }), target);
 }
 
