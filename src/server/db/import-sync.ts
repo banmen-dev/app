@@ -356,7 +356,8 @@ export function importTaskStatements(
   );
 
   const statements = [insertTask, insertSource];
-  if (payload) statements.push(sourcePayloadStatement(db, task.taskId, payload, at, previousStatementChanged));
+  if (payload)
+    statements.push(sourcePayloadStatement(db, task.workspaceId, task.taskId, payload, at, previousStatementChanged));
   if (task.reviewCycle !== undefined)
     statements.push(reviewCycleStatement(db, task.taskId, task.workspaceId, task.reviewCycle, at));
   return statements;
@@ -410,7 +411,7 @@ function sourceChanged(update: ImportedUpdate) {
 // 列、スプリント、親、ポイント、期日、担当、リポジトリ、完了は書かない。変更の履歴（change_logs）も書かない。
 // 完了の印（is_source_done）は付け外しだけで、タスクの完了には触れない。
 // どちらの文も、同じ項目の task_sources の行があり、その source_updated_at が取り込み元の更新日時以前（古い頁で新しい値を戻さない）ことを条件にする。task_sources の文は加えて、値がどれか変わるときだけ書く。
-// tasks の文を先に流すので、task_sources の条件は tasks の文でも同じ値を見る。行が無い（まだ取り込んでいない）項目では、どちらも0件になる
+// 応答の文は属性の更新前に置き、値が変わる行を選ぶ。タスクの文は task_sources の更新前の値を見る。
 export function updateImportedStatements(
   db: OrganizationDb,
   update: ImportedUpdate,
@@ -470,6 +471,7 @@ export function updateImportedStatements(
   // タイトルまたは取り込み元の属性が変わるタスクを、属性の更新前に同じ条件で選ぶ。
   const savePayload = sourcePayloadStatement(
     db,
+    update.workspaceId,
     (q) =>
       matchingSource(q, update)
         .innerJoin('tasks as imported', 'imported.id', 'task_sources.task_id')
@@ -863,7 +865,7 @@ export function reviewUpdateStatements(
     Number(target.is_source_done) !== Number(item.isDone) ||
     target.source_updated_at < new Date(item.updatedAt).toISOString();
   const statements: Statement<'organization'>[] =
-    payload && changed ? [sourcePayloadStatement(db, claimable, payload, at), claim] : [claim];
+    payload && changed ? [sourcePayloadStatement(db, connection.workspace_id, claimable, payload, at), claim] : [claim];
   if (reopen) {
     statements.push(
       db.statement((q) =>

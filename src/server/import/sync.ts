@@ -46,7 +46,7 @@ export const DEFAULT_MAX_PAGES = 10;
 export const DEFAULT_MAX_DURATION_MS = 60_000;
 // 1頁の項目の数の上限。超える応答は想定と違うものとして断る（1回の batch() の文を抑える）
 export const MAX_ITEMS_PER_PAGE = 100;
-// 応答の束縛で頁の書き込みが大きくなる場合は、タスクごとの文を同じ batch に保って分ける。
+// 束縛値の JSON 化でメモリを使うため、応答の文字列は1 batch あたり 2 MiB を目安に分ける。
 const MAX_BATCH_PAYLOAD_BYTES = 2 * 1024 * 1024;
 // 発見の走査が予算を使い切っても、取り込み済みの項目の段が1回の同期で最低これだけの項目を取れるようにする
 const KNOWN_RESERVE = 3;
@@ -476,6 +476,7 @@ export async function syncConnection(
     const payloadGeneration = await readSourcePayloadGeneration(env, db.organizationId);
     const includePayload = payloadGeneration !== undefined;
     const payloadOf = (item: ImportItem) => serializeSourcePayload(item.payload, payloadGeneration);
+    // 別々の DB なので共通の設定を応答の書き込みごとに確かめ、消去後は組織 DB の条件でも拒む。
     const canWritePayload = async () =>
       includePayload && (await readSourcePayloadGeneration(env, db.organizationId)) === payloadGeneration;
     const payloadForWrite = async (item: ImportItem) =>
@@ -1041,6 +1042,7 @@ async function writePage(
   for (const group of groups.values()) {
     const next = group.map((entry) => ({ ...entry, payload: payloadOf(entry.item) }));
     const size = next.reduce((total, { item, payload }) => {
+      // 対象の有無は batch の中で決まる。未完了の通常項目は更新と挿入の両方に応答を束縛する。
       const copies = Number(item.kind !== 'review_request') + Number(!item.isDone);
       return total + (payload?.bytes ?? 0) * copies;
     }, 0);

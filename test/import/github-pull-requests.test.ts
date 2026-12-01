@@ -6,16 +6,33 @@ import { fakePull, ownPullFixture, PULL_LOGIN, PULL_PAT, PULL_SCOPE } from './fa
 const source = importSourceOf('github');
 type Fixture = ReturnType<typeof ownPullFixture>;
 
-function page(f: Fixture, cursor: string | null = null, settings: Record<string, unknown> = {}) {
-  return source.fetchPage({ credential: PULL_PAT, fetcher: f.fetcher, scope: PULL_SCOPE, settings, cursor });
+function page(
+  f: Fixture,
+  cursor: string | null = null,
+  settings: Record<string, unknown> = {},
+  includePayload?: boolean,
+) {
+  return source.fetchPage({
+    credential: PULL_PAT,
+    fetcher: f.fetcher,
+    scope: PULL_SCOPE,
+    settings,
+    cursor,
+    includePayload,
+  });
 }
 
-async function drain(f: Fixture, cursor: string | null = null, settings: Record<string, unknown> = {}) {
+async function drain(
+  f: Fixture,
+  cursor: string | null = null,
+  settings: Record<string, unknown> = {},
+  includePayload?: boolean,
+) {
   const items: ImportItem[] = [];
   const seen = new Set<string>();
   for (let step = 0; step < 100; step++) {
     const before = f.calls.length;
-    const result = await page(f, cursor, settings);
+    const result = await page(f, cursor, settings, includePayload);
     expect(result.items.length).toBeLessThanOrEqual(100);
     // 呼び口1回で一覧を走査し切らず、既存の同期側の頁予算で止められる。
     expect(f.calls.length - before).toBeLessThanOrEqual(cursor === null && !settings.login ? 2 : 1);
@@ -48,6 +65,13 @@ describe('ランタイム: 偽の応答に使う workerd の Request / Response'
 });
 
 describe('完了条件: 作者か担当者が自分の PR', () => {
+  test('応答を要求したときは PR の本文とラベルを返す', async () => {
+    const f = ownPullFixture();
+    const payload = { ...fakePull(1), body: '架空の本文', labels: [{ name: '確認' }] };
+    f.data.pulls = [payload];
+    expect(await drain(f, null, {}, true)).toMatchObject([{ kind: 'pull_request', payload }]);
+  });
+
   test('作者のみ・担当のみ・両方を各1件、Issue と別種で変換する', async () => {
     const f = ownPullFixture();
     f.data.issues = [fakeIssue(PULL_SCOPE.name, 7)];

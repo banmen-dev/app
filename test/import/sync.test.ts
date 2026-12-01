@@ -165,7 +165,6 @@ describe('取り込み元の応答', () => {
       });
     expect(await run([existing])).toMatchObject({ outcome: 'success', imported: 1 });
     expect(await payloadRows(db, workspace.id)).toEqual([]);
-    const before = await connectionOf(db, connection.id);
     const common = commonDb(env);
     await common.batch([
       common.statement((q) =>
@@ -173,11 +172,14 @@ describe('取り込み元の応答', () => {
       ),
     ]);
 
-    expect(await run([existing, item(2, { payload }), item(3, { payload, isDone: true })])).toMatchObject({
+    const enabled = fakeSource({
+      '501': [{ items: [existing, item(2, { payload }), item(3, { payload, isDone: true })], next: null }],
+    });
+    expect(await syncConnection(env, db, workspace.id, connection.id, { source: enabled.source })).toMatchObject({
       outcome: 'success',
       imported: 1,
     });
-    expect(before.last_success_at).not.toBeNull();
+    expect(enabled.calls[0]?.since).toEqual(expect.any(String));
     expect((await payloadRows(db, workspace.id)).map((row) => JSON.parse(row.payload_json))).toEqual([payload]);
 
     const update = item(2, {
@@ -268,10 +270,17 @@ describe('取り込み元の応答', () => {
     }).source;
     await syncConnection(env, db, workspace.id, connection.id, { source });
 
-    let reads = 0;
+    let fetched = false;
+    let switched = false;
+    const fetchPage = source.fetchPage;
+    source.fetchPage = async (input) => {
+      fetched = true;
+      return fetchPage(input);
+    };
     const hooked = envWithD1Hooks(env, {
       async afterQuery(sql) {
-        if (!sql.includes('select "source_payload_generation" from "organizations"') || ++reads !== 2) return;
+        if (!fetched || switched || !sql.includes('select "source_payload_generation" from "organizations"')) return;
+        switched = true;
         for (const value of [0, 1] as const) {
           await common.batch([
             common.statement((q) =>
@@ -324,20 +333,25 @@ describe('取り込み元の応答', () => {
         await setCommon(1);
       };
 
+      let fetched = false;
+      let switched = false;
       source.fetchPage = async () => {
+        fetched = true;
         if (timing === '取得中') await switchGeneration();
         return { items: [item(1, { title: '同期済み', payload })], next: null };
       };
-      let generationReads = 0;
       let attemptedPayloadWrite = false;
       const hooked = envWithD1Hooks(env, {
         async afterQuery(sql) {
           if (
             sql.includes('select "source_payload_generation" from "organizations"') &&
-            ++generationReads === 2 &&
+            fetched &&
+            !switched &&
             timing === '書き込み前の再確認後'
-          )
+          ) {
+            switched = true;
             await switchGeneration();
+          }
         },
         beforeBatch(sqls) {
           attemptedPayloadWrite ||= sqls.some((sql) => sql.includes('insert into "task_source_payloads"'));

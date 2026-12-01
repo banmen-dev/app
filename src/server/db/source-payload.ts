@@ -7,6 +7,7 @@ import { sourcePayloadGenerationAllowed } from './source-payload-cleanup.ts';
 // 応答の保存は取り込みの書き込みと同じ batch に置き、無効化が進めた世代をその場で確かめる。
 export function sourcePayloadStatement(
   db: OrganizationDb,
+  workspaceId: string,
   taskId: string | ((q: QueryCreator<OrganizationTables>) => Expression<{ task_id: string }>),
   payload: SourcePayload,
   at: string,
@@ -19,6 +20,7 @@ export function sourcePayloadStatement(
       .expression(
         q
           .selectFrom('tasks')
+          .innerJoin('workspaces', 'workspaces.id', 'tasks.workspace_id')
           .select('tasks.id as task_id')
           .select((eb) => [
             eb.val(payload.json).as('payload_json'),
@@ -26,6 +28,8 @@ export function sourcePayloadStatement(
             eb.val(at).as('updated_at'),
             eb.val(payload.generation).as('storage_generation'),
           ])
+          .where('tasks.workspace_id', '=', workspaceId)
+          .where('workspaces.organization_id', '=', db.organizationId)
           .where('tasks.id', '=', typeof taskId === 'string' ? taskId : sql<string>`${taskId(q)}`)
           .$if(eligible !== undefined, (qb) => qb.where(eligible!))
           .where(sourcePayloadGenerationAllowed(db, payload.generation)),
