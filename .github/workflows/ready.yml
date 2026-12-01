@@ -1,6 +1,6 @@
 name: ready
 
-# 着手できる Issue に status:ready を付け、当てはまらなくなったら外す（docs/development.md の「Issue の状態」）。
+# 着手できる Issue に status:ready を付け、当てはまらなくなったら外す。閉じた Issue に残ったものも外す（docs/development.md の「Issue の状態」）。
 # ラベルは人が画面の一覧で見るための写しで、着手できるかの判定には使わない。
 # sprint-pick と make は依存関係の API で毎回判定する（ラベルは次の実行まで古いことがあるため）
 on:

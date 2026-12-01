@@ -1,4 +1,4 @@
-// 着手できる Issue に status:ready を付け、当てはまらなくなったら外す（.github/workflows/ready.yml が動かす。docs/development.md の「Issue の状態」）。
+// 着手できる Issue に status:ready を付け、当てはまらなくなったら外す。閉じた Issue に残ったものも外す（.github/workflows/ready.yml が動かす。docs/development.md の「Issue の状態」）。
 // ワークフローは pnpm install をしないので、node: の組み込みと、同じ scripts/ の依存の無いファイルだけを import する
 import { spawnSync } from 'node:child_process';
 import { cachedLookup, ghPermissionLookup, normalizeLogin, resolveWriteUsers } from './github-write-permissions.ts';
@@ -130,6 +130,18 @@ export function readyChanges(
   }
 
   return { add, remove };
+}
+
+// 閉じた Issue の一覧の要素のうち、外すかの判定に使う項目だけ
+export type ClosedIssue = { number: number; labels: Label[]; pull_request?: unknown };
+
+// 閉じた Issue のうち、status:ready が残っているものの番号。
+// readyChanges の一覧に混ぜると、lineageWait が閉じた祖先から上も見てしまうので、別に選ぶ。
+// API の labels の絞り込みに頼らず、ラベルが実際に付いているものだけを返す
+export function closedReadyRemovals(issues: readonly ClosedIssue[]): number[] {
+  return issues
+    .filter((issue) => !issue.pull_request && issue.labels.some((label) => label.name === READY_LABEL))
+    .map((issue) => issue.number);
 }
 
 type GhResult = { ok: boolean; notFound: boolean; stdout: string; stderr: string };
@@ -276,8 +288,40 @@ async function run(repo: string): Promise<number> {
     }
   }
 
+  // 閉じた Issue は上の一覧に出ないので、残った status:ready を別に外す。付け外しの後に引くので、この実行の間に閉じた Issue も拾える。
+  // ほかの状態のラベル（status:accepting など）は受け入れで使うので触らない
+  let removedFromClosed = 0;
+  const closed = gh([
+    'api',
+    `repos/${repo}/issues?state=closed&labels=${encodeURIComponent(READY_LABEL)}&per_page=100`,
+    '--paginate',
+    '--jq',
+    '.[] | {number, labels: [.labels[] | {name}], pull_request: (if .pull_request then true else null end)}',
+  ]);
+  if (closed.ok) {
+    for (const n of closedReadyRemovals(parseLines<ClosedIssue>(closed.stdout))) {
+      const res = gh([
+        'api',
+        '-X',
+        'DELETE',
+        `repos/${repo}/issues/${n}/labels/${encodeURIComponent(READY_LABEL)}`,
+        '--silent',
+      ]);
+      if (res.ok || res.notFound) {
+        console.log(`閉じた #${n} から ${READY_LABEL} を外した`);
+        removedFromClosed += 1;
+      } else {
+        console.error(`閉じた #${n} から ${READY_LABEL} を外せなかった: ${res.stderr}`);
+        failed += 1;
+      }
+    }
+  } else {
+    console.error(`閉じた Issue の一覧を読めなかった: ${closed.stderr}`);
+    failed += 1;
+  }
+
   console.log(
-    `開いている Issue ${issues.length} 件を数え直した。付けた ${added} 件、外した ${removed} 件、失敗 ${failed} 件`,
+    `開いている Issue ${issues.length} 件を数え直した。付けた ${added} 件、外した ${removed} 件、閉じた Issue から外した ${removedFromClosed} 件、失敗 ${failed} 件`,
   );
   return failed > 0 ? 1 : 0;
 }

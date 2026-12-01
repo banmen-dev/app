@@ -1,7 +1,14 @@
-// status:ready を付け外しする判定（scripts/ready.ts の readyChanges）
+// status:ready を付け外しする判定（scripts/ready.ts の readyChanges と closedReadyRemovals）
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { type Blocker, type IssueSummary, issuesWithOpenPr, readyChanges } from './ready.ts';
+import {
+  type Blocker,
+  type ClosedIssue,
+  closedReadyRemovals,
+  type IssueSummary,
+  issuesWithOpenPr,
+  readyChanges,
+} from './ready.ts';
 
 function issue(number: number, labels: string[], extra: Partial<IssueSummary> = {}): IssueSummary {
   return {
@@ -323,4 +330,30 @@ test('複数の Issue を一度に判定する', () => {
     NO_BLOCKERS,
   );
   assert.deepEqual(result, { add: [1], remove: [3] });
+});
+
+describe('closedReadyRemovals', () => {
+  function closed(number: number, labels: string[], extra: Partial<ClosedIssue> = {}): ClosedIssue {
+    return { number, labels: labels.map((name) => ({ name })), ...extra };
+  }
+
+  test('status:ready の残った閉じた Issue の番号を返す', () => {
+    assert.deepEqual(closedReadyRemovals([closed(1, ['status:ready', 'pt:2']), closed(2, ['status:ready'])]), [1, 2]);
+  });
+
+  test('受け入れ待ちと同居していても、返すのは番号だけで、ほかのラベルは外す対象にしない', () => {
+    assert.deepEqual(closedReadyRemovals([closed(1, ['status:accepting', 'status:ready'])]), [1]);
+  });
+
+  test('status:ready の無い Issue は返さない（API の絞り込みだけに頼らない）', () => {
+    assert.deepEqual(closedReadyRemovals([closed(1, ['status:accepting']), closed(2, [])]), []);
+  });
+
+  test('PR は返さない', () => {
+    assert.deepEqual(closedReadyRemovals([closed(1, ['status:ready'], { pull_request: true })]), []);
+  });
+
+  test('閉じた Issue が無ければ何も返さない', () => {
+    assert.deepEqual(closedReadyRemovals([]), []);
+  });
 });
