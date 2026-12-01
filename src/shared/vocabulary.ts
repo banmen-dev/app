@@ -641,6 +641,8 @@ export const dictionary = defineDictionary({
   ganttKindAndPeriod: '{kind}、{period}',
   ganttNoPeriod: 'この期間に表示する日付はありません',
   ganttUndated: '日付なし {count} 件',
+  ganttHideDone: '完了を隠す',
+  ganttFilterEmpty: '表示条件に合う行はありません',
   ganttEmpty: 'この期間に表示する行はありません',
   ganttCreateParentDone: 'この{story}は{done}したため、{task}を足せません。',
   ganttMoveParentDone: '{done}した{story}の下へは移せません。',

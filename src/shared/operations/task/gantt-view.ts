@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { daysBetween, isCalendarDate } from '../../due.ts';
 import { idSchema } from '../../id.ts';
+import { definitionRefSchema } from '../definition/definition.ts';
 import { defineOperation } from '../define.ts';
 import { sprintRefSchema } from '../sprint/sprint.ts';
 
@@ -19,6 +20,7 @@ export const ganttRowSchema = z.object({
   period: z.object({ start: endpointSchema.nullable(), end: endpointSchema.nullable() }).nullable(),
 });
 const ganttWorkspaceRowSchema = ganttRowSchema.extend({
+  category: definitionRefSchema.optional(),
   can_delete: z.boolean().optional(),
   previous_id: z.string().nullable().optional(),
 });

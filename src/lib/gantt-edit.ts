@@ -12,6 +12,7 @@ import { t } from './vocabulary.svelte.ts';
 export const GANTT_ROOT_DRAFT_ID = 'draft:root';
 export type GanttTableRow = GanttRow & { done: boolean; overdue: boolean; description: string };
 export type GanttDisplayRow<T extends GanttRow> = T | { kind: 'draft'; id: string; story: T };
+export type GanttSection<T extends GanttRow> = { id: string; label?: string; rows: GanttDisplayRow<T>[] };
 
 export type GanttEditing = {
   slug: string;

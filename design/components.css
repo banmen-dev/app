@@ -3070,8 +3070,10 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt.is-personal .gantt-today { inset-block-start: var(--gantt-axis); }
 .gantt.is-personal .gantt-today-label { inset-block-start: calc(var(--gantt-axis) + var(--space-half)); }
 .gantt.is-personal:has(.gantt-group) .gantt-today-label { inset-block-start: calc(2 * var(--gantt-axis) + var(--space-half)); }
-.gantt.is-personal .gantt-group { background: var(--color-sunken); }
-.gantt.is-personal .gantt-group th { font-weight: 600; }
+.gantt .gantt-group { background: var(--color-sunken); }
+.gantt .gantt-group th { font-weight: 600; }
+.gantt.has-edit :is(.gantt-lane.gantt-group, .gantt-group th) { height: max(var(--space-8), calc(var(--text-md) * var(--leading-body) + 1px)); }
+.board-toolbar + .gantt-toolbar { margin-block-start: var(--space-2); }
 .gantt-calendar-details { margin-block-end: var(--space-2); font-size: var(--text-sm); }
 .gantt-calendar-details summary { width: fit-content; }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }

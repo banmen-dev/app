@@ -13,7 +13,10 @@ export function boardGroupOf(value: string | null): BoardGroup | undefined {
   return BOARD_GROUPS.find((group) => group === value);
 }
 
-export type BoardFilter = { q: string; group?: BoardGroup } & Record<BoardFilterKey, readonly string[]>;
+export type BoardFilter<Group extends string = BoardGroup> = { q: string; group?: Group } & Record<
+  BoardFilterKey,
+  readonly string[]
+>;
 // 検索の語の上限（題の上限と同じ 200 字）。URL で長い値を渡されても、ここで切る
 export const BOARD_QUERY_MAX_LENGTH = 200;
 // 1つの条件で選べる値の上限。URL で多くの値を渡されても、ここで切る
@@ -26,17 +29,19 @@ export function clampQuery(text: string): string {
 
 export const emptyBoardFilter: BoardFilter = { q: '', assignee: [], story: [], epic: [], category: [] };
 
+export function filterValues(params: Pick<URLSearchParams, 'getAll'>, key: BoardFilterKey): string[] {
+  return [...new Set(params.getAll(key).filter((value) => value !== ''))].slice(0, MAX_VALUES);
+}
+
 export function boardFilterOf(params: Pick<URLSearchParams, 'get' | 'getAll'>): BoardFilter {
-  const values = (key: BoardFilterKey): string[] =>
-    [...new Set(params.getAll(key).filter((value) => value !== ''))].slice(0, MAX_VALUES);
   const group = boardGroupOf(params.get('group'));
   return {
     ...(group === undefined ? {} : { group }),
     q: clampQuery(params.get('q') ?? ''),
-    assignee: values('assignee'),
-    story: values('story'),
-    epic: values('epic'),
-    category: values('category'),
+    assignee: filterValues(params, 'assignee'),
+    story: filterValues(params, 'story'),
+    epic: filterValues(params, 'epic'),
+    category: filterValues(params, 'category'),
   };
 }
 
@@ -60,11 +65,11 @@ export function boardFilterHref(url: Pick<URL, 'href'>, filter: BoardFilter): st
 }
 
 // 選んだ値の数（検索の語は数えない）。フィルターのボタンに添える
-export function selectedCount(filter: BoardFilter): number {
+export function selectedCount(filter: BoardFilter<string>): number {
   return BOARD_FILTER_KEYS.reduce((total, key) => total + filter[key].length, 0);
 }
 
-export function isBoardFiltering(filter: BoardFilter): boolean {
+export function isBoardFiltering(filter: BoardFilter<string>): boolean {
   return filter.q !== '' || selectedCount(filter) > 0;
 }
 
@@ -75,7 +80,11 @@ export function sameBoardFilter(a: BoardFilter, b: BoardFilter): boolean {
 }
 
 // 1つの値を選ぶか外す。選んでいなければ末尾に足し、選んでいれば外す
-export function toggleBoardFilter(filter: BoardFilter, key: BoardFilterKey, value: string): BoardFilter {
+export function toggleBoardFilter<Filter extends BoardFilter<string>>(
+  filter: Filter,
+  key: BoardFilterKey,
+  value: string,
+): Filter {
   const list = filter[key];
   return { ...filter, [key]: list.includes(value) ? list.filter((item) => item !== value) : [...list, value] };
 }
@@ -84,13 +93,17 @@ function folded(text: string): string {
   return text.normalize('NFKC').toLowerCase();
 }
 
+export function titleMatches(title: string, query: string): boolean {
+  return query === '' || folded(title).includes(folded(query));
+}
+
 export function boardFilterValue(task: SprintBoardTask, key: BoardFilterKey): string {
   const ref = key === 'assignee' ? task.assignee : task[key];
   return ref?.id ?? BOARD_FILTER_NONE;
 }
 
 export function cardMatches(task: SprintBoardTask, filter: BoardFilter): boolean {
-  if (filter.q !== '' && !folded(task.title).includes(folded(filter.q))) return false;
+  if (!titleMatches(task.title, filter.q)) return false;
   return BOARD_FILTER_KEYS.every(
     (key) => filter[key].length === 0 || filter[key].includes(boardFilterValue(task, key)),
   );

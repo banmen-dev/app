@@ -1,9 +1,8 @@
-<script lang="ts">
+<script lang="ts" generics="Filter extends BoardFilter<BoardFilterKey>">
   import { untrack, type Snippet } from 'svelte';
   import {
     BOARD_FILTER_NONE,
     BOARD_GROUPS,
-    boardGroupOf,
     BOARD_QUERY_MAX_LENGTH,
     clampQuery,
     isBoardFiltering,
@@ -33,16 +32,24 @@
     onchange,
     onclear,
     end,
+    subject = t('board'),
+    groupOptions = BOARD_GROUPS,
+    extraFilter,
+    showSprintTotals = true,
   }: {
-    filter: BoardFilter;
+    filter: Filter;
     choices: BoardChoices;
     // 絞った後に見えているカードの数と、ボードの全部のカードの数
     shown: number;
     total: number;
-    onchange: (next: BoardFilter) => void;
+    onchange: (next: Filter) => void;
     // 「すべてクリア」。外した後のフォーカスは画面が決める
     onclear: () => void;
-    end: Snippet;
+    end?: Snippet;
+    subject?: string;
+    groupOptions?: readonly NonNullable<Filter['group']>[];
+    extraFilter?: { label: string; checked: boolean; toggle: () => void };
+    showSprintTotals?: boolean;
   } = $props();
 
   const MAX_AVATARS = 5;
@@ -105,7 +112,8 @@
   }
 
   const count = $derived(selectedCount(filter));
-  const filtering = $derived(isBoardFiltering(filter) || text.trim() !== '');
+  const activeFilters = $derived(isBoardFiltering(filter) || extraFilter?.checked === true);
+  const filtering = $derived(activeFilters || text.trim() !== '');
   const named = $derived(choices.assignee.filter((choice) => choice.id !== BOARD_FILTER_NONE));
   // 先頭の人に加え、フィルターの小窓で選んだ先頭の外の人も並べる（選んだことがアバターにも映る）
   const avatars = $derived(named.filter((choice, index) => index < MAX_AVATARS || filter.assignee.includes(choice.id)));
@@ -139,6 +147,7 @@
   // 出す値が無い条件も出さない
   const conditions = $derived([
     ...(filter.q === '' ? [] : [t('boardFilterSearchCondition', { q: filter.q })]),
+    ...(extraFilter?.checked ? [extraFilter.label] : []),
     ...(['story', 'epic', 'assignee', 'category'] as const).flatMap((key) => {
       const names = filter[key].map((value) => nameOf(key, value)).filter((name) => name !== undefined);
       return names.length === 0 ? [] : [t('boardFilterCondition', { label: labels[key], values: names.join('、') })];
@@ -147,7 +156,7 @@
 </script>
 
 <div class="toolbar board-toolbar">
-  <div class="board-filter" role="search" aria-label={t('boardFilterLabel', { board: t('board') })}>
+  <div class="board-filter" role="search" aria-label={t('boardFilterLabel', { board: subject })}>
     <label class="search">
       <Icon name="search" />
       <input
@@ -155,8 +164,8 @@
         bind:this={searchInputEl}
         bind:value={text}
         maxlength={BOARD_QUERY_MAX_LENGTH}
-        placeholder={t('boardSearch', { board: t('board') })}
-        aria-label={t('boardSearch', { board: t('board') })}
+        placeholder={t('boardSearch', { board: subject })}
+        aria-label={t('boardSearch', { board: subject })}
         oninput={searchInput}
         oncompositionstart={() => {
           composing = true;
@@ -208,7 +217,7 @@
     <Popover
       text={count > 0 ? t('boardFiltersCount', { count }) : t('boardFilters')}
       label={count > 0 ? t('boardFiltersLabel', { count }) : t('boardFilters')}
-      dialogLabel={t('boardFilterDialog', { board: t('board') })}
+      dialogLabel={t('boardFilterDialog', { board: subject })}
       icon="filter"
       align="start"
       active={count > 0}
@@ -247,26 +256,37 @@
       <select
         class="select"
         value={filter.group ?? ''}
-        onchange={(event) => onchange({ ...filter, group: boardGroupOf(event.currentTarget.value) })}
+        onchange={(event) => {
+          const value = event.currentTarget.value;
+          onchange({ ...filter, group: groupOptions.find((group) => group === value) });
+        }}
       >
         <option value="">{t('boardGroupNone')}</option>
-        {#each BOARD_GROUPS as group (group)}
+        {#each groupOptions as group (group)}
           <option value={group}>{group === 'assignee' ? t('boardGroupAssignee') : labels[group]}</option>
         {/each}
       </select>
     </label>
+    {#if extraFilter}
+      <label class="filter-option">
+        <input type="checkbox" checked={extraFilter.checked} onchange={extraFilter.toggle} />
+        <span>{extraFilter.label}</span>
+      </label>
+    {/if}
     {#if filtering}
       <button class="btn is-sm is-quiet" type="button" onclick={clear}>
         <Icon name="x" />{t('boardFilterClearAll')}
       </button>
     {/if}
   </div>
-  <div class="toolbar-end">{@render end()}</div>
-  {#if isBoardFiltering(filter)}
+  {#if end}<div class="toolbar-end">{@render end()}</div>{/if}
+  {#if activeFilters}
     <p class="toolbar-note board-filter-summary">
       {#each conditions as condition, index (index)}<b>{condition}</b>{/each}
       <span>{t('boardFilterShown', { total, shown })}</span>
-      <span>{t('sprintStoryTotalsNote', { sprint: t('sprint'), points: t('points') })}</span>
+      {#if showSprintTotals}
+        <span>{t('sprintStoryTotalsNote', { sprint: t('sprint'), points: t('points') })}</span>
+      {/if}
     </p>
   {/if}
 </div>

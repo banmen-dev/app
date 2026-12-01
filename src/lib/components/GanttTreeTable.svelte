@@ -9,7 +9,7 @@
   import { ROOT, resolveDrop, type DragItem, type Drop, type DropRow } from '../backlog-drop.ts';
   import { draftKinds, isDraftKind, readDraftKind, writeDraftKind } from '../draft-kind.ts';
   import { focusIsFree, focusPageHeading } from '../focus-heading.ts';
-  import type { GanttRow } from '../gantt-display.ts';
+  import { ganttDetailHref, type GanttRow } from '../gantt-display.ts';
   import {
     GANTT_ROOT_DRAFT_ID,
     createGanttRow,
@@ -18,7 +18,7 @@
     moveGanttRow,
     type GanttEditing,
     type GanttTableRow,
-    type GanttDisplayRow,
+    type GanttSection,
   } from '../gantt-edit.ts';
   import { moveFailureMessage } from '../move-failure.ts';
   import { focusRestored, focusSkipped, removeFromList } from '../task-removal.ts';
@@ -36,7 +36,8 @@
   let {
     view,
     rows,
-    displayed,
+    sections,
+    canDraft,
     href,
     edit,
     collapsed,
@@ -44,7 +45,8 @@
   }: {
     view: GanttView;
     rows: GanttTableRow[];
-    displayed: GanttDisplayRow<GanttTableRow>[];
+    sections: GanttSection<GanttTableRow>[];
+    canDraft: boolean;
     href: string;
     edit?: GanttEditing;
     collapsed: SvelteSet<string>;
@@ -368,12 +370,6 @@
       readingDelete = false;
     }
   }
-
-  function detailHref(row: GanttRow) {
-    const separator = href.includes('?') ? '&' : '?';
-    const parameter = row.kind === 'epic' ? 'epic_id' : row.kind;
-    return `${href}${separator}${parameter}=${encodeURIComponent(row.id)}`;
-  }
 </script>
 
 {#snippet assignee(row: GanttRow)}
@@ -418,96 +414,103 @@
       <th scope="col" class="gantt-state">{t('ganttState')}</th>
     </tr>
   </thead>
-  <tbody {@attach edit?.canMove ? () => dnd.monitor() : undefined}>
-    {#each displayed as row (row.id)}
-      {#if row.kind === 'draft'}
-        <tr class="gantt-draft" {@attach measureDraft(row.id)}>
-          <td colspan={compact ? 1 : 3} style:--row-indent={`calc(${row.story.depth + 1} * var(--space-4))`}>
-            <DraftRow
-              draft={storyDraft(row.story.id)}
-              inactive={edit?.stale}
-              label={t('treeAddTask', { task: t('task') })}
-              name={t('treeAddTaskUnder', { task: t('task'), title: row.story.title })}
-              placeholder={compact ? t('ganttDraftPlaceholder') : undefined}
-              problem={(title) => ganttTitleProblem('task', title)}
-              create={(title) => add('task', title, row.story.id)}
-            />
-          </td>
-        </tr>
-      {:else}
-        <tr
-          class:is-dragging={dnd.isDragging(row.kind, row.id)}
-          data-row-id={row.id}
-          style:--row-indent={`calc(${row.depth} * var(--space-4) + var(--space-2))`}
-          data-drop={dnd.markOf(row)}
-          {@attach edit?.canMove ? dnd.target(row) : undefined}
-        >
-          <th scope="row" class="gantt-title">
-            <span class="gantt-title-in" style:--row-indent={`calc(${row.depth} * var(--space-4))`}>
-              {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
-                <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>
-              {/if}
-              {#if row.hasChildren || (edit && row.kind === 'story' && !row.done)}
-                <button
-                  class="tree-caret"
-                  type="button"
-                  aria-expanded={!collapsed.has(row.id)}
-                  aria-label={t(collapsed.has(row.id) ? 'ganttExpand' : 'ganttCollapse', { title: row.title })}
-                  onclick={() => toggle(row.id)}
-                >
-                  <Icon name="chevron" />
-                </button>
-              {:else}
-                <span class="gantt-caret-gap" aria-hidden="true"></span>
-              {/if}
-              {#if row.kind !== 'task'}
-                <span class="kind is-{row.kind}" title={t(row.kind)}>
-                  <Icon name={row.kind === 'epic' ? 'flag' : 'check'} />
-                </span>
-              {/if}
-              <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面で resolve した経路に引き出しのクエリを足す -->
-              <a
-                href={detailHref(row)}
-                title={row.title}
-                aria-describedby={`${descriptionId}-${row.id}`}
-                data-task-id={row.kind === 'task' ? row.id : undefined}
-                data-story-id={row.kind === 'story' ? row.id : undefined}
-                data-epic-id={row.kind === 'epic' ? row.id : undefined}
-                data-sveltekit-reset="false"
-              >
-                <span>{row.title}</span>
-              </a>
-              <!-- eslint-enable svelte/no-navigation-without-resolve -->
-              {#if !compact}{@render menu(row)}{/if}
-            </span>
-            {#if compact}
-              <span class="gantt-compact-meta">
-                {#if edit}
-                  <span class="gantt-compact-assignee">{@render assignee(row)}</span>
-                  <span class="gantt-compact-state">{@render state(row.done, row.overdue)}</span>
-                  <span class="gantt-compact-menu">{@render menu(row)}</span>
-                {:else}
-                  {@render assignee(row)}{@render state(row.done, row.overdue)}
-                {/if}
-              </span>
-            {/if}
-            <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
-              {row.kind === 'task'
-                ? row.description
-                : t('ganttKindAndPeriod', { kind: t(row.kind), period: row.description })}
-            </span>
-          </th>
-          <td class="gantt-who">
-            {#if !compact}{@render assignee(row)}{/if}
-          </td>
-          <td class="gantt-state">
-            {#if !compact}{@render state(row.done, row.overdue)}{/if}
-          </td>
+  {#each sections as section (section.id)}
+    <tbody aria-label={section.label} {@attach edit?.canMove ? () => dnd.monitor() : undefined}>
+      {#if section.label !== undefined}
+        <tr class="gantt-group">
+          <th scope="rowgroup" colspan={compact ? 1 : 3} title={section.label}>{section.label}</th>
         </tr>
       {/if}
-    {/each}
-  </tbody>
-  {#if edit}
+      {#each section.rows as row (row.id)}
+        {#if row.kind === 'draft'}
+          <tr class="gantt-draft" {@attach measureDraft(row.id)}>
+            <td colspan={compact ? 1 : 3} style:--row-indent={`calc(${row.story.depth + 1} * var(--space-4))`}>
+              <DraftRow
+                draft={storyDraft(row.story.id)}
+                inactive={edit?.stale}
+                label={t('treeAddTask', { task: t('task') })}
+                name={t('treeAddTaskUnder', { task: t('task'), title: row.story.title })}
+                placeholder={compact ? t('ganttDraftPlaceholder') : undefined}
+                problem={(title) => ganttTitleProblem('task', title)}
+                create={(title) => add('task', title, row.story.id)}
+              />
+            </td>
+          </tr>
+        {:else}
+          <tr
+            class:is-dragging={dnd.isDragging(row.kind, row.id)}
+            data-row-id={row.id}
+            style:--row-indent={`calc(${row.depth} * var(--space-4) + var(--space-2))`}
+            data-drop={dnd.markOf(row)}
+            {@attach edit?.canMove ? dnd.target(row) : undefined}
+          >
+            <th scope="row" class="gantt-title">
+              <span class="gantt-title-in" style:--row-indent={`calc(${row.depth} * var(--space-4))`}>
+                {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
+                  <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>
+                {/if}
+                {#if row.hasChildren || (canDraft && row.kind === 'story' && !row.done)}
+                  <button
+                    class="tree-caret"
+                    type="button"
+                    aria-expanded={!collapsed.has(row.id)}
+                    aria-label={t(collapsed.has(row.id) ? 'ganttExpand' : 'ganttCollapse', { title: row.title })}
+                    onclick={() => toggle(row.id)}
+                  >
+                    <Icon name="chevron" />
+                  </button>
+                {:else}
+                  <span class="gantt-caret-gap" aria-hidden="true"></span>
+                {/if}
+                {#if row.kind !== 'task'}
+                  <span class="kind is-{row.kind}" title={t(row.kind)}>
+                    <Icon name={row.kind === 'epic' ? 'flag' : 'check'} />
+                  </span>
+                {/if}
+                <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面で resolve した経路に引き出しのクエリを足す -->
+                <a
+                  href={ganttDetailHref(href, row)}
+                  title={row.title}
+                  aria-describedby={`${descriptionId}-${row.id}`}
+                  data-task-id={row.kind === 'task' ? row.id : undefined}
+                  data-story-id={row.kind === 'story' ? row.id : undefined}
+                  data-epic-id={row.kind === 'epic' ? row.id : undefined}
+                  data-sveltekit-reset="false"
+                >
+                  <span>{row.title}</span>
+                </a>
+                <!-- eslint-enable svelte/no-navigation-without-resolve -->
+                {#if !compact}{@render menu(row)}{/if}
+              </span>
+              {#if compact}
+                <span class="gantt-compact-meta">
+                  {#if edit}
+                    <span class="gantt-compact-assignee">{@render assignee(row)}</span>
+                    <span class="gantt-compact-state">{@render state(row.done, row.overdue)}</span>
+                    <span class="gantt-compact-menu">{@render menu(row)}</span>
+                  {:else}
+                    {@render assignee(row)}{@render state(row.done, row.overdue)}
+                  {/if}
+                </span>
+              {/if}
+              <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
+                {row.kind === 'task'
+                  ? row.description
+                  : t('ganttKindAndPeriod', { kind: t(row.kind), period: row.description })}
+              </span>
+            </th>
+            <td class="gantt-who">
+              {#if !compact}{@render assignee(row)}{/if}
+            </td>
+            <td class="gantt-state">
+              {#if !compact}{@render state(row.done, row.overdue)}{/if}
+            </td>
+          </tr>
+        {/if}
+      {/each}
+    </tbody>
+  {/each}
+  {#if edit && canDraft}
     <tfoot>
       <tr
         class="gantt-draft gantt-root-draft"

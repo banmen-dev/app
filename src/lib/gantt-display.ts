@@ -93,7 +93,7 @@ export function ganttPlacement(period: GanttPeriod | null, window: GanttWindow) 
 
 type RowBase = Pick<
   GanttView['epics'][number],
-  'id' | 'title' | 'period' | 'completed_at' | 'due_on' | 'can_delete' | 'previous_id'
+  'id' | 'title' | 'period' | 'completed_at' | 'due_on' | 'can_delete' | 'previous_id' | 'category'
 >;
 type Assignee = GanttView['tasks'][number]['assignee'];
 
@@ -123,4 +123,10 @@ export function ganttRows(view: GanttView, collapsed: ReadonlySet<string>): Gant
   addStories(view.stories, 0);
   addTasks(view.tasks, 0);
   return rows;
+}
+
+export function ganttDetailHref(href: string, row: Pick<GanttRow, 'kind' | 'id'>) {
+  const separator = href.includes('?') ? '&' : '?';
+  const parameter = row.kind === 'epic' ? 'epic_id' : row.kind;
+  return `${href}${separator}${parameter}=${encodeURIComponent(row.id)}`;
 }
