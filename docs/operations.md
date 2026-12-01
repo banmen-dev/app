@@ -1181,7 +1181,7 @@ Wiki、お気に入り（`favorites`）、依頼先（`delegatees`）、タス�
 ### Monitors の通知を受けたとき
 
 1. Cloudflare のダッシュボードで ucan-lab のアカウントの Observability → Monitors を開き、該当する通知の対象、データセット、条件、集計期間を確かめる。本番 Worker `banmen` が対象なら、通知の集計期間とその前後を Workers Logs で見る。通知の設定と受信の確認は #1796 で行う。
-2. 同じ種類のエラーがいつから何件出ているかを調べ、直前の Workers Builds の実行結果と Deployments の切り替え時刻を照らし合わせる。定期の確認で Issue が立ったときは、Issue にある検知時刻と `/api/health` の応答を起点にする。定期処理に関係するログは `job` がある行を処理名で絞る。
+2. 同じ種類のエラーがいつから何件出ているかを調べ、直前の Workers Builds の実行結果と Deployments の切り替え時刻を照らし合わせる。定期の確認で Issue が立ったときは、Issue にある検知時刻と `/api/health` の応答を起点にする。ログは `job` の処理名で絞る。詳しくは下の[定期処理の成功時刻](#定期処理の成功時刻)。
 3. 運用者が本番の `/api/health` の HTTP ステータス、`database`、`credentialKeys`、`version` と、影響を受けた操作の状態を確かめる。ヘルスチェックが 200 でも、個別の操作は失敗しうる。見えた影響、版、時刻を関係者に共有し、復旧が必要なら下の手順へ進む。
 
 ### Workers Logs で調べる
@@ -1189,6 +1189,16 @@ Wiki、お気に入り（`favorites`）、依頼先（`delegatees`）、タス�
 Cloudflare のダッシュボードの Workers & Pages で本番 Worker `banmen` を選び、Observability の Events（Workers Logs）を開く。時刻の範囲を絞り、API の失敗は `operation`、`status`、`code` で探す。エラー画面や応答で `cf-ray` が分かるときは、ログの `requestId` と照合する。ログの項目は [API のエラーとログ](development.md#api-のエラーとログ)を参照する。画面の例外は下の「画面のエラー」の手順で追う。
 
 共有するときは時刻、件数、操作名、エラーコードなど調査に必要な情報に絞り、認証情報や利用者の情報がログに残っていないかを確かめる。
+
+### 定期処理の成功時刻
+
+本番の `GET /api/health` を認証なしで呼び、HTTP 200 の応答にある `lastScheduledSuccess` を見る。項目は毎分の `* * * * *`、15分ごとの `*/15 * * * *`、毎時の `0 * * * *`。値は式ごとの最後の成功時刻（UTC、ISO 8601）で、その回の仕事がすべて成功すると更新される。途中で失敗した回は前回の値を保つ。
+
+記録がまだ無いか、R2 の読み取りに失敗したり1秒で応答が無かったりすると、その式の値は `null` になる。共有プレビューは R2 を持たないため、3項目とも常に `null` を返す。
+
+初回の実行間隔を過ぎても `null` のままか時刻が古い場合は、式が起動しているかと、起動した回のどの仕事が失敗したかを Workers Logs で確認する。成功時刻の記録や読み取りのエラーは `job` が `scheduled-success` の行にあり、`reason` はそれぞれ `write_failed`、`read_failed`。
+
+取り込みの間隔を `IMPORT_SYNC_CRON` で変えるときは、同じ PR でヘルスチェックと監視が見る式も見直す。
 
 ### 復旧する
 

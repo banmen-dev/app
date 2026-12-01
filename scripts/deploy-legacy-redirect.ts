@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { LEGACY_REDIRECT_TARGET } from '../src/legacy-redirect/worker.ts';
 import { isErrorBody } from '../src/shared/errors.ts';
-import { isHealth } from '../src/shared/health.ts';
+import { isHealthStatus } from '../src/shared/health.ts';
 
 // 転送用の Worker を置く旧 URL。本番の Worker が名前を変えて空けた後にだけ置く
 export const LEGACY_ORIGIN = 'https://scrum-guild.ucan-lab.workers.dev';
@@ -63,7 +63,7 @@ export async function deployLegacyRedirect(deps: LegacyRedirectDeps): Promise<nu
   // 新しい URL が動いていなければ、転送先が無いので置かない
   try {
     const health = await deps.request(`${LEGACY_REDIRECT_TARGET}/api/health`, REQUEST_TIMEOUT_MS);
-    if (health.status !== 200 || !isHealth(health.body)) {
+    if (health.status !== 200 || !isHealthStatus(health.body)) {
       deps.error(
         `新しい URL の /api/health が health を返していません（状態 ${health.status}）。転送用の Worker は置きません`,
       );
