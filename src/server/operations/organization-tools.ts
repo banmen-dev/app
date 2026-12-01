@@ -44,6 +44,9 @@ export type OrganizationTools = {
   workspaceDeleteEnabled(): boolean;
   // 自分の組織の契約と、今効いている人数と添付ファイルの上限（組織の管理の画面のプランの節）
   readOrganizationPlan(): Promise<OrganizationPlanRow>;
+  // 組織の管理者が選ぶ、取り込み元の応答の保存設定
+  readSourcePayloadSetting(): Promise<boolean>;
+  updateSourcePayloadSetting(stores: boolean): Promise<void>;
   // 成功後は変更待ちの記録だけを待ち、通知をdeferへ渡す。容量拒否時のmarkOnlyは記録だけ行い、cronへ任せる。
   reconcileAttachmentQuota(options?: { markOnly?: boolean }): Promise<void>;
   // 自分の組織の users の ID ごとのアバターの URL。上げた画像があれば配る URL、無ければログインの手段のアイコン。
@@ -92,6 +95,10 @@ export function organizationTools(
     if (actor.invitedOnly) throw new Error('承諾待ちの招待だけの人の操作から、組織の道具を使った');
     return use();
   };
+  const admin = <T>(use: () => T): T => {
+    if (!actor.isAdmin) throw new Error('管理者ではない人の操作から、管理者の道具を使った');
+    return member(use);
+  };
   let logins: Promise<readonly MyLogin[]> | undefined;
   return {
     inviteeResolver: (provider) => member(() => inviteeResolver(provider)),
@@ -103,6 +110,32 @@ export function organizationTools(
       return configured === 'true' || isLoopbackHttpOrigin(env.PUBLIC_ORIGIN);
     },
     readOrganizationPlan: () => member(() => readOrganizationPlanRow(env, db)),
+    readSourcePayloadSetting: () =>
+      admin(async () => {
+        const common = commonDb(env);
+        const row = await common.first(
+          common.statement((q) =>
+            q.selectFrom('organizations').select('stores_source_payload').where('id', '=', db.organizationId),
+          ),
+        );
+        if (row === undefined) throw new Error('入った組織の行が無い');
+        return row.stores_source_payload === 1;
+      }),
+    updateSourcePayloadSetting: (stores) =>
+      admin(async () => {
+        const common = commonDb(env);
+        const value = stores ? 1 : 0;
+        // 無効化のトリガーが共通 DB に消去予定を記録する。応答の削除は定期処理が行う。
+        await common.batch([
+          common.statement((q) =>
+            q
+              .updateTable('organizations')
+              .set({ stores_source_payload: value, updated_at: now().toISOString() })
+              .where('id', '=', db.organizationId)
+              .where('stores_source_payload', '!=', value),
+          ),
+        ]);
+      }),
     reconcileAttachmentQuota: (options = {}) =>
       member(async () => {
         const logFailure = (error: unknown) =>

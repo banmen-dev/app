@@ -415,6 +415,8 @@ export const pointers: Pointers = {
   }),
   // カーソルを渡さなければ最新から読む。組織は URL の slug で決まる
   'organization-history': { noReference: {} },
+  'source-payload-setting': { noReference: {} },
+  'source-payload-setting-update': { noReference: { stores_source_payload: true } },
   // 組織のユーザーの管理。呼ぶたびに対象の組織に別の人を作る（別の組織の対象を渡すと、その組織の人を指して 404）
   'user-list': { noReference: {} },
   'user-admin-update': async (target) => ({
