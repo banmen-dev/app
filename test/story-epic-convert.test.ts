@@ -160,7 +160,7 @@ describe('story-convert', () => {
     });
   });
 
-  test('ストーリーをエピックに変えると、最上段の末尾に入り、依頼主は作った人になる。報酬の段階は書かない', async () => {
+  test('ストーリーをエピックに変えると、最上段の末尾に入り、依頼主は作った人になる', async () => {
     const target = await createTarget();
     const ws = target.workspace.id;
     await createEpic(target.organization, ws, target.admin.userId!, { position: 'a5' });
@@ -175,7 +175,6 @@ describe('story-convert', () => {
       title: '制度を作る',
       created_by: target.member.userId,
       requester_user_id: target.member.userId,
-      reward_tier: null,
       deleted_at: null,
     });
     expect(epic.position > 'a5').toBe(true);
