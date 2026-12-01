@@ -1,7 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { tick, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { notificationList, notificationRead } from '../../../shared/operations/notification.ts';
   import type { OutputOf } from '../../../shared/operations/define.ts';
   import { callOperation } from '../../../lib/api.ts';
@@ -20,15 +20,21 @@
   let rows = $state<Listing['notifications']>([]);
   let next = $state<Listing['next']>(null);
   const notifications = getNotificationCount();
+  const unreadCount = $derived(notifications()?.count ?? null);
   let unreadOnly = $state(false);
   let loading = $state(true);
   let failed = $state(false);
   let moreFailed = $state(false);
   const reading = $derived(notifications()?.pendingWrite != null);
-  let readFailed = $state(false);
+  let readFailureScope = $state.raw<ReturnType<typeof notifications>>(null);
+  const readFailed = $derived(readFailureScope !== null && readFailureScope === notifications());
   let ended = $state(false);
   let endNote = $state<HTMLElement>();
   let generation = 0;
+  let destroyed = false;
+  onDestroy(() => {
+    destroyed = true;
+  });
   const ids = $props.id();
   const slug = $derived(data.slug);
   const visible = $derived(unreadOnly ? rows.filter((row) => row.read_at === null) : rows);
@@ -80,7 +86,6 @@
     const token = ++generation;
     rows = [];
     next = null;
-    readFailed = false;
     ended = false;
     moreFailed = false;
     untrack(() => void load());
@@ -100,17 +105,18 @@
     if (loading) return;
     const token = generation;
     const count = notifications();
-    const finish = count?.beginWrite();
+    if (!count) return;
+    const finish = count.beginWrite();
     if (!finish) return;
-    readFailed = false;
+    readFailureScope = null;
     try {
       const result = await callOperation(notificationRead, { id }, { slug });
-      if (result.ok) count?.afterWrite(result.data.unread_count);
-      if (token !== generation || login(result)) return;
       if (!result.ok) {
-        readFailed = true;
+        if (!destroyed && count === notifications() && !login(result)) readFailureScope = count;
         return;
       }
+      count.afterWrite(result.data.unread_count);
+      if (token !== generation) return;
       // 保存を待つ間にほかの操作へ移っていたら、その人のフォーカスを保つ。
       const restoreFocus = document.activeElement === source;
       rows = rows.map((row) => (row.id === id ? { ...row, read_at: result.data.read_at } : row));
@@ -141,7 +147,7 @@
 
 <PageHead
   title={t('pageNotifications')}
-  tallies={[{ icon: 'bell', label: t('notificationUnread'), count: notifications()?.count ?? 0 }]}
+  tallies={unreadCount === null ? [] : [{ icon: 'bell', label: t('notificationUnread'), count: unreadCount }]}
   focusable
 />
 

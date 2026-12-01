@@ -202,13 +202,20 @@ test('既読の保存中にも絞り込め、完了後に一覧と未読件数�
   await expect(page.locator('.topbar .pill-count')).toHaveCount(0);
 });
 
-test('通知の読み込み失敗は再試行でき、既読の失敗では通知を残す', async ({ page, context, baseURL }) => {
+test('通知の読み込みを再試行でき、絞り込みを変えても既読の失敗が伝わる', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, 'member');
   let fail = true;
-  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
-    fail ? call.fail(500, 'internal') : call.fulfill({ notifications: [warning], next: null, unread_count: 1 }),
-  );
-  await routeOperation(page, notificationRead, { slug: 'aoba' }, (call) => call.fail(500, 'internal'));
+  const pending = Promise.withResolvers<void>();
+  const filtered = Promise.withResolvers<void>();
+  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) => {
+    if (fail) return call.fail(500, 'internal');
+    if (call.input.unread_only) filtered.resolve();
+    return call.fulfill({ notifications: [warning], next: null, unread_count: 1 });
+  });
+  await routeOperation(page, notificationRead, { slug: 'aoba' }, async (call) => {
+    await pending.promise;
+    await call.fail(500, 'internal');
+  });
   await page.goto('/aoba/notifications');
   await expect(page.getByRole('alert')).toContainText('通知を読み込めませんでした');
   fail = false;
@@ -216,6 +223,9 @@ test('通知の読み込み失敗は再試行でき、既読の失敗では通�
   await expect(page.locator('.feed li')).toHaveCount(1);
   await expect(page.getByRole('link', { name: '組織の管理を開く' })).toHaveCount(0);
   await page.getByRole('button', { name: '既読にする', exact: true }).click();
+  await page.getByRole('radio', { name: '未読だけ' }).check();
+  await filtered.promise;
+  pending.resolve();
   await expect(page.getByRole('alert')).toContainText('既読にできませんでした');
   await expect(page.locator('.feed li.is-unread')).toHaveCount(1);
 });

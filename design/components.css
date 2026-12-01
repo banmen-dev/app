@@ -2882,6 +2882,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   }
   :is(.page-title-row, .mobile-page-head):has(.shell-notifications) { column-gap: var(--space-2); }
   .page-title { font-size: var(--text-3xl); text-wrap: balance; }
+  :is(.page-title-row, .mobile-page-head):has(.shell-notifications) > .page-title { line-break: strict; }
   .mobile-page-tools { display: flex; gap: var(--space-2); align-items: center; }
   .mobile-page-tools .nav-search-toggle,
   .mobile-page-tools .shell-notifications,
