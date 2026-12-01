@@ -146,7 +146,7 @@ SQ.mount("admin", () => `
         <tbody>${A.loadTotals.map(([u, ...cells]) => `<tr><td><span class="person">${avatarOf(u)}${esc(user(u).name)}</span></td>${cells.map((c) => `<td>${SQ.miniCap(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`)}
     ${setting("取り込み元の応答の保存", "取り込み元の応答（本文とラベルを含む）を保存するか選びます。", `
       <div class="choice-list" role="radiogroup" aria-label="応答の保存">
-        <label class="choice"><input type="radio" name="payload" checked><div><b>保存しない</b><span>次の定期処理で、保存済みの応答の消去を始めます。保存する設定に戻しても、消去は取り消せません。</span></div></label>
+        <label class="choice"><input type="radio" name="payload" checked><div><b>保存しない</b><span>「保存しない」に切り替えて保存すると、次の定期処理で保存済みの応答の消去を始めます。保存する設定に戻しても、消去は取り消せません。</span></div></label>
         <label class="choice"><input type="radio" name="payload"><div><b>保存する</b><span>次に同期した項目から保存します。さかのぼって取り直しません。</span></div></label>
       </div>
       <div class="form-actions"><button class="btn is-primary" type="button" aria-disabled="true">設定を保存する</button></div>`)}

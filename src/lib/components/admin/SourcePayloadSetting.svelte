@@ -108,14 +108,20 @@
           type="submit"
           aria-disabled={cannotSave}
           aria-busy={saving}
-          aria-describedby={status === 'unavailable' ? `${ids}-save-error` : unchanged ? `${ids}-unchanged` : undefined}
+          aria-describedby={status === 'unavailable'
+            ? `${ids}-save-error`
+            : !saving && unchanged
+              ? `${ids}-unchanged`
+              : undefined}
         >
           {t('sourcePayloadSettingSave')}
         </button>
         <span class="field-hint" role="status">
           {saving ? t('sourcePayloadSettingSaving') : status === 'saved' ? t('sourcePayloadSettingSaved') : ''}
         </span>
-        <span id="{ids}-unchanged" class="visually-hidden">{t('sourcePayloadSettingUnchanged')}</span>
+        {#if !locked && unchanged}
+          <span id="{ids}-unchanged" class="visually-hidden">{t('sourcePayloadSettingUnchanged')}</span>
+        {/if}
         <span id="{ids}-save-error" role="alert">
           {#if status === 'failed' || status === 'unavailable'}
             <span class="field-error">

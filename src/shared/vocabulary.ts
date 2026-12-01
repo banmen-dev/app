@@ -2230,7 +2230,7 @@ export const dictionary = defineDictionary({
   sourcePayloadSettingOff: '保存しない',
   sourcePayloadSettingOnHint: '次に同期した項目から保存します。さかのぼって取り直しません。',
   sourcePayloadSettingOffHint:
-    '次の定期処理で、保存済みの応答の消去を始めます。保存する設定に戻しても、消去は取り消せません。',
+    '「保存しない」に切り替えて保存すると、次の定期処理で保存済みの応答の消去を始めます。保存する設定に戻しても、消去は取り消せません。',
   sourcePayloadSettingSave: '設定を保存する',
   sourcePayloadSettingUnchanged: '保存済みの設定から変更されていません。',
   sourcePayloadSettingSaving: '保存しています',

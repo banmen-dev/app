@@ -1929,9 +1929,9 @@ dialog.dialog::backdrop { background: none; }
 .choice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-1); background: var(--color-surface); cursor: pointer; transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
 .choice:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-soft); }
 .choice input { margin-top: var(--space-1); accent-color: var(--color-accent); }
-/* 選べない選択肢（理由は選択肢の下の .field-hint に出し、input の aria-describedby で結ぶ） */
-.choice:has(input:disabled) { cursor: not-allowed; opacity: 0.45; }
-.choice input:disabled { cursor: not-allowed; }
+/* 選べない選択肢。aria-disabled を付ける場合は、入力側で操作を止めてフォーカスを残す */
+.choice:has(input:is(:disabled, [aria-disabled="true"])) { cursor: not-allowed; opacity: 0.45; }
+.choice input:is(:disabled, [aria-disabled="true"]) { cursor: not-allowed; }
 .choice b { display: block; font-size: var(--text-sm); overflow-wrap: anywhere; }
 .choice span { font-size: var(--text-xs); color: var(--color-muted); overflow-wrap: anywhere; }
 /* 同意の主文は補足ではなく、確認して行う操作そのものなので本文と同じ強さで出す */
