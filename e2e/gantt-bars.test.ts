@@ -7,6 +7,7 @@ import { storyCreate } from '../src/shared/operations/story/story-create.ts';
 import { ganttView } from '../src/shared/operations/task/gantt-view.ts';
 import { taskComplete } from '../src/shared/operations/task/task-complete.ts';
 import { taskCreate } from '../src/shared/operations/task/task-create.ts';
+import { taskDependencyAdd } from '../src/shared/operations/task/task-dependency.ts';
 import { taskHistory } from '../src/shared/operations/task/task-history.ts';
 import { taskUpdate } from '../src/shared/operations/task/task-update.ts';
 import { workspaceClose } from '../src/shared/operations/workspace/workspace-close.ts';
@@ -199,4 +200,124 @@ test('同時編集と完了後の書き込みが断られ、狭い幅と終了�
   await page.reload();
   await expect(openBar).not.toHaveClass(/is-editable/);
   await expect(openBar).toHaveAttribute('title', `${start}から${end}`);
+});
+
+async function connect(page: Page, from: Locator, to: Locator) {
+  const grip = from.locator('[data-gantt-connect]');
+  await grip.scrollIntoViewIfNeeded();
+  await to.scrollIntoViewIfNeeded();
+  const a = await grip.boundingBox();
+  const b = await to.boundingBox();
+  if (!a || !b) throw new Error('関係を結ぶバーが見つからない');
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
+  await expect(page.locator('.gantt-dependency-preview')).toBeVisible();
+  await page.mouse.up();
+}
+
+test('バーを結び、循環の拒否を読み、線を選んで外す', async ({ page, baseURL }) => {
+  const { href, post } = await setup(page, baseURL, 'ガントで前後関係を編集する');
+  const create = async (title: string, start_on: string, due_on: string) =>
+    taskCreate.output.parse(await post(taskCreate.name, { title, start_on, due_on })).task;
+  const first = await create('素材を確認する', start, end);
+  const waiting = await create('案をまとめる', addDays(start, 1), addDays(end, 2));
+  const line = page.getByRole('button', { name: /素材を確認する.*案をまとめる.*終了日より前/ });
+  await page.goto(href);
+  await connect(page, barFor(page, first.id), barFor(page, waiting.id));
+  await expect(line).toBeVisible();
+  await expect(page.locator('.gantt-dependency-warning')).toBeVisible();
+  await page.reload();
+  await expect(line).toBeVisible();
+
+  await connect(page, barFor(page, waiting.id), barFor(page, first.id));
+  await expect(page.getByText(/この関係を付けると、タスクが互いの完了を待つため/)).toBeVisible();
+  await expect(page.locator('.gantt-dependency-line')).toHaveCount(1);
+
+  const click = await line.locator('.gantt-dependency-hit').evaluate((path: SVGPathElement) => {
+    const point = path.getPointAtLength(path.getTotalLength() / 2);
+    return point.matrixTransform(path.getScreenCTM()!).toJSON() as { x: number; y: number };
+  });
+  await page.mouse.click(click.x, click.y);
+  const dialog = page.getByRole('dialog', { name: 'タスクの前後関係' });
+  await expect(dialog.getByText(/開始日が.*終了日より前/)).toBeVisible();
+  await dialog.getByRole('button', { name: '関係を外す' }).click();
+  await expect(line).toHaveCount(0);
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(page.locator('.gantt-dependency-line')).toHaveCount(0);
+});
+
+test('折りたたみと絞り込みで隠れた相手を読み、グループの線をスクロールしても保つ', async ({ page, baseURL }) => {
+  const { href, post } = await setup(page, baseURL, 'ガントで見えない関係を読む');
+  const { story } = storyCreate.output.parse(await post(storyCreate.name, { title: '公開の準備' }));
+  const { task: first } = taskCreate.output.parse(
+    await post(taskCreate.name, { title: '稿を確認する', start_on: start, due_on: end, story_id: story.id }),
+  );
+  for (let row = 0; row < 12; row++) {
+    await post(taskCreate.name, { title: `見直し ${row}`, start_on: start, due_on: end });
+  }
+  const { task: waiting } = taskCreate.output.parse(
+    await post(taskCreate.name, {
+      title: '稿を公開する',
+      start_on: addDays(end, 1),
+      due_on: addDays(end, 2),
+      assignee_user_id: '019a0000-0000-7000-8000-000000000301',
+    }),
+  );
+  await post(taskDependencyAdd.name, { prerequisite_task_id: first.id, task_id: waiting.id });
+
+  const line = page.getByRole('button', { name: '「稿を確認する」を先に終え、「稿を公開する」が待つ' });
+  const hidden = page.getByRole('button', { name: '「稿を公開する」と表示されていないタスクの関係を読む' });
+  await page.goto(href);
+  await expect(line).toHaveCount(1);
+  await page.getByRole('button', { name: '公開の準備の配下を閉じる' }).click();
+  await expect(line).toHaveCount(0);
+  await hidden.click();
+  const dialog = page.getByRole('dialog', { name: '稿を公開する' });
+  await expect(dialog.getByText(/稿を確認する/)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(hidden).toBeFocused();
+
+  await page.goto(`${href}&q=${encodeURIComponent('稿を公開する')}`);
+  await expect(line).toHaveCount(0);
+  await hidden.press('Enter');
+  await expect(dialog.getByText(/稿を確認する/)).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await page.goto(`${href}&group=assignee`);
+  await expect(page.locator('.gantt-table .gantt-group')).toHaveCount(2);
+  await expect(line).toHaveCount(1);
+  const clearance = () =>
+    page.locator('.gantt').evaluate(
+      (gantt, ids) => {
+        const path = gantt.querySelector<SVGPathElement>('.gantt-dependency-stroke')!;
+        const screen = path.getScreenCTM()!;
+        const points = [path.getPointAtLength(0), path.getPointAtLength(path.getTotalLength())];
+        return Math.max(
+          ...ids.flatMap((id, index) => {
+            const point = points[index]!.matrixTransform(screen);
+            const bar = gantt.querySelector(`[data-gantt-bar="${id}"]`)!.getBoundingClientRect();
+            return [
+              Math.abs((index === 0 ? bar.right : bar.left) - point.x),
+              Math.abs((bar.top + bar.bottom) / 2 - point.y),
+            ];
+          }),
+        );
+      },
+      [first.id, waiting.id],
+    );
+  await expect.poll(clearance).toBeLessThan(1);
+  await page.emulateMedia({ colorScheme: 'light' });
+  const light = await line.locator('.gantt-dependency-stroke').evaluate((path) => getComputedStyle(path).stroke);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(line.locator('.gantt-dependency-stroke')).not.toHaveCSS('stroke', light);
+  const y = await page.evaluate(() => window.scrollY);
+  await page.getByRole('link', { name: '見直し 11' }).scrollIntoViewIfNeeded();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y);
+  await expect.poll(clearance).toBeLessThan(1);
+
+  await page.setViewportSize({ width: 760, height: 900 });
+  await expect(page.locator('.gantt-dependency-grip:visible')).toHaveCount(0);
+  await expect(line).toHaveCount(1);
 });

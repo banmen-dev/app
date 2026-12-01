@@ -4,6 +4,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
+  import { callOperation } from '../../../../../lib/api.ts';
   import BoardFilterBar from '../../../../../lib/components/BoardFilterBar.svelte';
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
@@ -32,15 +33,19 @@
     type GanttFilter,
   } from '../../../../../lib/gantt-filter.ts';
   import { invalidateAfterNavigation } from '../../../../../lib/navigation-settled.ts';
+  import { taskDependencyMessage } from '../../../../../lib/task-dependency-message.ts';
   import { showToast } from '../../../../../lib/toast.svelte.ts';
   import { t } from '../../../../../lib/vocabulary.svelte.ts';
   import type { GanttDates } from '../../../../../shared/gantt.ts';
+  import type { GanttDependency } from '../../../../../shared/operations/task/gantt-view.ts';
+  import { taskDependencyAdd, taskDependencyRemove } from '../../../../../shared/operations/task/task-dependency.ts';
   import type { PageProps } from './$types';
 
   let { data }: PageProps = $props();
   let retrying = $state(false);
   let filterBar = $state<{ focusSearch: () => void }>();
   let chart = $state<ReturnType<typeof GanttChart>>();
+  let savingDependency = $state(false);
   let pendingBarSaves = $state(0);
   let barSaveQueue = Promise.resolve();
   const base = $derived(resolve('/[slug]/w/[id]/gantt', { slug: page.params.slug ?? '', id: page.params.id ?? '' }));
@@ -175,6 +180,42 @@
     enqueue(false);
   }
 
+  async function changeDependency(edge: GanttDependency, add: boolean) {
+    const workspace = data.workspace;
+    const slug = page.params.slug;
+    if (!workspace || workspace.closedAt !== null || !slug || data.ganttStale || savingDependency) return false;
+    const workspaceId = workspace.id;
+    const stillInWorkspace = () => page.params.slug === slug && page.params.id === workspaceId;
+    savingDependency = true;
+    try {
+      const result = await callOperation(
+        add ? taskDependencyAdd : taskDependencyRemove,
+        {
+          workspace_id: workspaceId,
+          ...edge,
+        },
+        { slug },
+      );
+      if (!stillInWorkspace()) return false;
+      if (!result.ok) showToast(taskDependencyMessage(result.status, result.error), 'alert');
+      const closed = !result.ok && result.error?.code === 'workspace_closed';
+      if (result.ok || result.status === 404 || closed) {
+        let failed = false;
+        await invalidateAfterNavigation(closed ? ['app:workspace'] : ['app:backlog-tree'], stillInWorkspace).catch(
+          () => {
+            failed = true;
+          },
+        );
+        if (stillInWorkspace() && (failed || data.ganttStale)) {
+          showToast(t(result.ok ? 'taskDependencyRefreshFailed' : 'taskListReloadFailed'), 'alert');
+        }
+      }
+      return result.ok;
+    } finally {
+      savingDependency = false;
+    }
+  }
+
   function shiftHref(delta: -1 | 1) {
     if (data.gantt === null) return null;
     const { window, view, scale } = data.gantt;
@@ -265,6 +306,8 @@
         href={chartHref(requested, scale)}
         onBarChange={data.workspace.closedAt === null && !data.ganttStale ? changeBar : undefined}
         savingBar={pendingBarSaves > 0}
+        onDependencyChange={data.workspace.closedAt === null && !data.ganttStale ? changeDependency : undefined}
+        {savingDependency}
       />
     {/key}
   </div>

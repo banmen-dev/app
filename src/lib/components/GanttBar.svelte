@@ -16,6 +16,8 @@
     today,
     drag,
     busy,
+    connect = false,
+    connectTarget = false,
   }: {
     row: GanttRow;
     period: GanttBarPeriod;
@@ -27,6 +29,8 @@
     today: string;
     drag?: GanttBarDrag;
     busy: boolean;
+    connect?: boolean;
+    connectTarget?: boolean;
   } = $props();
 
   const done = $derived(row.completed_at !== null);
@@ -41,6 +45,7 @@
   const overdue = $derived(!done && row.due_on !== null && row.due_on < today);
   const canResizeStart = $derived(first >= visibleWindow.from);
   const canResizeEnd = $derived(last <= visibleWindow.to);
+  const showConnect = $derived(connect && row.kind === 'task' && (reversed ? canResizeStart : canResizeEnd));
   const before = $derived({
     start_on: period.start.source === 'own' ? period.start.on : null,
     due_on: row.own_due_on === undefined ? row.due_on : row.own_due_on,
@@ -65,10 +70,15 @@
     class:is-resize-only={period.start.on > period.end.on}
     class:is-dragging={preview?.phase === 'dragging'}
     class:is-saving={preview?.phase === 'saving'}
+    class:has-connect={showConnect}
+    class:is-connect-target={connectTarget}
     style:--from={offset}
     style:--span={span}
     title={editable && period.start.on > period.end.on ? `${description}。 ${t('ganttDragReversed')}` : description}
     data-gantt-bar={row.id}
+    data-gantt-reversed={reversed || undefined}
+    data-gantt-task={row.kind === 'task' ? row.id : undefined}
+    aria-hidden="true"
     {@attach attach}
   >
     {#if done}<Icon name="check" />{:else if overdue}<Icon name="alert" />{/if}
@@ -81,10 +91,14 @@
         <i class="gantt-bar-edge" data-gantt-edge="end" title={t('ganttDragEnd')}></i>
       {/if}
     {/if}
+    {#if showConnect}
+      <i class="gantt-dependency-grip" data-gantt-connect={row.id} title={t('ganttDependencyConnect')}></i>
+    {/if}
   </span>
   {#if span < labelDays}
     <span
       class="gantt-short-label"
+      aria-hidden="true"
       class:is-before={axisDays - offset - span < labelDays}
       style:--from={offset}
       style:--span={span}

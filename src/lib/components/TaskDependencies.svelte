@@ -8,6 +8,7 @@
     type TaskDependencies,
   } from '../../shared/operations/task/task-dependency.ts';
   import { callOperation } from '../api.ts';
+  import { taskDependencyMessage } from '../task-dependency-message.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
@@ -89,20 +90,6 @@
     }
   }
 
-  function reasonOf(details: unknown): string {
-    const reason = details && typeof details === 'object' && 'reason' in details ? details.reason : null;
-    switch (reason) {
-      case 'cycle':
-        return t('taskDependencyCycle');
-      case 'self':
-        return t('taskDependencySelf');
-      case 'limit':
-        return t('taskDependencyLimit');
-      default:
-        return t('taskDependencySaveFailed');
-    }
-  }
-
   async function change(add: boolean, waitingId: string, prerequisiteId: string, trigger?: HTMLElement): Promise<void> {
     if (!writable || busy) return;
     busy = true;
@@ -114,7 +101,7 @@
       { slug },
     );
     if (!result.ok) {
-      const message = result.status === 404 ? t('taskDependencyGone') : reasonOf(result.error?.details);
+      const message = taskDependencyMessage(result.status, result.error);
       if (add) pickerError = message;
       else sectionError = message;
       if (result.error?.code === 'workspace_closed') onstale();
