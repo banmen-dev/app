@@ -2,7 +2,13 @@
 // 同期の関数を直に呼ぶ。取り込み元の通信は fetcher に偽物を差さず、ImportSource の実装そのものを偽にする
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
-import { commonDb, orgDb, syncOutcomeStatement, type SyncOutcome } from '../../src/server/db/index.ts';
+import {
+  commonDb,
+  orgDb,
+  readSyncConnection,
+  syncOutcomeStatement,
+  type SyncOutcome,
+} from '../../src/server/db/index.ts';
 import { envWithD1Hooks } from '../../src/server/db/testing.ts';
 import { cleanupSourcePayloads } from '../../src/server/scheduled/cleanup-source-payloads.ts';
 import { encryptCredential } from '../../src/server/crypto/credential.ts';
@@ -1598,6 +1604,47 @@ describe('取り込みの同期', () => {
     expect(await syncConnection(env, db, workspace.id, connection.id, { source })).toEqual({ outcome: 'not_found' });
     expect(calls).toHaveLength(0);
   });
+
+  test.each(['離脱', '無効化'] as const)(
+    '接続を読んだ後に登録者の%sがあると、同期の結果を書き込まない',
+    async (change) => {
+      const { owner, workspace, connection, db } = await setup();
+      const read = await readSyncConnection(db, workspace.id, connection.id);
+      expect(read?.connection.status).toBe('active');
+
+      // 接続を停止する処理を通さず、登録者の状態だけを変える。
+      const at = '2026-11-02T00:00:00.000Z';
+      await db.run(
+        db.statement((q) =>
+          change === '離脱'
+            ? q
+                .updateTable('memberships')
+                .set({ left_at: at, left_on: '2026-11-02' })
+                .where('workspace_id', '=', workspace.id)
+                .where('user_id', '=', owner.id)
+            : q.updateTable('users').set({ disabled_at: at }).where('id', '=', owner.id),
+        ),
+      );
+
+      const snapshot = read!.connection;
+      const result = await db.run(
+        syncOutcomeStatement(
+          db,
+          {
+            id: snapshot.id,
+            workspaceId: snapshot.workspace_id,
+            credential: snapshot.credential_ciphertext,
+            keyVersion: snapshot.credential_key_version,
+            ignoreSourceDueGeneration: snapshot.ignore_source_due_generation,
+          },
+          { kind: 'success', syncStateJson: '{"next":"later"}' },
+          at,
+        ),
+      );
+      expect(result.changes).toBe(0);
+      expect(await connectionOf(db, connection.id)).toEqual(connection);
+    },
+  );
 
   test('取り込み元を呼んでいる間にリポジトリが削除されたら結ばない', async () => {
     const { organization, workspace, connection, db } = await setup();
