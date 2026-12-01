@@ -34,7 +34,7 @@ const weekly = editing || params.get("view") === "weekly";
 const organization = D.organizations.find(({ slug }) => slug === D.organization);
 const gantt = personal ? D.myGantt : dependencies ? {
   ...D.gantt,
-  deps: [...D.gantt.deps, ["t2", "t3"], ["t8", "t5"]],
+  deps: [...D.gantt.deps, ["t2", "t3"], ["t8", "t2"], ["t6", "t2"]],
 } : weekly ? {
   ...D.gantt,
   rows: [
@@ -93,7 +93,8 @@ document.addEventListener("change", (e) => {
   SQ.redraw();
 });
 function openGanttRelation(control) {
-  SQ.openDialog(t("taskDependencies"), `<p class="wrap-anywhere">${SQ.esc(control.dataset.ganttRelation)}</p>`, "");
+  const entries = control.dataset.ganttRelation.split("\n").map((label) => `<li class="wrap-anywhere">${SQ.esc(label)}</li>`);
+  SQ.openDialog(t("taskDependencies"), `<ul class="gantt-dependency-details">${entries.join("")}</ul>`, "");
 }
 
 document.addEventListener("keydown", (e) => {

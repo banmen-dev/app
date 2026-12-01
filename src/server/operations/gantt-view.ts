@@ -287,26 +287,27 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
       for (const { id } of story.tasks) taskIds.push(id);
     }
     if (taskIds.length > 1) {
-      // D1 の文字列長の上限を避けつつ、両端が応答の木にある関係だけを D1 から読む。
-      const chunkSize = 20_000;
-      const idLists: ReturnType<typeof jsonList>[] = [];
+      // 先行側は索引で絞り、待つ側は集合で照合する。各文にすべての ID を渡さず、JSON の総量を抑える。
+      const selected = new Set(taskIds);
+      const chunkSize = 10_000;
+      const statements = [];
       for (let offset = 0; offset < taskIds.length; offset += chunkSize) {
-        idLists.push(jsonList(taskIds.slice(offset, offset + chunkSize)));
+        const ids = jsonList(taskIds.slice(offset, offset + chunkSize));
+        statements.push(
+          db.statement((q) =>
+            q
+              .selectFrom('task_dependencies')
+              .select(['prerequisite_task_id', 'task_id'])
+              .where('workspace_id', '=', workspaceId)
+              .where('prerequisite_task_id', 'in', ids)
+              .orderBy(['prerequisite_task_id', 'task_id']),
+          ),
+        );
       }
-      const statements = idLists.map((prerequisites) =>
-        db.statement((q) =>
-          q
-            .selectFrom('task_dependencies')
-            .select(['prerequisite_task_id', 'task_id'])
-            .where('workspace_id', '=', workspaceId)
-            .where('prerequisite_task_id', 'in', prerequisites)
-            // 待つ側は先行側の索引検索後に照合する。両方の ID の総当たりを避ける。
-            .where((eb) => eb.or(idLists.map((waiting) => eb(eb.cast('task_id', 'text'), 'in', waiting))))
-            .orderBy(['prerequisite_task_id', 'task_id']),
-        ),
-      );
       for (const { rows } of await db.batch(statements)) {
-        for (const edge of rows) dependencies.push(edge);
+        for (const edge of rows) {
+          if (selected.has(edge.task_id)) dependencies.push(edge);
+        }
       }
     }
   }

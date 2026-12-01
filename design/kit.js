@@ -1725,13 +1725,14 @@
   }
 
   // 依存の見本は均一な行高で描く。横は日、縦は行を単位にする。
-  function ganttDependencyExample(g, items, shown, first, days) {
+  function ganttDependencyExample(g, items, shown, first, days, scale) {
     const itemOf = new Map(items.map((item) => [item.row.id, item]));
     const rowOf = new Map(shown.map((item, index) => [item.row.id, index + 0.5]));
     const format = (key, fields) => t(key).replace(/\{(\w+)\}/g, (_, name) => fields[name]);
-    const lines = [], badges = [];
+    const lines = [], badges = [], hidden = new Map();
     for (const [a, b] of g.deps) {
       const from = itemOf.get(a), to = itemOf.get(b);
+      if (!from || !to) continue;
       const y1 = rowOf.get(a), y2 = rowOf.get(b);
       const conflict = to.start < from.end;
       const relation = format("ganttDependencyRelation", { first: from.ref.title, waiting: to.ref.title });
@@ -1739,8 +1740,10 @@
       if (y1 === undefined && y2 === undefined) continue;
       if (y1 === undefined || y2 === undefined) {
         const item = y1 === undefined ? to : from;
-        const x = dayIndex(item.start) - first;
-        badges.push(`<button class="gantt-dependency-hidden" type="button" style="--dependency-left:calc(${x} * var(--gantt-day));--dependency-y:calc(${y1 ?? y2} * var(--gantt-row))" data-gantt-relation="${label}" title="${label}" aria-label="${esc(format("ganttDependencyHidden", { title: item.ref.title }))}">${icon("link")}</button>`);
+        const entry = hidden.get(item.row.id) ?? { item, y: y1 ?? y2, relations: [], conflict: false };
+        entry.relations.push(label);
+        entry.conflict ||= conflict;
+        hidden.set(item.row.id, entry);
         continue;
       }
       const x1 = dayIndex(from.end) - first + 1, x2 = dayIndex(to.start) - first;
@@ -1750,6 +1753,14 @@
       const path = direct ? `M${x1} ${y1}H${xm}V${y2}H${x2}` : `M${x1} ${y1}h0.5V${mid}H${x2 - 0.5}V${y2}H${x2}`;
       lines.push(`<g class="gantt-dependency-line${conflict ? " is-conflict" : ""}" role="button" tabindex="0" aria-label="${label}" data-gantt-relation="${label}"><path class="gantt-dependency-hit" d="${path}"/><path class="gantt-dependency-stroke" d="${path}"/><path class="gantt-dependency-arrow" d="M${x2} ${y2}l-0.45 -0.125v0.25z"/></g>`);
       if (conflict) badges.push(`<span class="gantt-dependency-warning" aria-hidden="true" style="--dependency-x:calc(${xm} * var(--gantt-day));--dependency-y:calc(${mid} * var(--gantt-row))">${icon("alert")}</span>`);
+    }
+    for (const { item, y, relations, conflict } of hidden.values()) {
+      const left = dayIndex(item.start || item.end) - first;
+      const right = dayIndex(item.end || item.start) - first + 1;
+      const dayWidth = { day: 32, week: 16, month: 8 }[scale];
+      const side = left * dayWidth < 44 && (days - right) * dayWidth >= 44 ? " is-after" : "";
+      const title = esc(format("ganttDependencyHidden", { title: item.ref.title }));
+      badges.push(`<button class="gantt-dependency-hidden${side}${conflict ? " is-conflict" : ""}" type="button" style="--dependency-left:calc(${left} * var(--gantt-day));--dependency-right:calc(${right} * var(--gantt-day));--dependency-y:calc(${y} * var(--gantt-row))" data-gantt-relation="${relations.join("&#10;")}" title="${title}" aria-label="${title}">${icon(conflict ? "alert" : "link")}</button>`);
     }
     return `<svg class="gantt-dependency-layer" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" role="group" aria-label="${t("taskDependencies")}">${lines.join("")}</svg>${badges.join("")}`;
   }
@@ -1794,7 +1805,7 @@
       const x1 = dayIndex(A.end) - first + 1, y1 = rowOf.get(a) + 0.5, x2 = dayIndex(B.start) - first, y2 = rowOf.get(b) + 0.5, xm = Math.min(x1 + 0.5, x2 - 0.5);
       return { d: `M${x1} ${y1}H${xm}V${y2}H${x2}`, x2, y2, name: `${A.ref.title} の後に ${B.ref.title}` };
     });
-    const deps = opts.dependencies ? ganttDependencyExample(g, items, shown, first, days) : paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
+    const deps = opts.dependencies ? ganttDependencyExample(g, items, shown, first, days, scale) : paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
     const head = `<thead><tr><th scope="col" class="gantt-title">題</th>${personal ? "" : '<th scope="col" class="gantt-who">担当</th>'}<th scope="col" class="gantt-state">状態</th></tr></thead>`;
     const body = [], lanes = [];
     const draft = (id, html, depth) => `<tr class="gantt-draft${id === "root" ? " gantt-root-draft" : ""}" data-gantt-draft-row="${id}"><td colspan="3"${id === "root" ? "" : ` style="--row-indent:calc(${depth} * var(--space-4))"`}>${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;

@@ -78,12 +78,18 @@ test('前後関係は応答の木に両端があるものを返す', async () =>
   const waiting = await create('a1', '2026-11-11');
   const later = await create('a2', '2026-11-30');
   const undated = await create('a3', null);
+  const earlier = await create('a4', '2026-11-08');
 
-  for (const { id } of [waiting, later, undated]) {
+  for (const [prerequisite_task_id, task_id] of [
+    [first.id, waiting.id],
+    [first.id, later.id],
+    [first.id, undated.id],
+    [earlier.id, first.id],
+  ] as const) {
     const result = await post(app, taskDependencyAdd, {
       slug: target.slug,
       token: member.token,
-      body: { workspace_id: workspace.id, prerequisite_task_id: first.id, task_id: id },
+      body: { workspace_id: workspace.id, prerequisite_task_id, task_id },
       env: devEnv,
     });
     expect(result.status).toBe(200);
@@ -111,9 +117,11 @@ test('前後関係は応答の木に両端があるものを返す', async () =>
 test('別のワークスペースと別の組織の前後関係を返さない', async () => {
   const target = await createTarget();
   const other = await createTarget();
+  let expected;
   for (const [owner, workspaceId] of [
     [target, target.otherWorkspace.id],
     [other, other.workspace.id],
+    [target, target.workspace.id],
   ] as const) {
     const create = (position: string) =>
       createTask(owner.organization, workspaceId, owner.admin.userId!, { position, due_on: '2026-11-10' });
@@ -126,16 +134,11 @@ test('別のワークスペースと別の組織の前後関係を返さない',
       env: devEnv,
     });
     expect(result.status).toBe(200);
-  }
-  for (const position of ['a0', 'a1']) {
-    await createTask(target.organization, target.workspace.id, target.admin.userId!, {
-      position,
-      due_on: '2026-11-10',
-    });
+    if (workspaceId === target.workspace.id) expected = { prerequisite_task_id: first.id, task_id: waiting.id };
   }
   const result = await read(target, '2026-11-10', '2026-11-10');
   expect(result.status).toBe(200);
-  expect(ganttView.output.parse(await result.json()).dependencies).toEqual([]);
+  expect(ganttView.output.parse(await result.json()).dependencies).toEqual([expected]);
 });
 
 test('閉じたワークスペースから、完了分も含めて日付と木を返す', async () => {
