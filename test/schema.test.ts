@@ -1811,7 +1811,7 @@ describe('組織ごとの認証日時の nullable CHECK', () => {
 
 describe('connections と task_sources', () => {
   async function setup() {
-    const { userId, workspaceId } = await workspace();
+    const { orgId, userId, workspaceId } = await workspace();
     const connectionId = id();
     await insertConnection({ connectionId, workspaceId, userId });
     const taskId = id();
@@ -1823,7 +1823,7 @@ describe('connections と task_sources', () => {
       AT,
       AT,
     );
-    return { userId, workspaceId, connectionId, taskId };
+    return { orgId, userId, workspaceId, connectionId, taskId };
   }
 
   function insertConnection(c: {
@@ -1929,6 +1929,40 @@ describe('connections と task_sources', () => {
       run(`INSERT INTO task_source_payloads (task_id, payload_json, updated_at) VALUES (?, ?, ?)`, taskId, json, AT);
     await expect(insertPayload('{"a":')).rejects.toThrow(/CHECK/);
     await expect(insertPayload('{"a":1}')).resolves.toBeTruthy();
+  });
+
+  test('応答の保存世代は 0 以上の安全な整数だけ入る', async () => {
+    const { orgId, taskId } = await setup();
+    await run(`INSERT INTO task_source_payloads (task_id, payload_json, updated_at) VALUES (?, '{}', ?)`, taskId, AT);
+    await run(
+      `INSERT INTO source_payload_cleanup_generations (organization_id, minimum_generation) VALUES (?, 0)`,
+      orgId,
+    );
+    const columns = [
+      ['organizations', 'source_payload_generation', 'id', orgId],
+      ['task_source_payloads', 'storage_generation', 'task_id', taskId],
+      ['source_payload_cleanup_generations', 'minimum_generation', 'organization_id', orgId],
+    ] as const;
+    for (const value of [0, Number.MAX_SAFE_INTEGER]) {
+      for (const [table, column, key, id] of columns) {
+        await expect(run(`UPDATE ${table} SET ${column} = ? WHERE ${key} = ?`, value, id)).resolves.toBeTruthy();
+      }
+    }
+    for (const value of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1]) {
+      for (const [table, column, key, id] of columns) {
+        await expect(run(`UPDATE ${table} SET ${column} = ? WHERE ${key} = ?`, value, id)).rejects.toThrow(/CHECK/);
+      }
+    }
+  });
+
+  test('応答の消去予定はミリ秒のある UTC の日時か NULL だけ入る', async () => {
+    const orgId = await organization();
+    const setDueAt = (value: string | null) =>
+      run(`UPDATE organizations SET source_payload_cleanup_due_at = ? WHERE id = ?`, value, orgId);
+    await expect(setDueAt('2026-11-07T15:00:00.000Z')).resolves.toBeTruthy();
+    await expect(setDueAt(null)).resolves.toBeTruthy();
+    await expect(setDueAt('2026-11-07T15:00:00Z')).rejects.toThrow(/CHECK/);
+    await expect(setDueAt('2026-11-07T15:00:00.000+09:00')).rejects.toThrow(/CHECK/);
   });
 
   test('認証情報の3列は組で入り、削除した接続には残らない', async () => {

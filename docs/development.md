@@ -343,7 +343,7 @@ GitHub は無料のプランのまま使う（2026-10-23 に決めた）。リ�
 - `pnpm preview` は、build した `build/` と API を `wrangler dev` だけで配る。本番と同じ配り方（Workers Static Assets、`_headers`、SPA の fallback）を確かめる口で、HMR は効かない
 - 開発の URL は2つある。`pnpm dev` は `http://localhost:5173`、`pnpm preview` は `http://localhost:8787`。Origin の検査は、この URL を `PUBLIC_ORIGIN` として `wrangler dev` に渡して行う（`scripts/dev.ts`）。ブラウザが送る Origin と合わない URL（`127.0.0.1` など）で開くと、更新系の API は 403 になる。GitHub の OAuth の戻り先もこの URL から作る（`<画面の URL>/api/auth/github/callback`）ので、開発用の OAuth App の Redirect URI とポートまで合わせる（`docs/operations.md` の「GitHub OAuth App」）。Google の戻り先も同じ（`<画面の URL>/api/auth/google/callback`）で、クライアントの承認済みのリダイレクト URI にこの URL（`pnpm dev` の `http://localhost:5173` と `pnpm preview` の `http://localhost:8787`）を足して合わせる（`docs/operations.md` の「Google の OAuth クライアント」）。運用者が作る招待の URL も `PUBLIC_ORIGIN` から作る（`<PUBLIC_ORIGIN>/invite#<秘密>`）
 
-`pnpm dev` と `pnpm preview` の `wrangler dev` は、API のポートの `/cdn-cgi/handler/scheduled?cron=*+*+*+*+*` を常に開いている（wrangler の既定）。開くと、毎分の定期処理（期限切れ・保持期限後の行の掃除と、容量警告の再試行）を起こせる。毎時の定期処理（お試しの期限切れの停止と未添付ファイルの掃除）は `cron=0+*+*+*+*` で起こす。取り込みの定期同期は `cron=*/15+*+*+*+*`（既定）で起こす。`/__scheduled` は `assets` の `not_found_handling` が先に答えて SPA の画面が返るので使わない。`cron` は `wrangler.jsonc` の `triggers.crons` にある式で、`+` は空白の代わり。表に無い式では例外になる。
+`pnpm dev` と `pnpm preview` の `wrangler dev` は、API のポートの `/cdn-cgi/handler/scheduled?cron=*+*+*+*+*` を常に開いている（wrangler の既定）。開くと、毎分の定期処理（期限切れ・保持期限後の行の掃除、取り込み元応答の消去、容量警告の再試行）を起こせる。毎時の定期処理（お試しの期限切れの停止と未添付ファイルの掃除）は `cron=0+*+*+*+*` で起こす。取り込みの定期同期は `cron=*/15+*+*+*+*`（既定）で起こす。`/__scheduled` は `assets` の `not_found_handling` が先に答えて SPA の画面が返るので使わない。`cron` は `wrangler.jsonc` の `triggers.crons` にある式で、`+` は空白の代わり。表に無い式では例外になる。
 
 ### ポート
 

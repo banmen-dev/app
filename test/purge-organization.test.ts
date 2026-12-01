@@ -75,6 +75,14 @@ async function fillOrganization(organization: Awaited<ReturnType<typeof createOr
   const member = await createUser(organization);
   const workspace = await createWorkspace(organization, admin.id);
   const ws = workspace.id;
+  const db = orgDb(env, organization.verified);
+  await db.batch([
+    db.statement((q) =>
+      q
+        .insertInto('source_payload_cleanup_generations')
+        .values({ organization_id: organization.id, minimum_generation: 1 }),
+    ),
+  ]);
   await createWorkspacePointRate(organization, ws);
   await createMembership(organization, ws, admin.id, { role: 'leader' });
   await createMembership(organization, ws, member.id);

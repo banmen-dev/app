@@ -4,6 +4,7 @@ import { cleanupWiki } from './cleanup-wiki.ts';
 import { cleanupAttachments } from './cleanup-attachments.ts';
 import { cleanupApiTokens } from './cleanup-api-tokens.ts';
 import { cleanupExpired } from './cleanup-expired.ts';
+import { cleanupSourcePayloads } from './cleanup-source-payloads.ts';
 import { rotateCredentialKeys } from './rotate-credential-keys.ts';
 import { suspendExpiredTrialsJob } from './suspend-expired-trials.ts';
 import { syncImports } from './sync-imports.ts';
@@ -23,10 +24,16 @@ async function runJobs(jobs: readonly ScheduledJob[], env: Env, scheduledTime: D
   if (failures.length > 0) throw failures[0];
 }
 
-const minuteJobs: readonly ScheduledJob[] = [cleanupExpired, cleanupApiTokens, cleanupWiki, attachmentQuotaWarningJob];
+const minuteJobs: readonly ScheduledJob[] = [
+  cleanupExpired,
+  cleanupApiTokens,
+  cleanupWiki,
+  attachmentQuotaWarningJob,
+  cleanupSourcePayloads,
+];
 
 const scheduledJobs: ReadonlyMap<string, ScheduledJob> = new Map<string, ScheduledJob>([
-  // 毎分: 期限を過ぎた行を消す（oauth_states、sessions、rate_limits と、api_tokens）
+  // 毎分: 保持期限を過ぎた行と保存を止めた応答を消し、容量警告を再試行する
   ['* * * * *', (env, at) => runJobs(minuteJobs, env, at)],
   // 毎時 0 分: お試しの期限切れを止め、停止していない組織の未添付のファイルを消し、古い鍵の暗号文を現行の鍵で書き直す
   ['0 * * * *', (env, at) => runJobs([suspendExpiredTrialsJob, cleanupAttachments, rotateCredentialKeys], env, at)],
