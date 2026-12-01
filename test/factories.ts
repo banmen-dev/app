@@ -59,6 +59,8 @@ export async function createOrganization(overrides: Partial<Row<CommonTables, 'o
     attachment_quota_check_pending_at: null,
     attachment_quota_check_generation: 0,
     stores_source_payload: 0,
+    source_payload_generation: 0,
+    source_payload_cleanup_due_at: null,
     created_by_operator: 'github:9000000000000001',
     created_at: AT,
     updated_at: AT,
@@ -756,6 +758,7 @@ export async function createTaskSourcePayload(
     task_id: taskId,
     payload_json: '{"title":"支払いの画面を直す"}',
     is_truncated: 0,
+    storage_generation: 0,
     updated_at: AT,
     ...overrides,
   };

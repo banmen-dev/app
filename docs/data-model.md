@@ -34,7 +34,7 @@
 | まとまり | テーブル |
 | --- | --- |
 | アカウント | `accounts`、`account_profiles`、`account_logins`、`password_credentials`、`sessions`、`api_tokens`、`account_consents`、`oauth_states`、`rate_limits` |
-| 組織 | `organizations`、`users`、`user_avatars`、`organization_holidays`、`delegatees` |
+| 組織 | `organizations`、`users`、`user_avatars`、`organization_holidays`、`delegatees`、`source_payload_cleanup_generations` |
 | ユーザーの稼働 | `user_capacity_settings`、`user_monthly_overrides`、`user_time_off` |
 | ワークスペース | `workspaces`、`workspace_point_rates`、`workspace_holidays`、`memberships`、`invitations`、`allocations` |
 | ワークスペースの定義 | `board_columns`、`detail_fields`、`categories`、`repositories` |
@@ -305,6 +305,8 @@
 | attachment_quota_check_pending_at | TEXT | | 保存後の容量確認待ち日時。通常の応答はこの安価な印の更新だけを待ち、本文と過去版の集計・配信は defer で続ける。非NULLの間は日時を単調に更新し、読んだ世代と日時が一致するときだけ空に戻す |
 | attachment_quota_check_generation | INTEGER | NOT NULL、既定 0、0〜9007199254740991 の CHECK | 確認待ちを登録する同じ UPDATE で増やす世代。印を空に戻しても残す。周期の確保と印の消去で読み取った世代を照合し、古い集計が新しい周期を使い切ったり変更待ちを消したりする ABA を防ぐ |
 | stores_source_payload | INTEGER | NOT NULL、既定 0 | 取り込み元の応答（`task_source_payloads`）を保存するか。管理者が組織の設定で選ぶ |
+| source_payload_generation | INTEGER | NOT NULL、既定 0 | 保存設定を 1 から 0 に変えた回数 |
+| source_payload_cleanup_due_at | TEXT | NULL 可 | 応答の消去が残っている場合の次回処理日時（UTC）。空なら処理待ちなし |
 | created_by_operator | TEXT | NOT NULL | 作った運用者のログインの ID（`github:12345`、`google:<sub>` の形）。会員が自分で作った組織は `'self-service'`（運用者のログインの ID と重ならない） |
 | created_by_account_id | TEXT | FK accounts | 会員が自分で作った組織の作成者。運用者が作る組織は空 |
 | trial_ends_on | TEXT | `CHECK (trial_ends_on IS date(trial_ends_on))` | 会員が作ったお試しの期限（UTC の日付）。運用者が作る組織は空。期限の翌日（UTC）に入ってから、定期処理（毎時 0 分）が停止していない組織を一時的な停止にする（当日までは止めない）。運用者が再開したら空にして、お試しを終える（以後は止まらない）。運用者が契約を付けたとき（「書き込みの単位」の契約の変更）も空にしてお試しを終えるが、停止は解かない。停止では変えず、期限を過ぎて止まった組織の期限は再開まで残る（「書き込みの単位」の定期処理による停止と、組織の停止と再開） |
@@ -1138,12 +1140,25 @@
 | payload_json | TEXT | NOT NULL、`json_valid` | 本文とラベルを含む応答。大きすぎる分は、大きい項目を落として JSON として有効な形のまま切り詰める |
 | is_truncated | INTEGER | NOT NULL、既定 0 | |
 | updated_at | TEXT | NOT NULL | |
+| storage_generation | INTEGER | NOT NULL、既定 0 | 取得を始めたときの組織の保存世代。既存の応答は世代 0 |
 
 切り詰めは D1 の行の上限（2MB）より十分小さい 512KB を目安にする。
 
 - 行を書くのは、組織の `organizations.stores_source_payload` が 1 のときだけ。0 の組織では同期で応答を読んでも、この表に書かない。
-- 0 に切り替えたら、その組織の行を次の定期処理で組織の中の DB から消す。`organizations` は共通の表なので、切り替えと同じ `batch()` では消さない。
-- 1 に切り替えても取り直さない。次に同期で更新された項目から行ができる。
+- 1 から 0 に切り替える共通 DB の更新は `updated_at` も書く。同じ更新のトリガーで世代を1つ進め、`updated_at` を消去の予定日時にする。0 から 1 に戻しても、消去の予定は残る。
+- 毎分の定期処理は消去予定を過ぎた組織を古い予定から処理する。接続や稼働状態を問わず、ワークスペースの所属で絞り、記録した世代より前の応答を1文32件ずつ消す。処理は組織 DB の `batch()` で行う。失敗や上限で残った分は、次の回から再試行する。共通 DB で予定を更新・解除する場合は、読んだ世代と予定日時の両方が一致することを条件にする。
+- 1 に切り替えても取り直さない。次に同期で更新された項目から、その同期が取得を始めたときの世代で保存する。消去処理より先に再有効化した場合も、新しい世代の応答は残る。
+
+### source_payload_cleanup_generations
+
+定期消去後に古い同期が応答を復活させないための、組織 DB 内の境界。組織に1行あり、行が無ければ最低世代は 0 とみなす。
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| organization_id | TEXT | PK | 組織の ID |
+| minimum_generation | INTEGER | NOT NULL | 保存できる最低世代。消去の `batch()` で進め、古い処理が遅れても戻さない |
+
+同期は取得前に `readSourcePayloadGeneration` で保存が有効な場合の世代を読み、書き込みの直前にも共通 DB で同じ世代が有効か確かめる。組織 DB では応答を書く SQL 自体に `sourcePayloadGenerationAllowed` を入れる。既存の応答を更新するときは、既存行より古い世代で上書きしない条件も加える。共通 DB の読み直しの直後に無効化された場合も、消去の `batch()` より前に書いた旧世代の行は消去され、後に書こうとした行は SQL で外れる。
 
 ### task_field_values
 

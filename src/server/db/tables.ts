@@ -101,6 +101,8 @@ export const commonTableColumns = {
     attachment_quota_check_pending_at: textOrNull,
     attachment_quota_check_generation: integerDefault,
     stores_source_payload: integerDefault,
+    source_payload_generation: integerDefault,
+    source_payload_cleanup_due_at: textOrNull,
     created_by_operator: text,
     // migrations/0014_add_organization_trial.sql で足す。運用者が作る組織は両方 NULL
     created_by_account_id: textOrNull,
@@ -347,7 +349,14 @@ export const organizationTableColumns = {
     completion_id: textOrNull,
     created_at: text,
   },
-  task_source_payloads: { task_id: text, payload_json: text, is_truncated: integerDefault, updated_at: text },
+  task_source_payloads: {
+    task_id: text,
+    payload_json: text,
+    is_truncated: integerDefault,
+    updated_at: text,
+    storage_generation: integerDefault,
+  },
+  source_payload_cleanup_generations: { organization_id: text, minimum_generation: integer },
   epics: {
     id: text,
     workspace_id: text,

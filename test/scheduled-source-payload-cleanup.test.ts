@@ -19,7 +19,7 @@ const REENABLED_AT = '2029-11-02T00:00:30.000Z';
 const FIRST_CRON = Date.parse('2029-11-02T00:01:00.000Z');
 const NEXT_CRON = FIRST_CRON + 60_000;
 
-function runScheduled(target = env, scheduledTime = FIRST_CRON) {
+function runScheduled(target: Env = env, scheduledTime = FIRST_CRON) {
   return worker.scheduled(createScheduledController({ scheduledTime, cron: '* * * * *' }), target);
 }
 

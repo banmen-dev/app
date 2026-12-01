@@ -55,6 +55,7 @@ const TABLES: readonly (readonly [table: string, scope: Scope])[] = [
   ['memberships', 'workspace'],
   ['workspace_point_rates', 'workspace'],
   ['workspaces', 'organization'],
+  ['source_payload_cleanup_generations', 'organization'],
   // プロフィール画像のメタデータ。users を指すので users より前に消す。R2 のファイルは <組織の ID>/avatars/ の下にあり、
   // 組織の接頭辞ごと消す（docs/operations.md の手順 7）
   ['user_avatars', 'user'],

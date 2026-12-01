@@ -47,6 +47,14 @@ export {
   type SyncScope,
 } from './import-sync.ts';
 export { readScheduledImportConnections, syncScheduledImportConnection } from './scheduled-import.ts';
+export {
+  deleteSourcePayloadChunk,
+  readDueSourcePayloadCleanups,
+  readSourcePayloadGeneration,
+  settleSourcePayloadCleanup,
+  sourcePayloadGenerationAllowed,
+  SOURCE_PAYLOAD_CLEANUP_ROW_LIMIT,
+} from './source-payload-cleanup.ts';
 export { titleContainsAll } from './title-search.ts';
 export { purgeDueInDatabase, purgeNotDue } from './purge-due.ts';
 export { sameValue } from './same-value.ts';

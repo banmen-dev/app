@@ -675,6 +675,12 @@ WHERE tbl = 'tasks' AND idx = 'tasks_workspace_tray';
 
 `failures` は予期せぬ失敗の工程ごとの件数を表す。`cursor_read` と `cursor_write` は R2 の進捗の読み書き、`organization_list` は共通 DB の組織一覧、`organization` と `connection` は個別の組織と接続の処理を表す。認証の失敗で停止した接続と再試行するエラーは、接続の一覧で確認できる。
 
+### 取り込み元の応答の定期消去
+
+毎分の cron（`* * * * *`）は、取り込み元の応答を保存しない設定に切り替えた組織の古い応答を消す。消去対象は設定を切り替えたときに記録される。接続が無い組織も対象になる。件数や時間の上限に達した場合や消去に失敗した場合は、残った分を次の回から再試行する。
+
+動作は Workers Logs の `job: "cleanup-source-payloads"` で確認する。1回に最大8組織を扱い、1組織あたり32行までの削除を最大4回行う。開始から10秒を過ぎたら新たな削除を開始しない。`deleted` は削除行数、`deferred` は消去を続ける組織数、`remaining` は一覧に読んだ未着手の組織数。`listFailures`、`deleteFailures`、`settleFailures` は一覧の読み取り、組織 DB の削除、共通 DB の予定更新の失敗件数を表す。
+
 ## ドメインへ移す
 
 取ったドメインへ移すときは、次を同じ PR で直す。
