@@ -461,12 +461,33 @@ describe('スプリントの数', () => {
     assert.deepEqual(without?.plannedDone, { pt: 3, count: 1 });
   });
 
-  test('completed で閉じていても status:done の無いものは済みに数えない', () => {
-    const sprint = buildProgress(
+  test('completed で閉じていても status:done の無いものは済みに数えず、警告に出す', () => {
+    const built = buildProgress(
       raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['sprint:1', 'pt:3'] })] }),
       NOW,
-    ).sprint;
-    assert.deepEqual(sprint?.plannedDone, { pt: 0, count: 0 });
+    );
+    assert.deepEqual(built.sprint?.plannedDone, { pt: 0, count: 0 });
+    assert.ok(
+      built.warnings.some((w) => w.includes('status:done も status:accepting も無い Issue 1 件') && w.includes('#1')),
+    );
+  });
+
+  test('status:accepting と status:done が同居する閉じた Issue は、受け入れ待ちにだけ数える', () => {
+    const built = buildProgress(
+      raw({
+        issues: [
+          sprintLog(100, 1, ['| #1 | | a | 3 |']),
+          closed(1, { labels: ['sprint:1', 'pt:3', 'status:accepting', 'status:done'] }),
+        ],
+      }),
+      NOW,
+    );
+    assert.deepEqual(built.sprint?.plannedDone, { pt: 0, count: 0 });
+    assert.deepEqual(built.sprint?.accepting, { pt: 3, count: 1 });
+    assert.equal(
+      built.warnings.some((w) => w.includes('status:done も status:accepting も無い')),
+      false,
+    );
   });
 
   test('途中で足した分は、計画に無い sprint のラベル付きで、その済みは受け入れ済みのもの', () => {
@@ -852,7 +873,7 @@ describe('本文を出力に入れない', () => {
     const data = raw({
       issues: [
         issue(1, { body: `${marker} issue` }),
-        closed(2, { body: `${marker} closed`, labels: ['sprint:1'] }),
+        closed(2, { body: `${marker} closed`, labels: ['sprint:1', 'status:done'] }),
         // 記録の本文はゴールと計画の表だけを読み、ほかの行は出さない
         sprintLog(100, 1, ['| #1 | | a | 3 |'], {
           body: `${logBody(['| #1 | | a | 3 |'])}\n\n## メモ\n\n${marker} log`,

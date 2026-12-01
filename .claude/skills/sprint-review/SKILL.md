@@ -331,8 +331,11 @@ Issue の受け入れ条件（ストーリー）か完了条件（タスク、�
 - 子を持つストーリーとエピック（受け入れ待ちのラベルは付かない）: `status:done` を付けて `completed` で閉じる（MCP では `issue_write` の `update` に `labels`、`state: closed` と `state_reason: completed` を渡す）
 
 ```bash
+# どちらの場合も最初に付ける
 gh api "repos/{owner}/{repo}/issues/<番号>/labels" -f 'labels[]=status:done'
+# 末端の Issue だけ（子を持つストーリーとエピックには付いていない）
 gh api -X DELETE "repos/{owner}/{repo}/issues/<番号>/labels/status%3Aaccepting"
+# 子を持つストーリーとエピック、または開いたまま残った末端の Issue だけ
 gh api -X PATCH repos/{owner}/{repo}/issues/<番号> -f state=closed -f state_reason=completed
 ```
 

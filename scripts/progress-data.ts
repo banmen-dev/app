@@ -131,9 +131,19 @@ export function jstIso(now: Date): string {
 
 const isDropped = (issue: RawIssue): boolean =>
   issue.state === 'closed' && issue.stateReason !== null && DROPPED_REASONS.has(issue.stateReason);
-// マージで閉じた Issue は受け入れを待つので、閉じただけでは済みにしない。受け入れで status:done に付け替えて済みになる
+// マージで閉じた Issue は受け入れを待つので、閉じただけでは済みにしない。受け入れで status:done に付け替えて済みになる。
+// 付け替えの途中で status:accepting と同居する間は受け入れ待ちに数え、済みと二重に数えない
 const isAccepted = (issue: RawIssue): boolean =>
-  issue.state === 'closed' && issue.stateReason === 'completed' && issue.labels.includes(DONE);
+  issue.state === 'closed' &&
+  issue.stateReason === 'completed' &&
+  issue.labels.includes(DONE) &&
+  !issue.labels.includes(ACCEPTING);
+// completed で閉じたのに済みの印も受け入れ待ちの印も無い Issue（done.yml の取りこぼし）。どの数にも入らないので警告に出す
+const isUnlabeledDone = (issue: RawIssue): boolean =>
+  issue.state === 'closed' &&
+  issue.stateReason === 'completed' &&
+  !issue.labels.includes(DONE) &&
+  !issue.labels.includes(ACCEPTING);
 // 受け入れ待ちは開閉を問わない。取り下げで閉じたものは、ラベルが残っていても受け入れを待たない
 const isAwaiting = (issue: RawIssue): boolean => issue.labels.includes(ACCEPTING) && !isDropped(issue);
 
@@ -495,6 +505,17 @@ export function buildProgress(raw: RawData, now: Date): Built {
     rejectedPullWarning('マージ済みの', merged.rejected),
   ])
     if (warning) warnings.push(warning);
+  const unlabeled = work
+    .filter(isUnlabeledDone)
+    .map((issue) => issue.number)
+    .toSorted((a, b) => a - b);
+  if (unlabeled.length > 0)
+    warnings.push(
+      `completed で閉じて status:done も status:accepting も無い Issue ${unlabeled.length} 件は、済みに数えなかった（${unlabeled
+        .slice(0, 10)
+        .map((n) => `#${n}`)
+        .join('、')}${unlabeled.length > 10 ? ' ほか' : ''}）。済みなら status:done を付ける`,
+    );
 
   // 今のスプリントは開いている記録。2つ開いていれば番号の大きいほう。題を読めない記録は飛ばし、どれも読めなければ止まる
   const openLogs = logs.filter((issue) => issue.state === 'open');
