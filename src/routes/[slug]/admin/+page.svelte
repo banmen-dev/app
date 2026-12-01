@@ -10,6 +10,7 @@
   import PlanSetting from '../../../lib/components/admin/PlanSetting.svelte';
   import HistorySetting from '../../../lib/components/admin/HistorySetting.svelte';
   import StorageSetting from '../../../lib/components/admin/StorageSetting.svelte';
+  import SourcePayloadSetting from '../../../lib/components/admin/SourcePayloadSetting.svelte';
   import { t } from '../../../lib/vocabulary.svelte.ts';
   import type { PageProps } from './$types';
 
@@ -89,6 +90,7 @@
     <StorageSetting slug={data.slug} />
     {#if organization.organization.kind === 'personal'}<DelegateesSetting slug={data.slug} />{/if}
     <HolidaysSetting slug={data.slug} />
+    <SourcePayloadSetting slug={data.slug} />
     <HistorySetting slug={data.slug} />
   </div>
 {/if}

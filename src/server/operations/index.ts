@@ -75,6 +75,7 @@ import { myWorkspacesOperation } from './my-workspaces.ts';
 import { myRecentActivityOperation } from './my-recent-activity.ts';
 import { firstStepsOperation } from './first-steps.ts';
 import { organizationHistoryOperation } from './organization-history.ts';
+import { sourcePayloadSettingOperation, sourcePayloadSettingUpdateOperation } from './source-payload-setting.ts';
 import {
   organizationHolidayAddOperation,
   organizationHolidayDeleteOperation,
@@ -229,6 +230,8 @@ const listedOperations: readonly ImplementedOperation[] = [
   organizationHolidayAddOperation,
   organizationHolidayDeleteOperation,
   organizationHistoryOperation,
+  sourcePayloadSettingOperation,
+  sourcePayloadSettingUpdateOperation,
   userListOperation,
   userAdminUpdateOperation,
   userDisableOperation,

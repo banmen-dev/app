@@ -144,11 +144,12 @@ SQ.mount("admin", () => `
       : `
       <div class="table-wrap"><table class="table"><thead><tr><th>名前</th><th>10月</th><th>11月</th></tr></thead>
         <tbody>${A.loadTotals.map(([u, ...cells]) => `<tr><td><span class="person">${avatarOf(u)}${esc(user(u).name)}</span></td>${cells.map((c) => `<td>${SQ.miniCap(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`)}
-    ${setting("取り込み元の応答", `取り込み元の応答そのもの（本文とラベルを含む）を保存するか。保存しなければ、取り込み元の本文を一度も書きません。`, `
-      <div class="choice-list">
-        <label class="choice"><input type="radio" name="payload" checked><div><b>保存しない</b><span>タイトル、キー、状態、期限、URL など、${t("task")}として扱うのに要る属性だけを持ちます</span></div></label>
-        <label class="choice"><input type="radio" name="payload"><div><b>保存する</b><span>次に同期した項目から保存します。さかのぼって取り直しません</span></div></label></div>
-      <p class="field-hint">保存しない側に切り替えると、保存済みの応答を消します。</p>`)}
+    ${setting("取り込み元の応答の保存", "取り込み元の応答（本文とラベルを含む）を保存するか選びます。", `
+      <div class="choice-list" role="radiogroup" aria-label="応答の保存">
+        <label class="choice"><input type="radio" name="payload" checked><div><b>保存しない</b><span>「保存しない」に切り替えて保存すると、次の定期処理で保存済みの応答の消去を始めます。保存する設定に戻しても、消去は取り消せません。</span></div></label>
+        <label class="choice"><input type="radio" name="payload"><div><b>保存する</b><span>次に同期した項目から保存します。さかのぼって取り直しません。</span></div></label>
+      </div>
+      <div class="form-actions"><button class="btn is-primary" type="button" aria-disabled="true">設定を保存する</button></div>`)}
     ${setting("AI の機能", `${t("assistant")}など、AI を使う機能。有効にすると、頼んだ内容と、開いている画面の${t("task")}などのデータを送る先に送ります。`, `
       <label class="toggle"><input type="checkbox" data-ai-enabled ${D.ai.enabled ? "checked" : ""}>この${t("organization")}で AI の機能を使う</label>
       <div class="choice-list" role="radiogroup" aria-label="送る先">

@@ -26,6 +26,7 @@ import { organizationHistory } from './organization-history.ts';
 import { organizationHolidayAdd, organizationHolidayDelete, organizationHolidayList } from './organization-holiday.ts';
 import { userAdminUpdate, userDisable, userEnable, userList } from './user.ts';
 import { recentActivity } from './recent-activity.ts';
+import { sourcePayloadSetting, sourcePayloadSettingUpdate } from './source-payload-setting.ts';
 import { today } from './today.ts';
 
 export {
@@ -51,6 +52,8 @@ export {
   myGantt,
   myWorkspaces,
   organizationHistory,
+  sourcePayloadSetting,
+  sourcePayloadSettingUpdate,
   organizationHolidayAdd,
   organizationHolidayDelete,
   organizationHolidayList,
@@ -85,6 +88,8 @@ export const organizationOperations: readonly AnyOperationDefinition[] = [
   organizationHolidayAdd,
   organizationHolidayDelete,
   organizationHistory,
+  sourcePayloadSetting,
+  sourcePayloadSettingUpdate,
   userList,
   userAdminUpdate,
   userDisable,

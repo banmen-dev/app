@@ -2223,6 +2223,23 @@ export const dictionary = defineDictionary({
   holidayListLoadFailed: '休日の一覧を読み込めませんでした',
   holidayListRefreshFailed: '休日の一覧を更新できませんでした',
 
+  sourcePayloadSettingTitle: '取り込み元の応答の保存',
+  sourcePayloadSettingDesc: '取り込み元の応答（本文とラベルを含む）を保存するか選びます。',
+  sourcePayloadSettingLabel: '応答の保存',
+  sourcePayloadSettingOn: '保存する',
+  sourcePayloadSettingOff: '保存しない',
+  sourcePayloadSettingOnHint: '次に同期した項目から保存します。さかのぼって取り直しません。',
+  sourcePayloadSettingOffHint:
+    '「保存しない」に切り替えて保存すると、次の定期処理で保存済みの応答の消去を始めます。保存する設定に戻しても、消去は取り消せません。',
+  sourcePayloadSettingSave: '設定を保存する',
+  sourcePayloadSettingUnchanged: '保存済みの設定から変更されていません。',
+  sourcePayloadSettingSaving: '保存しています',
+  sourcePayloadSettingSaved: '設定を保存しました',
+  sourcePayloadSettingSaveFailed: '設定の保存を確認できませんでした。もう一度試してください。',
+  sourcePayloadSettingUnavailable: 'この組織の設定を変更できません。画面を開き直してください。',
+  sourcePayloadSettingLoadFailed: '保存設定を読み込めませんでした',
+  sourcePayloadSettingRefreshFailed: '保存設定を更新できませんでした',
+
   // 組織の変更の履歴（組織の管理の画面）。{organization}、{admin}、{workspace}、{member} は、辞書の言葉を画面が渡す。
   // 内容の文は organization-history の種類ごとに1つ。{name} は人か組織かワークスペースの名前、{date} は消す予定日（YYYY-MM-DD）
   orgHistoryTitle: '変更の履歴',

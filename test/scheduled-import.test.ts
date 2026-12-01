@@ -1,10 +1,13 @@
 import { createScheduledController } from 'cloudflare:test';
 import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { sourcePayloadSetting, sourcePayloadSettingUpdate } from '../src/shared/operations/organization/index.ts';
+import { createApp } from '../src/server/app.ts';
 import { encryptCredential } from '../src/server/crypto/credential.ts';
 import { commonDb, orgDb } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
 import worker from '../src/server/index.ts';
+import { implementedOperations } from '../src/server/operations/index.ts';
 import { syncImports } from '../src/server/scheduled/sync-imports.ts';
 import {
   createConnection,
@@ -16,6 +19,8 @@ import {
   uuidv7,
 } from './factories.ts';
 import { FAKE_FAILURE_MARK, createFakePatGithub, fakeIssue, fakePat } from './import/fake-github-pat.ts';
+import { post } from './operations/harness.ts';
+import { createPerson } from './operations/world.ts';
 
 const DEFAULT_CRON = '*/15 * * * *';
 const CURSOR = 'system/sync-imports-cursor';
@@ -53,6 +58,7 @@ async function setup(options: { suspended?: boolean; closed?: boolean; storesSou
   const db = orgDb(env, organization.verified);
 
   return {
+    organization,
     owner,
     workspace,
     async connection(repo: number, options: ConnectionOverrides = {}) {
@@ -155,6 +161,77 @@ describe('取り込みの定期処理', () => {
     expect(await on.tasks()).toHaveLength(1);
     expect(await off.payloads()).toEqual([]);
     expect((await on.payloads()).map(({ payload_json }) => JSON.parse(payload_json))).toMatchObject([{ body, labels }]);
+  });
+
+  test('管理者の設定を次の同期と定期消去に反映する', async () => {
+    const scope = await setup();
+    const { organization, workspace } = scope;
+    const app = createApp(implementedOperations);
+    const admin = await createPerson({ organization, admin: true });
+    const member = await createPerson({ organization, membership: { workspaceId: workspace.id, role: 'member' } });
+    const other = await createOrganization({ stores_source_payload: 1 });
+    const otherAdmin = await createPerson({ organization: other, admin: true });
+    const adminRequest = { slug: organization.slug, token: admin.token };
+    const readSetting = async (request = adminRequest) => {
+      const response = await post(app, sourcePayloadSetting, request);
+      expect(response.status).toBe(200);
+      return sourcePayloadSetting.output.parse(await response.json()).stores_source_payload;
+    };
+    const writeSetting = (stores: boolean, request = adminRequest) =>
+      post(app, sourcePayloadSettingUpdate, { ...request, body: { stores_source_payload: stores } });
+    const saveSetting = async (stores: boolean) => {
+      const response = await writeSetting(stores);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ stores_source_payload: stores });
+      expect(await readSetting()).toBe(stores);
+    };
+
+    expect(await readSetting()).toBe(false);
+    expect((await writeSetting(true, { ...adminRequest, token: member.token })).status).toBe(403);
+    expect((await writeSetting(true, { ...adminRequest, token: otherAdmin.token })).status).toBe(404);
+    expect((await writeSetting(false, { ...adminRequest, slug: other.slug })).status).toBe(404);
+    expect(await readSetting()).toBe(false);
+
+    const repo = 1109;
+    const connection = await scope.connection(repo);
+    const fake = github();
+    fake.add(connection.pat, repo);
+    const labels = [{ id: 1, name: '確認' }];
+    const recent = Date.now() - 10_000;
+    const issues = [1, 2, 3].map((number) => ({
+      ...fakeIssue(repoName(repo), number, { updatedAt: new Date(recent + number * 1000).toISOString() }),
+      body: `架空の応答本文 ${number}`,
+      labels,
+    }));
+    vi.stubGlobal('fetch', fake.fetcher);
+
+    fake.addIssues(repo, issues.slice(0, 1));
+    await tick(env.IMPORT_SYNC_CRON);
+    expect(await scope.tasks()).toHaveLength(1);
+    expect(await scope.payloads()).toEqual([]);
+
+    await saveSetting(true);
+    fake.addIssues(repo, issues.slice(1, 2));
+    await tick(env.IMPORT_SYNC_CRON);
+    expect(await scope.tasks()).toHaveLength(2);
+    const savedPayloads = await scope.payloads();
+    expect(savedPayloads).toHaveLength(1);
+    expect(savedPayloads.map(({ payload_json }) => JSON.parse(payload_json))).toMatchObject([
+      { body: '架空の応答本文 2', labels },
+    ]);
+
+    await saveSetting(false);
+    fake.addIssues(repo, issues.slice(2));
+    await tick(env.IMPORT_SYNC_CRON);
+    expect(await scope.tasks()).toHaveLength(3);
+    expect(await scope.payloads()).toEqual(savedPayloads);
+
+    const nextMinute = (Math.floor(Date.now() / 60_000) + 1) * 60_000;
+    await worker.scheduled(createScheduledController({ scheduledTime: nextMinute, cron: '* * * * *' }), env);
+
+    expect(await scope.payloads()).toEqual([]);
+    expect(await scope.tasks()).toHaveLength(3);
+    expect(await readSetting({ slug: other.slug, token: otherAdmin.token })).toBe(true);
   });
 
   test('設定した cron から GitHub の担当項目が受信箱に届き、対象外の接続は同期しない', async () => {
