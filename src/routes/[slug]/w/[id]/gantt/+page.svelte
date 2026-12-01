@@ -4,14 +4,33 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { SvelteURLSearchParams } from 'svelte/reactivity';
+  import BoardFilterBar from '../../../../../lib/components/BoardFilterBar.svelte';
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
   import { focusIsFree, focusPageHeading } from '../../../../../lib/focus-heading.ts';
   import type { GanttBarTarget } from '../../../../../lib/gantt-bar-drag.svelte.ts';
   import { updateGanttBar } from '../../../../../lib/gantt-bar-save.ts';
-  import { GANTT_SCALES, ganttWindow, shiftGanttAnchor, type GanttScale } from '../../../../../lib/gantt-display.ts';
+  import {
+    GANTT_SCALES,
+    ganttRows,
+    ganttWindow,
+    shiftGanttAnchor,
+    type GanttScale,
+  } from '../../../../../lib/gantt-display.ts';
   import type { GanttEditing } from '../../../../../lib/gantt-edit.ts';
+  import {
+    GANTT_GROUPS,
+    emptyGanttFilter,
+    filteredGanttTree,
+    ganttChoicesOf,
+    ganttFilterHref,
+    ganttFilterOf,
+    ganttFilterQuery,
+    ganttMatches,
+    isGanttFiltering,
+    type GanttFilter,
+  } from '../../../../../lib/gantt-filter.ts';
   import { invalidateAfterNavigation } from '../../../../../lib/navigation-settled.ts';
   import { showToast } from '../../../../../lib/toast.svelte.ts';
   import { t } from '../../../../../lib/vocabulary.svelte.ts';
@@ -20,11 +39,32 @@
 
   let { data }: PageProps = $props();
   let retrying = $state(false);
+  let filterBar = $state<{ focusSearch: () => void }>();
   let chart = $state<ReturnType<typeof GanttChart>>();
   let pendingBarSaves = $state(0);
   let barSaveQueue = Promise.resolve();
   const base = $derived(resolve('/[slug]/w/[id]/gantt', { slug: page.params.slug ?? '', id: page.params.id ?? '' }));
   const scaleLabels = { day: 'ganttScaleDay', week: 'ganttScaleWeek', month: 'ganttScaleMonth' } as const;
+
+  // 引き出しや目盛りだけを変えたときは、木の開閉と入力を保つ。
+  const filterQuery = $derived(ganttFilterQuery(ganttFilterOf(page.url.searchParams)).toString());
+  const filter = $derived(ganttFilterOf(new URLSearchParams(filterQuery)));
+  const allRows = $derived(data.gantt ? ganttRows(data.gantt.view, new Set()) : []);
+  const choices = $derived(ganttChoicesOf(allRows, filter, (number) => t('ganttFilterUnavailable', { number })));
+  const filteredTree = $derived(isGanttFiltering(filter) ? filteredGanttTree(allRows, filter) : allRows);
+  const tasks = $derived(filter.group ? allRows.filter((row) => row.kind === 'task') : allRows);
+  const shown = $derived(filter.group ? tasks.filter((row) => ganttMatches(row, filter)).length : filteredTree.length);
+
+  function changeFilter(next: GanttFilter) {
+    // eslint-disable-next-line svelte/no-navigation-without-resolve -- 現在の経路の絞り込みのクエリだけを替える
+    return goto(ganttFilterHref(page.url, next), { replace: true, reset: false });
+  }
+
+  async function clearFilter(clearGroup = false) {
+    await changeFilter({ ...emptyGanttFilter, group: clearGroup ? undefined : filter.group });
+    await tick();
+    filterBar?.focusSearch();
+  }
 
   function chartHref(anchor: string | null, scale: GanttScale, selectScale = false) {
     // 現在の URL を変更せず、表示用のクエリだけを組み立てる。
@@ -49,8 +89,7 @@
           workspaceId: data.workspace.id,
           loadedAt: data.gantt.loadedAt,
           stale: data.ganttStale,
-          // この画面は絞り込み・グループ化の無い木を出す。再取得に失敗している間は並べ替えを止める。
-          canMove: !data.ganttStale,
+          canMove: !data.ganttStale && !isGanttFiltering(filter) && !filter.group,
           reload: reloadTree,
           onstale: () => void invalidateAll(),
         }
@@ -166,6 +205,26 @@
         </button>
       </div>
     {/if}
+    {#key base}
+      <BoardFilterBar
+        bind:this={filterBar}
+        {filter}
+        {choices}
+        {shown}
+        total={tasks.length}
+        subject={t('ganttTitle')}
+        groupOptions={GANTT_GROUPS}
+        extraFilter={{
+          label: t('ganttHideDone', { done: t('done') }),
+          checked: filter.hideDone,
+          toggle: () => void changeFilter({ ...filter, hideDone: !filter.hideDone }),
+        }}
+        countAsRows
+        showSprintTotals={false}
+        onchange={(next) => void changeFilter(next)}
+        onclear={() => void clearFilter()}
+      />
+    {/key}
     <div class="gantt-toolbar" data-sveltekit-reset="false">
       <!-- eslint-disable svelte/no-navigation-without-resolve -- 各リンクは resolve した経路に表示週のクエリだけを足す -->
       {#if previous}<a class="btn is-sm" href={previous}>{previousLabel}</a>{:else}
@@ -196,6 +255,10 @@
       <GanttChart
         bind:this={chart}
         {view}
+        {allRows}
+        {filter}
+        {filteredTree}
+        onClearFilter={() => void clearFilter(!isGanttFiltering(filter))}
         {edit}
         visibleWindow={window}
         {scale}

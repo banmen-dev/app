@@ -16,7 +16,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
       ? { previous_id: previousId, can_delete: deletable && mayDeleteOwned(creator, actor, workspace) }
       : {};
   }
-  const [settingsResult, epicsResult, storiesResult, tasksResult, sprintsResult, holidaysResult] = await db.batch([
+  const results = await db.batch([
     db.statement((q) =>
       q
         .selectFrom('workspaces')
@@ -27,7 +27,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     db.statement((q) =>
       q
         .selectFrom('epics')
-        .select(['id', 'title', 'start_on', 'due_on', 'completed_at', 'created_by', 'created_at'])
+        .select(['id', 'title', 'start_on', 'due_on', 'completed_at', 'created_by', 'created_at', 'category_id'])
         .where('workspace_id', '=', workspaceId)
         .where('deleted_at', 'is', null)
         .orderBy('position')
@@ -36,7 +36,17 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     db.statement((q) =>
       q
         .selectFrom('stories')
-        .select(['id', 'epic_id', 'title', 'start_on', 'due_on', 'completed_at', 'created_by', 'created_at'])
+        .select([
+          'id',
+          'epic_id',
+          'title',
+          'start_on',
+          'due_on',
+          'completed_at',
+          'created_by',
+          'created_at',
+          'category_id',
+        ])
         .where('workspace_id', '=', workspaceId)
         .where('deleted_at', 'is', null)
         .orderBy('epic_id')
@@ -60,6 +70,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
         .select((eb) => [
           'tasks.id',
           'tasks.story_id',
+          'tasks.category_id',
           'tasks.title',
           'tasks.start_on',
           'tasks.due_on as own_due_on',
@@ -96,11 +107,24 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
         .where('holiday_on', '<=', to)
         .orderBy('holiday_on'),
     ),
+    db.statement((q) =>
+      q
+        .selectFrom('categories')
+        .select(['id', 'name'])
+        .where('workspace_id', '=', workspaceId)
+        .where('deleted_at', 'is', null),
+    ),
   ] as const);
+  const [settingsResult, epicsResult, storiesResult, tasksResult, sprintsResult, holidaysResult, categoriesResult] =
+    results;
 
   const settings = settingsResult.rows[0];
   if (settings === undefined) throw new ApiError(404, 'not_found');
 
+  const categories = new Map(categoriesResult.rows.map((row) => [row.id, row]));
+  const categoryOf = (id: string | null) => (id === null ? undefined : categories.get(id));
+  type Category = ReturnType<typeof categoryOf>;
+  const categoryField = (category: Category) => (category === undefined ? {} : { category });
   const sprints = sprintsResult.rows;
   const sprintsById = new Map(sprints.map((sprint) => [sprint.id, sprint]));
   const tasksByStory = Map.groupBy(tasksResult.rows, (task) => task.story_id);
@@ -114,7 +138,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
   }
 
   // 表示期間の外の子も、親の日付を補うために集約する。
-  function tasksOf(storyId: string | null) {
+  function tasksOf(storyId: string | null, inheritedCategory?: Category) {
     const rows: GanttView['tasks'] = [];
     const periods = [];
     let previousId: string | null = null;
@@ -133,6 +157,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
           due_on,
           ...(task.own_due_on === due_on ? {} : { own_due_on: task.own_due_on }),
           period,
+          ...categoryField(storyId === null ? categoryOf(task.category_id) : inheritedCategory),
           sprint_id: sprint?.id ?? null,
           assignee: assignee_id === null || assignee_name === null ? null : { id: assignee_id, name: assignee_name },
         });
@@ -142,13 +167,14 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     return { rows, periods };
   }
 
-  function storiesOf(epicId: string | null) {
+  function storiesOf(epicId: string | null, inheritedCategory?: Category) {
     const rows: GanttView['stories'] = [];
     const periods = [];
     let previousId: string | null = null;
     for (const story of storiesByEpic.get(epicId) ?? []) {
       const { id, title, completed_at, due_on } = story;
-      const tasks = tasksOf(id);
+      const category = inheritedCategory ?? categoryOf(story.category_id);
+      const tasks = tasksOf(id, category);
       const taskDates = ganttDescendantDates(tasks.periods);
       const period = ganttPeriodOf(story, taskDates, 'descendants');
       countUndated(period, story);
@@ -162,6 +188,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
           ...editingFields(story.created_by, previousId),
           due_on,
           period,
+          ...categoryField(category),
           tasks: tasks.rows,
         });
       }
@@ -174,7 +201,8 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
   let previousEpicId: string | null = null;
   for (const epic of epicsResult.rows) {
     const { id, title, completed_at, due_on } = epic;
-    const stories = storiesOf(id);
+    const category = categoryOf(epic.category_id);
+    const stories = storiesOf(id, category);
     const period = ganttPeriodOf(epic, ganttDescendantDates(stories.periods), 'descendants');
     countUndated(period, epic);
     if (stories.rows.length > 0 || visible(period)) {
@@ -185,6 +213,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
         ...editingFields(epic.created_by, previousEpicId),
         due_on,
         period,
+        ...categoryField(category),
         stories: stories.rows,
       });
     }

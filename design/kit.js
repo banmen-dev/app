@@ -1209,10 +1209,11 @@
     location.replace(url);
   });
 
-  const boardGroupOptions = () => [["", t("boardGroupNone")], ["assignee", t("boardGroupAssignee")], ["story", t("story")], ["epic", t("epic")]];
   function boardToolbar(sprintId, opts = {}) {
-    const all = tasksWhere((x) => x.sprint === sprintId);
-    const shown = all.filter((x) => boardMatches(x, opts)).length;
+    const ganttRows = opts.ganttRows;
+    const subject = ganttRows ? "ガントチャート" : t("board");
+    const all = ganttRows || tasksWhere((x) => x.sprint === sprintId);
+    const shown = all.filter((x) => boardMatches(x, opts) && (!opts.hideDone || !x.doneAt)).length;
     const assignees = opts.assignees || [];
     const tally = (pairs) => {
       const map = new Map();
@@ -1227,13 +1228,13 @@
       [t("epic"), "epic", tally(all.map((x) => { const e = x.story && D.stories[x.story].epic; return [e || "none", e ? D.epics[e].title : `${t("epic")}なし`]; }))],
       [t("assignee"), "assignee", [...named, ...people.filter((c) => c.id === "none")]],
       [t("category"), "category", tally(all.map((x) => { const k = boardCategoryOf(x); return [k || "none", k ? D.categories[k].name : `${t("category")}なし`]; }))],
-    ];
+    ].filter(([, key]) => !ganttRows || key === "assignee" || key === "category");
     const picked = (key, id) => (key === "story" ? opts.story === id : key === "assignee" && assignees.includes(id));
     const count = (opts.story ? 1 : 0) + assignees.length;
     const panel = `<div class="filter-groups">${groups.map(([label, key, choices]) => `<fieldset class="filter-group"><legend class="popover-label">${esc(label)}</legend>${choices.map((c) =>
       `<label class="filter-option"><input type="checkbox"${picked(key, c.id) ? " checked" : ""}><span class="filter-option-text">${esc(c.label)}</span><span class="filter-option-n"><span aria-hidden="true">${c.count}</span><span class="visually-hidden">${c.count} 件</span></span></label>`).join("")}</fieldset>`).join("")}</div>`;
     const filters = popover(count ? `フィルター（${count}）` : "フィルター", panel, {
-      label: count ? `フィルター（${count} 件選択中）` : "フィルター", dialogLabel: `${t("board")}のフィルター`, icon: "filter", align: "start", active: count > 0,
+      label: count ? `フィルター（${count} 件選択中）` : "フィルター", dialogLabel: `${subject}のフィルター`, icon: "filter", align: "start", active: count > 0,
     });
     // 先頭の5人に加え、小窓で選んだ先頭の外の人も並べる（本番と同じ）
     const shownPeople = named.filter((c, i) => i < 5 || assignees.includes(c.id));
@@ -1241,22 +1242,32 @@
     const avatars = shownPeople.map((c) => `<button class="avatar-filter-btn" type="button" aria-pressed="${assignees.includes(c.id)}" aria-label="${esc(c.label)}" title="${esc(c.label)}" data-avatar-filter>${avatarOf(c.id)}</button>`).join("") +
       (people.some((c) => c.id === "none") ? `<button class="avatar-filter-btn" type="button" aria-pressed="${assignees.includes("none")}" aria-label="担当なし" title="担当なし" data-avatar-filter>${avatarOf(null)}</button>` : "") +
       (more > 0 ? `<span class="avatar-filter-more" title="ほか ${more} 人はフィルターから選べます"><span aria-hidden="true">+${more}</span><span class="visually-hidden">ほか ${more} 人はフィルターから選べます</span></span>` : "");
-    const filtering = Boolean(opts.story || assignees.length || opts.q);
+    const hideDoneLabel = `${t("done")}を隠す`;
+    const groupOptions = [
+      ["", t("boardGroupNone")],
+      ["assignee", t("boardGroupAssignee")],
+      ...(ganttRows ? [["category", t("category")]] : [["story", t("story")], ["epic", t("epic")]]),
+    ];
+    const filtering = Boolean(opts.story || assignees.length || opts.q || opts.hideDone);
     const conditions = [
+      ...(opts.hideDone ? [hideDoneLabel] : []),
       ...(opts.q ? [`「${esc(opts.q)}」`] : []),
       ...(opts.story ? [`${t("story")}: ${esc(D.stories[opts.story].title)}`] : []),
       ...(assignees.length ? [`${t("assignee")}: ${assignees.map((id) => (id === "none" ? "担当なし" : esc(user(id).name))).join("、")}`] : []),
     ];
     return `<div class="toolbar board-toolbar">
-      <div class="board-filter" role="search" aria-label="${t("board")}の絞り込み">
-        <label class="search">${icon("search")}<input type="search" placeholder="${t("board")}を検索" aria-label="${t("board")}を検索" value="${esc(opts.q || "")}"></label>
+      <div class="board-filter" role="search" aria-label="${subject}の絞り込み">
+        <label class="search">${icon("search")}<input type="search" placeholder="${subject}を検索" aria-label="${subject}を検索" value="${esc(opts.q || "")}"></label>
         <div class="avatar-filter" role="group" aria-label="${t("assignee")}で絞り込む">${avatars}</div>
         ${filters}
-        ${opts.group !== undefined ? `<label class="board-group">${t("boardGroup")} <select class="select" data-board-group>${boardGroupOptions().map(([key, name]) => `<option value="${key}"${opts.group === key ? " selected" : ""}>${name}</option>`).join("")}</select></label>` : ""}
-        ${filtering ? `<button class="btn is-sm is-quiet" type="button" data-story-clear>${icon("x")}すべてクリア</button>` : ""}
+        ${opts.group !== undefined ? `<label class="board-group">${t("boardGroup")} <select class="select" data-board-group>${groupOptions.map(([key, name]) => `<option value="${key}"${opts.group === key ? " selected" : ""}>${name}</option>`).join("")}</select></label>` : ""}
+        ${ganttRows ? `<label class="filter-option"><input type="checkbox" data-gantt-hide-done${opts.hideDone ? " checked" : ""}><span>${hideDoneLabel}</span></label>` : ""}
+        ${filtering ? `<button class="btn is-sm is-quiet" type="button" ${ganttRows ? "data-gantt-clear" : "data-story-clear"}>${icon("x")}すべてクリア</button>` : ""}
       </div>
-      <div class="toolbar-end">${opts.end || ""}</div>
-      ${filtering ? `<p class="toolbar-note board-filter-summary">${conditions.map((c) => `<b>${c}</b>`).join("")}<span>${all.length} 件中 ${shown} 件を表示</span><span>${storyFilterText("sprintStoryTotalsNote")}</span></p>` : ""}
+      ${ganttRows ? "" : `<div class="toolbar-end">${opts.end || ""}</div>`}
+      ${filtering ? `<p class="toolbar-note board-filter-summary">${conditions.map((c) => `<b>${c}</b>`).join("")}${ganttRows
+        ? `<span>${all.length} 行中 ${shown} 行を表示</span>`
+        : `<span>${all.length} 件中 ${shown} 件を表示</span><span>${storyFilterText("sprintStoryTotalsNote")}</span>`}</p>` : ""}
     </div>`;
   }
   function storyFilterText(key, title = "") {
@@ -1701,16 +1712,34 @@
     chart.querySelectorAll("[data-gantt-draft-row]").forEach((row) => ganttDraftObserver.observe(row));
   }
 
+  function ganttFilterToolbar(g, opts) {
+    const rows = ganttResolve(g).filter(({ row }) => row.kind === "task").map(({ ref }) => ref);
+    return boardToolbar(null, { ganttRows: [...rows, ...(g.undated || []).map(task).filter(Boolean)], ...opts });
+  }
+
   function gantt(g, opts = {}) {
     const personal = opts.personal === true;
     const editing = opts.editing === true;
-    const weekly = personal || editing || opts.weekly === true, scale = !personal && weekly ? "week" : opts.scale || "week";
+    const filteredExample = !personal && opts.group !== undefined;
+    const weekly = personal || editing || filteredExample || opts.weekly === true;
+    const scale = !personal && (editing || opts.weekly === true) ? "week" : opts.scale || "week";
     if (editing) queueMicrotask(measureGanttExample);
     const collapsed = opts.collapsed || new Set();
     const items = ganttResolve(g);
     const byId = new Map(g.rows.map((r) => [r.id, r]));
     const first = dayIndex(g.start), days = dayIndex(g.end) - first + 1;
-    const shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (personal || x.start || x.end));
+    let shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (personal || x.start || x.end));
+    if (filteredExample && opts.hideDone) shown = shown.filter((x) => !x.done);
+    const groupOf = (x) => opts.group === "assignee" ? x.ref.who : boardCategoryOf(x.ref);
+    const groupName = (id) => opts.group === "assignee"
+      ? (id ? user(id).name : `${t("assignee")}なし`)
+      : (id ? D.categories[id].name : `${t("category")}なし`);
+    if (opts.group) {
+      shown = shown.filter((x) => x.row.kind === "task").sort((a, b) => {
+        const left = groupOf(a), right = groupOf(b);
+        return Number(!left) - Number(!right) || groupName(left).localeCompare(groupName(right), "ja");
+      });
+    }
     const undated = items.filter((x) => !x.start && !x.end).length + (g.undated ? g.undated.length : 0);
     const holidays = new Map(D.admin.holidays.filter(([date]) => date >= g.start && date <= g.end));
     const sprints = personal ? [] : Object.values(D.sprints).filter((s) => s.ws === D.workspace && s.end >= g.start && s.start <= g.end);
@@ -1733,7 +1762,7 @@
     const body = [], lanes = [];
     const draft = (id, html, depth) => `<tr class="gantt-draft${id === "root" ? " gantt-root-draft" : ""}" data-gantt-draft-row="${id}"><td colspan="3"${id === "root" ? "" : ` style="--row-indent:calc(${depth} * var(--space-4))"`}>${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
     const blankLane = (id) => `<div class="gantt-lane" data-gantt-draft-lane="${id}"></div>`;
-    let draftStory, activeWorkspace;
+    let draftStory, activeGroup;
     function addStoryDraft() {
       const id = draftStory.row.id;
       body.push(draft(id, draftRow("story", id, `${t("task")}を足す: ${draftStory.ref.title}`), draftStory.depth + 1));
@@ -1744,11 +1773,12 @@
       if (draftStory && x.depth <= draftStory.depth) addStoryDraft();
       if (editing && x.row.kind === "story" && !x.done && !collapsed.has(x.row.id)) draftStory = x;
       const { row, ref } = x;
-      if (personal && row.workspace !== activeWorkspace) {
-        if (activeWorkspace) body.push("</tbody><tbody>");
-        activeWorkspace = row.workspace;
-        const name = D.workspaces[activeWorkspace]?.name ?? "";
-        body.push(`<tr class="gantt-group"><th scope="rowgroup" colspan="2" title="${esc(name)}">${esc(name)}</th></tr>`);
+      const groupId = personal ? row.workspace : opts.group ? groupOf(x) || "none" : undefined;
+      if (groupId !== undefined && groupId !== activeGroup) {
+        if (activeGroup !== undefined) body.push("</tbody><tbody>");
+        activeGroup = groupId;
+        const name = personal ? D.workspaces[groupId]?.name ?? "" : groupName(groupId === "none" ? null : groupId);
+        body.push(`<tr class="gantt-group"><th scope="rowgroup" colspan="${personal ? 2 : 3}" title="${esc(name)}">${esc(name)}</th></tr>`);
         lanes.push('<div class="gantt-lane gantt-group"></div>');
       }
       const caret = personal ? "" : x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
@@ -1763,7 +1793,7 @@
         ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span><span class="gantt-compact-menu">${menu()}</span></span>`
         : weekly ? `<span class="gantt-compact-meta">${personal ? "" : who()}${status}</span>` : "";
       const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
-      body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
+      body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : opts.group ? 0 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
       const state = opts.mark && opts.mark[row.id];
       lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
     }
@@ -1771,7 +1801,8 @@
     const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";
     if (editing) lanes.push(blankLane("root"));
     const todayFrom = dayIndex(D.today) - first;
-    return `${ganttCalendarDetails([...holidays], sprints, personal)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}${personal ? " is-personal" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}${personal ? `;--gantt-min-day:var(--space-${{ day: 8, week: 4, month: 2 }[scale]})` : ""}">
+    const undatedRows = filteredExample ? (g.undated || []).map(task).filter((ref) => ref && (!opts.hideDone || !ref.doneAt)) : [];
+    return `${ganttCalendarDetails([...holidays], sprints, personal)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}${personal ? " is-personal" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}${personal || filteredExample ? `;--gantt-min-day:var(--space-${{ day: 8, week: 4, month: 2 }[scale]})` : ""}">
       <table class="gantt-table"><colgroup><col class="is-title">${personal ? "" : '<col class="is-who">'}<col class="is-state"></colgroup>${head}<tbody>${body.join("")}</tbody>${footer}</table>
       <div class="gantt-scroll" tabindex="0" role="group" aria-label="${t("task")}の期間の時間軸（横に送れる）" data-gantt-scroll data-today="${todayFrom}">
         <div class="gantt-time"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${ganttAxis(g, scale, holidays, sprints, personal)}
@@ -1780,7 +1811,7 @@
         </div>
       </div>
     </div>
-    <p class="gantt-undated">${undated ? `<span class="chip">${icon("calendar")}日付のない${t("task")} ${undated} 件</span><span class="field-hint">開始日も${t("due")}も${t("sprint")}も無いため、バーには出ません。</span>` : `<span class="field-hint">日付のない${t("task")}はありません。</span>`}</p>`;
+    ${filteredExample ? `<details class="table-details gantt-calendar-details"><summary>日付なし ${undatedRows.length} 件${opts.hideDone ? "（絞り込み後）" : ""}</summary><ul class="wrap-anywhere">${undatedRows.map((ref) => `<li><a ${ganttHref({ id: ref.id, kind: "task" })}>${esc(ref.title)}</a> <span class="field-hint">${t("task")}</span></li>`).join("")}</ul></details>` : `<p class="gantt-undated">${undated ? `<span class="chip">${icon("calendar")}日付のない${t("task")} ${undated} 件</span><span class="field-hint">開始日も${t("due")}も${t("sprint")}も無いため、バーには出ません。</span>` : `<span class="field-hint">日付のない${t("task")}はありません。</span>`}</p>`}`;
   }
   function ganttToolbar(scale = "week") {
     return `<div class="gantt-toolbar"><div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div><button class="btn is-sm" type="button" data-gantt-today>${icon("clock")}今日</button></div>`;
@@ -5763,7 +5794,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     onRedraw: (fn) => extraRedraws.push(fn), openDrawer, drawerHtml, drawerState: drawer, flashRow,
     user, task, tasksWhere, repoTag, categoryTag, sprintTag, repoPicker, sprintLabel, colName, categoryOf, storyPts, epicPts, dueOf,
     attrChipExamples, avatar, avatarOf, SAMPLE_PHOTO, BROKEN_PHOTO, pts, dueChip, taskDue, sourceKey, entry, rowMenu, orderItems, draftRow, draftKindRow, draftAttrs, attrChip, book, section, foldedSection, pane, paneList, newsList, dashboard, activity, activityLoading, activityFailed, activityEmptyNoWorkspace, wikiTree, wikiCrumbs, wikiHit, pageHead, mobilePageHead,
-    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
+    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttToolbar, ganttFilterToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
     openDialog, closeDialog, toast, miniCap, redraw: () => redrawAll(), DIALOGS, loginTarget, orgMenuHtml, workspaceListHtml, accountMenuHtml, breadcrumbHtml,
     filesOf, fileThumb, fileRow, dropzone, attachments, markdownEditor, markdownToolbarHtml, mdBody, markdownSample, meter, storageBytes,
     PROVIDER, ASSIST_KEY, assistMsg, assistBlocked, assistSuggest, openAssist,

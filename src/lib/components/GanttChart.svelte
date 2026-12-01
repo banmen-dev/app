@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+  import { BOARD_FILTER_NONE } from '../board-filter.ts';
   import { daysBetween } from '../../shared/due.ts';
   import type { GanttDates, GanttEndpoint, GanttPeriod } from '../../shared/gantt.ts';
   import { GANTT_UNDATED_LIMIT, type GanttView } from '../../shared/operations/task/gantt-view.ts';
@@ -9,13 +10,21 @@
     GANTT_SCALE_LAYOUT,
     ganttAxis,
     ganttPlacement,
-    ganttRows,
+    ganttDetailHref,
+    type GanttRow,
     ganttSprintText,
     type GanttScale,
     type GanttWindow,
   } from '../gantt-display.ts';
   import { GanttBarDrag, type GanttBarTarget } from '../gantt-bar-drag.svelte.ts';
-  import { GANTT_ROOT_DRAFT_ID, withStoryDrafts, type GanttEditing } from '../gantt-edit.ts';
+  import { GANTT_ROOT_DRAFT_ID, withStoryDrafts, type GanttEditing, type GanttSection } from '../gantt-edit.ts';
+  import {
+    ganttMatches,
+    groupedGanttTasks,
+    isGanttFiltering,
+    visibleGanttTree,
+    type GanttFilter,
+  } from '../gantt-filter.ts';
   import { t } from '../vocabulary.svelte.ts';
   import GanttBar from './GanttBar.svelte';
   import GanttCalendar from './GanttCalendar.svelte';
@@ -24,6 +33,10 @@
 
   let {
     view,
+    allRows,
+    filteredTree,
+    filter,
+    onClearFilter,
     visibleWindow,
     scale,
     href,
@@ -32,6 +45,10 @@
     savingBar = false,
   }: {
     view: GanttView;
+    allRows: GanttRow[];
+    filteredTree: GanttRow[];
+    filter: GanttFilter;
+    onClearFilter: () => void;
     visibleWindow: GanttWindow;
     scale: GanttScale;
     href: string;
@@ -40,17 +57,50 @@
     savingBar?: boolean;
   } = $props();
 
-  const collapsed = new SvelteSet<string>();
-  const rows = $derived(
-    ganttRows(view, collapsed).map((row) => ({
+  const treeCollapsed = new SvelteSet<string>();
+  const filtering = $derived(isGanttFiltering(filter));
+  const arranged = $derived(filtering || filter.group !== undefined);
+  const filteredCollapsed = $derived.by(() => {
+    // 条件を切り替えたら、一致する子が見えるように開く。
+    void filter;
+    return new SvelteSet<string>();
+  });
+  const collapsed = $derived(filtering ? filteredCollapsed : treeCollapsed);
+  const canDraft = $derived(edit !== undefined && !arranged);
+
+  function displayRow(row: GanttRow) {
+    return {
       ...row,
       done: row.completed_at !== null,
       overdue: row.completed_at === null && row.due_on !== null && row.due_on < view.today,
       placement: ganttPlacement(row.period, visibleWindow),
       description: periodDescription(row.period),
-    })),
+    };
+  }
+
+  const rows = $derived(filter.group ? [] : visibleGanttTree(filteredTree, collapsed).map(displayRow));
+  const sections = $derived.by<GanttSection<ReturnType<typeof displayRow>>[]>(() => {
+    if (!filter.group) return [{ id: 'tree', rows: withStoryDrafts(rows, collapsed, canDraft) }];
+    const group = filter.group;
+    return groupedGanttTasks(allRows, filter, group).map(({ id, label, rows }) => ({
+      id,
+      label:
+        id === BOARD_FILTER_NONE
+          ? group === 'assignee'
+            ? t('unassigned')
+            : t('categoryNone', { category: t('category') })
+          : label,
+      rows: rows.map(displayRow),
+    }));
+  });
+  const undated = $derived(allRows.filter((row) => row.period === null && (!filtering || ganttMatches(row, filter))));
+  const undatedCount = $derived(filtering ? undated.length : view.undated_count);
+  const undatedLabel = $derived(
+    t(filtering ? 'ganttFilteredUndated' : 'ganttUndated', { count: String(undatedCount) }),
   );
-  const displayed = $derived(withStoryDrafts(rows, collapsed, edit !== undefined));
+  // 一覧を開いている間は、最後の行に日付を入れても件数をその場で確認できる。
+  let showUndated = $state(false);
+
   const axis = $derived(ganttAxis(visibleWindow, scale));
   const scaleLayout = $derived(GANTT_SCALE_LAYOUT[scale]);
   // 開いたままの画面が休日を返す前の版の API に接続したときも、木と期間を描く。
@@ -78,6 +128,7 @@
     void visibleWindow;
     void scale;
     void collapsed.size;
+    void filter;
     void onBarChange;
     untrack(() => barDrag.reset());
   });
@@ -165,48 +216,51 @@
   style:--gantt-days={axis.days}
   style:--gantt-min-day={scaleLayout.dayWidth}
 >
-  <GanttTreeTable {view} {rows} {displayed} {href} {edit} {collapsed} {heights} />
+  <GanttTreeTable {view} {rows} {sections} {canDraft} {href} {edit} {collapsed} {heights} />
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (横に送れる時間軸にキーボードで入る) -->
   <div class="gantt-scroll" role="group" tabindex="0" aria-label={t('ganttAxis')} bind:this={scroller}>
     <div class="gantt-time" bind:this={timeline}>
       <GanttCalendar {axis} {scale} {visibleWindow} sprints={view.sprints} {holidays} {shortDate} />
       <div class="gantt-body" aria-hidden="true" {@attach onBarChange ? barDrag.monitor : undefined}>
-        {#each displayed as row (row.id)}
-          <div class="gantt-lane" style:height={row.kind === 'draft' ? draftHeight(row.id) : undefined}>
-            {#if row.kind !== 'draft' && row.placement && row.period}
-              {@const { start, end } = row.period}
-              {@const { offset, span } = row.placement}
-              {@const labelBefore = axis.days - offset - span < scaleLayout.labelDays}
-              {#if start && end}
-                <GanttBar
-                  {row}
-                  period={{ start, end }}
-                  description={row.description}
-                  {visibleWindow}
-                  axisDays={axis.days}
-                  labelDays={scaleLayout.labelDays}
-                  {shortDate}
-                  today={view.today}
-                  drag={onBarChange ? barDrag : undefined}
-                  busy={savingBar}
-                />
-              {:else if start ?? end}
-                <span
-                  class="gantt-mark"
-                  class:is-end={end !== null}
-                  class:is-label-before={labelBefore}
-                  class:is-overdue={row.overdue}
-                  style:--from={offset}
-                  title={row.description}
-                >
-                  {#if row.done}<Icon name="check" />{:else if row.overdue}<Icon name="alert" />{/if}
-                  <span>{t(end ? 'ganttEndMark' : 'ganttStartMark', { date: shortDate((end ?? start)!.on) })}</span>
-                </span>
+        {#each sections as section (section.id)}
+          {#if section.label !== undefined}<div class="gantt-lane gantt-group"></div>{/if}
+          {#each section.rows as row (row.id)}
+            <div class="gantt-lane" style:height={row.kind === 'draft' ? draftHeight(row.id) : undefined}>
+              {#if row.kind !== 'draft' && row.placement && row.period}
+                {@const { start, end } = row.period}
+                {@const { offset, span } = row.placement}
+                {@const labelBefore = axis.days - offset - span < scaleLayout.labelDays}
+                {#if start && end}
+                  <GanttBar
+                    {row}
+                    period={{ start, end }}
+                    description={row.description}
+                    {visibleWindow}
+                    axisDays={axis.days}
+                    labelDays={scaleLayout.labelDays}
+                    {shortDate}
+                    today={view.today}
+                    drag={onBarChange ? barDrag : undefined}
+                    busy={savingBar}
+                  />
+                {:else if start ?? end}
+                  <span
+                    class="gantt-mark"
+                    class:is-end={end !== null}
+                    class:is-label-before={labelBefore}
+                    class:is-overdue={row.overdue}
+                    style:--from={offset}
+                    title={row.description}
+                  >
+                    {#if row.done}<Icon name="check" />{:else if row.overdue}<Icon name="alert" />{/if}
+                    <span>{t(end ? 'ganttEndMark' : 'ganttStartMark', { date: shortDate((end ?? start)!.on) })}</span>
+                  </span>
+                {/if}
               {/if}
-            {/if}
-          </div>
+            </div>
+          {/each}
         {/each}
-        {#if edit}
+        {#if canDraft}
           <div class="gantt-lane" style:height={draftHeight(GANTT_ROOT_DRAFT_ID)}></div>
         {/if}
       </div>
@@ -230,18 +284,41 @@
     </span>
   {/if}
 </div>
-{#if rows.length === 0}
-  <p class="gantt-undated">{t('ganttEmpty')}</p>
+{#if sections.every((section) => section.rows.length === 0)}
+  {#if arranged}
+    <div class="gantt-undated">
+      <span role="status">{t(filtering ? 'ganttFilterEmpty' : 'ganttGroupEmpty', { task: t('task') })}</span>
+      <button class="btn is-sm" type="button" onclick={onClearFilter}>
+        {t(filtering ? 'filterClear' : 'ganttGroupClear')}
+      </button>
+    </div>
+  {:else}
+    <p class="gantt-undated">{t('ganttEmpty')}</p>
+  {/if}
 {/if}
-<p class="gantt-undated">
-  {view.undated_count > GANTT_UNDATED_LIMIT
-    ? t('ganttUndatedCapped', {
-        count: String(view.undated_count),
-        limit: String(GANTT_UNDATED_LIMIT),
-        backlog: t('backlog'),
-      })
-    : t('ganttUndated', { count: String(view.undated_count) })}
-</p>
+{#if undatedCount > 0 || showUndated}
+  <details class="table-details gantt-calendar-details" bind:open={showUndated}>
+    <summary>{undatedLabel}</summary>
+    {#if showUndated && undated.length > 0}
+      <ul class="wrap-anywhere">
+        {#each undated as row (row.id)}
+          <li>
+            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 画面で解決した経路に引き出しのクエリを足す -->
+            <a href={ganttDetailHref(href, row)} data-sveltekit-reset="false">{row.title}</a>
+            <span class="field-hint">{t(row.kind)}</span>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </details>
+{:else}
+  <p class="gantt-undated">{undatedLabel}</p>
+{/if}
+{#if view.undated_count > GANTT_UNDATED_LIMIT}
+  <p class="gantt-undated field-hint">
+    {t('ganttUndatedLimit', { limit: String(GANTT_UNDATED_LIMIT), backlog: t('backlog') })}
+  </p>
+{/if}
 <ul class="gantt-legend">
   <li><span class="gantt-key is-weekend" aria-hidden="true"></span>{t('ganttWeekend')}</li>
   <li>

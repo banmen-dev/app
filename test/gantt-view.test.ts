@@ -4,6 +4,7 @@ import { orgDb } from '../src/server/db/index.ts';
 import { GANTT_UNDATED_LIMIT, ganttView, type GanttView } from '../src/shared/operations/task/gantt-view.ts';
 import {
   createBoardColumn,
+  createCategory,
   createConnection,
   createEpic,
   createSprint,
@@ -426,4 +427,43 @@ test('エピックの期間はストーリー自身の期間より外にある�
       },
     ],
   });
+});
+
+test('区分はエピックから配下に引き継ぎ、親のない行は自身の有効な区分を使う', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member } = target;
+  const userId = member.userId!;
+  const category = await createCategory(organization, workspace.id, { name: '公開準備' });
+  const removed = await createCategory(organization, workspace.id, { name: '削除済み', deleted_at: at });
+  const epic = await createEpic(organization, workspace.id, userId, { category_id: category.id });
+  const story = await createStory(organization, workspace.id, userId, { epic_id: epic.id });
+  await createTask(organization, workspace.id, userId, { story_id: story.id, due_on: '2026-11-10' });
+  const rootStory = await createStory(organization, workspace.id, userId, {
+    category_id: category.id,
+    due_on: '2026-11-10',
+  });
+  await createTask(organization, workspace.id, userId, { story_id: rootStory.id });
+  const removedEpic = await createEpic(organization, workspace.id, userId, {
+    category_id: removed.id,
+    due_on: '2026-11-10',
+  });
+  const removedStory = await createStory(organization, workspace.id, userId, { epic_id: removedEpic.id });
+  await createTask(organization, workspace.id, userId, { story_id: removedStory.id });
+  const own = await createTask(organization, workspace.id, userId, { category_id: category.id });
+  const missing = await createTask(organization, workspace.id, userId, { category_id: removed.id });
+
+  const response = await read(target, '2026-11-10', '2026-11-10', true);
+  expect(response.status).toBe(200);
+  const view = ganttView.output.parse(await response.json());
+  const ref = { id: category.id, name: category.name };
+  expect(view.epics.find(({ id }) => id === epic.id)).toMatchObject({
+    category: ref,
+    stories: [{ category: ref, tasks: [{ category: ref }] }],
+  });
+  const withoutCategory = view.epics.find(({ id }) => id === removedEpic.id);
+  expect(withoutCategory?.category).toBeUndefined();
+  expect(withoutCategory?.stories[0]?.tasks[0]?.category).toBeUndefined();
+  expect(view.stories).toMatchObject([{ category: ref, tasks: [{ category: ref }] }]);
+  expect(view.tasks.find(({ id }) => id === own.id)?.category).toEqual(ref);
+  expect(view.tasks.find(({ id }) => id === missing.id)?.category).toBeUndefined();
 });
