@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { CATALOG_THEMES, openCatalog } from './design-samples.ts';
 
@@ -50,42 +51,62 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
   expect(errors).toEqual([]);
 });
 
+async function expectOverdueChipFits(stateCell: Locator): Promise<void> {
+  const chip = stateCell.locator('.chip.is-danger');
+  await expect(chip).toHaveText('期日切れ');
+  await expect(chip).toBeVisible();
+  const { chipRight, contentRight } = await stateCell.evaluate((cell) => {
+    const style = getComputedStyle(cell);
+    return {
+      chipRight: cell.querySelector('.chip.is-danger')!.getBoundingClientRect().right,
+      contentRight:
+        cell.getBoundingClientRect().right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth),
+    };
+  });
+  expect(chipRight).toBeLessThanOrEqual(contentRight);
+}
+
 for (const theme of CATALOG_THEMES) {
-  test(`ガントチャートの見本: 状態と移動中の期間の札が収まる（${theme}）`, async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.addInitScript((theme) => localStorage.setItem('sq-design-theme', theme), theme);
-
-    const sampleErrors = await openCatalog(page, 'gantt.html');
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const sampleRow = page.getByRole('row').filter({
-      has: page.getByRole('link', { name: '障害時の連絡手順を書く', exact: true }),
+  test.describe(`ガントチャートの札（${theme}）`, () => {
+    test.beforeEach(async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.addInitScript((theme) => localStorage.setItem('sq-design-theme', theme), theme);
     });
-    const sampleState = sampleRow.locator('.gantt-state');
-    await expect(sampleState.getByText('期日切れ', { exact: true })).toBeVisible();
-    expect(await sampleState.evaluate((cell) => cell.scrollWidth)).toBeLessThanOrEqual(
-      await sampleState.evaluate((cell) => cell.clientWidth),
-    );
 
-    const catalogErrors = await openCatalog(page);
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const example = page.locator('#gantt .gantt').filter({ has: page.locator('.gantt-bar.is-dragging') });
-    const overdueCells = example.locator('.gantt-state').filter({ hasText: '期日切れ' });
-    await expect(overdueCells).toHaveCount(2);
-    for (const cell of await overdueCells.all()) {
-      await expect(cell.getByText('期日切れ', { exact: true })).toBeVisible();
-      expect(await cell.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(
-        await cell.evaluate((element) => element.clientWidth),
-      );
-    }
+    test('ガントの見本で期日切れの札が状態列に収まる', async ({ page }) => {
+      const errors = await openCatalog(page, 'gantt.html');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const row = page.getByRole('row').filter({
+        has: page.getByRole('link', { name: '障害時の連絡手順を書く', exact: true }),
+      });
+      await expectOverdueChipFits(row.locator('.gantt-state'));
+      expect(errors).toEqual([]);
+    });
 
-    const timeline = example.locator('.gantt-scroll');
-    await timeline.scrollIntoViewIfNeeded();
-    const draggingLane = timeline.locator('.gantt-lane').filter({ has: page.locator('.gantt-bar.is-dragging') });
-    const period = draggingLane.locator('.gantt-tip');
-    await expect(period).toHaveText('開始日 2026-10-21 ／ 期日 2026-10-26');
-    await expect(period).toBeInViewport({ ratio: 1 });
+    test('カタログで期日切れと移動中の期間の札が収まる', async ({ page }) => {
+      const errors = await openCatalog(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      const example = page.locator('#gantt .gantt').filter({ has: page.locator('.gantt-bar.is-dragging') });
+      const overdueCells = example.locator('.gantt-state').filter({ hasText: '期日切れ' });
+      await expect(overdueCells).toHaveCount(2);
+      for (const cell of await overdueCells.all()) {
+        await expectOverdueChipFits(cell);
+      }
 
-    expect(sampleErrors).toEqual([]);
-    expect(catalogErrors).toEqual([]);
+      const timeline = example.locator('.gantt-scroll');
+      const draggingLane = timeline.locator('.gantt-lane').filter({ has: page.locator('.gantt-bar.is-dragging') });
+      const period = draggingLane.locator('.gantt-tip');
+      await timeline.scrollIntoViewIfNeeded();
+      await expect(period).toHaveText('開始日 2026-10-21 ／ 期日 2026-10-26');
+      await expect(period).toBeInViewport({ ratio: 1 });
+
+      await page.setViewportSize({ width: 760, height: 900 });
+      await expect(example.getByRole('columnheader')).toHaveText(['題']);
+      await timeline.scrollIntoViewIfNeeded();
+      await expect(period).toBeInViewport({ ratio: 1 });
+      await timeline.press('ArrowRight');
+      await expect.poll(() => timeline.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+      expect(errors).toEqual([]);
+    });
   });
 }
