@@ -1792,7 +1792,8 @@
     }
     const undated = items.filter((x) => !x.start && !x.end).length + (g.undated ? g.undated.length : 0);
     const holidays = new Map(D.admin.holidays.filter(([date]) => date >= g.start && date <= g.end));
-    const sprints = personal ? [] : Object.values(D.sprints).filter((s) => s.ws === D.workspace && s.end >= g.start && s.start <= g.end);
+    const workspaceSprints = (g.sprints ?? Object.values(D.sprints)).filter((s) => s.ws === D.workspace);
+    const sprints = personal ? [] : workspaceSprints.filter((s) => s.end >= g.start && s.start <= g.end);
     let bg = "";
     for (let i = 0; i < days; i++) {
       const date = dayDate(first + i), wd = new Date(date + "T00:00:00Z").getUTCDay();
@@ -1800,7 +1801,7 @@
         (wd === 0 || wd === 6) && "is-weekend", holidays.has(date) && "is-holiday"];
       bg += `<span class="${classes.filter(Boolean).join(" ")}" style="--from:${i}">${holidays.has(date) ? '<i class="gantt-holiday-mark"></i>' : ''}</span>`;
     }
-    const edges = weekly ? "" : Object.values(D.sprints).filter((s) => s.ws === D.workspace && dayIndex(s.start) > first && dayIndex(s.start) < first + days).map((s) => `<i class="gantt-sprint-edge" style="--from:${dayIndex(s.start) - first}"></i>`).join("");
+    const edges = weekly ? "" : workspaceSprints.filter((s) => dayIndex(s.start) > first && dayIndex(s.start) < first + days).map((s) => `<i class="gantt-sprint-edge" style="--from:${dayIndex(s.start) - first}"></i>`).join("");
     const rowOf = new Map(shown.map((x, i) => [x.row.id, i]));
     const paths = weekly ? [] : g.deps.filter(([a, b]) => rowOf.has(a) && rowOf.has(b) && [a, b].every((id) => { const x = items.find((y) => y.row.id === id); return x.start && x.end; })).map(([a, b]) => {
       const A = items.find((x) => x.row.id === a), B = items.find((x) => x.row.id === b);
