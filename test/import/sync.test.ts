@@ -405,8 +405,10 @@ describe('取り込みの同期', () => {
       source_container_id: '501',
       source_container_name: 'fake/box',
     });
+    await createConnectionScope(organization, connection.id, { source_id: '999', source_name: 'fake/other' });
     const { source } = fakeSource({
-      '501': [{ items: [item(1), item(2, { containerId: '999', containerName: 'fake/other' })], next: null }],
+      '501': [{ items: [item(1)], next: null }],
+      '999': [{ items: [item(2, { containerId: '999', containerName: 'fake/other' })], next: null }],
     });
     await syncConnection(env, db, workspace.id, connection.id, { source });
     const first = await tasksOf(db, workspace.id);
@@ -463,6 +465,7 @@ describe('取り込みの同期', () => {
               'task_sources.source_due_on',
               'task_sources.is_source_done',
               'task_sources.source_updated_at',
+              'task_sources.last_seen_at',
             ])
             .where('tasks.workspace_id', '=', workspaceId),
         ),
@@ -542,7 +545,7 @@ describe('取り込みの同期', () => {
       expect(await firstTask(db, workspace.id)).toMatchObject({ source_status: 'in review', source_due_on: null });
     });
 
-    describe('同期の途中で範囲を足す', () => {
+    describe('同期の途中で範囲を保存する', () => {
       // 本人の保存（connection-scopes-save）が接続に書くのと同じ。範囲が変わるので、次の同期が全部を読む印を置く
       async function saveScopes(db: ReturnType<typeof orgDb>, id: string, scopes: { id: string; name: string }[]) {
         await db.batch([
@@ -601,6 +604,135 @@ describe('取り込みの同期', () => {
         // 次の同期は差分でなく全部を読むので、B の項目も取り込む
         expect((await tasksOf(db, workspace.id)).map((t) => t.title).sort()).toEqual(['項目 1', '項目 2', '項目 3']);
         expect(next.calls.every((call) => call.since === null)).toBe(true);
+      });
+
+      test.each([
+        { mode: 'include', keepSecond: false },
+        { mode: 'include', keepSecond: true },
+        { mode: 'exclude', keepSecond: true },
+      ])(
+        '範囲 A を外した後は A の新規取り込みと更新をせず、残した範囲だけを書く ($mode, B=$keepSecond)',
+        async ({ mode, keepSecond }) => {
+          const { organization, workspace, connection, db } = await setup();
+          const second = { id: '502', name: 'fake/second' };
+          if (mode === 'exclude') {
+            await db.batch([
+              db.statement((q) =>
+                q.updateTable('connections').set({ scope_mode: 'exclude' }).where('id', '=', connection.id),
+              ),
+              db.statement((q) =>
+                q.updateTable('connection_scopes').set({ source_id: '503' }).where('connection_id', '=', connection.id),
+              ),
+            ]);
+          } else {
+            await createConnectionScope(organization, connection.id, {
+              source_id: second.id,
+              source_name: second.name,
+            });
+          }
+
+          const fake = fakeSource({
+            '501': [
+              { items: [item(1)], next: '1' },
+              {
+                items: [
+                  item(2),
+                  item(1, {
+                    title: '更新した項目 1',
+                    status: 'closed',
+                    isDone: true,
+                    updatedAt: '2026-11-02T00:00:00.000Z',
+                  }),
+                ],
+                next: null,
+              },
+            ],
+            '502': [{ items: [item(3, { containerId: second.id, containerName: second.name })], next: null }],
+          });
+          const fetchPage = fake.source.fetchPage.bind(fake.source);
+          fake.source.fetchPage = async (input) => {
+            if (input.scope.id === '501' && input.cursor === '1') {
+              await saveScopes(db, connection.id, keepSecond ? [second] : []);
+            }
+            return fetchPage(input);
+          };
+
+          const result = await syncConnection(env, db, workspace.id, connection.id, { source: fake.source });
+          expect(result).toMatchObject({ outcome: 'success', imported: keepSecond ? 2 : 1 });
+          expect((await tasksOf(db, workspace.id)).map((task) => task.title)).toEqual(
+            keepSecond ? ['項目 1', '項目 3'] : ['項目 1'],
+          );
+          expect(await sourcesOf(db, workspace.id)).toContainEqual(
+            expect.objectContaining({ source_id: 'src-1', is_source_done: 0 }),
+          );
+        },
+      );
+
+      test('範囲を外した照合が0件なら残った項目を通常の個別取得で更新する', async () => {
+        const { organization, workspace, connection, db } = await setup();
+        const second = { id: '502', name: 'fake/second' };
+        await createConnectionScope(organization, connection.id, { source_id: second.id, source_name: second.name });
+        const secondItem = item(2, { containerId: second.id, containerName: second.name });
+        const first = fakeSource({
+          '501': [{ items: [item(1)], next: null }],
+          '502': [{ items: [secondItem], next: null }],
+        });
+        let tick = Date.parse('2026-11-03T00:00:00.000Z');
+        await syncConnection(env, db, workspace.id, connection.id, {
+          source: first.source,
+          now: () => new Date(tick++),
+        });
+
+        const source = fakeSource({}).source;
+        const requested: string[] = [];
+        source.fetchKnownItem = async ({ target }) => {
+          requested.push(target.sourceId);
+          if (target.sourceId === 'src-1') {
+            await saveScopes(db, connection.id, [second]);
+            return item(1, { title: '外した項目の新しい題', updatedAt: '2026-11-04T00:00:00.000Z' });
+          }
+          return { ...secondItem, title: '残した項目の新しい題', updatedAt: '2026-11-04T00:00:00.000Z' };
+        };
+        const now = () => new Date('2026-11-05T00:00:00.000Z');
+        expect(
+          await syncConnection(env, db, workspace.id, connection.id, { source, now, reconcileLimit: 1 }),
+        ).toMatchObject({ outcome: 'success', imported: 0 });
+        expect((await tasksOf(db, workspace.id)).map(({ title }) => title)).toEqual(['項目 1', '残した項目の新しい題']);
+        expect(requested).toEqual(['src-1', 'src-2']);
+      });
+
+      test('取り込み済みの項目を個別に取得している途中で範囲を外すと、返った属性と応答を保存しない', async () => {
+        const { workspace, connection, db } = await setup(1);
+        const first = fakeSource({
+          '501': [{ items: [item(1, { payload: { body: '初回の本文' } })], next: null }],
+        });
+        const firstAt = new Date('2026-11-03T00:00:00.000Z');
+        await syncConnection(env, db, workspace.id, connection.id, { source: first.source, now: () => firstAt });
+        const originalTask = await firstTask(db, workspace.id);
+        const originalPayload = await payloadRows(db, workspace.id);
+        expect(originalPayload).toHaveLength(1);
+
+        const source = fakeSource({}).source;
+        const requested: string[] = [];
+        source.fetchKnownItem = async ({ target }) => {
+          requested.push(target.sourceId);
+          await saveScopes(db, connection.id, []);
+          return item(1, {
+            title: '更新した項目 1',
+            status: 'closed',
+            isDone: true,
+            updatedAt: '2026-11-04T00:00:00.000Z',
+            payload: { body: '更新後の本文' },
+          });
+        };
+        const now = () => new Date('2026-11-05T00:00:00.000Z');
+        expect(await syncConnection(env, db, workspace.id, connection.id, { source, now })).toMatchObject({
+          outcome: 'success',
+          imported: 0,
+        });
+        expect(requested).toEqual(['src-1']);
+        expect(await firstTask(db, workspace.id)).toEqual(originalTask);
+        expect(await payloadRows(db, workspace.id)).toEqual(originalPayload);
       });
     });
 
@@ -1290,7 +1422,7 @@ describe('取り込みの同期', () => {
         { items: [item(1)], next: '1' },
         { items: [item(2, { key: 'k'.repeat(2001) }), item(3)], next: null },
       ],
-      '502': [{ items: [item(4)], next: null }],
+      '502': [{ items: [item(4, { containerId: '502' })], next: null }],
     });
     const result = await syncConnection(env, db, workspace.id, connection.id, { source });
     expect(result).toEqual({ outcome: 'success', imported: 3, more: false });
@@ -1370,7 +1502,7 @@ describe('取り込みの同期', () => {
         { items: [item(1)], next: '1' },
         { items: [item(2)], next: null },
       ],
-      '502': [{ items: [item(3)], next: null }],
+      '502': [{ items: [item(3, { containerId: '502' })], next: null }],
     };
     const first = fakeSource(pages);
     await syncConnection(env, db, workspace.id, connection.id, { source: first.source, maxPages: 2 });

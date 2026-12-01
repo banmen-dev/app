@@ -177,6 +177,66 @@ describe('レビュー依頼の同期と保存', () => {
     expect(JSON.parse(stored!.payload_json)).toEqual(payload);
   });
 
+  test('再依頼を個別照合している途中で範囲を外すと、タスクの復帰も依頼回と応答の保存も行わない', async () => {
+    const ctx = await setup(1);
+    const f = fake();
+    const payload = { body: '最初の依頼の本文' };
+    f.state.discovery = [item({ payload })];
+    expect(await sync(ctx, f.source)).toMatchObject({ imported: 1 });
+    const [task] = await rows(ctx);
+    await moveToBacklog(ctx, task!.id);
+    const originalTasks = await rows(ctx);
+    const originalSources = await sources(ctx);
+    const reviewCycles = () =>
+      ctx.db.rows(
+        ctx.db.statement((q) =>
+          q
+            .selectFrom('review_request_cycles')
+            .select('review_cycle')
+            .where('task_id', '=', task!.id)
+            .orderBy('review_cycle'),
+        ),
+      );
+    const readPayload = () =>
+      ctx.db.first(
+        ctx.db.statement((q) =>
+          q.selectFrom('task_source_payloads').select('payload_json').where('task_id', '=', task!.id),
+        ),
+      );
+    expect(await reviewCycles()).toEqual([{ review_cycle: 'cycle-1' }]);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual(payload);
+
+    f.calls.length = 0;
+    f.state.page = async ({ target }) => {
+      if (!target) return { items: [], next: null };
+      await ctx.db.batch([
+        ctx.db.statement((q) =>
+          q
+            .updateTable('connections')
+            .set((eb) => ({
+              scope_mode: 'include',
+              last_success_at: null,
+              sync_state_json: '{}',
+              ignore_source_due_generation: eb('ignore_source_due_generation', '+', 1),
+            }))
+            .where('id', '=', ctx.connection.id),
+        ),
+        ctx.db.statement((q) => q.deleteFrom('connection_scopes').where('connection_id', '=', ctx.connection.id)),
+      ]);
+      return {
+        items: [item({ reviewCycle: 'cycle-2', updatedAt: AT, payload: { body: '再依頼の本文' } })],
+        next: null,
+      };
+    };
+
+    expect(await sync(ctx, f.source)).toMatchObject({ outcome: 'success', imported: 0 });
+    expect(f.calls.flatMap(({ target }) => (target ? [target.sourceId] : []))).toEqual(['701']);
+    expect(await rows(ctx)).toEqual(originalTasks);
+    expect(await sources(ctx)).toEqual(originalSources);
+    expect(await reviewCycles()).toEqual([{ review_cycle: 'cycle-1' }]);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual(payload);
+  });
+
   test('PR・レビュー依頼・レビュアー違いは別件で、完了済みの新規依頼を作らない', async () => {
     const ctx = await setup();
     const f = fake();
@@ -410,7 +470,8 @@ describe('レビュー依頼の同期と保存', () => {
     const ctx = await setup();
     const f = fake();
     await sync(ctx, f.source);
-    const connection = (await readSyncConnection(ctx.db, ctx.workspace.id, ctx.connection.id))!.connection;
+    const { connection: stored } = (await readSyncConnection(ctx.db, ctx.workspace.id, ctx.connection.id))!;
+    const connection = { ...stored, scopeKind: f.source.scopeKind };
     const target = (await readReviewTarget(ctx.db, connection, '501', ''))!;
     const other = await createOrganization();
     const otherDb = orgDb(env, other.verified);
@@ -463,7 +524,8 @@ test('同時刻の照合も版でCASし、停止・認証情報変更後の古�
   const ctx = await setup();
   const f = fake();
   await sync(ctx, f.source);
-  const connection = (await readSyncConnection(ctx.db, ctx.workspace.id, ctx.connection.id))!.connection;
+  const { connection: stored } = (await readSyncConnection(ctx.db, ctx.workspace.id, ctx.connection.id))!;
+  const connection = { ...stored, scopeKind: f.source.scopeKind };
   const old = (await readReviewTarget(ctx.db, connection, '501', ''))!;
   await ctx.db.batch(reviewUpdateStatements(ctx.db, connection, old, item({ isDone: true, updatedAt: AT }), 'a1', AT));
   await ctx.db.batch(reviewUpdateStatements(ctx.db, connection, old, item({ updatedAt: AT }), 'a1', AT));
