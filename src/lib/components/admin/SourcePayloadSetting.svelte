@@ -14,10 +14,16 @@
   const ids = $props.id();
   let savedValue = $state(false);
   let selected = $state(false);
-  let status = $state<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  let status = $state<'idle' | 'saving' | 'saved' | 'failed' | 'unavailable'>('idle');
   const saving = $derived(status === 'saving');
+  const locked = $derived(saving || status === 'unavailable');
   // 応答を受け取れなくても更新は済んでいることがある。失敗後は前の保存値も送れるようにする。
-  const cannotSave = $derived(saving || (status !== 'failed' && selected === savedValue));
+  const unchanged = $derived(status !== 'failed' && selected === savedValue);
+  const cannotSave = $derived(locked || unchanged);
+
+  function keepSelection(event: MouseEvent | KeyboardEvent): void {
+    if (locked) event.preventDefault();
+  }
 
   const section = new SectionLoad(
     () => callOperation(sourcePayloadSetting, {}, { slug: currentSlug }),
@@ -50,7 +56,7 @@
       return;
     }
     if (!result.ok) {
-      status = 'failed';
+      status = result.status === 403 || result.status === 404 ? 'unavailable' : 'failed';
       return;
     }
 
@@ -74,10 +80,15 @@
               type="radio"
               name={ids}
               checked={selected === value}
-              disabled={saving}
+              aria-disabled={locked}
+              onclick={keepSelection}
+              onkeydown={(event) => {
+                if (event.key === ' ' || event.key.startsWith('Arrow')) keepSelection(event);
+              }}
               aria-labelledby="{ids}-{value}-label"
               aria-describedby="{ids}-{value}-hint"
               onchange={() => {
+                if (locked) return;
                 selected = value;
                 if (status === 'saved') status = 'idle';
               }}
@@ -92,14 +103,25 @@
         {/each}
       </div>
       <div class="form-actions">
-        <button class="btn is-primary" type="submit" aria-disabled={cannotSave} aria-busy={saving}>
+        <button
+          class="btn is-primary"
+          type="submit"
+          aria-disabled={cannotSave}
+          aria-busy={saving}
+          aria-describedby={status === 'unavailable' ? `${ids}-save-error` : unchanged ? `${ids}-unchanged` : undefined}
+        >
           {t('sourcePayloadSettingSave')}
         </button>
         <span class="field-hint" role="status">
           {saving ? t('sourcePayloadSettingSaving') : status === 'saved' ? t('sourcePayloadSettingSaved') : ''}
         </span>
-        <span role="alert">
-          {#if status === 'failed'}<span class="field-error">{t('sourcePayloadSettingSaveFailed')}</span>{/if}
+        <span id="{ids}-unchanged" class="visually-hidden">{t('sourcePayloadSettingUnchanged')}</span>
+        <span id="{ids}-save-error" role="alert">
+          {#if status === 'failed' || status === 'unavailable'}
+            <span class="field-error">
+              {t(status === 'failed' ? 'sourcePayloadSettingSaveFailed' : 'sourcePayloadSettingUnavailable')}
+            </span>
+          {/if}
         </span>
       </div>
     </form>

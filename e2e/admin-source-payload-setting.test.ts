@@ -29,7 +29,8 @@ test('管理者が取り込み元の応答の保存を切り替え、開き直�
   await expect(off).toBeChecked();
   await expect(save).toBeDisabled();
   await expect(setting).toContainText('次に同期した項目から');
-  await expect(setting).toContainText('次の定期処理で消去');
+  await expect(setting).toContainText('次の定期処理で、保存済みの応答の消去を始めます');
+  await expect(setting).toContainText('保存する設定に戻しても、消去は取り消せません');
 
   await on.check();
   await save.click();

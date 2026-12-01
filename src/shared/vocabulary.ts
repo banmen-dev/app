@@ -2229,11 +2229,14 @@ export const dictionary = defineDictionary({
   sourcePayloadSettingOn: '保存する',
   sourcePayloadSettingOff: '保存しない',
   sourcePayloadSettingOnHint: '次に同期した項目から保存します。さかのぼって取り直しません。',
-  sourcePayloadSettingOffHint: '保存済みの応答は、切り替え後の次の定期処理で消去を始めます。',
+  sourcePayloadSettingOffHint:
+    '次の定期処理で、保存済みの応答の消去を始めます。保存する設定に戻しても、消去は取り消せません。',
   sourcePayloadSettingSave: '設定を保存する',
+  sourcePayloadSettingUnchanged: '保存済みの設定から変更されていません。',
   sourcePayloadSettingSaving: '保存しています',
   sourcePayloadSettingSaved: '設定を保存しました',
   sourcePayloadSettingSaveFailed: '設定の保存を確認できませんでした。もう一度試してください。',
+  sourcePayloadSettingUnavailable: 'この組織の設定を変更できません。画面を開き直してください。',
   sourcePayloadSettingLoadFailed: '保存設定を読み込めませんでした',
   sourcePayloadSettingRefreshFailed: '保存設定を更新できませんでした',
 
