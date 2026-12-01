@@ -472,6 +472,37 @@ describe('スプリントの数', () => {
     );
   });
 
+  const unlabeledWarning = (issues: RawIssue[]) =>
+    buildProgress(raw({ issues }), NOW).warnings.find((w) => w.includes('status:done も status:accepting も無い'));
+
+  for (const [name, target] of [
+    ['受け入れ待ちだけが付いた閉じた', closed(1, { labels: ['status:accepting'] })],
+    ['not_planned で閉じたラベル無しの', closed(1, { stateReason: 'not_planned' })],
+    ['duplicate で閉じたラベル無しの', closed(1, { stateReason: 'duplicate' })],
+    ['開いたラベル無しの', issue(1)],
+    ['status:done の付いた閉じた', closed(1, { labels: ['status:done'] })],
+  ] as const) {
+    test(`${name} Issue は付け忘れの警告に出さない`, () => {
+      assert.equal(unlabeledWarning([target]), undefined);
+    });
+  }
+
+  test('付け忘れの警告は番号の昇順で10件まで並べ、10件ちょうどなら「ほか」を付けない', () => {
+    const ten = Array.from({ length: 10 }, (_, i) => closed(10 - i));
+    assert.equal(
+      unlabeledWarning(ten),
+      'completed で閉じて status:done も status:accepting も無い Issue 10 件は、済みに数えなかった（#1、#2、#3、#4、#5、#6、#7、#8、#9、#10）。済みなら status:done を付ける',
+    );
+  });
+
+  test('付け忘れが11件なら、昇順の先頭10件と「ほか」を並べる', () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => closed(11 - i));
+    assert.equal(
+      unlabeledWarning(eleven),
+      'completed で閉じて status:done も status:accepting も無い Issue 11 件は、済みに数えなかった（#1、#2、#3、#4、#5、#6、#7、#8、#9、#10 ほか）。済みなら status:done を付ける',
+    );
+  });
+
   test('status:accepting と status:done が同居する閉じた Issue は、受け入れ待ちにだけ数える', () => {
     const built = buildProgress(
       raw({
