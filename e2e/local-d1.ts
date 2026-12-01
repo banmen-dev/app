@@ -327,36 +327,55 @@ export async function seedInboxTasks(workspaceId: string, ownerUserId: string, t
   await executeLocalD1(statements);
 }
 
-// 引き出しからのアーカイブ用に、取り込んだタスクをバックログへ置く。parentTitle があれば、その題の親のストーリーの下へ置く。タスクの ID を返す
+// 引き出しからのアーカイブ用に、取り込んだタスクをバックログへ置く。指定に応じて親やスプリントを作り、タスクの ID を返す
 export async function seedImportedBacklogTask(
   workspaceId: string,
   ownerUserId: string,
   title: string,
-  parentTitle: string | null = null,
-  completed = false,
+  {
+    parentTitle,
+    sprintName,
+    completed = false,
+  }: { parentTitle?: string; sprintName?: string; completed?: boolean } = {},
 ): Promise<string> {
   const at = '2026-10-20T00:00:00.000Z';
   const connectionId = crypto.randomUUID();
   const taskId = crypto.randomUUID();
   const storyId = crypto.randomUUID();
+  const sprintId = sprintName === undefined ? null : crypto.randomUUID();
   const statements = [
     `INSERT INTO connections (id, workspace_id, owner_user_id, provider, name, status, last_success_at, created_at, updated_at) ` +
       `VALUES ('${connectionId}', '${workspaceId}', '${ownerUserId}', 'github', 'e2e の GitHub', 'active', '${at}', '${at}', '${at}');`,
   ];
-  if (parentTitle !== null) {
+  if (parentTitle !== undefined) {
     statements.push(
       `INSERT INTO stories (id, workspace_id, title, created_by, position, created_at, updated_at) ` +
         `VALUES ('${storyId}', '${workspaceId}', '${parentTitle}', '${ownerUserId}', 'a0', '${at}', '${at}');`,
     );
   }
+  if (sprintId !== null) {
+    statements.push(
+      `INSERT INTO sprints (id, workspace_id, name, start_on, end_on, status, created_at, updated_at) ` +
+        `VALUES ('${sprintId}', '${workspaceId}', '${sprintName}', '2099-03-01', '2099-03-14', 'planned', '${at}', '${at}');`,
+    );
+  }
   statements.push(
     `INSERT INTO tasks (id, workspace_id, is_imported, tray, title, story_id, completed_at, completed_by, position, created_by, created_at, updated_at) ` +
-      `VALUES ('${taskId}', '${workspaceId}', 1, 'backlog', '${title}', ${parentTitle === null ? 'NULL' : `'${storyId}'`}, ${completed ? `'${at}', '${ownerUserId}'` : 'NULL, NULL'}, 'a1', '${ownerUserId}', '${at}', '${at}');`,
+      `VALUES ('${taskId}', '${workspaceId}', 1, 'backlog', '${title}', ${parentTitle === undefined ? 'NULL' : `'${storyId}'`}, ${completed ? `'${at}', '${ownerUserId}'` : 'NULL, NULL'}, 'a1', '${ownerUserId}', '${at}', '${at}');`,
     `INSERT INTO task_sources (task_id, workspace_id, connection_id, provider, source_kind, source_id, source_key, source_url, ` +
       `source_container_id, source_container_name, source_status, source_updated_at, last_seen_at, created_at, updated_at) ` +
       `VALUES ('${taskId}', '${workspaceId}', '${connectionId}', 'github', 'issue', '${taskId}', 'aoba/e2e#9', ` +
       `'https://github.com/aoba/e2e/issues/9', '3001', 'aoba/e2e', 'open', '${at}', '${at}', '${at}', '${at}');`,
   );
+  if (sprintId !== null) {
+    statements.push(
+      `UPDATE tasks SET sprint_id = '${sprintId}', column_position = 'a0', column_id = (` +
+        `SELECT id FROM board_columns WHERE workspace_id = '${workspaceId}' AND deleted_at IS NULL AND is_done = 0 ` +
+        `ORDER BY position LIMIT 1) WHERE workspace_id = '${workspaceId}' AND id = '${taskId}';`,
+      `INSERT INTO sprint_entries (id, workspace_id, sprint_id, task_id, added_at, added_by) ` +
+        `VALUES ('${crypto.randomUUID()}', '${workspaceId}', '${sprintId}', '${taskId}', '${at}', '${ownerUserId}');`,
+    );
+  }
   await executeLocalD1(statements);
   return taskId;
 }
