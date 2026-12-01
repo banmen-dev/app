@@ -626,6 +626,9 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
   font-family: var(--font-mono); font-size: 10px; line-height: 17px; text-align: center;
 }
 .shell-notifications { flex: none; color: var(--color-fg); text-decoration: none; }
+@media (pointer: coarse) {
+  .shell-notifications { min-width: 44px; min-height: 44px; justify-content: center; }
+}
 
 /* 押している間だけ濃淡で知らせる。位置や大きさを動かさず、動きを減らす設定でも残す。
    内側の縁だけを濃くし、文字の地・枠・ロゴの色を保つ。押せない部品には当てない。 */

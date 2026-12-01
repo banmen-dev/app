@@ -41,6 +41,19 @@ test('組織の画面の表示を待たせず、上の帯の未読件数が既�
   await expect(bell.locator('.pill-count')).toHaveCount(0);
 });
 
+test.describe('広いタッチ画面', () => {
+  test.use({ hasTouch: true, viewport: { width: 1024, height: 800 } });
+  test('上の帯のベルは44ピクセル四方以上で押せる', async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL, 'admin');
+    await page.goto('/aoba');
+    const bell = page.locator('.topbar .shell-notifications');
+    await expect(bell).toBeVisible();
+    const box = await bell.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+  });
+});
+
 test('通知の容量警告から管理へ移れ、既読にすると未読だけの一覧から外れる', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(context, baseURL, 'admin');
