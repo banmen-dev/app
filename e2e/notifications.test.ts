@@ -68,10 +68,20 @@ test('通知の容量警告から管理へ移れ、既読にすると未読だ�
     read = true;
     await call.fulfill({ id: warning.id, read_at: warning.created_at, unread_count: 0 });
   });
-  await page.goto('/aoba/notifications');
+  await page.goto('/aoba');
+  const today = page.getByRole('heading', { name: '今日やること', level: 1 });
+  await expect(today).toBeVisible();
+  expect(
+    await today.evaluate(async (heading) => {
+      await document.fonts.ready;
+      return heading.getBoundingClientRect().height <= parseFloat(getComputedStyle(heading).lineHeight) + 1;
+    }),
+  ).toBe(true);
+  const bell = page.locator('.mobile-page-tools .shell-notifications');
+  await expect(bell.locator('.pill-count')).toHaveText('1');
+  await bell.click();
   await expect(page.getByRole('heading', { name: '通知', level: 1 })).toBeVisible();
   await expect(page.locator('.feed')).toContainText('上限の80%を超えました');
-  const bell = page.locator('.mobile-page-tools .shell-notifications');
   await expect(bell.locator('.pill-count')).toHaveText('1');
   await expect(page.getByRole('link', { name: '組織の管理を開く' })).toHaveAttribute('href', '/aoba/admin');
   for (const control of [

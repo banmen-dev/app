@@ -2880,6 +2880,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
     position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
     align-items: start; gap: var(--space-3); width: 100%;
   }
+  :is(.page-title-row, .mobile-page-head):has(.shell-notifications) { column-gap: var(--space-2); }
   .page-title { font-size: var(--text-3xl); text-wrap: balance; }
   .mobile-page-tools { display: flex; gap: var(--space-2); align-items: center; }
   .mobile-page-tools .nav-search-toggle,
