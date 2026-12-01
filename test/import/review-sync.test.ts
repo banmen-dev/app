@@ -131,10 +131,22 @@ describe('レビュー依頼の同期と保存', () => {
     await sync(ctx, f.source);
     expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '新規依頼の本文', labels });
 
-    f.state.target = [item({ isDone: true, updatedAt: AT, payload: { body: '確認済みの本文', labels } })];
+    f.state.target = [item({ updatedAt: AT, payload: { body: '更新した本文', labels } })];
+    await sync(ctx, f.source);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '更新した本文', labels });
+    expect(await rows(ctx)).toEqual([task]);
+
+    f.state.target = [item({ updatedAt: AT, reviewCycle: 'cycle-2', payload: { body: '再依頼の本文', labels } })];
+    await sync(ctx, f.source);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '再依頼の本文', labels });
+    expect(await sources(ctx)).toMatchObject([{ task_id: task!.id, review_cycle: 'cycle-2' }]);
+
+    f.state.target = [
+      item({ updatedAt: AT, reviewCycle: 'cycle-2', isDone: true, payload: { body: '確認済みの本文', labels } }),
+    ];
     await sync(ctx, f.source);
     expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '確認済みの本文', labels });
-    expect(await rows(ctx)).toEqual([task]);
+    expect(await sources(ctx)).toMatchObject([{ task_id: task!.id, is_source_done: 1 }]);
   });
 
   test('レビュー依頼の取得中に無効化すると、応答を書き換えず完了の印を同期する', async () => {
