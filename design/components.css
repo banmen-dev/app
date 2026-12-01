@@ -2365,6 +2365,7 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 .app-version-notice {
   align-items: center; box-shadow: var(--shadow-float); max-inline-size: 36rem;
 }
+.app-version-notice .btn { border-color: var(--color-warn); }
 .app-version-notice:not(.is-static) {
   position: fixed; z-index: 7; margin-inline: auto;
   inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
