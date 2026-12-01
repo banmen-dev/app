@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { isHealth } from '../src/shared/health.ts';
 import { tokenCreate } from '../src/shared/operations/session/index.ts';
 import {
   firstSteps,
@@ -898,10 +899,17 @@ test('経路に合わないパスも 200 でシェルを返し、CSP の違反�
   expect(await collect()).toEqual([]);
 });
 
-test('/api/health は D1 に届いて 200 で版を返す', async ({ request }) => {
+test('/api/health は D1 に届いて 200 で版と定期処理の成功時刻を返す', async ({ request }) => {
   const res = await request.get('/api/health');
   expect(res.status()).toBe(200);
-  expect(await res.json()).toEqual({ status: 'ok', database: 'ok', credentialKeys: 'ok', version });
+  const health: unknown = await res.json();
+  expect(isHealth(health)).toBe(true);
+  expect(health).toMatchObject({
+    status: 'ok',
+    database: 'ok',
+    credentialKeys: 'ok',
+    version,
+  });
 });
 
 // 狭い幅では本文の見出しから始まり、短い本文の余りは sheet が受け取る。
