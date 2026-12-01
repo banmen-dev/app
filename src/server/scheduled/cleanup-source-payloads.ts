@@ -11,8 +11,14 @@ const MAX_ROUNDS_PER_ORGANIZATION = 4;
 const TIME_BUDGET_MS = 10_000;
 const JOB = 'cleanup-source-payloads';
 
-function reportFailure(stage: 'list' | 'delete' | 'settle', error: unknown): void {
-  console.error(JSON.stringify({ level: 'error', job: JOB, stage, cause: classifyFailure(error) }));
+function reportFailure(stage: 'list' | 'delete' | 'settle', error: unknown): string {
+  const cause = classifyFailure(error);
+  console.error(JSON.stringify({ level: 'error', job: JOB, stage, cause }));
+  return cause;
+}
+
+function cleanupError(cause: string | undefined): Error {
+  return new Error('取り込み元の応答の定期消去に失敗した', { cause });
 }
 
 export async function cleanupSourcePayloads(env: Env, at: Date): Promise<void> {
@@ -22,8 +28,7 @@ export async function cleanupSourcePayloads(env: Env, at: Date): Promise<void> {
   try {
     organizations = await readDueSourcePayloadCleanups(env, at.toISOString(), MAX_ORGANIZATIONS + 1);
   } catch (error) {
-    reportFailure('list', error);
-    throw new Error('取り込み元の応答の定期消去に失敗した', { cause: error });
+    throw cleanupError(reportFailure('list', error));
   }
 
   let visited = 0;
@@ -31,7 +36,7 @@ export async function cleanupSourcePayloads(env: Env, at: Date): Promise<void> {
   let deferred = 0;
   let deleteFailures = 0;
   let settleFailures = 0;
-  let firstFailure: unknown;
+  let firstFailure: string | undefined;
   for (const organization of organizations.slice(0, MAX_ORGANIZATIONS)) {
     if (Date.now() >= deadline) break;
     visited++;
@@ -46,8 +51,8 @@ export async function cleanupSourcePayloads(env: Env, at: Date): Promise<void> {
         }
       }
     } catch (error) {
-      reportFailure('delete', error);
-      firstFailure ??= error;
+      const cause = reportFailure('delete', error);
+      firstFailure ??= cause;
       deleteFailures++;
     }
     if (!complete) deferred++;
@@ -55,8 +60,8 @@ export async function cleanupSourcePayloads(env: Env, at: Date): Promise<void> {
     try {
       await settleSourcePayloadCleanup(env, organization, complete ? null : nextDueAt);
     } catch (error) {
-      reportFailure('settle', error);
-      firstFailure ??= error;
+      const cause = reportFailure('settle', error);
+      firstFailure ??= cause;
       settleFailures++;
     }
   }
@@ -65,7 +70,7 @@ export async function cleanupSourcePayloads(env: Env, at: Date): Promise<void> {
   const metrics = { job: JOB, visited, deleted, deferred, remaining, deleteFailures, settleFailures };
   if (deleteFailures > 0 || settleFailures > 0) {
     console.error(JSON.stringify({ level: 'error', ...metrics }));
-    throw new Error('取り込み元の応答の定期消去に失敗した', { cause: firstFailure });
+    throw cleanupError(firstFailure);
   }
   if (deferred > 0 || remaining > 0) console.warn(JSON.stringify({ level: 'warn', ...metrics }));
   else if (deleted > 0) console.info(JSON.stringify({ level: 'info', ...metrics }));

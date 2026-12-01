@@ -10,14 +10,25 @@ import {
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
 import worker from '../src/server/index.ts';
 import { cleanupSourcePayloads } from '../src/server/scheduled/cleanup-source-payloads.ts';
-import { createOrganization, createTask, createUser, createWorkspace, uuidv7 } from './factories.ts';
+import { AT, createOrganization, createTask, createUser, createWorkspace, uuidv7 } from './factories.ts';
 
-const FIRST_CRON = Date.parse('2029-11-03T00:01:00.000Z');
 const MINUTE = 60_000;
-const at = (offset: number) => new Date(FIRST_CRON + offset).toISOString();
+const PRIVATE_MARKER = 'テスト用の非公開情報';
+const nextCron = () => Date.now() + MINUTE;
 
-function runScheduled(target: Env = env, scheduledTime = FIRST_CRON) {
+function runScheduled(target: Env = env, scheduledTime = nextCron()) {
   return worker.scheduled(createScheduledController({ scheduledTime, cron: '* * * * *' }), target);
+}
+
+async function expectCleanupFailure(run: () => Promise<void>, stage: string, cause: string) {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  try {
+    await expect(run()).rejects.toThrow('取り込み元の応答の定期消去に失敗した');
+    expect(log).toHaveBeenCalledWith(JSON.stringify({ level: 'error', job: 'cleanup-source-payloads', stage, cause }));
+    expect(log.mock.calls.flat().join(' ')).not.toContain(PRIVATE_MARKER);
+  } finally {
+    log.mockRestore();
+  }
 }
 
 async function fixture() {
@@ -28,12 +39,12 @@ async function fixture() {
   const common = commonDb(env);
   const addTask = () => createTask(organization, workspace.id, user.id, { is_imported: 1 });
   const generation = () => readSourcePayloadGeneration(env, organization.id);
-  async function setStorage(value: 0 | 1, offset: number) {
+  async function setStorage(value: 0 | 1) {
     await common.batch([
       common.statement((q) =>
         q
           .updateTable('organizations')
-          .set({ stores_source_payload: value, updated_at: at(offset) })
+          .set({ stores_source_payload: value, updated_at: new Date().toISOString() })
           .where('id', '=', organization.id),
       ),
     ]);
@@ -49,7 +60,7 @@ async function fixture() {
           .expression((eb) =>
             eb
               .selectFrom('tasks')
-              .select(['id', eb.val(payload).as('payload_json'), eb.val(at(0)).as('updated_at')])
+              .select(['id', eb.val(payload).as('payload_json'), eb.val(AT).as('updated_at')])
               .select(eb.val(capturedGeneration).as('storage_generation'))
               .where('id', '=', taskId)
               .where('workspace_id', '=', workspace.id)
@@ -61,7 +72,7 @@ async function fixture() {
               .doUpdateSet({
                 payload_json: payload,
                 storage_generation: capturedGeneration,
-                updated_at: at(0),
+                updated_at: AT,
               })
               .where('task_source_payloads.storage_generation', '<=', capturedGeneration),
           ),
@@ -98,7 +109,7 @@ async function fixture() {
           .expression((eb) =>
             eb
               .selectFrom('tasks')
-              .select(['id', eb.val('{}').as('payload_json'), eb.val(at(0)).as('updated_at')])
+              .select(['id', eb.val('{}').as('payload_json'), eb.val(AT).as('updated_at')])
               .where('workspace_id', '=', workspace.id),
           ),
       ),
@@ -130,10 +141,7 @@ async function fixture() {
   async function suspend() {
     await common.batch([
       common.statement((q) =>
-        q
-          .updateTable('organizations')
-          .set({ suspended_at: at(0) })
-          .where('id', '=', organization.id),
+        q.updateTable('organizations').set({ suspended_at: AT }).where('id', '=', organization.id),
       ),
     ]);
   }
@@ -163,9 +171,9 @@ describe('定期消去と保存世代の競合', () => {
     expect(await organization.writePayload(removed.id, oldGeneration!, '古い応答')).toBe(1);
     expect(await organization.writePayload(replaced.id, oldGeneration!, '切り替え前の応答')).toBe(1);
 
-    await organization.setStorage(0, -MINUTE);
+    await organization.setStorage(0);
     expect(await organization.generation()).toBeUndefined();
-    await organization.setStorage(1, -MINUTE / 2);
+    await organization.setStorage(1);
     const newGeneration = await organization.generation();
     expect(newGeneration).toBe(1);
     expect(await organization.writePayload(replaced.id, newGeneration!, '再開後の応答')).toBe(1);
@@ -187,25 +195,26 @@ describe('定期消去と保存世代の競合', () => {
     const first = await organization.addTask();
     const second = await organization.addTask();
     expect(await organization.writePayload(first.id, 0, '最初の応答')).toBe(1);
-    await organization.setStorage(0, -MINUTE);
-    await organization.setStorage(1, -MINUTE / 2);
+    await organization.setStorage(0);
+    await organization.setStorage(1);
     expect(await organization.writePayload(second.id, 1, '再開後の応答')).toBe(1);
+    const firstCron = nextCron();
     let disabledWhileCleaning = false;
     const concurrent = envWithD1Hooks(env, {
       afterQuery: async (sql) => {
         if (!disabledWhileCleaning && sql.includes('source_payload_cleanup_due_at')) {
           disabledWhileCleaning = true;
-          await organization.setStorage(0, MINUTE / 2);
+          await organization.setStorage(0);
         }
       },
     });
 
-    await runScheduled(concurrent);
+    await runScheduled(concurrent, firstCron);
 
     expect(disabledWhileCleaning).toBe(true);
     expect(await organization.payloadOf(first.id)).toBeUndefined();
     expect(await organization.payloadOf(second.id)).toBeDefined();
-    await runScheduled(env, FIRST_CRON + MINUTE);
+    await runScheduled(env, firstCron + MINUTE);
 
     expect(await organization.payloadOf(second.id)).toBeUndefined();
     expect(await organization.writePayload(second.id, 1, '遅れた応答')).toBe(0);
@@ -214,21 +223,22 @@ describe('定期消去と保存世代の競合', () => {
   test('新しい処理が先に終わっても、遅れて実行した処理は最低世代を戻さない', async () => {
     const organization = await fixture();
     const task = await organization.addTask();
-    await organization.setStorage(0, -MINUTE);
-    await organization.setStorage(1, -MINUTE / 2);
+    await organization.setStorage(0);
+    await organization.setStorage(1);
     expect(await organization.writePayload(task.id, 1, '再開後の応答')).toBe(1);
+    const firstCron = nextCron();
     let newerFinished = false;
     const earlier = envWithD1Hooks(env, {
       afterQuery: async (sql) => {
         if (!newerFinished && sql.includes('source_payload_cleanup_due_at')) {
-          await organization.setStorage(0, MINUTE / 2);
-          await runScheduled(env, FIRST_CRON + MINUTE);
+          await organization.setStorage(0);
+          await runScheduled(env, firstCron + MINUTE);
           newerFinished = true;
         }
       },
     });
 
-    await runScheduled(earlier);
+    await runScheduled(earlier, firstCron);
 
     expect(newerFinished).toBe(true);
     expect(await organization.payloadOf(task.id)).toBeUndefined();
@@ -239,21 +249,39 @@ describe('定期消去と保存世代の競合', () => {
     const organization = await fixture();
     await organization.seedOldPayloads(129);
     expect(await organization.payloadCount()).toBe(129);
-    await organization.setStorage(0, -MINUTE);
+    await organization.setStorage(0);
 
-    await runScheduled();
+    const firstCron = nextCron();
+    await runScheduled(env, firstCron);
     expect(await organization.payloadCount()).toBe(1);
 
-    await runScheduled(env, FIRST_CRON + MINUTE);
+    await runScheduled(env, firstCron + MINUTE);
     expect(await organization.payloadCount()).toBe(0);
   });
 });
 
 describe('応答の定期消去の継続', () => {
+  test('定期処理の時刻より後の予定は残し、予定の時刻ちょうどで消す', async () => {
+    const organization = await fixture();
+    await organization.seedOldPayloads(1);
+    await organization.setStorage(0);
+    const dueAt = await organization.cleanupDueAt();
+    expect(dueAt).toEqual(expect.any(String));
+    const due = Date.parse(dueAt!);
+
+    await runScheduled(env, due - 1);
+    expect(await organization.payloadCount()).toBe(1);
+    expect(await organization.cleanupDueAt()).toBe(dueAt);
+
+    await runScheduled(env, due);
+    expect(await organization.payloadCount()).toBe(0);
+    expect(await organization.cleanupDueAt()).toBeNull();
+  });
+
   test('消去を予約した組織が停止していても応答を消す', async () => {
     const organization = await fixture();
     await organization.seedOldPayloads(1);
-    await organization.setStorage(0, -MINUTE);
+    await organization.setStorage(0);
     await organization.suspend();
 
     await runScheduled();
@@ -267,24 +295,25 @@ describe('応答の定期消去の継続', () => {
     const second = await fixture();
     await first.seedOldPayloads(1);
     await second.seedOldPayloads(1);
-    await first.setStorage(0, -MINUTE);
-    await second.setStorage(0, -MINUTE / 2);
+    await first.setStorage(0);
+    await second.setStorage(0);
     let attempted = 0;
     const failing = envWithD1Hooks(env, {
       beforeBatch: (sqls) => {
         if (!sqls.some((sql) => sql.startsWith('delete from "task_source_payloads"'))) return;
         attempted++;
-        if (attempted === 1) throw new Error('テスト用の消去失敗');
+        if (attempted === 1) throw new Error(`database is locked: ${PRIVATE_MARKER}`);
       },
     });
 
-    await expect(runScheduled(failing)).rejects.toThrow('取り込み元の応答の定期消去に失敗した');
+    const firstCron = nextCron();
+    await expectCleanupFailure(() => runScheduled(failing, firstCron), 'delete', 'busy');
 
     expect(attempted).toBe(2);
     const counts = [await first.payloadCount(), await second.payloadCount()];
     expect(counts).toContain(0);
     expect(counts).toContain(1);
-    await runScheduled(env, FIRST_CRON + MINUTE);
+    await runScheduled(env, firstCron + MINUTE);
     expect(await first.payloadCount()).toBe(0);
     expect(await second.payloadCount()).toBe(0);
   });
@@ -293,23 +322,24 @@ describe('応答の定期消去の継続', () => {
     const organization = await fixture();
     const task = await organization.addTask();
     expect(await organization.writePayload(task.id, 0, '保存済み応答')).toBe(1);
-    await organization.setStorage(0, -MINUTE);
+    await organization.setStorage(0);
     const dueAt = await organization.cleanupDueAt();
     expect(dueAt).toEqual(expect.any(String));
     const failing = envWithD1Hooks(env, {
       beforeBatch: (sqls) => {
         if (sqls.some((sql) => sql.startsWith('update "organizations" set "source_payload_cleanup_due_at"'))) {
-          throw new Error('テスト用の完了記録失敗');
+          throw new Error(`connection reset: ${PRIVATE_MARKER}`);
         }
       },
     });
 
-    await expect(runScheduled(failing)).rejects.toThrow('取り込み元の応答の定期消去に失敗した');
+    const firstCron = nextCron();
+    await expectCleanupFailure(() => runScheduled(failing, firstCron), 'settle', 'network');
 
     expect(await organization.payloadOf(task.id)).toBeUndefined();
     expect(await organization.cleanupDueAt()).toBe(dueAt);
     expect(await organization.writePayload(task.id, 0, '遅れた応答')).toBe(0);
-    await runScheduled(env, FIRST_CRON + MINUTE);
+    await runScheduled(env, firstCron + MINUTE);
     expect(await organization.cleanupDueAt()).toBeNull();
   });
 
@@ -318,17 +348,18 @@ describe('応答の定期消去の継続', () => {
       Array.from({ length: 9 }, async () => {
         const organization = await fixture();
         await organization.seedOldPayloads(1);
-        await organization.setStorage(0, -MINUTE);
+        await organization.setStorage(0);
         return organization;
       }),
     );
 
-    await runScheduled();
+    const firstCron = nextCron();
+    await runScheduled(env, firstCron);
     const counts = await Promise.all(organizations.map((organization) => organization.payloadCount()));
     expect(counts.filter((count) => count === 0)).toHaveLength(8);
     expect(counts.filter((count) => count === 1)).toHaveLength(1);
 
-    await runScheduled(env, FIRST_CRON + MINUTE);
+    await runScheduled(env, firstCron + MINUTE);
     expect(await Promise.all(organizations.map((organization) => organization.payloadCount()))).toEqual(
       Array(9).fill(0),
     );
@@ -337,24 +368,56 @@ describe('応答の定期消去の継続', () => {
   test('時間予算に達したら削除を始めず、消去予定を次回へ残す', async () => {
     const organization = await fixture();
     await organization.seedOldPayloads(1);
-    await organization.setStorage(0, -MINUTE);
+    await organization.setStorage(0);
     const dueAt = await organization.cleanupDueAt();
     expect(dueAt).toEqual(expect.any(String));
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(FIRST_CRON);
+    const firstCron = nextCron();
+    const started = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(started);
     const delayed = envWithD1Hooks(env, {
       afterQuery: async (sql) => {
-        if (sql.includes('source_payload_cleanup_due_at')) clock.mockReturnValue(FIRST_CRON + 10_000);
+        if (sql.includes('source_payload_cleanup_due_at')) clock.mockReturnValue(started + 10_000);
       },
     });
     try {
-      await cleanupSourcePayloads(delayed, new Date(FIRST_CRON));
+      await cleanupSourcePayloads(delayed, new Date(firstCron));
     } finally {
       clock.mockRestore();
     }
 
     expect(await organization.payloadCount()).toBe(1);
     expect(await organization.cleanupDueAt()).toBe(dueAt);
-    await runScheduled(env, FIRST_CRON + MINUTE);
+    await runScheduled(env, firstCron + MINUTE);
+    expect(await organization.payloadCount()).toBe(0);
+  });
+
+  test('1文を実行して時間予算に達したら2文目を始めず、残りを次回に消す', async () => {
+    const organization = await fixture();
+    await organization.seedOldPayloads(33);
+    await organization.setStorage(0);
+    const firstCron = nextCron();
+    const started = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(started);
+    let batches = 0;
+    const delayed = envWithD1Hooks(env, {
+      afterBatch: (sqls) => {
+        if (!sqls.some((sql) => sql.startsWith('delete from "task_source_payloads"'))) return;
+        batches++;
+        clock.mockReturnValue(started + 10_000);
+      },
+    });
+    try {
+      await cleanupSourcePayloads(delayed, new Date(firstCron));
+    } finally {
+      clock.mockRestore();
+    }
+
+    expect(batches).toBe(1);
+    expect(await organization.payloadCount()).toBe(1);
+    const dueAt = await organization.cleanupDueAt();
+    expect(dueAt).toEqual(expect.any(String));
+    expect(Date.parse(dueAt!)).toBeGreaterThan(firstCron);
+    await runScheduled(env, firstCron + MINUTE);
     expect(await organization.payloadCount()).toBe(0);
   });
 });
