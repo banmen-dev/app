@@ -50,6 +50,7 @@ const fullCalls = (n: string) => [
   `api repos/example/app/issues/${n}/labels -f labels[]=status:accepting --silent`,
   `api -X DELETE repos/example/app/issues/${n}/labels/status%3Ain-progress --silent`,
   `api -X DELETE repos/example/app/issues/${n}/labels/status%3Arefining --silent`,
+  `api -X DELETE repos/example/app/issues/${n}/labels/status%3Aready --silent`,
   `api -X PATCH repos/example/app/issues/${n} -f state=closed -f state_reason=completed --silent`,
 ];
 
@@ -102,12 +103,20 @@ test('ラベルを付けられなければ、作業中を外さず閉じない',
   assert.deepEqual(calls, fullCalls('1238').slice(0, 2));
 });
 
-test('作業中のラベルを外せなければ閉じない（走らせ直しで直せるように開いたまま残す）', (t) => {
-  const { result, calls } = run(t, '1238-done', 'Refs #1238', {
-    extra: 'if [[ "$2" == "-X" && "$3" == "DELETE" && "$4" == *in-progress ]]; then echo "HTTP 500" >&2; exit 1; fi',
+for (const label of ['in-progress', 'refining', 'ready']) {
+  test(`status:${label} を外せなければ閉じない（再実行できるように開いたまま残す）`, (t) => {
+    const { result, calls } = run(t, '1238-done', 'Refs #1238', {
+      extra: `if [[ "$2" == "-X" && "$3" == "DELETE" && "$4" == *status%3A${label} ]]; then echo "HTTP 500" >&2; exit 1; fi`,
+    });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.deepEqual(calls, fullCalls('1238').slice(0, -1));
   });
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.deepEqual(calls, fullCalls('1238').slice(0, 4));
+}
+
+test('Refs で指した Issue の status:ready を外したことをログに出す', (t) => {
+  const { result } = run(t, 'claude/work', 'Refs #1238');
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /#1238 から status:ready を外した\n#1238 を閉じた/);
 });
 
 test('付いていないラベルの 404 は失敗に数えず閉じる', (t) => {
