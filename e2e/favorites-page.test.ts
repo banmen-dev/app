@@ -36,7 +36,7 @@ test('付けた対象が返った順に、種類と一緒に並び、押すと�
 
   await expect(page).toHaveTitle(/^お気に入り/);
   await expect(page.getByRole('heading', { level: 1, name: 'お気に入り' })).toBeVisible();
-  const links = page.getByRole('main').getByRole('link');
+  const links = page.getByRole('main').locator('.choice-list').getByRole('link');
   await expect(links).toHaveText([
     /朝会の進め方をまとめる\s*タスク/,
     /招待から最初のタスクまで迷わず進める\s*ストーリー/,
@@ -87,7 +87,7 @@ test('390px の幅でも行の高さが 44px 以上ある', async ({ page, conte
   await mockOperation(page, favoriteList, { slug: 'aoba' }, { favorites: ROWS, marks: [] });
   await page.goto('/aoba/favorites');
 
-  const links = page.getByRole('main').getByRole('link');
+  const links = page.getByRole('main').locator('.choice-list').getByRole('link');
   await expect(links).toHaveCount(ROWS.length);
   for (const link of await links.all()) {
     const box = await link.boundingBox();

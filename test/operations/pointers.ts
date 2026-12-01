@@ -347,6 +347,7 @@ export const pointers: Pointers = {
   // 入力は空。組織は URL の slug で決まる
   organization: { noReference: {} },
   'notification-list': { noReference: {} },
+  'notification-unread-count': { noReference: {} },
   'notification-read': async (target, caller) => {
     const db = orgDb(env, target.organization.verified);
     const id = uuidv7();

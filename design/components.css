@@ -625,6 +625,10 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
   background: var(--color-stamp); color: var(--color-on-accent); border-radius: var(--radius-full);
   font-family: var(--font-mono); font-size: 10px; line-height: 17px; text-align: center;
 }
+.shell-notifications { flex: none; color: var(--color-fg); text-decoration: none; }
+@media (pointer: coarse) {
+  .shell-notifications { min-width: 44px; min-height: 44px; justify-content: center; }
+}
 
 /* 押している間だけ濃淡で知らせる。位置や大きさを動かさず、動きを減らす設定でも残す。
    内側の縁だけを濃くし、文字の地・枠・ロゴの色を保つ。押せない部品には当てない。 */
@@ -2876,9 +2880,12 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
     position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
     align-items: start; gap: var(--space-3); width: 100%;
   }
+  :is(.page-title-row, .mobile-page-head):has(.shell-notifications) { column-gap: var(--space-2); }
   .page-title { font-size: var(--text-3xl); text-wrap: balance; }
+  :is(.page-title-row, .mobile-page-head):has(.shell-notifications) > .page-title { line-break: strict; }
   .mobile-page-tools { display: flex; gap: var(--space-2); align-items: center; }
   .mobile-page-tools .nav-search-toggle,
+  .mobile-page-tools .shell-notifications,
   .mobile-page-tools .account-menu-button {
     display: inline-grid; place-items: center; width: 44px; height: 44px; min-width: 44px;
     padding: 0; border: 1px solid var(--color-control-edge); border-radius: 50%; background: var(--color-surface);

@@ -3,6 +3,16 @@ import { idSchema } from '../id.ts';
 import { defineOperation } from './define.ts';
 
 const cursor = z.object({ created_at: z.iso.datetime({ precision: 3 }), id: idSchema });
+const unreadCount = z.number().int().nonnegative();
+
+export const notificationUnreadCount = defineOperation({
+  name: 'notification-unread-count',
+  description: 'この組織の自分宛ての未読通知の総数を返す',
+  mode: 'read',
+  permission: 'organization',
+  input: z.object({}),
+  output: z.object({ unread_count: unreadCount }),
+});
 
 export const notificationList = defineOperation({
   name: 'notification-list',
@@ -21,7 +31,7 @@ export const notificationList = defineOperation({
       }),
     ),
     next: cursor.nullable(),
-    unread_count: z.number().int().nonnegative(),
+    unread_count: unreadCount,
   }),
 });
 
@@ -31,5 +41,5 @@ export const notificationRead = defineOperation({
   mode: 'write',
   permission: 'organization',
   input: z.object({ id: idSchema }),
-  output: z.object({ id: z.string(), read_at: z.string() }),
+  output: z.object({ id: z.string(), read_at: z.string(), unread_count: unreadCount }),
 });

@@ -349,6 +349,7 @@ export const dictionary = defineDictionary({
     '容量の上限に達したため、新しく添付できません。上げた人か{workspace}の{leader}が不要な添付ファイルを消すか、運用者に上限の引き上げを依頼すると添付できます。',
 
   notificationUnread: '未読',
+  notificationLinkCount: '通知（未読 {count} 件）',
   notificationAll: 'すべて',
   notificationUnreadOnly: '未読だけ',
   notificationFilter: '表示',
@@ -694,7 +695,7 @@ export const dictionary = defineDictionary({
   workspaceTabsMore: 'その他',
   workspaceTabsMoreCurrent: '{more} {count}（開いている画面を含む）',
   workspaceTabsMoreList: '{workspace}のその他の画面',
-  mobilePageToolsLabel: '検索とアカウント',
+  mobilePageToolsLabel: '画面上部の操作',
   navSearchLabel: '画面とタスクを探す',
   navSearchPlaceholder: '画面やタスクを探す',
   navSearchBacklog: '{backlog}で「{query}」を探す',

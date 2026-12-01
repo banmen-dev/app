@@ -274,7 +274,7 @@
   delegateeBusy: '保存しています',
   delegateeInvalid: '名前は1〜50文字で入力してください。改行や制御文字は使えません。',
 
-    mobilePageToolsLabel: "検索とアカウント",
+    mobilePageToolsLabel: "画面上部の操作",
     menu: "メニュー",
     close: "閉じる",
     taskTitleRequired: "タイトルを入れてください",
