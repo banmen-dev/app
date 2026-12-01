@@ -5,11 +5,13 @@
 
   let confirmation = $state<ReturnType<typeof ConfirmDialog>>();
   let noticeHeight = $state(0);
-  let reservedSpace = $state<HTMLDivElement>();
   const warningId = $props.id();
 
   $effect(() => {
-    reservedSpace?.style.setProperty('--app-version-notice-height', `${noticeHeight}px`);
+    if (!$appVersionMismatch) return;
+    const style = document.documentElement.style;
+    style.setProperty('--app-version-notice-height', `${noticeHeight}px`);
+    return () => style.removeProperty('--app-version-notice-height');
   });
 
   async function confirmReload(event: MouseEvent & { currentTarget: HTMLButtonElement }): Promise<void> {
@@ -24,7 +26,6 @@
       <button class="btn is-sm" type="button" aria-haspopup="dialog" onclick={confirmReload}>{t('reloadPage')}</button>
     </div>
   </div>
-  <div class="app-version-notice-space" bind:this={reservedSpace} aria-hidden="true"></div>
   <ConfirmDialog
     bind:this={confirmation}
     title={t('appVersionReloadTitle')}

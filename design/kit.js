@@ -3265,7 +3265,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     appVersionReload: () => {
       openDialog(t("appVersionReloadTitle"),
         `<p id="app-version-reload-warning">${t("appVersionReloadWarning")}</p>`,
-        `<button class="btn is-primary" type="button" data-close-dialog>やめる</button><button class="btn" type="button" data-close-dialog>${t("reloadPage")}</button>`);
+        `<button class="btn is-primary" type="button" data-close-dialog>やめる</button><button class="btn" type="button" data-app-version-reload>${t("reloadPage")}</button>`);
       document.querySelector("#dialog [role=dialog]").setAttribute("aria-describedby", "app-version-reload-warning");
     },
     taskDependency: taskDependencyDialog,
@@ -5443,6 +5443,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       if (body) body.hidden = opened;
       return;
     }
+    if (hit("data-app-version-reload")) { location.reload(); return; }
     if ((el = hit("data-dialog"))) {
       if (el.dataset.dialog === "createTask") delete D.files.new;
       // 切り替え（自分の管理者の解除）から開くときは、確認を待つ間、切り替えを今の値のまま保つ（本番の UsersSetting と同じ）

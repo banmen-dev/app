@@ -1,17 +1,33 @@
+import type { Page } from '@playwright/test';
 import { APP_VERSION_HEADER } from '../src/shared/app-version.ts';
-import { organizationInfo } from '../src/shared/operations/organization/index.ts';
+import { myOrganizations, organizationInfo } from '../src/shared/operations/organization/index.ts';
 import { expect, test } from './fixtures.ts';
 import { signIn } from './helpers.ts';
 import { routeOperation } from './operations.ts';
 
 const wiki = '/aoba/wiki';
+const buildVersion = process.env.APP_VERSION || 'dev';
+
+async function expectNoticeClearance(page: Page): Promise<void> {
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const main = document.querySelector('main')!;
+        const notice = document.querySelector('.app-version-notice')!;
+        const clearance = window.innerHeight - notice.getBoundingClientRect().top;
+        const padding = Number.parseFloat(getComputedStyle(main).paddingBottom);
+        return padding - clearance;
+      }),
+    )
+    .toBeGreaterThanOrEqual(7);
+}
 
 test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL, 'member');
 });
 
 for (const [scenario, version] of [
-  ['画面と同じ版', process.env.APP_VERSION || 'dev'],
+  ['画面と同じ版', buildVersion],
   ['dev', 'dev'],
 ]) {
   test(`API が ${scenario} のときは版のずれを案内しない`, async ({ page }) => {
@@ -29,8 +45,8 @@ for (const [scenario, version] of [
 }
 
 test('版がずれたら案内し、入力を残してやめるか、確認して読み直せる', async ({ page }) => {
-  test.skip((process.env.APP_VERSION || 'dev') === 'dev', '画面の版が dev でないビルドで確かめる');
-  await page.setViewportSize({ width: 390, height: 700 });
+  test.skip(buildVersion === 'dev', '画面の版が dev でないビルドで確かめる');
+  await page.setViewportSize({ width: 1280, height: 900 });
   const unroute = await routeOperation(page, organizationInfo, { slug: 'aoba' }, async ({ route }) => {
     const response = await route.fetch();
     await route.fulfill({
@@ -43,6 +59,11 @@ test('版がずれたら案内し、入力を残してやめるか、確認し�
   const notice = page.locator('.app-version-notice');
   const reload = notice.getByRole('button', { name: '画面を読み直す', exact: true });
   await expect(notice.getByRole('alert')).toHaveText('画面とサービスの版が異なります。画面を読み直してください。');
+  await expectNoticeClearance(page);
+
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(page.locator('.mobile-navigation')).toBeVisible();
+  await expectNoticeClearance(page);
   await page.getByRole('button', { name: 'ページを足す', exact: true }).click();
   const body = page.getByLabel('本文', { exact: true });
   await body.fill('保存していない本文');
@@ -52,7 +73,9 @@ test('版がずれたら案内し、入力を残してやめるか、確認し�
     .poll(() =>
       page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);
-        const contentEnd = document.querySelector('main')!.getBoundingClientRect().bottom;
+        const contentEnd = Math.max(
+          ...Array.from(document.querySelector('main')!.children, (element) => element.getBoundingClientRect().bottom),
+        );
         const noticeStart = document.querySelector('.app-version-notice')!.getBoundingClientRect().top;
         return noticeStart - contentEnd;
       }),
@@ -79,4 +102,26 @@ test('版がずれたら案内し、入力を残してやめるか、確認し�
   expect((await documentRequest).url()).toBe(currentUrl);
   await expect(page.getByRole('button', { name: 'ページを足す', exact: true })).toBeVisible();
   await expect(notice).toHaveCount(0);
+});
+
+test('狭い幅の組織の選択で、本文末尾と画面の版を読める', async ({ page }) => {
+  test.skip(buildVersion === 'dev', '画面の版が dev でないビルドで確かめる');
+  await page.setViewportSize({ width: 390, height: 700 });
+  await routeOperation(page, myOrganizations, async ({ route }) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      headers: { ...response.headers(), [APP_VERSION_HEADER.toLowerCase()]: 'v99.0.0' },
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('main.gate')).toBeVisible();
+  await expect(page.locator('.app-version-notice')).toBeVisible();
+  await expectNoticeClearance(page);
+  const gap = await page.evaluate(
+    () =>
+      document.querySelector('.app-version')!.getBoundingClientRect().top -
+      document.querySelector('.app-version-notice')!.getBoundingClientRect().bottom,
+  );
+  expect(gap).toBeGreaterThanOrEqual(1);
 });
