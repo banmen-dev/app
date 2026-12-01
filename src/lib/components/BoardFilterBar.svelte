@@ -35,6 +35,7 @@
     subject = t('board'),
     groupOptions = BOARD_GROUPS,
     extraFilter,
+    countSummary,
     showSprintTotals = true,
   }: {
     filter: Filter;
@@ -49,6 +50,7 @@
     subject?: string;
     groupOptions?: readonly NonNullable<Filter['group']>[];
     extraFilter?: { label: string; checked: boolean; toggle: () => void };
+    countSummary?: string;
     showSprintTotals?: boolean;
   } = $props();
 
@@ -114,10 +116,12 @@
   const count = $derived(selectedCount(filter));
   const activeFilters = $derived(isBoardFiltering(filter) || extraFilter?.checked === true);
   const filtering = $derived(activeFilters || text.trim() !== '');
-  const named = $derived(choices.assignee.filter((choice) => choice.id !== BOARD_FILTER_NONE));
+  const named = $derived(choices.assignee.filter((choice) => choice.id !== BOARD_FILTER_NONE && choice.count > 0));
   // 先頭の人に加え、フィルターの小窓で選んだ先頭の外の人も並べる（選んだことがアバターにも映る）
   const avatars = $derived(named.filter((choice, index) => index < MAX_AVATARS || filter.assignee.includes(choice.id)));
-  const hasUnassigned = $derived(choices.assignee.some((choice) => choice.id === BOARD_FILTER_NONE));
+  const hasUnassigned = $derived(
+    choices.assignee.some((choice) => choice.id === BOARD_FILTER_NONE && choice.count > 0),
+  );
 
   const labels = $derived<Record<BoardFilterKey, string>>({
     story: t('story'),
@@ -283,7 +287,7 @@
   {#if activeFilters}
     <p class="toolbar-note board-filter-summary">
       {#each conditions as condition, index (index)}<b>{condition}</b>{/each}
-      <span>{t('boardFilterShown', { total, shown })}</span>
+      <span>{countSummary ?? t('boardFilterShown', { total, shown })}</span>
       {#if showSprintTotals}
         <span>{t('sprintStoryTotalsNote', { sprint: t('sprint'), points: t('points') })}</span>
       {/if}

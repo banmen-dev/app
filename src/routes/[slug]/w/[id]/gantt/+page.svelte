@@ -50,7 +50,7 @@
   const filterQuery = $derived(ganttFilterQuery(ganttFilterOf(page.url.searchParams)).toString());
   const filter = $derived(ganttFilterOf(new URLSearchParams(filterQuery)));
   const allRows = $derived(data.gantt ? ganttRows(data.gantt.view, new Set()) : []);
-  const choices = $derived(ganttChoicesOf(allRows));
+  const choices = $derived(ganttChoicesOf(allRows, filter, (number) => t('ganttFilterUnavailable', { number })));
   const filteredTree = $derived(isGanttFiltering(filter) ? filteredGanttTree(allRows, filter) : allRows);
   const tasks = $derived(filter.group ? allRows.filter((row) => row.kind === 'task') : allRows);
   const shown = $derived(filter.group ? tasks.filter((row) => ganttMatches(row, filter)).length : filteredTree.length);
@@ -215,10 +215,11 @@
         subject={t('ganttTitle')}
         groupOptions={GANTT_GROUPS}
         extraFilter={{
-          label: t('ganttHideDone'),
+          label: t('ganttHideDone', { done: t('done') }),
           checked: filter.hideDone,
           toggle: () => void changeFilter({ ...filter, hideDone: !filter.hideDone }),
         }}
+        countSummary={t('ganttFilterShown', { total: tasks.length, shown })}
         showSprintTotals={false}
         onchange={(next) => void changeFilter(next)}
         onclear={() => void clearFilter()}

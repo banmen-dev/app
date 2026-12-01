@@ -11,6 +11,7 @@ import {
 } from './board-filter.ts';
 import type { GanttRow } from './gantt-display.ts';
 
+const GANTT_FILTER_KEYS = ['assignee', 'category'] as const;
 export const GANTT_GROUPS = ['assignee', 'category'] as const;
 export type GanttGroup = (typeof GANTT_GROUPS)[number];
 export type GanttFilter = BoardFilter<GanttGroup> & { hideDone: boolean };
@@ -30,7 +31,7 @@ export function ganttFilterOf(params: Pick<URLSearchParams, 'get' | 'getAll'>): 
 export function ganttFilterQuery(filter: GanttFilter): URLSearchParams {
   const query = new URLSearchParams();
   if (filter.q) query.set('q', filter.q);
-  for (const key of GANTT_GROUPS) {
+  for (const key of GANTT_FILTER_KEYS) {
     for (const value of filter[key]) query.append(key, value);
   }
   if (filter.group) query.set('group', filter.group);
@@ -63,7 +64,11 @@ export function ganttMatches(row: GanttRow, filter: GanttFilter): boolean {
   );
 }
 
-export function ganttChoicesOf(rows: readonly GanttRow[]): BoardChoices {
+export function ganttChoicesOf(
+  rows: readonly GanttRow[],
+  filter?: GanttFilter,
+  unavailableLabel?: (number: number) => string,
+): BoardChoices {
   const choices = (key: GanttGroup) => {
     const result = new Map<string, BoardChoice>();
     for (const row of rows) {
@@ -76,8 +81,15 @@ export function ganttChoicesOf(rows: readonly GanttRow[]): BoardChoices {
     const none = result.get(BOARD_FILTER_NONE);
     result.delete(BOARD_FILTER_NONE);
     const named = [...result.values()];
-    if (key === 'assignee') named.sort((a, b) => a.label.localeCompare(b.label, 'ja') || a.id.localeCompare(b.id));
-    if (none) named.push(none);
+    named.sort((a, b) => a.label.localeCompare(b.label, 'ja') || a.id.localeCompare(b.id));
+    if (filter && unavailableLabel) {
+      filter[key]
+        .filter((id) => id !== BOARD_FILTER_NONE && !result.has(id))
+        .forEach((id, index) => named.push({ id, label: unavailableLabel(index + 1), count: 0 }));
+    }
+    if (none || filter?.[key].includes(BOARD_FILTER_NONE)) {
+      named.push(none ?? { id: BOARD_FILTER_NONE, label: '', count: 0 });
+    }
     return named;
   };
   return { story: [], epic: [], assignee: choices('assignee'), category: choices('category') };

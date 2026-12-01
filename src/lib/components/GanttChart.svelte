@@ -95,7 +95,10 @@
   });
   const undated = $derived(allRows.filter((row) => row.period === null && (!filtering || ganttMatches(row, filter))));
   const undatedCount = $derived(filtering ? undated.length : view.undated_count);
-  // 最後の行に日付を入れた後も、引き出しを閉じたときのフォーカス先を保つ。
+  const undatedLabel = $derived(
+    t(filtering ? 'ganttFilteredUndated' : 'ganttUndated', { count: String(undatedCount) }),
+  );
+  // 一覧を開いている間は、最後の行に日付を入れても件数をその場で確認できる。
   let showUndated = $state(false);
 
   const axis = $derived(ganttAxis(visibleWindow, scale));
@@ -284,7 +287,7 @@
 {#if sections.every((section) => section.rows.length === 0)}
   {#if arranged}
     <div class="gantt-undated">
-      <span role="status">{t('ganttFilterEmpty')}</span>
+      <span role="status">{t(filtering ? 'ganttFilterEmpty' : 'ganttGroupEmpty', { task: t('task') })}</span>
       <button class="btn is-sm" type="button" onclick={onClearFilter}>{t('filterClear')}</button>
     </div>
   {:else}
@@ -293,16 +296,7 @@
 {/if}
 {#if undatedCount > 0 || showUndated}
   <details class="table-details gantt-calendar-details" bind:open={showUndated}>
-    <summary>{t('ganttUndated', { count: String(undatedCount) })}</summary>
-    {#if view.undated_count > GANTT_UNDATED_LIMIT}
-      <p class="field-hint">
-        {t('ganttUndatedCapped', {
-          count: String(view.undated_count),
-          limit: String(GANTT_UNDATED_LIMIT),
-          backlog: t('backlog'),
-        })}
-      </p>
-    {/if}
+    <summary>{undatedLabel}</summary>
     {#if showUndated && undated.length > 0}
       <ul class="wrap-anywhere">
         {#each undated as row (row.id)}
@@ -316,7 +310,12 @@
     {/if}
   </details>
 {:else}
-  <p class="gantt-undated">{t('ganttUndated', { count: '0' })}</p>
+  <p class="gantt-undated">{undatedLabel}</p>
+{/if}
+{#if view.undated_count > GANTT_UNDATED_LIMIT}
+  <p class="gantt-undated field-hint">
+    {t('ganttUndatedLimit', { limit: String(GANTT_UNDATED_LIMIT), backlog: t('backlog') })}
+  </p>
 {/if}
 <ul class="gantt-legend">
   <li><span class="gantt-key is-weekend" aria-hidden="true"></span>{t('ganttWeekend')}</li>

@@ -98,3 +98,11 @@ test('表示期間、引き出し、フラグメントを保ち、共有 URL か
   expect(restored.hash).toBe('#anchor');
   expect(filterOf('group=story&hideDone=false')).toMatchObject({ group: undefined, hideDone: false });
 });
+
+test('表示期間の選択肢にない条件も、個別に外せる選択肢として残す', () => {
+  const filter = filterOf('assignee=owner&assignee=missing&category=unknown&category=none');
+  const choices = ganttChoicesOf(rows.slice(0, 4), filter, (number) => `なし #${number}`);
+  expect(choices.assignee).toContainEqual({ id: 'missing', label: 'なし #1', count: 0 });
+  expect(choices.category).toContainEqual({ id: 'unknown', label: 'なし #1', count: 0 });
+  expect(choices.category.at(-1)).toEqual({ id: 'none', label: '', count: 0 });
+});

@@ -126,4 +126,16 @@ test('ガントを絞ってまとめ、共有 URL で復元し、日付なしの
   await expect(page.locator(`.gantt-mark[title="終了日 ${date}"]`)).toHaveCount(1);
   await expect(undatedLink).toHaveCount(0);
   await expect(details.locator('summary')).toHaveText('日付なし 0 件');
+
+  const absent = new URL(page.url());
+  absent.searchParams.set('assignee', '019a0000-0000-7000-8000-000000000999');
+  await page.goto(absent.href);
+  await expect(page.getByText('表示条件に合う行はありません')).toBeVisible();
+  await toolbar.getByRole('button', { name: 'フィルター（1 件選択中）' }).click();
+  const unavailable = page
+    .getByRole('dialog', { name: 'ガントチャートのフィルター' })
+    .getByRole('checkbox', { name: /この期間に該当なし/ });
+  await expect(unavailable).toBeChecked();
+  await unavailable.uncheck();
+  await expect(link(target)).toBeVisible();
 });

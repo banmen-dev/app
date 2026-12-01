@@ -24,6 +24,9 @@
 // ?scale=day|week|month で目盛りを、?select=t3 で選んでいるバーを開ける
 const { D, t, icon, pageHead } = SQ;
 const params = new URLSearchParams(location.search);
+const filtered = params.get("view") === "filtered";
+const group = filtered ? (["assignee", "category"].includes(params.get("group")) ? params.get("group") : "") : undefined;
+const hideDone = filtered && params.get("hideDone") === "1";
 const personal = params.get("view") === "personal";
 const editing = params.get("view") === "editing";
 const weekly = editing || params.get("view") === "weekly";
@@ -50,13 +53,14 @@ SQ.mount(personal ? "my-gantt" : "gantt", () => {
     ${pageHead({ narrow: personal ? organization.name : D.workspaces.wa.name }, personal ? "自分のガント" : "ガントチャート", [])}
     <div>
       ${editing ? `<p class="field-hint">編集できる左表の配置の見本です。</p>` : ""}
+      ${filtered ? SQ.ganttFilterToolbar(gantt, { group, hideDone }) : ""}
       ${weekly ? `<div class="gantt-toolbar">
         <button class="btn is-sm" type="button" data-gantt-shift="-1">${t("ganttPrevious")}</button>
         <button class="btn is-sm" type="button" data-gantt-today>${t("ganttToday")}</button>
         <button class="btn is-sm" type="button" data-gantt-shift="1">${t("ganttNext")}</button>
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
-      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal })}
+      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal, group, hideDone })}
       ${SQ.ganttLegend()}
     </div>`;
 });
@@ -72,12 +76,25 @@ SQ.onRedraw(afterDraw);
 afterDraw();
 
 document.addEventListener("change", (e) => {
+  if (e.target.matches("[data-gantt-hide-done]")) {
+    const url = new URL(location.href);
+    if (e.target.checked) url.searchParams.set("hideDone", "1");
+    else url.searchParams.delete("hideDone");
+    location.replace(url);
+    return;
+  }
   if (!e.target.matches('input[name="gantt-scale"]')) return;
   state.scale = e.target.value;
   state.scroll = null;
   SQ.redraw();
 });
 document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-gantt-clear]")) {
+    const url = new URL(location.href);
+    url.searchParams.delete("hideDone");
+    location.replace(url);
+    return;
+  }
   const fold = e.target.closest("[data-gantt-fold]");
   if (fold) {
     const id = fold.dataset.ganttFold;

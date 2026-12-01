@@ -641,7 +641,11 @@ export const dictionary = defineDictionary({
   ganttKindAndPeriod: '{kind}、{period}',
   ganttNoPeriod: 'この期間に表示する日付はありません',
   ganttUndated: '日付なし {count} 件',
-  ganttHideDone: '完了を隠す',
+  ganttHideDone: '{done}を隠す',
+  ganttFilteredUndated: '日付なし {count} 件（絞り込み後）',
+  ganttFilterUnavailable: 'この期間に該当なし（{number}）',
+  ganttFilterShown: '{total} 行中 {shown} 行を表示',
+  ganttGroupEmpty: 'この期間にまとめて表示する{task}はありません',
   ganttFilterEmpty: '表示条件に合う行はありません',
   ganttEmpty: 'この期間に表示する行はありません',
   ganttCreateParentDone: 'この{story}は{done}したため、{task}を足せません。',
@@ -649,8 +653,8 @@ export const dictionary = defineDictionary({
   ganttMoveEpicDone: '{done}した{epic}の配下からも配下へも、{story}を移せません。',
   ganttMoved: '「{title}」を移しました',
   ganttDraftPlaceholder: '題を打って Enter',
-  ganttUndatedCapped:
-    '日付なし {count} 件。新しい {limit} 件とその親を表示しています。ほかの行は{backlog}で確認できます。',
+  ganttUndatedLimit:
+    '新しい {limit} 件とその親のうち、日付のない行を一覧に表示します。ほかの行は{backlog}で確認できます。',
   ganttCreateReloadFailed: '作成しました。ガントチャートを読み直すと、作った行が表示されます。',
   ganttRefreshFailed: 'ガントチャートを読み直せませんでした。前に読み込んだ内容を表示しています。',
   ganttFilledKey: '破線の端は補った日付',
