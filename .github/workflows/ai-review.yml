@@ -195,7 +195,8 @@ jobs:
           NO_DIFF_BODY_FILE: ${{ runner.temp }}/pr-no-diff-body.md
         run: gh pr comment "$PR_NUMBER" -R "$REPO" --body-file "$NO_DIFF_BODY_FILE"
 
-      # Claude が自動で読む場所は base に残す。追加・変更された symlink はリンク先の文字列として取り出す。
+      # Claude が自動で読む場所と SessionStart が使うファイルは base に残す。
+      # 追加・変更された symlink はリンク先の文字列として取り出す。
       # 失敗したら古い中身をレビューさせず、ジョブを落とす。
       - name: レビューする作業場所を head にする
         if: steps.diff.outputs.mode != 'none'
@@ -207,10 +208,12 @@ jobs:
           # 子の除外だけでは、親をファイルに変える restore が保護対象まで消す。
           # base の保護対象の祖先が head で木以外になる場合は、書き換える前に止める。
           while IFS= read -r -d '' path; do
-            case "/${path,,}" in
-              */.claude|*/.claude/*|*/claude.md|*/claude.local.md|*/.mcp.json) ;;
-              *) continue ;;
-            esac
+            if [[ "$path" != scripts/session-start.sh ]]; then
+              case "/${path,,}" in
+                */.claude|*/.claude/*|*/claude.md|*/claude.local.md|*/.mcp.json) ;;
+                *) continue ;;
+              esac
+            fi
             parent="$path"
             while [[ "$parent" == */* ]]; do
               parent="${parent%/*}"
@@ -236,15 +239,17 @@ jobs:
             ':(exclude,top,literal)bunfig.toml' \
             ':(exclude,top,glob)bunfig.toml/**' \
             ':(exclude,top,glob).env*' \
-            ':(exclude,top,glob).env*/**'
+            ':(exclude,top,glob).env*/**' \
+            ':(exclude,top,literal)scripts/session-start.sh' \
+            ':(exclude,top,glob)scripts/session-start.sh/**' \
+            ':(exclude,top,literal).node-version' \
+            ':(exclude,top,glob).node-version/**'
 
       - uses: anthropics/claude-code-action@ae68417a745a5df4b2124873632bd73a2255e6f6 # v1.0.259
         id: claude
         if: steps.diff.outputs.mode != 'none'
         env:
           # Claude Code 本体がクラウドのセッションかを見る値なので、CI では false を明示して残す（人が決めた。#1578）。
-          # SessionStart のフックの設定（.claude/settings.json）は base だが、走る scripts/session-start.sh と .node-version は head の中身。
-          # スクリプトは PATH を書くだけで依存を入れず、ランナーに /opt/node<主版> が無ければ何もしない。
           CLAUDE_CODE_REMOTE: "false"
           # base の .claude/settings.json の japanese-guard は、人が読まない出力の CI では差し戻しの1ターンを無駄に増やす。
           JAPANESE_GUARD_DISABLE: "1"

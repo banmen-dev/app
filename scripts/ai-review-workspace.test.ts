@@ -122,6 +122,8 @@ test('追加・変更・削除・リネームを head にし、symlink を通常
 const protectedPaths = [
   'bunfig.toml',
   '.env.example',
+  '.node-version',
+  'scripts/session-start.sh',
   '.claude/settings.json',
   '.claude/skills/review/SKILL.md',
   'CLAUDE.md',
@@ -139,9 +141,9 @@ const protectedPaths = [
   'file/deep/.ClAuDe',
 ];
 for (const operation of ['change', 'add', 'delete'] as const) {
-  test(`自動で読む場所は入れ子・大文字小文字・同名ファイルも含めて base に残す: ${operation}`, (t) => {
+  test(`保護対象は base の状態を維持する: ${operation}`, (t) => {
     const f = fixture(t);
-    f.write('ordinary.txt', 'base');
+    f.write('scripts/ordinary.txt', 'base');
     if (operation !== 'add') for (const path of protectedPaths) f.write(path, 'base');
     const base = f.commit('base');
     if (operation === 'delete') {
@@ -149,6 +151,7 @@ for (const operation of ['change', 'add', 'delete'] as const) {
     } else {
       for (const path of protectedPaths) f.write(path, 'head');
     }
+    f.write('scripts/ordinary.txt', 'head');
     const head = f.commit('head');
     f.git('checkout', '-q', base);
     const result = f.run(overlay(), { HEAD_SHA: head });
@@ -157,6 +160,7 @@ for (const operation of ['change', 'add', 'delete'] as const) {
       if (operation === 'add') assert.ok(!existsSync(join(f.dir, path)), path);
       else assert.equal(f.read(path), 'base', path);
     }
+    assert.equal(f.read('scripts/ordinary.txt'), 'head');
   });
 }
 
@@ -182,10 +186,11 @@ test('ワークフローの全 node スクリプトは head に上書きされ�
   assert.equal(f.run(overlay(), env).status, 0);
   assert.equal(f.read('package.json'), '{"type":"commonjs"}');
   // 包む書き方や別ランタイムを足しても、base の起動検査を素通りさせない。
+  // .node-version のようにドットで始まる設定ファイル名は対象外。
   const commands = steps.flatMap((step) =>
     (step.run ?? '')
       .split('\n')
-      .filter((line) => !/^\s*#/.test(line) && /\b(?:node|pnpm|npm|npx|bun|yarn|deno)\b/.test(line)),
+      .filter((line) => !/^\s*#/.test(line) && /(?<!\.)\b(?:node|pnpm|npm|npx|bun|yarn|deno)\b/.test(line)),
   );
   assert.equal(commands.length, scripts.length);
   for (const command of commands) {
@@ -252,7 +257,23 @@ for (const path of ['.claude', 'src/.ClAuDe', 'src/.claude/skills/review']) {
   });
 }
 
+test('scripts が通常ファイルになる head は、base の SessionStart スクリプトを保持して上書きを止める', (t) => {
+  const f = fixture(t);
+  f.write('scripts/session-start.sh', 'base hook');
+  const base = f.commit('base');
+  f.git('rm', 'scripts/session-start.sh');
+  f.write('scripts', 'ordinary file');
+  const head = f.commit('head');
+  f.git('checkout', '-q', base);
+  const result = f.run(overlay(), { HEAD_SHA: head });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /保護対象の祖先が head でファイルになる/);
+  assert.equal(f.read('scripts/session-start.sh'), 'base hook');
+});
+
 for (const path of [
+  '.node-version',
+  'scripts/session-start.sh',
   'CLAUDE.md',
   'CLAUDE.local.md',
   '.mcp.json',
