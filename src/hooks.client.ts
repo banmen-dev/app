@@ -4,11 +4,13 @@
 import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
 import { version } from '$app/env';
 import { page } from '$app/state';
+import { initAppVersion } from './lib/app-version.ts';
 import { installClientErrorReporter, type InstalledClientErrorReporter } from './lib/client-error-report.ts';
 
 let reporter: InstalledClientErrorReporter | undefined;
 
 export const init: ClientInit = () => {
+  initAppVersion(version);
   // 経路は送るときに読む（slug、ID、クエリを送らず、route.id だけ）
   reporter = installClientErrorReporter(() => page.route.id, version);
 };

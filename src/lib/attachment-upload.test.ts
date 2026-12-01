@@ -1,4 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
+import { APP_VERSION_HEADER } from '../shared/app-version.ts';
+import { appVersionMismatch, initAppVersion } from './app-version.ts';
 import {
   attachmentMarkdown,
   AttachmentUploadError,
@@ -65,6 +68,7 @@ function request() {
     setRequestHeader: (name: string, value: string) => {
       headers[name] = value;
     },
+    getResponseHeader: () => null as string | null,
     upload: {
       onprogress: null as ((event: { lengthComputable: boolean; loaded: number; total: number }) => void) | null,
     },
@@ -84,6 +88,27 @@ function request() {
 }
 
 describe('binary upload', () => {
+  it('detects the API version in an upload response', async () => {
+    initAppVersion('v1');
+    try {
+      const xhr = request();
+      xhr.getResponseHeader = vi.fn(() => 'v2');
+      const result = uploadAttachment(new File(['png'], 'name[1].png'), {
+        slug: 'aoba',
+        workspaceId: 'workspace',
+        signal: new AbortController().signal,
+        progress: () => {},
+        createRequest: () => xhr as unknown as XMLHttpRequest,
+      });
+      xhr.onload?.();
+      await expect(result).resolves.toEqual(uploaded);
+      expect(xhr.getResponseHeader).toHaveBeenCalledWith(APP_VERSION_HEADER);
+      expect(get(appVersionMismatch)).toBe(true);
+    } finally {
+      initAppVersion('dev');
+    }
+  });
+
   it('streams the File with encoded operation input, reports progress and validates response', async () => {
     const xhr = request();
     const progress: number[] = [];

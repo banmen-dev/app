@@ -9,12 +9,14 @@
   // Dialog の戻しに上書きされない。部品が外れたときに答えを待っていれば、false で返す
   let {
     title,
+    descriptionId,
     confirmLabel,
     cancelLabel,
     danger = false,
     children,
   }: {
     title: string;
+    descriptionId?: string;
     confirmLabel: string;
     cancelLabel: string;
     danger?: boolean;
@@ -51,7 +53,7 @@
   });
 </script>
 
-<Dialog bind:this={dialog} bind:open {title} {danger}>
+<Dialog bind:this={dialog} bind:open {title} {descriptionId} {danger}>
   {@render children()}
   {#snippet footer(close)}
     <button class="btn is-primary" type="button" onclick={close}>{cancelLabel}</button>

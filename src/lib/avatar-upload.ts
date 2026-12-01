@@ -1,4 +1,5 @@
 import type { ApiResult } from './api.ts';
+import { observeApiResponse } from './app-version.ts';
 import { isErrorBody } from '../shared/errors.ts';
 import { meAvatarUpload } from '../shared/operations/organization/me-avatar.ts';
 import { operationPath } from '../shared/operations/define.ts';
@@ -16,6 +17,7 @@ export async function uploadAvatar(
       headers: { 'Content-Type': 'application/octet-stream', 'X-Operation-Input': encodeURIComponent('{}') },
       body: blob,
     });
+    observeApiResponse(response);
     const body: unknown = await response.json().catch(() => null);
     if (response.ok) {
       const parsed = meAvatarUpload.output.safeParse(body);

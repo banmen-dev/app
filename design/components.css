@@ -2362,6 +2362,23 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 }
 /* カタログの静止の見本は、固定せずに並びの中へ置く */
 .app-version.is-static { position: static; display: inline-block; }
+.app-version-notice {
+  align-items: center; box-shadow: var(--shadow-float); max-inline-size: 36rem;
+}
+.app-version-notice:not(.is-static) {
+  position: fixed; z-index: 7; margin-inline: auto;
+  inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  inset-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
+  inset-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
+}
+@media (max-width: 760px) {
+  html:has(.mobile-navigation) .app-version-notice:not(.is-static) {
+    inset-block-end: calc(var(--mobile-navigation-clearance) + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.feedback-launch) .app-version-notice:not(.is-static) {
+    inset-inline-end: calc(max(var(--space-4), env(safe-area-inset-right, 0px)) + var(--feedback-launch-stack));
+  }
+}
 /* 760px 以下の画面の入れ替え（View Transitions）で、版が本文と一緒に動かないよう入れ替えの外に置く。
  * スマホの下端の角は丸く、ホームバーも重なるので、下端 1px のままでは字が欠ける（viewport-fit=cover でないと safe-area は 0）。
  * 狭い画面では下の --space-4 の余白の上へ上げ、下のタブがあるときはタブとトーストの間の --space-4 の余白に置く。

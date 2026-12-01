@@ -5,6 +5,7 @@
   import { onMount, type Snippet } from 'svelte';
   import { prefersReducedMotion } from '../lib/reduced-motion.ts';
   import { version } from '$app/env';
+  import AppVersionNotice from '../lib/components/AppVersionNotice.svelte';
   import ArtSprite from '../lib/components/ArtSprite.svelte';
   import IconSprite from '../lib/components/IconSprite.svelte';
   import ShortcutHelp from '../lib/components/ShortcutHelp.svelte';
@@ -59,8 +60,9 @@
 <ShortcutHelp />
 <ArtSprite />
 {@render children()}
+<AppVersionNotice />
 <!-- 本番に出ている版を画面で確かめるため、全画面の右下に出す。出すのはこのタブが読み込んだ画面の build の版で、
-     API の版（/api/health）とずれたときは版のずれの案内が受け持つ -->
+     API の応答ヘッダーの版とずれたときは版のずれの案内が受け持つ -->
 <!-- 要素の末尾の空白はコンパイラが除くため、読み上げの区切りを文字列に含める -->
 <p class="app-version"><span class="visually-hidden">{`${t('appVersionLabel')} `}</span>{version}</p>
 <ToastRegion />

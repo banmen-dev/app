@@ -5,6 +5,7 @@
 import { isErrorBody, type ErrorBody } from '../shared/errors.ts';
 import { safeReturnTo } from '../shared/return-to.ts';
 import type { DictionaryKey } from '../shared/vocabulary.ts';
+import { observeApiResponse } from './app-version.ts';
 
 export const PASSWORD_LOGIN_PATH = '/api/auth/password/login';
 
@@ -48,6 +49,7 @@ export async function submitPasswordLogin(
       body: JSON.stringify({ email: input.email, password: input.password, return_to: input.returnTo }),
       signal: controller.signal,
     });
+    observeApiResponse(res);
     body = await res.json().catch(() => null);
   } catch {
     return { ok: false, message: 'loginErrorUnavailable' };

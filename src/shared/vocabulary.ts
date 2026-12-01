@@ -716,6 +716,9 @@ export const dictionary = defineDictionary({
   invitationCountFailed: '招待の件数を読み込めませんでした。',
   // 全画面の右下に出す、読み込んだ画面の版（本番は Release のタグ vX.Y.Z）の前に、読み上げにだけ添える名前
   appVersionLabel: '版',
+  appVersionMismatch: '画面とサービスの版が異なります。画面を読み直してください。',
+  appVersionReloadTitle: '画面を読み直しますか？',
+  appVersionReloadWarning: '読み直すと、保存していない入力は失われます。',
   // ログインした画面の右下のフィードバックの入口（FeedbackLauncher.svelte）。送った文は公開の Issue に載る
   feedbackOpen: 'フィードバックを送る',
   feedbackTitle: 'フィードバックを送る',
