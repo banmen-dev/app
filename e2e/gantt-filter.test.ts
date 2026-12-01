@@ -132,10 +132,10 @@ test('ガントを絞ってまとめ、共有 URL で復元し、日付なしの
   await page.goto(absent.href);
   await expect(page.getByText('表示条件に合う行はありません')).toBeVisible();
   await toolbar.getByRole('button', { name: 'フィルター（1 件選択中）' }).click();
-  const unavailable = page
-    .getByRole('dialog', { name: 'ガントチャートのフィルター' })
-    .getByRole('checkbox', { name: /この期間に該当なし/ });
+  const filterDialog = page.getByRole('dialog', { name: 'ガントチャートのフィルター' });
+  const unavailable = filterDialog.getByRole('checkbox', { name: /この期間に該当なし/ });
   await expect(unavailable).toBeChecked();
-  await unavailable.uncheck();
+  await unavailable.press('Space');
   await expect(link(target)).toBeVisible();
+  await expect(filterDialog).toBeFocused();
 });

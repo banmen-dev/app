@@ -219,7 +219,7 @@
           checked: filter.hideDone,
           toggle: () => void changeFilter({ ...filter, hideDone: !filter.hideDone }),
         }}
-        countSummary={t('ganttFilterShown', { total: tasks.length, shown })}
+        countAsRows
         showSprintTotals={false}
         onchange={(next) => void changeFilter(next)}
         onclear={() => void clearFilter()}
@@ -258,7 +258,7 @@
         {allRows}
         {filter}
         {filteredTree}
-        onClearFilter={() => void clearFilter(true)}
+        onClearFilter={() => void clearFilter(!isGanttFiltering(filter))}
         {edit}
         visibleWindow={window}
         {scale}

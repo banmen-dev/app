@@ -1209,7 +1209,6 @@
     location.replace(url);
   });
 
-  const boardGroupOptions = () => [["", t("boardGroupNone")], ["assignee", t("boardGroupAssignee")], ["story", t("story")], ["epic", t("epic")]];
   function boardToolbar(sprintId, opts = {}) {
     const ganttRows = opts.ganttRows;
     const subject = ganttRows ? "ガントチャート" : t("board");
@@ -1244,9 +1243,11 @@
       (people.some((c) => c.id === "none") ? `<button class="avatar-filter-btn" type="button" aria-pressed="${assignees.includes("none")}" aria-label="担当なし" title="担当なし" data-avatar-filter>${avatarOf(null)}</button>` : "") +
       (more > 0 ? `<span class="avatar-filter-more" title="ほか ${more} 人はフィルターから選べます"><span aria-hidden="true">+${more}</span><span class="visually-hidden">ほか ${more} 人はフィルターから選べます</span></span>` : "");
     const hideDoneLabel = `${t("done")}を隠す`;
-    const groupOptions = ganttRows
-      ? [["", t("boardGroupNone")], ["assignee", t("boardGroupAssignee")], ["category", t("category")]]
-      : boardGroupOptions();
+    const groupOptions = [
+      ["", t("boardGroupNone")],
+      ["assignee", t("boardGroupAssignee")],
+      ...(ganttRows ? [["category", t("category")]] : [["story", t("story")], ["epic", t("epic")]]),
+    ];
     const filtering = Boolean(opts.story || assignees.length || opts.q || opts.hideDone);
     const conditions = [
       ...(opts.hideDone ? [hideDoneLabel] : []),
@@ -1720,7 +1721,8 @@
     const personal = opts.personal === true;
     const editing = opts.editing === true;
     const filteredExample = !personal && opts.group !== undefined;
-    const weekly = personal || editing || filteredExample || opts.weekly === true, scale = !personal && weekly ? "week" : opts.scale || "week";
+    const weekly = personal || editing || filteredExample || opts.weekly === true;
+    const scale = !personal && (editing || opts.weekly === true) ? "week" : opts.scale || "week";
     if (editing) queueMicrotask(measureGanttExample);
     const collapsed = opts.collapsed || new Set();
     const items = ganttResolve(g);
@@ -1800,7 +1802,7 @@
     if (editing) lanes.push(blankLane("root"));
     const todayFrom = dayIndex(D.today) - first;
     const undatedRows = filteredExample ? (g.undated || []).map(task).filter((ref) => ref && (!opts.hideDone || !ref.doneAt)) : [];
-    return `${ganttCalendarDetails([...holidays], sprints, personal)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}${personal ? " is-personal" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}${personal ? `;--gantt-min-day:var(--space-${{ day: 8, week: 4, month: 2 }[scale]})` : ""}">
+    return `${ganttCalendarDetails([...holidays], sprints, personal)}<div class="gantt has-calendar${weekly ? " is-weekly" : ""}${editing ? " has-edit" : ""}${personal ? " is-personal" : ""}"${editing ? " data-gantt-edit-sample" : ""} data-scale="${scale}" style="--gantt-days:${days}${personal || filteredExample ? `;--gantt-min-day:var(--space-${{ day: 8, week: 4, month: 2 }[scale]})` : ""}">
       <table class="gantt-table"><colgroup><col class="is-title">${personal ? "" : '<col class="is-who">'}<col class="is-state"></colgroup>${head}<tbody>${body.join("")}</tbody>${footer}</table>
       <div class="gantt-scroll" tabindex="0" role="group" aria-label="${t("task")}の期間の時間軸（横に送れる）" data-gantt-scroll data-today="${todayFrom}">
         <div class="gantt-time"><div class="gantt-bg" aria-hidden="true">${bg}${edges}</div>${ganttAxis(g, scale, holidays, sprints, personal)}

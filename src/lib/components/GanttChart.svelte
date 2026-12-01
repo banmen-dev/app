@@ -288,7 +288,9 @@
   {#if arranged}
     <div class="gantt-undated">
       <span role="status">{t(filtering ? 'ganttFilterEmpty' : 'ganttGroupEmpty', { task: t('task') })}</span>
-      <button class="btn is-sm" type="button" onclick={onClearFilter}>{t('filterClear')}</button>
+      <button class="btn is-sm" type="button" onclick={onClearFilter}>
+        {t(filtering ? 'filterClear' : 'ganttGroupClear')}
+      </button>
     </div>
   {:else}
     <p class="gantt-undated">{t('ganttEmpty')}</p>

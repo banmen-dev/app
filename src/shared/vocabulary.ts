@@ -645,6 +645,7 @@ export const dictionary = defineDictionary({
   ganttFilteredUndated: '日付なし {count} 件（絞り込み後）',
   ganttFilterUnavailable: 'この期間に該当なし（{number}）',
   ganttFilterShown: '{total} 行中 {shown} 行を表示',
+  ganttGroupClear: 'まとめを外す',
   ganttGroupEmpty: 'この期間にまとめて表示する{task}はありません',
   ganttFilterEmpty: '表示条件に合う行はありません',
   ganttEmpty: 'この期間に表示する行はありません',

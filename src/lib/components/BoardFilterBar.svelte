@@ -35,12 +35,12 @@
     subject = t('board'),
     groupOptions = BOARD_GROUPS,
     extraFilter,
-    countSummary,
+    countAsRows = false,
     showSprintTotals = true,
   }: {
     filter: Filter;
     choices: BoardChoices;
-    // 絞った後に見えているカードの数と、ボードの全部のカードの数
+    // 絞った後に見える件数と全体の件数。ガントでは行数を渡す。
     shown: number;
     total: number;
     onchange: (next: Filter) => void;
@@ -50,7 +50,7 @@
     subject?: string;
     groupOptions?: readonly NonNullable<Filter['group']>[];
     extraFilter?: { label: string; checked: boolean; toggle: () => void };
-    countSummary?: string;
+    countAsRows?: boolean;
     showSprintTotals?: boolean;
   } = $props();
 
@@ -147,8 +147,7 @@
     return choices[key].find((choice) => choice.id === value)?.label;
   }
 
-  // 帯の下の条件。検索の語、ストーリー、エピック、担当、区分の順。今のボードに無い値（すぐ URL から外す）は出さず、
-  // 出す値が無い条件も出さない
+  // 帯の下の条件は、小窓の選択肢として名前が分かる値を表示する。
   const conditions = $derived([
     ...(filter.q === '' ? [] : [t('boardFilterSearchCondition', { q: filter.q })]),
     ...(extraFilter?.checked ? [extraFilter.label] : []),
@@ -238,7 +237,14 @@
                   <input
                     type="checkbox"
                     checked={filter[group.key].includes(choice.id)}
-                    onchange={() => toggle(group.key, choice.id)}
+                    onchange={(event) => {
+                      const input = event.currentTarget;
+                      // 期間に該当しない条件は、外すと選択肢も消える。
+                      if (choice.count === 0 && !input.checked) {
+                        input.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+                      }
+                      toggle(group.key, choice.id);
+                    }}
                   />
                   <span class="filter-option-text">
                     {choice.id === BOARD_FILTER_NONE ? noneLabels[group.key] : choice.label}
@@ -287,7 +293,7 @@
   {#if activeFilters}
     <p class="toolbar-note board-filter-summary">
       {#each conditions as condition, index (index)}<b>{condition}</b>{/each}
-      <span>{countSummary ?? t('boardFilterShown', { total, shown })}</span>
+      <span>{t(countAsRows ? 'ganttFilterShown' : 'boardFilterShown', { total, shown })}</span>
       {#if showSprintTotals}
         <span>{t('sprintStoryTotalsNote', { sprint: t('sprint'), points: t('points') })}</span>
       {/if}

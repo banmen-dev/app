@@ -100,9 +100,13 @@ test('表示期間、引き出し、フラグメントを保ち、共有 URL か
 });
 
 test('表示期間の選択肢にない条件も、個別に外せる選択肢として残す', () => {
-  const filter = filterOf('assignee=owner&assignee=missing&category=unknown&category=none');
+  const filter = filterOf(
+    'assignee=owner&assignee=missing&assignee=another&category=unknown&category=none&category=none',
+  );
   const choices = ganttChoicesOf(rows.slice(0, 4), filter, (number) => `なし #${number}`);
   expect(choices.assignee).toContainEqual({ id: 'missing', label: 'なし #1', count: 0 });
+  expect(choices.assignee).toContainEqual({ id: 'another', label: 'なし #2', count: 0 });
+  expect(choices.category.filter(({ id }) => id === 'none')).toHaveLength(1);
   expect(choices.category).toContainEqual({ id: 'unknown', label: 'なし #1', count: 0 });
   expect(choices.category.at(-1)).toEqual({ id: 'none', label: '', count: 0 });
 });
