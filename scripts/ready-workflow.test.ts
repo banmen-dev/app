@@ -89,7 +89,17 @@ describe('ready の既存の Issue トリガー', () => {
       }
     }
 
-    for (const label of ['story', 'bug', 'area:docs', 'needs-human', 'sprint:2', 'pt', 'status', 'epic-other']) {
+    for (const label of [
+      'story',
+      'bug',
+      'area:docs',
+      'needs-human',
+      'sprint:2',
+      'pt',
+      'status',
+      'epic-other',
+      'status:done',
+    ]) {
       for (const association of ['OWNER', 'NONE']) {
         test(`${association} の ${label} の ${action} は起動しない`, () => {
           assert.equal(runs('issues', issueEvent(action, association, label)), false);

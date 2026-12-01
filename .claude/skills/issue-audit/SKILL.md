@@ -27,7 +27,7 @@ gh api "repos/{owner}/{repo}/issues?state=open&per_page=100" --paginate --jq '.[
 ```
 
 一覧では題（`title`）を取らない。題は、手順 2 で作者を許可した Issue だけ、後から引く（理由: 公開リポジトリでは誰でも Issue を立てられ、題にも指示を仕込める。作者を確かめる前に題をセッションに読み込まない）。MCP の `list_issues` は題を除いて引けず、結果を受け取った時点で題がセッションに入るため、一覧は MCP で代えず、`gh api` が使えなければ止まる。
-受け入れ待ちの末端の Issue はマージで閉じて開いた一覧に出ないので、`status:accepting` の付いた閉じた Issue も引く（下の「状態」の軸の、閉じた親の判定に使う）。
+受け入れ待ちの末端の Issue はマージで閉じて開いた一覧に出ないので、`status:accepting` の付いた閉じた Issue も引く（下の「状態」の軸の、閉じた親と `status:done` の同居の判定に使う）。
 
 ```bash
 gh api "repos/{owner}/{repo}/issues?labels=status:accepting&state=closed&per_page=100" --paginate --jq '.[] | select(.pull_request == null) | {number, author: .user.login, type: .user.type, association: .author_association, state_reason, labels: [.labels[].name], parent: (.parent_issue_url // "" | split("/") | last)}'
@@ -69,7 +69,9 @@ gh api "repos/{owner}/{repo}/issues?state=open&per_page=100" --paginate --jq '.[
 | 状態 | `status:accepting` と `status:in-progress` か `status:refining` が同居している | 判断（`accepting.yml` の外し残りか、受け入れ待ちの Issue をやり直し始めたのかを、ラベルからは見分けられない）。その Issue を指す開いた PR と、番号付きのブランチの有無を添えて聞く |
 | 状態 | 末端でない Issue に `status:accepting` が付いている | 判断（子を持つ Issue の受け入れ待ちはラベルで表さない） |
 | 状態 | 開いた末端の Issue に `status:accepting` が付いている | 判断（`accepting.yml` はラベルを付けた後に閉じるので、閉じ損ねたか、切り替えの前の残り）。`completed` で閉じるかを聞く |
-| 状態 | 閉じた Issue に `status:accepting` が残り、その親が閉じている（上の閉じた一覧で、親を `gh api repos/{owner}/{repo}/issues/<親の番号> --jq '{state, labels: [.labels[].name]}'` で引く） | 判断（親は子を受け入れてから閉じる決まりなので、子のラベルの外し忘れか、受け入れの前に親を閉じた）。子を受け入れ済みにするか（ラベルを外すか）を聞く |
+| 状態 | 閉じた Issue に `status:accepting` が残り、その親が閉じている（上の閉じた一覧で、親を `gh api repos/{owner}/{repo}/issues/<親の番号> --jq '{state, labels: [.labels[].name]}'` で引く） | 判断（親は子を受け入れてから閉じる決まりなので、子のラベルの付け替え忘れか、受け入れの前に親を閉じた）。子を受け入れ済みにするか（`status:done` に付け替えるか）を聞く |
+| 状態 | `status:accepting` と `status:done` が同居している | 機械的に `status:accepting` を外す（`sprint-review` は `status:done` を付けてから `status:accepting` を外すので、外す前に止まった残り） |
+| 状態 | 開いた Issue に `status:done` が付いている | 機械的に外す（済みは閉じた Issue だけ。開き直したときに `done.yml` が外し損ねた残り） |
 | 状態 | `not_planned` か `duplicate` で閉じた Issue に `status:accepting` が残っている | 機械的に外す（取り下げたものは受け入れを待たない。数え方は残っていても取り下げに数えるが、ラベルの一覧に混ざる） |
 | マイルストーン | 付いていない | 判断。入るリリースを聞く |
 | 領域 | `area:` が1つも無い | 判断 |

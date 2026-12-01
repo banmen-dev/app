@@ -19,7 +19,7 @@
 //            prs は開いた PR の番号、closeReason は閉じた Issue の state_reason
 //   history  閉じた記録のうち、書き込み権限を確かめた作者の締めのコメントのあるもの（番号の昇順）
 //            { n, log, planned: { pt, count }, velocity, accepted: [{ number, prs }] }
-//            accepted は sprint:<n> が付いて completed で閉じ、status:accepting の無い Issue で、prs はそのマージ済みの PR
+//            accepted は sprint:<n> と status:done が付いて completed で閉じた Issue で、prs はそのマージ済みの PR
 // Issue と PR の本文は、計画の表と PR の参照を読むのに使うだけで、出力に入れない
 // Issue の題と本文は、書き込み権限を API で確かめた作者と github-actions[bot] のものだけを読む。
 // それ以外の作者（外の人、権限を確かめられなかった人、画面のフィードバックを立てる App の bot）の Issue は、
@@ -116,6 +116,7 @@ export type RawData = {
 
 const SPRINT_LOG = 'sprint-log';
 const ACCEPTING = 'status:accepting';
+const DONE = 'status:done';
 const IN_PROGRESS = 'status:in-progress';
 const REFINING = 'status:refining';
 const CLOSING_HEADING = '## 締め';
@@ -130,9 +131,9 @@ export function jstIso(now: Date): string {
 
 const isDropped = (issue: RawIssue): boolean =>
   issue.state === 'closed' && issue.stateReason !== null && DROPPED_REASONS.has(issue.stateReason);
-// マージで閉じた Issue にも status:accepting が残るので、閉じただけでは済みにしない。人が受け入れでラベルを外して済みになる
+// マージで閉じた Issue は受け入れを待つので、閉じただけでは済みにしない。受け入れで status:done に付け替えて済みになる
 const isAccepted = (issue: RawIssue): boolean =>
-  issue.state === 'closed' && issue.stateReason === 'completed' && !issue.labels.includes(ACCEPTING);
+  issue.state === 'closed' && issue.stateReason === 'completed' && issue.labels.includes(DONE);
 // 受け入れ待ちは開閉を問わない。取り下げで閉じたものは、ラベルが残っていても受け入れを待たない
 const isAwaiting = (issue: RawIssue): boolean => issue.labels.includes(ACCEPTING) && !isDropped(issue);
 

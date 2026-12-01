@@ -1,0 +1,58 @@
+name: done
+
+# completed で閉じた Issue に status:done を付け、開き直したら外す（docs/development.md の「Issue の状態」）。
+# 受け入れを経ずに閉じる Issue（閉じる語で指した PR のマージ、人が閉じた子を持つストーリーとエピック）も済みにするため、
+# 閉じ方を問わずここで付ける。マージで accepting.yml が閉じた Issue は status:accepting が付いているので付けない
+# （GITHUB_TOKEN で閉じるので、そもそもこのワークフローは動かない）。受け入れ待ちの付け替えは sprint-review が行う
+on:
+  issues:
+    types: [closed, reopened]
+
+concurrency:
+  group: done-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  done:
+    # 公開リポジトリで誰でも自分の Issue を開閉できるので、作者が身内の Issue か、作者とは別の人が開閉したときだけ動かす
+    # （他人の Issue を開閉するには GitHub の triage 以上の権限が要る）
+    if: >-
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+      || (github.event.sender.login != ''
+        && github.event.issue.user.login != ''
+        && github.event.sender.login != github.event.issue.user.login)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      # イベントの中身（題、本文）は読まない。番号は env で渡す。
+      # 状態とラベルはイベントの時点より新しいものを API で読み直す（閉じてすぐ開き直したときなどに古いまま付け外ししないため）
+      - name: status:done を付け外しする
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          err=$(mktemp)
+          issue=$(gh api "repos/$REPO/issues/$NUMBER" --jq '[.state, (.state_reason // "none"), ([.labels[].name] | any(. == "status:accepting")), ([.labels[].name] | any(. == "sprint-log")), ([.labels[].name] | any(. == "status:done"))] | @tsv')
+          read -r state reason accepting log done <<< "$issue"
+          if [ "$state" = "closed" ] && [ "$reason" = "completed" ] && [ "$accepting" = "false" ] && [ "$log" = "false" ]; then
+            if [ "$done" = "true" ]; then
+              echo "#$NUMBER には status:done が付いている"
+              exit 0
+            fi
+            gh api "repos/$REPO/issues/$NUMBER/labels" -f 'labels[]=status:done' --silent
+            echo "#$NUMBER に status:done を付けた"
+          elif [ "$state" = "open" ] && [ "$done" = "true" ]; then
+            # 付いていないラベルを外すと 404 が返る。読んだ後に外れたのと同じなので成功に扱う
+            if gh api -X DELETE "repos/$REPO/issues/$NUMBER/labels/status%3Adone" --silent 2>"$err"; then
+              echo "#$NUMBER から status:done を外した"
+            elif ! grep -q 'HTTP 404' "$err"; then
+              echo "::error::#$NUMBER から status:done を外せなかった: $(cat "$err")"
+              exit 1
+            fi
+          else
+            echo "#$NUMBER は対象外（state=$state reason=$reason accepting=$accepting sprint_log=$log done=$done）"
+          fi

@@ -429,12 +429,12 @@ describe('スプリントの数', () => {
   function sprintOf(extra: RawIssue[] = [], patch: Partial<RawData> = {}) {
     const issues = [
       sprintLog(100, 1, planned),
-      closed(1, { labels: ['sprint:1', 'pt:3'] }),
+      closed(1, { labels: ['sprint:1', 'pt:3', 'status:done'] }),
       issue(2, { labels: ['sprint:1', 'pt:2', 'status:accepting'] }),
       issue(3, { labels: ['sprint:1', 'pt:5', 'status:in-progress'] }),
       issue(4, { labels: ['pt:1'] }),
       closed(5, { labels: ['sprint:1', 'pt:2'], stateReason: 'not_planned' }),
-      closed(6, { labels: ['sprint:1', 'pt:8'] }),
+      closed(6, { labels: ['sprint:1', 'pt:8', 'status:done'] }),
       ...extra,
     ];
     const sprint = buildProgress(raw({ issues, ...patch }), NOW).sprint;
@@ -454,17 +454,25 @@ describe('スプリントの数', () => {
 
   test('受け入れ済みのものは、sprint のラベルが無くても取り下げに数えない', () => {
     const without = buildProgress(
-      raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['pt:3'] })] }),
+      raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['pt:3', 'status:done'] })] }),
       NOW,
     ).sprint;
     assert.deepEqual(without?.withdrawn, { pt: 0, count: 0 });
     assert.deepEqual(without?.plannedDone, { pt: 3, count: 1 });
   });
 
+  test('completed で閉じていても status:done の無いものは済みに数えない', () => {
+    const sprint = buildProgress(
+      raw({ issues: [sprintLog(100, 1, ['| #1 | | a | 3 |']), closed(1, { labels: ['sprint:1', 'pt:3'] })] }),
+      NOW,
+    ).sprint;
+    assert.deepEqual(sprint?.plannedDone, { pt: 0, count: 0 });
+  });
+
   test('途中で足した分は、計画に無い sprint のラベル付きで、その済みは受け入れ済みのもの', () => {
     const sprint = sprintOf([
       issue(7, { labels: ['sprint:1', 'pt:2'] }),
-      closed(8, { labels: ['sprint:1', 'pt:3'] }),
+      closed(8, { labels: ['sprint:1', 'pt:3', 'status:done'] }),
       closed(9, { labels: ['sprint:1', 'pt:5'], stateReason: 'not_planned' }),
       issue(10, { labels: ['sprint:2', 'pt:5'] }),
     ]);
@@ -484,7 +492,7 @@ describe('スプリントの数', () => {
       raw({
         issues: [
           sprintLog(100, 1, ['| #1 | | a | 3 |', '| #2 | | b | 2 |', '| #1 | | a | 3 |']),
-          closed(1, { labels: ['sprint:1'] }),
+          closed(1, { labels: ['sprint:1', 'status:done'] }),
         ],
       }),
       NOW,
@@ -512,7 +520,7 @@ describe('スプリントの数', () => {
         issues: [
           sprintLog(100, 1, ['| #1 | | 受け入れ待ち | 3 |', '| #2 | | 済み | 2 |']),
           closed(1, { labels: ['sprint:1', 'pt:3', 'status:accepting'] }),
-          closed(2, { labels: ['sprint:1', 'pt:2'] }),
+          closed(2, { labels: ['sprint:1', 'pt:2', 'status:done'] }),
         ],
       }),
       NOW,
@@ -677,16 +685,17 @@ describe('履歴', () => {
     assert.throws(() => buildProgress(raw({ issues }), NOW), /題を読めない/);
   });
 
-  test('受け入れ済みの Issue と、そのマージ済みの PR を当てる（status:accepting の残る閉じた Issue は入れない）', () => {
+  test('受け入れ済みの Issue と、そのマージ済みの PR を当てる（status:done の無い閉じた Issue は入れない）', () => {
     const issues = [
       closed(10, { labels: ['sprint-log'], title: 'スプリント 1（2026-10-22〜2026-10-28）' }),
-      closed(2, { labels: ['sprint:1'] }),
-      closed(1, { labels: ['sprint:1'] }),
-      closed(3, { labels: ['sprint:1'] }),
+      closed(2, { labels: ['sprint:1', 'status:done'] }),
+      closed(1, { labels: ['sprint:1', 'status:done'] }),
+      closed(3, { labels: ['sprint:1', 'status:done'] }),
       closed(4, { labels: ['sprint:1'], stateReason: 'not_planned' }),
       issue(5, { labels: ['sprint:1', 'status:accepting'] }),
-      closed(6, { labels: ['sprint:2'] }),
+      closed(6, { labels: ['sprint:2', 'status:done'] }),
       closed(7, { labels: ['sprint:1', 'status:accepting'] }),
+      closed(8, { labels: ['sprint:1'] }),
     ];
     const mergedPulls = [
       pull(70, { head: '1-a' }),
@@ -739,7 +748,7 @@ describe('外の人の PR', () => {
   test('外の人のマージ済みの PR は、履歴の accepted の prs に入らない', () => {
     const issues = [
       closed(10, { labels: ['sprint-log'], title: 'スプリント 1（2026-10-22〜2026-10-28）' }),
-      closed(1, { labels: ['sprint:1'] }),
+      closed(1, { labels: ['sprint:1', 'status:done'] }),
     ];
     const mergedPulls = [pull(70, { head: '1-a' }), outsider(71, { body: 'Closes #1' })];
     const history = buildProgress(
