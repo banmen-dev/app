@@ -40,7 +40,10 @@ const gantt = personal ? D.myGantt : dependencies ? {
   ...D.gantt,
   ...(monthStart ? {
     today: "2026-12-01",
-    sprints: [{ ws: D.workspace, name: "案内の準備", start: "2026-11-30", end: "2026-12-06", status: "active" }],
+    sprints: [
+      ...Object.values(D.sprints).map((sprint) => ({ ...sprint, status: "closed" })),
+      { ws: D.workspace, name: "案内の準備", start: "2026-11-30", end: "2026-12-06", status: "active" },
+    ],
   } : {}),
   rows: [
     ...D.gantt.rows,
