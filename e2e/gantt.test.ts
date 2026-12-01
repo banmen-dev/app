@@ -84,7 +84,22 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
   await expect(page.locator('.gantt-bar.is-story')).not.toHaveClass(/is-start-filled|is-end-filled/);
   await expect(page.locator('.gantt-mark.is-end.is-overdue')).toHaveCount(1);
   await expect(page.getByText('日付なし 1 件')).toBeVisible();
-  await expect(page.locator('.gantt-today-label')).toHaveAttribute('title', today);
+  const todayLabel = page.locator('.gantt-today-label');
+  await expect(todayLabel).toHaveAttribute('title', today);
+  const todayHasOwnRow = () =>
+    page.locator('.gantt-time').evaluate((timeline) => {
+      const label = timeline.querySelector('.gantt-today-label')?.getBoundingClientRect();
+      const body = timeline.querySelector('.gantt-body')?.getBoundingClientRect();
+      const headings = Array.from(timeline.querySelectorAll('.gantt-axis-row'), (row) => row.getBoundingClientRect());
+      return Boolean(
+        label &&
+        body &&
+        headings.length &&
+        headings.every((row) => row.bottom <= label.top) &&
+        label.bottom <= body.top,
+      );
+    });
+  await expect.poll(todayHasOwnRow).toBe(true);
 
   await table.getByRole('button', { name: '提供の準備の配下を閉じる' }).press('Enter');
   await expect(taskLink).toHaveCount(0);
@@ -114,6 +129,7 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
   await expect(taskLink).toHaveAttribute('href', /\/gantt\?task=/);
   await expect(bar).toHaveAttribute('title', `${today}から${newDue}`);
   await expect(page.locator('.gantt-draft')).toHaveCount(0);
+  await expect.poll(todayHasOwnRow).toBe(true);
   const rowsAligned = () =>
     page.locator('.gantt').evaluate((chart) => {
       const rows = Array.from(chart.querySelectorAll('tbody tr'), (row) => row.getBoundingClientRect().top);
