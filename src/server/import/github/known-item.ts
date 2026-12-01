@@ -45,13 +45,13 @@ export async function fetchKnownItem(input: KnownItemInput): Promise<ImportItem>
     const raw = await getJson(`${base}/issues/${number}`, input.credential, input.fetcher, movedIssueUrl);
     if (!isRecord(raw) || idOf(raw.id) !== target.sourceId) throw new GithubResourceMissing();
     // 一覧は PR も返す。Issue の ID に PR が返った応答は、別の項目なので断る
-    const item = convertIssue(raw, scope, null);
+    const item = convertIssue(raw, scope, null, input.includePayload);
     if (item === null) throw new GithubResourceMissing();
     return item;
   }
   const raw = await getJson(`${base}/pulls/${number}`, input.credential, input.fetcher);
   if (!isRecord(raw) || idOf(raw.id) !== target.sourceId) throw new GithubResourceMissing();
-  const item = convertPull(raw, scope, null);
+  const item = convertPull(raw, scope, null, input.includePayload);
   if (item === null) throw new GithubResourceMissing();
   return item;
 }

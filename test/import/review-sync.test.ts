@@ -45,8 +45,8 @@ function item(overrides: Partial<ImportItem> = {}): ImportItem {
     ...overrides,
   };
 }
-async function setup() {
-  const organization = await createOrganization();
+async function setup(storesSourcePayload: 0 | 1 = 0) {
+  const organization = await createOrganization({ stores_source_payload: storesSourcePayload });
   const owner = await createUser(organization, { name: '星野 澪' });
   const workspace = await createWorkspace(organization, owner.id);
   await createMembership(organization, workspace.id, owner.id);
@@ -106,6 +106,27 @@ async function moveToBacklog(ctx: Awaited<ReturnType<typeof setup>>, taskId: str
 }
 
 describe('レビュー依頼の同期と保存', () => {
+  test('新規依頼と target の更新は同じタスクの応答を保存する', async () => {
+    const ctx = await setup(1);
+    const f = fake();
+    const labels = [{ name: '確認' }];
+    f.state.discovery = [item({ payload: { body: '新規依頼の本文', labels } })];
+    await sync(ctx, f.source);
+    const [task] = await rows(ctx);
+    const readPayload = () =>
+      ctx.db.first(
+        ctx.db.statement((q) =>
+          q.selectFrom('task_source_payloads').select('payload_json').where('task_id', '=', task!.id),
+        ),
+      );
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '新規依頼の本文', labels });
+
+    f.state.target = [item({ isDone: true, updatedAt: AT, payload: { body: '確認済みの本文', labels } })];
+    await sync(ctx, f.source);
+    expect(JSON.parse((await readPayload())!.payload_json)).toEqual({ body: '確認済みの本文', labels });
+    expect(await rows(ctx)).toEqual([task]);
+  });
+
   test('PR・レビュー依頼・レビュアー違いは別件で、完了済みの新規依頼を作らない', async () => {
     const ctx = await setup();
     const f = fake();

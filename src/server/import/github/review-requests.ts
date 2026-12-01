@@ -254,6 +254,7 @@ async function readPage(input: ReviewRequestPageInput, parsed: Position | null):
       dueOn: null,
       updatedAt: current.updatedAt,
       isDone: position.reviewed || raw.state === 'closed',
+      ...(input.includePayload ? { payload: raw } : {}),
     });
   }
   return advance(position, input, items);
