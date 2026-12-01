@@ -341,7 +341,7 @@ describe('closedReadyRemovals', () => {
     assert.deepEqual(closedReadyRemovals([closed(1, ['status:ready', 'pt:2']), closed(2, ['status:ready'])]), [1, 2]);
   });
 
-  test('受け入れ待ちと同居していても、返すのは番号だけで、ほかのラベルは外す対象にしない', () => {
+  test('受け入れ待ちと同居している Issue も番号を返す（外すのが status:ready だけなのは run のテストで見る）', () => {
     assert.deepEqual(closedReadyRemovals([closed(1, ['status:accepting', 'status:ready'])]), [1]);
   });
 
@@ -351,6 +351,10 @@ describe('closedReadyRemovals', () => {
 
   test('PR は返さない', () => {
     assert.deepEqual(closedReadyRemovals([closed(1, ['status:ready'], { pull_request: true })]), []);
+  });
+
+  test('ページの境目で同じ Issue が2回出ても、番号は1回だけ返す', () => {
+    assert.deepEqual(closedReadyRemovals([closed(1, ['status:ready']), closed(1, ['status:ready'])]), [1]);
   });
 
   test('閉じた Issue が無ければ何も返さない', () => {

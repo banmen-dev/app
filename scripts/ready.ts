@@ -137,11 +137,16 @@ export type ClosedIssue = { number: number; labels: Label[]; pull_request?: unkn
 
 // 閉じた Issue のうち、status:ready が残っているものの番号。
 // readyChanges の一覧に混ぜると、lineageWait が閉じた祖先から上も見てしまうので、別に選ぶ。
-// API の labels の絞り込みに頼らず、ラベルが実際に付いているものだけを返す
+// API の labels の絞り込みに頼らず、ラベルが実際に付いているものだけを返す。
+// ページを引く間に Issue が閉じると並びがずれ、同じ Issue が2つのページに出るので、番号の重複を除く
 export function closedReadyRemovals(issues: readonly ClosedIssue[]): number[] {
-  return issues
-    .filter((issue) => !issue.pull_request && issue.labels.some((label) => label.name === READY_LABEL))
-    .map((issue) => issue.number);
+  return [
+    ...new Set(
+      issues
+        .filter((issue) => !issue.pull_request && issue.labels.some((label) => label.name === READY_LABEL))
+        .map((issue) => issue.number),
+    ),
+  ];
 }
 
 type GhResult = { ok: boolean; notFound: boolean; stdout: string; stderr: string };
@@ -157,6 +162,18 @@ function gh(args: string[]): GhResult {
     stdout: result.stdout ?? '',
     stderr: stderr.trim(),
   };
+}
+
+// Issue から status:ready だけを外す。同時に誰かが外したラベルを外すと 404 が返るので、それは成功と同じに扱う
+function removeReadyLabel(repo: string, n: number): GhResult {
+  const res = gh([
+    'api',
+    '-X',
+    'DELETE',
+    `repos/${repo}/issues/${n}/labels/${encodeURIComponent(READY_LABEL)}`,
+    '--silent',
+  ]);
+  return res.notFound ? { ...res, ok: true } : res;
 }
 
 function parseLines<T>(stdout: string): T[] {
@@ -271,15 +288,8 @@ async function run(repo: string): Promise<number> {
   }
   for (const n of remove) {
     if (!stillOpen(n)) continue;
-    const res = gh([
-      'api',
-      '-X',
-      'DELETE',
-      `repos/${repo}/issues/${n}/labels/${encodeURIComponent(READY_LABEL)}`,
-      '--silent',
-    ]);
-    // 同時に誰かが外したラベルを外すと 404 が返る。それは成功と同じに扱う
-    if (res.ok || res.notFound) {
+    const res = removeReadyLabel(repo, n);
+    if (res.ok) {
       console.log(`#${n} から ${READY_LABEL} を外した`);
       removed += 1;
     } else {
@@ -300,14 +310,8 @@ async function run(repo: string): Promise<number> {
   ]);
   if (closed.ok) {
     for (const n of closedReadyRemovals(parseLines<ClosedIssue>(closed.stdout))) {
-      const res = gh([
-        'api',
-        '-X',
-        'DELETE',
-        `repos/${repo}/issues/${n}/labels/${encodeURIComponent(READY_LABEL)}`,
-        '--silent',
-      ]);
-      if (res.ok || res.notFound) {
+      const res = removeReadyLabel(repo, n);
+      if (res.ok) {
         console.log(`閉じた #${n} から ${READY_LABEL} を外した`);
         removedFromClosed += 1;
       } else {
