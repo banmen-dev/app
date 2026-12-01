@@ -1,12 +1,12 @@
 // 取り込みの同期（src/server/import/sync.ts）が使う文。接続と範囲の読み取り、取り込み（1件）の書き込み、接続の状態の書き込み。
 // 組織の中の表だけを使い、共通の表とは結合しない（docs/data-model.md の「データベースの分け方」）。
 // 組織は、接続のワークスペースを workspaces.organization_id で絞って確かめる
-import { expressionBuilder, sql, type QueryCreator, type RawBuilder } from 'kysely';
+import { expressionBuilder, sql, type Expression, type QueryCreator, type RawBuilder } from 'kysely';
 import type { SourcePayload } from '../import/source-payload.ts';
 import type { OrganizationTables } from './tables.ts';
 import { sourcePayloadStatement } from './source-payload.ts';
 import { previousStatementChanged } from './previous-statement.ts';
-import type { ImportItem } from '../import/source.ts';
+import type { ImportItem, ScopeKind } from '../import/source.ts';
 import type { Statement } from './entry.ts';
 import type { OrganizationDb } from './entries.ts';
 
@@ -169,8 +169,9 @@ export type ImportedTask = {
   sourceId: string;
   reviewerSourceId: string;
   reviewCycle?: string;
-  credentialCiphertext?: string | null;
-  credentialKeyVersion?: number | null;
+  credentialCiphertext: string | null;
+  credentialKeyVersion: number | null;
+  scopeKind: ScopeKind;
   key: string;
   url: string;
   containerId: string;
@@ -182,7 +183,7 @@ export type ImportedTask = {
 
 // 取り込み（1件）: tasks と task_sources を、1回の batch() で書く文の組を作る（docs/data-model.md の「書き込みの単位」）。
 // batch() は件数 0 の文があっても後ろの文を書くので、どちらも自分の条件に前提を持つ。
-//   - tasks は、接続が今も削除されず止まっておらず、ワークスペースが閉じておらず、同じ項目の task_sources が無いことが条件
+//   - tasks は、接続が今も有効で入れ物が範囲内にあり、同じ項目の task_sources が無いことが条件
 //   - task_sources は、そのタスクの行があることが条件
 // 同じ項目を同時に取り込むと、先に通った 1 つだけが tasks を書き、後の要求は 2 つの文とも 0 件になる
 // （D1 の batch() はトランザクションで順に流れるので、後の要求の tasks の文は先の要求の task_sources を見る）
@@ -258,24 +259,7 @@ export function importTaskStatements(
           ])
           .where((eb) =>
             eb.and([
-              eb.exists(
-                q
-                  .selectFrom('connections')
-                  .innerJoin('workspaces', 'workspaces.id', 'connections.workspace_id')
-                  .select('connections.id')
-                  .where('connections.id', '=', task.connectionId)
-                  .$if(task.credentialCiphertext !== undefined, (qb) =>
-                    qb
-                      .where('connections.credential_ciphertext', 'is', task.credentialCiphertext ?? null)
-                      .where('connections.credential_key_version', 'is', task.credentialKeyVersion ?? null),
-                  )
-                  .where('connections.workspace_id', '=', task.workspaceId)
-                  .where('connections.deleted_at', 'is', null)
-                  .where('connections.status', '!=', 'stopped')
-                  .where('workspaces.organization_id', '=', db.organizationId)
-                  .where('workspaces.closed_at', 'is', null)
-                  .where((cb) => ownerIsActive(cb, q, 'connections.owner_user_id', 'connections.workspace_id')),
-              ),
+              activeConnectionInScope(db, q, task),
               eb.not(
                 eb.exists(
                   q
@@ -370,6 +354,8 @@ export type ImportedUpdate = {
   provider: string;
   credentialCiphertext: string | null;
   credentialKeyVersion: number | null;
+  scopeKind: ScopeKind;
+  containerId: string;
   kind: 'issue' | 'pull_request';
   sourceId: string;
   title: string;
@@ -428,7 +414,7 @@ export function updateImportedStatements(
       .where('tasks.title', '!=', update.title)
       // 項目の一意のキー（task_sources の一意の索引）で1行に絞ってから tasks を引く（ワークスペースのタスクを全件なめない）
       .where('tasks.id', '=', matchingSource(q, update).select('task_sources.task_id'))
-      .where((eb) => activeConnectionExists(db, q, eb, update)),
+      .where(activeConnectionInScope(db, q, update)),
   );
   const updateSource = db.statement((q) =>
     q
@@ -463,7 +449,7 @@ export function updateImportedStatements(
               .where('tasks.is_imported', '=', 1)
               .where('tasks.deleted_at', 'is', null),
           ),
-          activeConnectionExists(db, q, eb, update),
+          activeConnectionInScope(db, q, update),
         ]),
       ),
   );
@@ -480,7 +466,7 @@ export function updateImportedStatements(
         .where('imported.is_imported', '=', 1)
         .where('imported.deleted_at', 'is', null)
         .where((eb) => eb.or([eb('imported.title', '!=', update.title), sourceChanged(update)]))
-        .where((eb) => activeConnectionExists(db, q, eb, update)),
+        .where(activeConnectionInScope(db, q, update)),
     payload,
     at,
   );
@@ -495,16 +481,28 @@ function effectiveSourceDue(owner: RawBuilder<string>, workspaceId: string, dueO
   >`CASE WHEN EXISTS (SELECT 1 FROM connections WHERE connections.id = ${owner} AND connections.workspace_id = ${workspaceId} AND connections.ignore_source_due = 1) THEN NULL ELSE CAST(${dueOn} AS TEXT) END`;
 }
 
-// 接続が今も削除されず止まっておらず、認証情報が読んだときのままで、ワークスペースが閉じておらず、登録者が今もいる、という条件
-function activeConnectionExists(
-  db: OrganizationDb,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  q: any,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  eb: any,
-  update: Pick<ImportedUpdate, 'workspaceId' | 'connectionId' | 'credentialCiphertext' | 'credentialKeyVersion'>,
-) {
-  return eb.exists(
+function containerIsInScope(scopeKind: ScopeKind, containerId: string | Expression<string>) {
+  const eb = expressionBuilder<OrganizationTables, 'connections'>();
+  const listed = eb.exists(
+    eb
+      .selectFrom('connection_scopes')
+      .select('connection_scopes.source_id')
+      .whereRef('connection_scopes.connection_id', '=', 'connections.id')
+      .where('connection_scopes.scope_kind', '=', scopeKind)
+      .where('connection_scopes.source_id', '=', containerId),
+  );
+  // 対象を挙げる接続では一覧にある入れ物、除外を挙げる接続では一覧にない入れ物を通す。
+  return eb(eb('connections.scope_mode', '!=', 'exclude'), '=', listed);
+}
+
+type ScopedConnection = Pick<
+  ImportedUpdate,
+  'workspaceId' | 'connectionId' | 'credentialCiphertext' | 'credentialKeyVersion' | 'scopeKind' | 'containerId'
+>;
+
+// 書き込みの時点で接続・認証情報・所属が有効で、入れ物が今の範囲の中にある、という条件
+function activeConnectionInScope(db: OrganizationDb, q: QueryCreator<OrganizationTables>, update: ScopedConnection) {
+  return expressionBuilder<OrganizationTables>().exists(
     q
       .selectFrom('connections')
       .innerJoin('workspaces', 'workspaces.id', 'connections.workspace_id')
@@ -517,8 +515,8 @@ function activeConnectionExists(
       .where('connections.status', '!=', 'stopped')
       .where('workspaces.organization_id', '=', db.organizationId)
       .where('workspaces.closed_at', 'is', null)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .where((cb: any) => ownerIsActive(cb, q, 'connections.owner_user_id', 'connections.workspace_id')),
+      .where((cb) => ownerIsActive(cb, q, 'connections.owner_user_id', 'connections.workspace_id'))
+      .where(containerIsInScope(update.scopeKind, update.containerId)),
   );
 }
 
@@ -529,9 +527,7 @@ function activeConnectionExists(
 // ワークスペースが閉じていないこと、タスクが取り込んだもので削除されていないことを条件にする（更新の文と同じ）
 export function reconcileMarkStatement(
   db: OrganizationDb,
-  target: Pick<ImportedUpdate, 'workspaceId' | 'connectionId' | 'credentialCiphertext' | 'credentialKeyVersion'> & {
-    taskId: string;
-  },
+  target: ScopedConnection & { taskId: string },
   result: 'confirmed' | 'missing',
   at: string,
 ): Statement<'organization'> {
@@ -556,7 +552,7 @@ export function reconcileMarkStatement(
               .where('tasks.is_imported', '=', 1)
               .where('tasks.deleted_at', 'is', null),
           ),
-          activeConnectionExists(db, q, eb, target),
+          activeConnectionInScope(db, q, target),
         ]),
       ),
   );
@@ -733,13 +729,18 @@ export async function readReviewTarget(db: OrganizationDb, connection: SyncConne
 // 取り込み済みの Issue と PR を、不変の ID で取りに行くための1件を、task_id の順に読む（#1543）。after より後の最初の1件。
 // 完了の印が付いていない（まだ追う）項目だけを、この接続が取り込んだもので読む。担当では絞らない（担当が外れても追うため）が、入れ物は今の範囲の中のものに限る。
 // 組織は、ワークスペースを workspaces.organization_id で確かめる
-export async function readKnownTarget(db: OrganizationDb, connection: SyncConnection, after: string) {
+export async function readKnownTarget(
+  db: OrganizationDb,
+  connection: SyncConnection & { scopeKind: ScopeKind },
+  after: string,
+) {
   return db.first(
     db.statement((q) =>
       q
         .selectFrom('task_sources as s')
         .innerJoin('tasks as t', 't.id', 's.task_id')
         .innerJoin('workspaces as w', 'w.id', 's.workspace_id')
+        .innerJoin('connections', 'connections.id', 's.connection_id')
         .select([
           's.task_id',
           's.source_kind',
@@ -760,16 +761,7 @@ export async function readKnownTarget(db: OrganizationDb, connection: SyncConnec
         .where('t.deleted_at', 'is', null)
         .where('s.task_id', '>', after)
         // 今の範囲の中の入れ物で取り込んだ項目に限る（範囲から外したリポジトリの内容を取り続けない。移した項目は、入れ物が今も範囲の中なら追う）
-        .where((eb) => {
-          const scoped = eb.exists(
-            eb
-              .selectFrom('connection_scopes as cs')
-              .select('cs.source_id')
-              .whereRef('cs.connection_id', '=', 's.connection_id')
-              .whereRef('cs.source_id', '=', 's.source_container_id'),
-          );
-          return connection.scope_mode === 'exclude' ? eb.not(scoped) : scoped;
-        })
+        .where((eb) => containerIsInScope(connection.scopeKind, eb.ref('s.source_container_id')))
         .orderBy('s.task_id')
         .limit(1),
     ),
@@ -782,7 +774,7 @@ export type ReviewTarget = NonNullable<Awaited<ReturnType<typeof readReviewTarge
 // target で確かめた項目だけを書く。CAS と回の記録で並行・遅着の再復帰を防ぐ。
 export function reviewUpdateStatements(
   db: OrganizationDb,
-  connection: SyncConnection,
+  connection: SyncConnection & { scopeKind: ScopeKind },
   target: ReviewTarget,
   item: ImportItem,
   position: string,
@@ -791,6 +783,14 @@ export function reviewUpdateStatements(
 ): Statement<'organization'>[] {
   const newCycle = target.review_cycle !== item.reviewCycle;
   const reopen = newCycle && target.review_cycle !== null;
+  const scope = {
+    workspaceId: connection.workspace_id,
+    connectionId: connection.id,
+    credentialCiphertext: connection.credential_ciphertext,
+    credentialKeyVersion: connection.credential_key_version,
+    scopeKind: connection.scopeKind,
+    containerId: item.containerId,
+  };
   const claimable = (q: QueryCreator<OrganizationTables>) =>
     q
       .selectFrom('task_sources')
@@ -819,23 +819,7 @@ export function reviewUpdateStatements(
           ),
         ),
       )
-      .where((eb) =>
-        eb.exists(
-          q
-            .selectFrom('connections as c')
-            .innerJoin('workspaces as w', 'w.id', 'c.workspace_id')
-            .select('c.id')
-            .where('c.id', '=', connection.id)
-            .where('c.workspace_id', '=', connection.workspace_id)
-            .where('w.organization_id', '=', db.organizationId)
-            .where('w.closed_at', 'is', null)
-            .where('c.deleted_at', 'is', null)
-            .where('c.status', '!=', 'stopped')
-            .where('c.credential_ciphertext', 'is', connection.credential_ciphertext)
-            .where('c.credential_key_version', 'is', connection.credential_key_version)
-            .where((cb) => ownerIsActive(cb, q, 'c.owner_user_id', 'c.workspace_id')),
-        ),
-      )
+      .where(activeConnectionInScope(db, q, scope))
       .where((eb) =>
         eb.exists(
           q
@@ -903,11 +887,18 @@ export function reviewUpdateStatements(
     );
   }
   // 過去の回を記録しておく。completions には触れない。
-  statements.push(reviewCycleStatement(db, target.task_id, connection.workspace_id, item.reviewCycle!, at));
+  statements.push(reviewCycleStatement(db, target.task_id, connection.workspace_id, item.reviewCycle!, at, scope));
   return statements;
 }
 
-function reviewCycleStatement(db: OrganizationDb, taskId: string, workspaceId: string, cycle: string, at: string) {
+function reviewCycleStatement(
+  db: OrganizationDb,
+  taskId: string,
+  workspaceId: string,
+  cycle: string,
+  at: string,
+  scope?: ScopedConnection,
+) {
   return db.statement((q) =>
     q
       .insertInto('review_request_cycles')
@@ -932,7 +923,8 @@ function reviewCycleStatement(db: OrganizationDb, taskId: string, workspaceId: s
                 .where('review_cycle', '=', cycle)
                 .where('workspaces.deleted_at', 'is', null),
             ),
-          ),
+          )
+          .$call((qb) => (scope === undefined ? qb : qb.where(activeConnectionInScope(db, q, scope)))),
       )
       .onConflict((oc) => oc.columns(['task_id', 'review_cycle']).doNothing()),
   );

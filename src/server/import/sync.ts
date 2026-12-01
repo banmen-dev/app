@@ -472,6 +472,7 @@ export async function syncConnection(
     const source =
       options.source ?? (isImportSourceKind(connection.provider) ? importSourceOf(connection.provider) : undefined);
     if (source === undefined) throw invalid();
+    const scopedConnection = { ...connection, scopeKind: source.scopeKind };
 
     const payloadGeneration = await readSourcePayloadGeneration(env, db.organizationId);
     const includePayload = payloadGeneration !== undefined;
@@ -524,7 +525,7 @@ export async function syncConnection(
         let checked = 0;
         try {
           while (true) {
-            const target = await readKnownTarget(db, connection, state.after);
+            const target = await readKnownTarget(db, scopedConnection, state.after);
             if (!target) {
               finished = true;
               break;
@@ -540,6 +541,8 @@ export async function syncConnection(
                   connectionId: connection.id,
                   credentialCiphertext: connection.credential_ciphertext,
                   credentialKeyVersion: connection.credential_key_version,
+                  scopeKind: source.scopeKind,
+                  containerId: target.source_container_id,
                   taskId: target.task_id,
                 },
                 result,
@@ -568,8 +571,8 @@ export async function syncConnection(
               }
               if (error instanceof ImportSourceError && error.gone) {
                 // 恒久的に取れない（取り込み元に無い、権限を失って見えない、ID が合わない）。印を付けて次へ進む
-                await db.batch([mark('missing')]);
-                checked++;
+                const [result] = await db.batch([mark('missing')]);
+                checked += result.changes;
                 state = { ...state, after: target.task_id };
                 streak = 0;
                 continue;
@@ -593,10 +596,16 @@ export async function syncConnection(
             streak = 0;
             // 別の項目が返った応答は、確かめられたことにしない（不変の ID と種別が保存した値と同じ項目だけ）
             if (isValidItem(item) && item.kind === target.source_kind && item.sourceId === target.source_id) {
-              await writeKnown(db, connection, workspaceId, item, now, await payloadForWrite(item), [
+              checked += await writeKnown(
+                db,
+                scopedConnection,
+                workspaceId,
+                item,
+                target.source_container_id,
+                now,
+                await payloadForWrite(item),
                 mark('confirmed'),
-              ]);
-              checked++;
+              );
             }
             state = { ...state, after: target.task_id };
           }
@@ -648,7 +657,7 @@ export async function syncConnection(
           );
         }
         if (fatal) throw failure!.error;
-        // 項目を確かめられた同期だけ、取り込み済みの項目の段を飛ばす（失敗だけで終わった回は飛ばさない）
+        // 照合の印を書けた同期だけ、取り込み済みの項目の段を飛ばす。範囲の変更などで書けない項目は数えない。
         reconciledNow = checked > 0;
       }
     }
@@ -742,7 +751,7 @@ export async function syncConnection(
               await db.batch(
                 reviewUpdateStatements(
                   db,
-                  connection,
+                  scopedConnection,
                   target,
                   item,
                   position!,
@@ -768,7 +777,7 @@ export async function syncConnection(
               : page.items;
           await writePage(
             db,
-            connection,
+            scopedConnection,
             workspaceId,
             items,
             repositories,
@@ -827,7 +836,7 @@ export async function syncConnection(
         return { outcome: 'success', imported, more: false };
       };
       while (true) {
-        const target = await readKnownTarget(db, connection, known.after);
+        const target = await readKnownTarget(db, scopedConnection, known.after);
         if (!target) break;
         if (pages >= knownPageEnd || requests >= requestLimit || Date.now() >= deadline || jobTimeExpired()) {
           return await stop();
@@ -877,7 +886,15 @@ export async function syncConnection(
         streak = 0;
         // 別の項目が返った応答は使わない（不変の ID と種別が保存した値と同じ項目だけ更新する）
         if (isValidItem(item) && item.kind === target.source_kind && item.sourceId === target.source_id) {
-          await writeKnown(db, connection, workspaceId, item, now, await payloadForWrite(item));
+          await writeKnown(
+            db,
+            scopedConnection,
+            workspaceId,
+            item,
+            target.source_container_id,
+            now,
+            await payloadForWrite(item),
+          );
         }
         known = { after: target.task_id };
       }
@@ -971,6 +988,7 @@ async function writePage(
     owner_user_id: string;
     credential_ciphertext: string | null;
     credential_key_version: number | null;
+    scopeKind: ImportSource['scopeKind'];
   },
   workspaceId: string,
   items: readonly ImportItem[],
@@ -1000,6 +1018,7 @@ async function writePage(
     reviewCycle: item.reviewCycle,
     credentialCiphertext: connection.credential_ciphertext,
     credentialKeyVersion: connection.credential_key_version,
+    scopeKind: connection.scopeKind,
     key: stripHiddenCharacters(item.key),
     url: item.url,
     containerId: item.containerId,
@@ -1025,7 +1044,7 @@ async function writePage(
     if (entries.length === 0) return;
     const storePayload = bytes > 0 && (await canWritePayload());
     const statements: Statement<'organization'>[] = entries.flatMap(({ item, payload }) =>
-      updateStatementsOf(db, connection, workspaceId, item, at, storePayload ? payload : undefined),
+      updateStatementsOf(db, connection, workspaceId, item, item.containerId, at, storePayload ? payload : undefined),
     );
     const insertedAt: number[] = [];
     for (const { task, payload } of entries) {
@@ -1061,6 +1080,7 @@ function updateStatementsOf(
   connection: UpdateConnection,
   workspaceId: string,
   item: ImportItem,
+  containerId: string,
   at: Date,
   payload?: SourcePayload,
 ) {
@@ -1074,6 +1094,8 @@ function updateStatementsOf(
       provider: connection.provider,
       credentialCiphertext: connection.credential_ciphertext,
       credentialKeyVersion: connection.credential_key_version,
+      scopeKind: connection.scopeKind,
+      containerId,
       kind: item.kind,
       sourceId: item.sourceId,
       title: titleOf(item),
@@ -1094,13 +1116,17 @@ async function writeKnown(
   connection: UpdateConnection,
   workspaceId: string,
   item: ImportItem,
+  // 移動を追った応答でも、読み取りに使った保存済みの入れ物が今も範囲内なら更新する。
+  containerId: string,
   now: () => Date,
   payload: SourcePayload | undefined,
-  // 属性の更新と同じ batch() に足す文（照合が、確かめられた印を同じ書き込みで付け外すため）
-  extra: ReturnType<typeof reconcileMarkStatement>[] = [],
-): Promise<void> {
-  const statements = [...updateStatementsOf(db, connection, workspaceId, item, now(), payload), ...extra];
-  if (statements.length > 0) await db.batch(statements);
+  mark?: ReturnType<typeof reconcileMarkStatement>,
+): Promise<number> {
+  const statements = updateStatementsOf(db, connection, workspaceId, item, containerId, now(), payload);
+  if (mark) statements.push(mark);
+  if (statements.length === 0) return 0;
+  const results = await db.batch(statements);
+  return mark ? results[statements.length - 1]!.changes : 0;
 }
 
 function titleOf(item: ImportItem): string {
