@@ -30,6 +30,7 @@ for (const [scenario, version] of [
 
 test('版がずれたら案内し、入力を残してやめるか、確認して読み直せる', async ({ page }) => {
   test.skip((process.env.APP_VERSION || 'dev') === 'dev', '画面の版が dev でないビルドで確かめる');
+  await page.setViewportSize({ width: 390, height: 700 });
   const unroute = await routeOperation(page, organizationInfo, { slug: 'aoba' }, async ({ route }) => {
     const response = await route.fetch();
     await route.fulfill({
@@ -45,6 +46,18 @@ test('版がずれたら案内し、入力を残してやめるか、確認し�
   await page.getByRole('button', { name: 'ページを足す', exact: true }).click();
   const body = page.getByLabel('本文', { exact: true });
   await body.fill('保存していない本文');
+
+  // 一番下まで送ると、本文末尾を固定の案内より上へ出せる。
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const contentEnd = document.querySelector('main')!.getBoundingClientRect().bottom;
+        const noticeStart = document.querySelector('.app-version-notice')!.getBoundingClientRect().top;
+        return noticeStart - contentEnd;
+      }),
+    )
+    .toBeGreaterThanOrEqual(1);
 
   await reload.click();
   const confirmation = page.getByRole('dialog', { name: '画面を読み直しますか？' });

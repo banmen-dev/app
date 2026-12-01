@@ -2366,19 +2366,30 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
   align-items: center; box-shadow: var(--shadow-float); max-inline-size: 36rem;
 }
 .app-version-notice .btn { border-color: var(--color-warn); }
+.app-version-notice-space,
+.app-version-notice:not(.is-static) {
+  --app-version-notice-bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+}
+.app-version-notice-space {
+  block-size: calc(var(--app-version-notice-height, 0px) + var(--app-version-notice-bottom) + var(--space-2));
+}
 .app-version-notice:not(.is-static) {
   position: fixed; z-index: 7; margin-inline: auto;
-  inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  inset-block-end: var(--app-version-notice-bottom);
   inset-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
   inset-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
 }
 @media (max-width: 760px) {
+  html:has(.mobile-navigation) .app-version-notice-space,
   html:has(.mobile-navigation) .app-version-notice:not(.is-static) {
-    inset-block-end: calc(var(--mobile-navigation-clearance) + env(safe-area-inset-bottom, 0px));
+    --app-version-notice-bottom: calc(var(--mobile-navigation-clearance) + env(safe-area-inset-bottom, 0px));
   }
   html:has(.feedback-launch) .app-version-notice:not(.is-static) {
     inset-inline-end: calc(max(var(--space-4), env(safe-area-inset-right, 0px)) + var(--feedback-launch-stack));
   }
+  .app-version-notice:not(.is-static) { view-transition-name: app-version-notice; }
+  ::view-transition-group(app-version-notice), ::view-transition-new(app-version-notice) { animation: none; }
+  ::view-transition-old(app-version-notice) { display: none; }
 }
 /* 760px 以下の画面の入れ替え（View Transitions）で、版が本文と一緒に動かないよう入れ替えの外に置く。
  * スマホの下端の角は丸く、ホームバーも重なるので、下端 1px のままでは字が欠ける（viewport-fit=cover でないと safe-area は 0）。
@@ -2442,10 +2453,6 @@ html:has(.feedback-launch:not(.is-static)) .gate { padding-bottom: calc(var(--sp
 @media (max-width: 760px), (pointer: coarse) {
   .toast-action { min-height: 44px; padding-inline: var(--space-3); }
 }
-
-/* ===== 上に出る帯（版のずれ） ===== */
-.banner { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; padding: var(--space-2) var(--space-4); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); border-radius: var(--radius-1); }
-.banner .btn { margin-left: auto; }
 
 /* 左のメニュー（既定 240px。境目で 480px まで広げられる）の分だけ本文が狭いので、メニューのある幅でも説明と本文を縦に並べ、本文の表を潰さない */
 @media (max-width: 1080px) {
