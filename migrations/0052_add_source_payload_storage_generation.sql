@@ -1,7 +1,9 @@
 -- 広げる変更。応答の無効化を共通 DB に記録し、組織 DB では消去済みの世代への書き込みを防ぐ。
 ALTER TABLE organizations ADD COLUMN source_payload_generation INTEGER NOT NULL DEFAULT 0
   CHECK (typeof(source_payload_generation) = 'integer' AND source_payload_generation BETWEEN 0 AND 9007199254740991);
-ALTER TABLE organizations ADD COLUMN source_payload_cleanup_due_at TEXT;
+ALTER TABLE organizations ADD COLUMN source_payload_cleanup_due_at TEXT
+  CHECK (source_payload_cleanup_due_at IS NULL OR
+    source_payload_cleanup_due_at IS strftime('%Y-%m-%dT%H:%M:%fZ', source_payload_cleanup_due_at));
 
 CREATE INDEX organizations_source_payload_cleanup_due
   ON organizations (source_payload_cleanup_due_at, id) WHERE source_payload_cleanup_due_at IS NOT NULL;

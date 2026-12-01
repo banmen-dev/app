@@ -306,7 +306,7 @@
 | attachment_quota_check_generation | INTEGER | NOT NULL、既定 0、0〜9007199254740991 の CHECK | 確認待ちを登録する同じ UPDATE で増やす世代。印を空に戻しても残す。周期の確保と印の消去で読み取った世代を照合し、古い集計が新しい周期を使い切ったり変更待ちを消したりする ABA を防ぐ |
 | stores_source_payload | INTEGER | NOT NULL、既定 0 | 取り込み元の応答（`task_source_payloads`）を保存するか。管理者が組織の設定で選ぶ |
 | source_payload_generation | INTEGER | NOT NULL、既定 0、0 以上の安全な整数 | 保存設定を 1 から 0 に変えた回数 |
-| source_payload_cleanup_due_at | TEXT | NULL 可 | 応答の消去が残っている場合の次回処理日時（UTC）。空なら処理待ちなし |
+| source_payload_cleanup_due_at | TEXT | ミリ秒付きの UTC 日時、NULL 可 | 応答の消去が残っている場合の次回処理日時（UTC）。空なら処理待ちなし |
 | created_by_operator | TEXT | NOT NULL | 作った運用者のログインの ID（`github:12345`、`google:<sub>` の形）。会員が自分で作った組織は `'self-service'`（運用者のログインの ID と重ならない） |
 | created_by_account_id | TEXT | FK accounts | 会員が自分で作った組織の作成者。運用者が作る組織は空 |
 | trial_ends_on | TEXT | `CHECK (trial_ends_on IS date(trial_ends_on))` | 会員が作ったお試しの期限（UTC の日付）。運用者が作る組織は空。期限の翌日（UTC）に入ってから、定期処理（毎時 0 分）が停止していない組織を一時的な停止にする（当日までは止めない）。運用者が再開したら空にして、お試しを終える（以後は止まらない）。運用者が契約を付けたとき（「書き込みの単位」の契約の変更）も空にしてお試しを終えるが、停止は解かない。停止では変えず、期限を過ぎて止まった組織の期限は再開まで残る（「書き込みの単位」の定期処理による停止と、組織の停止と再開） |
@@ -1159,7 +1159,7 @@ UTF-8 で 512 KiB 以内になるまで、トップレベルの大きい項目�
 | organization_id | TEXT | PK | 組織の ID |
 | minimum_generation | INTEGER | NOT NULL、0 以上の安全な整数 | 保存できる最低世代。消去の `batch()` で進め、古い処理が遅れても戻さない |
 
-同期は取得前に `readSourcePayloadGeneration` で保存が有効な場合の世代を読み、書き込みの直前にも共通 DB で同じ世代が有効か確かめる。組織 DB では応答を書く SQL 自体に `sourcePayloadGenerationAllowed` を入れる。既存の応答を更新するときは、既存行より古い世代で上書きしない条件も加える。新規・既存タスク、個別照合、レビュー依頼の各経路でこの条件を使う。共通 DB の読み直しの直後に無効化された場合も、消去の `batch()` より前に書いた旧世代の行は消去され、後に書こうとした行は SQL で外れる。消去と世代のマイグレーション（#1763）、同期の保存（#1764）の順で揃え、設定の公開（#1765）はその後に行う。
+同期は取得前に `readSourcePayloadGeneration` で保存が有効な場合の世代を読み、書き込みの直前にも共通 DB で同じ世代が有効か確かめる。組織 DB では応答を書く SQL 自体に `sourcePayloadGenerationAllowed` を入れる。既存の応答を更新するときは、既存行より古い世代で上書きしない条件も加える。この条件は新規・既存タスク、個別照合、レビュー依頼の各経路の応答の書き込みに適用する。共通 DB の読み直しの直後に無効化された場合も、消去の `batch()` より前に書いた旧世代の行は消去され、後に書こうとした行は SQL で外れる。
 
 ### task_field_values
 
