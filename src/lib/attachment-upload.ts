@@ -1,3 +1,5 @@
+import { APP_VERSION_HEADER } from '../shared/app-version.ts';
+import { observeApiVersion } from './app-version.ts';
 import { redirectOrganizationReauth } from './login-redirect.ts';
 import { isErrorBody } from '../shared/errors.ts';
 import { attachmentUpload } from '../shared/operations/attachment/index.ts';
@@ -51,6 +53,7 @@ export function uploadAttachment(
     xhr.onerror = () => fail('network');
     xhr.onabort = () => fail('cancelled');
     xhr.onload = () => {
+      observeApiVersion(xhr.getResponseHeader(APP_VERSION_HEADER));
       let body: unknown;
       try {
         body = JSON.parse(xhr.responseText);

@@ -22,6 +22,7 @@
     outsideDismiss = true,
     danger = false,
     title,
+    descriptionId,
     children,
     footer,
   }: {
@@ -31,6 +32,7 @@
     // 取り消せない操作の確認。上辺を赤にする（.dialog-sheet.is-danger）
     danger?: boolean;
     title: string;
+    descriptionId?: string;
     children: Snippet;
     footer?: Snippet<[close: () => void]>;
   } = $props();
@@ -121,6 +123,7 @@
   class="dialog is-motion"
   bind:this={dialog}
   aria-labelledby={titleId}
+  aria-describedby={descriptionId}
   oncancel={(event) => {
     // Esc。ブラウザに閉じさせず、閉じた状態を open にすぐ反映する（close の event は遅れて届くので、
     // その間に開き直すと open が true のまま変わらず、開かなくなる）

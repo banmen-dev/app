@@ -484,7 +484,8 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
 }
 .me { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); padding-left: var(--space-2); min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .content {
-  padding-block: var(--space-4) var(--space-10);
+  --content-padding-bottom: var(--space-10);
+  padding-block: var(--space-4) max(var(--content-padding-bottom), var(--app-version-notice-clearance, 0px));
   padding-left: max(var(--space-8), env(safe-area-inset-left, 0px));
   padding-right: max(var(--space-8), env(safe-area-inset-right, 0px));
   width: 100%;
@@ -1070,7 +1071,7 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
 @media (max-width: 760px) {
   .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "sheet"; }
   .binding { display: none; }
-  .content { padding-bottom: calc(var(--mobile-navigation-clearance) + env(safe-area-inset-bottom, 0px)); }
+  .content { --content-padding-bottom: calc(var(--mobile-navigation-clearance) + env(safe-area-inset-bottom, 0px)); }
   .topbar, .content {
     padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
     padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
@@ -2197,7 +2198,9 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 }
 
 /* ===== ログインの画面（枠の外） ===== */
-.gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding-block: var(--space-8);
+.gate { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+  --gate-padding-bottom: var(--space-8);
+  padding-block: var(--space-8) max(var(--gate-padding-bottom), var(--app-version-notice-clearance, 0px));
   padding-left: max(var(--space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-4), env(safe-area-inset-right, 0px)); }
 .gate-stack { display: grid; gap: var(--space-6); width: min(440px, 100%); }
 /* 上端の線は無彩色（計画のレーンと同じ）。紙の先頭のロゴが色を持つので、操作の色を飾りに使わない */
@@ -2366,6 +2369,36 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 }
 /* カタログの静止の見本は、固定せずに並びの中へ置く */
 .app-version.is-static { position: static; display: inline-block; }
+.app-version-notice {
+  align-items: center; box-shadow: var(--shadow-float); max-inline-size: 36rem;
+}
+.app-version-notice .btn { border-color: var(--color-warn); }
+html:has(.app-version-notice:not(.is-static)) {
+  --app-version-notice-bottom: calc(max(var(--space-4), 1px + 1.2 * var(--text-xs) + var(--space-1)) + env(safe-area-inset-bottom, 0px));
+  --app-version-notice-clearance: calc(var(--app-version-notice-height, 0px) + var(--app-version-notice-bottom) + var(--space-2));
+  scroll-padding-block-end: var(--app-version-notice-clearance);
+}
+.app-version-notice:not(.is-static) {
+  position: fixed; z-index: 7; margin-inline: auto;
+  inset-block-end: var(--app-version-notice-bottom);
+  inset-inline-start: max(var(--space-4), env(safe-area-inset-left, 0px));
+  inset-inline-end: max(var(--space-4), env(safe-area-inset-right, 0px));
+}
+html:has(.feedback-launch:not(.is-static)) .app-version-notice:not(.is-static) {
+  inset-inline-end: calc(max(var(--space-4), env(safe-area-inset-right, 0px)) + var(--feedback-launch-stack));
+}
+@media (max-width: 760px) {
+  html:has(.app-version-notice:not(.is-static)) {
+    --app-version-notice-bottom: calc(var(--space-4) + 1.2 * var(--text-xs) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.mobile-navigation):has(.app-version-notice:not(.is-static)) {
+    --app-version-notice-bottom: calc(max(var(--mobile-navigation-clearance),
+      var(--mobile-bar-height) + var(--space-4) + 1px + 1.2 * var(--text-xs) + var(--space-1)) + env(safe-area-inset-bottom, 0px));
+  }
+  .app-version-notice:not(.is-static) { view-transition-name: app-version-notice; }
+  ::view-transition-group(app-version-notice), ::view-transition-new(app-version-notice) { animation: none; }
+  ::view-transition-old(app-version-notice) { display: none; }
+}
 /* 760px 以下の画面の入れ替え（View Transitions）で、版が本文と一緒に動かないよう入れ替えの外に置く。
  * スマホの下端の角は丸く、ホームバーも重なるので、下端 1px のままでは字が欠ける（viewport-fit=cover でないと safe-area は 0）。
  * 狭い画面では下の --space-4 の余白の上へ上げ、下のタブがあるときはタブとトーストの間の --space-4 の余白に置く。
@@ -2398,15 +2431,15 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 .feedback-launch:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 /* カタログの静止の見本は、固定せずに並びの中へ置く */
 .feedback-launch.is-static { position: static; }
-html:has(.feedback-launch:not(.is-static)) .content { padding-bottom: calc(var(--space-5) + var(--feedback-launch-stack)); }
-html:has(.feedback-launch:not(.is-static)) .gate { padding-bottom: calc(var(--space-8) + var(--feedback-launch-stack) + env(safe-area-inset-bottom, 0px)); }
+html:has(.feedback-launch:not(.is-static)) .content { --content-padding-bottom: calc(var(--space-5) + var(--feedback-launch-stack)); }
+html:has(.feedback-launch:not(.is-static)) .gate { --gate-padding-bottom: calc(var(--space-8) + var(--feedback-launch-stack) + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 760px) {
   .feedback-launch:not(.is-static) { view-transition-name: feedback-launch; bottom: calc(var(--space-10) + env(safe-area-inset-bottom, 0px)); }
   html:has(.mobile-navigation) .feedback-launch:not(.is-static) { bottom: calc(var(--mobile-navigation-clearance) + var(--space-2) + env(safe-area-inset-bottom, 0px)); }
   ::view-transition-group(feedback-launch), ::view-transition-new(feedback-launch) { animation: none; }
   ::view-transition-old(feedback-launch) { display: none; }
-  html:has(.feedback-launch:not(.is-static)) .gate { padding-bottom: calc(var(--space-10) + var(--feedback-launch-stack) + env(safe-area-inset-bottom, 0px)); }
-  html:has(.mobile-navigation):has(.feedback-launch:not(.is-static)) .content { padding-bottom: calc(var(--mobile-navigation-clearance) + var(--space-2) + var(--feedback-launch-stack) + env(safe-area-inset-bottom, 0px)); }
+  html:has(.feedback-launch:not(.is-static)) .gate { --gate-padding-bottom: calc(var(--space-10) + var(--feedback-launch-stack) + env(safe-area-inset-bottom, 0px)); }
+  html:has(.mobile-navigation):has(.feedback-launch:not(.is-static)) .content { --content-padding-bottom: calc(var(--mobile-navigation-clearance) + var(--space-2) + var(--feedback-launch-stack) + env(safe-area-inset-bottom, 0px)); }
 }
 
 /* ===== 知らせ（トースト） ===== */
@@ -2428,10 +2461,6 @@ html:has(.feedback-launch:not(.is-static)) .gate { padding-bottom: calc(var(--sp
 @media (max-width: 760px), (pointer: coarse) {
   .toast-action { min-height: 44px; padding-inline: var(--space-3); }
 }
-
-/* ===== 上に出る帯（版のずれ） ===== */
-.banner { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; padding: var(--space-2) var(--space-4); background: var(--color-accent); color: var(--color-on-accent); font-size: var(--text-sm); border-radius: var(--radius-1); }
-.banner .btn { margin-left: auto; }
 
 /* 左のメニュー（既定 240px。境目で 480px まで広げられる）の分だけ本文が狭いので、メニューのある幅でも説明と本文を縦に並べ、本文の表を潰さない */
 @media (max-width: 1080px) {
@@ -2738,7 +2767,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 
 /* ===== 利用開始のフロー =====
    枠より余白でまとまりを示す。画面・見本の両方で使い、他の gate の配置は変えない。 */
-.onboarding { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; padding: var(--space-6) max(var(--space-6), env(safe-area-inset-right, 0px)) max(var(--space-6), env(safe-area-inset-bottom, 0px)) max(var(--space-6), env(safe-area-inset-left, 0px)); }
+.onboarding { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; padding: var(--space-6) max(var(--space-6), env(safe-area-inset-right, 0px)) max(var(--space-6), env(safe-area-inset-bottom, 0px), var(--app-version-notice-clearance, 0px)) max(var(--space-6), env(safe-area-inset-left, 0px)); }
 .onboarding-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); width: 100%; max-width: 1120px; margin-inline: auto; }
 .onboarding-stage { width: min(520px, 100%); margin: auto; padding-block: var(--space-10); }
 .onboarding-disclosure { display: grid; gap: var(--space-2); padding-bottom: var(--space-8); font-size: var(--text-xs); color: var(--color-muted); }

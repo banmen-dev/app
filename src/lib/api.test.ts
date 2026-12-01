@@ -3,6 +3,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { z } from 'zod';
 import { READ_TIMEOUT_MS, callOperation } from './api.ts';
+import { get } from 'svelte/store';
+import { APP_VERSION_HEADER } from '../shared/app-version.ts';
+import { appVersionMismatch, initAppVersion } from './app-version.ts';
 import { connectionScopeCandidates } from '../shared/operations/connection/connection-scope-candidates.ts';
 import { defineOperation } from '../shared/operations/define.ts';
 import { resolveGithubUser } from '../shared/operations/operator/resolve-github-user.ts';
@@ -37,6 +40,38 @@ const writeOperation = defineOperation({
 });
 
 const scope = { slug: 'aoba' };
+
+describe('API と画面の版', () => {
+  afterEach(() => initAppVersion('dev'));
+
+  async function read(apiVersion: string | null, status = 200) {
+    const fetcher = async () =>
+      Response.json(
+        { value: '応答' },
+        { status, headers: apiVersion === null ? undefined : { [APP_VERSION_HEADER]: apiVersion } },
+      );
+    return callOperation(readOperation, {}, { ...scope, fetcher });
+  }
+
+  test.each<[string, string | null]>([
+    ['v1', 'v1'],
+    ['v1', null],
+    ['v1', 'dev'],
+    ['dev', 'v2'],
+  ])('画面が %s、API が %s のときは案内を出さない', async (pageVersion, apiVersion) => {
+    initAppVersion(pageVersion);
+    expect(await read(apiVersion)).toEqual({ ok: true, data: { value: '応答' } });
+    expect(get(appVersionMismatch)).toBe(false);
+  });
+
+  test('失敗の応答でも違う版を検知し、その後に同じ版が届いても案内を残す', async () => {
+    initAppVersion('v1');
+    expect(await read('v2', 404)).toEqual({ ok: false, status: 404, error: null });
+    expect(get(appVersionMismatch)).toBe(true);
+    await read('v1');
+    expect(get(appVersionMismatch)).toBe(true);
+  });
+});
 
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });

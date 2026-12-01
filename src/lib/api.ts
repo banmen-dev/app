@@ -1,4 +1,5 @@
 import { notifyOperationWrite } from './operation-events.ts';
+import { observeApiResponse } from './app-version.ts';
 import { redirectOrganizationReauth } from './login-redirect.ts';
 import { isErrorBody, type ErrorBody } from '../shared/errors.ts';
 import { isHealth, type Health } from '../shared/health.ts';
@@ -64,6 +65,7 @@ export async function callOperation<D extends AnyOperationDefinition>(
       body: multipart ? multipartBody(input, options?.files ?? []) : JSON.stringify(input),
       ...(controller === null ? {} : { signal: controller.signal }),
     });
+    observeApiResponse(res);
     body = await res.json().catch(() => NOT_JSON);
   } catch {
     return UNREACHABLE;
@@ -84,6 +86,7 @@ export async function callOperation<D extends AnyOperationDefinition>(
 
 export async function getHealth(fetcher: typeof fetch = fetch): Promise<ApiResult<Health>> {
   const res = await fetcher('/api/health');
+  observeApiResponse(res);
   const body: unknown = await res.json().catch(() => null);
   // 200 でも形が違えば失敗として扱う（転送が効かず index.html が返ったときなど）
   if (res.ok && isHealth(body)) return { ok: true, data: body };

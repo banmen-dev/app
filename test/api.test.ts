@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { HTTPException } from 'hono/http-exception';
 import { validator } from 'hono/validator';
 import { createApp } from '../src/server/app.ts';
+import { APP_VERSION_HEADER } from '../src/shared/app-version.ts';
 import { isErrorBody } from '../src/shared/errors.ts';
 
 const apiHeaders = {
@@ -30,7 +31,21 @@ describe('API', () => {
       version: 'dev',
       lastScheduledSuccess: { '* * * * *': null, '*/15 * * * *': null, '0 * * * *': null },
     });
+    expect(res.headers.get(APP_VERSION_HEADER)).toBe('dev');
     expectApiHeaders(res);
+  });
+
+  test('API の応答には設定した版を付ける（200 と 404）', async () => {
+    const versionedEnv = { ...env, APP_VERSION: 'v1.2.3' };
+    const app = createApp();
+    for (const [path, status] of [
+      ['/api/health', 200],
+      ['/api/not-found', 404],
+    ] as const) {
+      const res = await app.request(path, {}, versionedEnv);
+      expect(res.status).toBe(status);
+      expect(res.headers.get(APP_VERSION_HEADER)).toBe('v1.2.3');
+    }
   });
 
   test.each([undefined, '', 'not-json', '{}', '{"1":"bad"}'])(
