@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
 import { GANTT_UNDATED_LIMIT, ganttView, type GanttView } from '../src/shared/operations/task/gantt-view.ts';
+import { taskDependencyAdd } from '../src/shared/operations/task/task-dependency.ts';
 import {
   createBoardColumn,
   createCategory,
@@ -65,6 +66,79 @@ test('組織の休日を表示期間の両端を含めて返し、別組織の�
     { holiday_on: '2026-11-09', name: '振替休業日' },
     { holiday_on: '2026-11-11', name: null },
   ]);
+});
+
+test('前後関係は応答の木に両端があるものを返す', async () => {
+  const target = await createTarget();
+  const { organization, workspace, member } = target;
+  const story = await createStory(organization, workspace.id, member.userId!);
+  const create = (position: string, due_on: string | null, story_id: string | null = null) =>
+    createTask(organization, workspace.id, member.userId!, { position, due_on, story_id });
+  const first = await create('a0', '2026-11-10', story.id);
+  const waiting = await create('a1', '2026-11-11');
+  const later = await create('a2', '2026-11-30');
+  const undated = await create('a3', null);
+  const earlier = await create('a4', '2026-11-08');
+
+  for (const [prerequisite_task_id, task_id] of [
+    [first.id, waiting.id],
+    [first.id, later.id],
+    [first.id, undated.id],
+    [earlier.id, first.id],
+  ] as const) {
+    const result = await post(app, taskDependencyAdd, {
+      slug: target.slug,
+      token: member.token,
+      body: { workspace_id: workspace.id, prerequisite_task_id, task_id },
+      env: devEnv,
+    });
+    expect(result.status).toBe(200);
+  }
+
+  const dated = await read(target, '2026-11-09', '2026-11-13');
+  expect(dated.status).toBe(200);
+  expect(ganttView.output.parse(await dated.json()).dependencies).toEqual([
+    { prerequisite_task_id: first.id, task_id: waiting.id },
+  ]);
+
+  const withUndated = await read(target, '2026-11-09', '2026-11-13', true);
+  expect(withUndated.status).toBe(200);
+  expect(ganttView.output.parse(await withUndated.json()).dependencies).toEqual(
+    expect.arrayContaining([
+      { prerequisite_task_id: first.id, task_id: waiting.id },
+      { prerequisite_task_id: first.id, task_id: undated.id },
+    ]),
+  );
+  expect(ganttView.output.parse(await (await read(target, '2026-11-30', '2026-11-30')).json()).dependencies).toEqual(
+    [],
+  );
+});
+
+test('別のワークスペースと別の組織の前後関係を返さない', async () => {
+  const target = await createTarget();
+  const other = await createTarget();
+  let expected;
+  for (const [owner, workspaceId] of [
+    [target, target.otherWorkspace.id],
+    [other, other.workspace.id],
+    [target, target.workspace.id],
+  ] as const) {
+    const create = (position: string) =>
+      createTask(owner.organization, workspaceId, owner.admin.userId!, { position, due_on: '2026-11-10' });
+    const first = await create('a0');
+    const waiting = await create('a1');
+    const result = await post(app, taskDependencyAdd, {
+      slug: owner.slug,
+      token: owner.admin.token,
+      body: { workspace_id: workspaceId, prerequisite_task_id: first.id, task_id: waiting.id },
+      env: devEnv,
+    });
+    expect(result.status).toBe(200);
+    if (workspaceId === target.workspace.id) expected = { prerequisite_task_id: first.id, task_id: waiting.id };
+  }
+  const result = await read(target, '2026-11-10', '2026-11-10');
+  expect(result.status).toBe(200);
+  expect(ganttView.output.parse(await result.json()).dependencies).toEqual([expected]);
 });
 
 test('閉じたワークスペースから、完了分も含めて日付と木を返す', async () => {

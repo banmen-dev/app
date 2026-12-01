@@ -105,6 +105,7 @@ export class GanttBarDrag {
       (event) => {
         if (event.button !== 0 || !event.isPrimary || narrow.matches || drag !== null) return;
         const element = event.target instanceof Element ? event.target : null;
+        if (element?.closest('[data-gantt-connect]')) return;
         const node = element?.closest<HTMLElement>('[data-gantt-bar]');
         const read = node && this.#bars.get(node);
         const bar = read?.();
