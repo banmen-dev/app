@@ -4,7 +4,11 @@
   import { BOARD_FILTER_NONE } from '../board-filter.ts';
   import { daysBetween } from '../../shared/due.ts';
   import type { GanttDates, GanttEndpoint, GanttPeriod } from '../../shared/gantt.ts';
-  import { GANTT_UNDATED_LIMIT, type GanttView } from '../../shared/operations/task/gantt-view.ts';
+  import {
+    GANTT_UNDATED_LIMIT,
+    type GanttDependency,
+    type GanttView,
+  } from '../../shared/operations/task/gantt-view.ts';
   import {
     DAYS_PER_WEEK,
     GANTT_SCALE_LAYOUT,
@@ -25,9 +29,12 @@
     visibleGanttTree,
     type GanttFilter,
   } from '../gantt-filter.ts';
+  import { GanttDependencyDrag } from '../gantt-dependency-drag.svelte.ts';
+  import { ganttDependencyLabels } from '../gantt-dependency.ts';
   import { t } from '../vocabulary.svelte.ts';
   import GanttBar from './GanttBar.svelte';
   import GanttCalendar from './GanttCalendar.svelte';
+  import GanttDependencies from './GanttDependencies.svelte';
   import GanttTreeTable from './GanttTreeTable.svelte';
   import Icon from './Icon.svelte';
 
@@ -43,6 +50,8 @@
     edit,
     onBarChange,
     savingBar = false,
+    onDependencyChange,
+    savingDependency = false,
   }: {
     view: GanttView;
     allRows: GanttRow[];
@@ -55,6 +64,8 @@
     edit?: GanttEditing;
     onBarChange?: (target: GanttBarTarget, dates: Partial<GanttDates>, expected: Partial<GanttDates>) => void;
     savingBar?: boolean;
+    onDependencyChange?: (edge: GanttDependency, add: boolean) => Promise<boolean>;
+    savingDependency?: boolean;
   } = $props();
 
   const treeCollapsed = new SvelteSet<string>();
@@ -112,6 +123,8 @@
   const anchor = $derived(visibleWindow.anchor);
   let scroller = $state<HTMLDivElement>();
   let timeline = $state<HTMLDivElement>();
+  let body = $state<HTMLDivElement>();
+  const dependencies = $derived(ganttDependencyLabels(view.dependencies ?? [], allRows));
 
   const barDrag = new GanttBarDrag({
     timeline: () => timeline,
@@ -121,6 +134,18 @@
   });
 
   const dragTip = $derived(barDrag.tip);
+  const canConnect = $derived(onDependencyChange !== undefined && !savingDependency && !dragTip);
+  const dependencyDrag = new GanttDependencyDrag(
+    () => canConnect,
+    (edge) => void onDependencyChange?.(edge, true),
+  );
+
+  function dependencyLayout() {
+    // 行の並び、可変高の下書き、日付を動かしているバーの位置を DOM 更新後に読み直す。
+    void sections;
+    void dragTip;
+    for (const height of heights.values()) void height;
+  }
 
   $effect(() => {
     // 表示期間や読み取った木が替わったら、つかんでいたバーを離す。
@@ -130,7 +155,11 @@
     void collapsed.size;
     void filter;
     void onBarChange;
-    untrack(() => barDrag.reset());
+    void onDependencyChange;
+    untrack(() => {
+      barDrag.reset();
+      dependencyDrag.reset();
+    });
   });
 
   $effect(() => {
@@ -185,7 +214,13 @@
   }
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && barDrag.reset()} />
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key !== 'Escape') return;
+    barDrag.reset();
+    dependencyDrag.reset();
+  }}
+/>
 
 {#if holidays.size > 0 || view.sprints.length > 0}
   <details class="table-details gantt-calendar-details">
@@ -221,7 +256,12 @@
   <div class="gantt-scroll" role="group" tabindex="0" aria-label={t('ganttAxis')} bind:this={scroller}>
     <div class="gantt-time" bind:this={timeline}>
       <GanttCalendar {axis} {scale} {visibleWindow} sprints={view.sprints} {holidays} {shortDate} />
-      <div class="gantt-body" aria-hidden="true" {@attach onBarChange ? barDrag.monitor : undefined}>
+      <div
+        class="gantt-body"
+        bind:this={body}
+        {@attach onBarChange ? barDrag.monitor : undefined}
+        {@attach onDependencyChange ? dependencyDrag.monitor : undefined}
+      >
         {#each sections as section (section.id)}
           {#if section.label !== undefined}<div class="gantt-lane gantt-group"></div>{/if}
           {#each section.rows as row (row.id)}
@@ -241,11 +281,15 @@
                     {shortDate}
                     today={view.today}
                     drag={onBarChange ? barDrag : undefined}
-                    busy={savingBar}
+                    busy={savingBar || dependencyDrag.preview !== undefined}
+                    connect={onDependencyChange !== undefined && !savingDependency}
+                    connectTarget={dependencyDrag.preview?.targetId === row.id}
                   />
                 {:else if start ?? end}
                   <span
                     class="gantt-mark"
+                    aria-hidden="true"
+                    data-gantt-point={row.kind === 'task' ? row.id : undefined}
                     class:is-end={end !== null}
                     class:is-label-before={labelBefore}
                     class:is-overdue={row.overdue}
@@ -263,6 +307,16 @@
         {#if canDraft}
           <div class="gantt-lane" style:height={draftHeight(GANTT_ROOT_DRAFT_ID)}></div>
         {/if}
+        <GanttDependencies
+          {body}
+          labels={dependencies}
+          axisDays={axis.days}
+          updateLayout={dependencyLayout}
+          drag={dependencyDrag}
+          busy={savingDependency}
+          onFocusAfterRemove={focusTimeAxis}
+          onRemove={onDependencyChange && ((edge) => onDependencyChange?.(edge, false) ?? Promise.resolve(false))}
+        />
       </div>
       {#if todayOffset >= 0 && todayOffset < axis.days}
         <i class="gantt-today" style:--from={todayOffset} aria-hidden="true"></i>
@@ -270,7 +324,9 @@
       {/if}
     </div>
   </div>
-  <span class="visually-hidden" role="status">{savingBar ? t('ganttDatesSaving') : ''}</span>
+  <span class="visually-hidden" role="status">
+    {#if savingBar}{t('ganttDatesSaving')}{:else if savingDependency}{t('ganttDependencySaving')}{/if}
+  </span>
   {#if dragTip}
     <span
       class="gantt-tip gantt-drag-tip"

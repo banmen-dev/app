@@ -44,10 +44,17 @@ export const ganttRangeInput = z
     { path: ['to'], message: '表示期間は from から to まで、両端を含めて 1〜366 日' },
   );
 
+const ganttDependencySchema = z.object({
+  prerequisite_task_id: z.string(),
+  task_id: z.string(),
+});
+
+export type GanttDependency = z.output<typeof ganttDependencySchema>;
+
 export const ganttView = defineOperation({
   name: 'gantt-view',
   description:
-    '指定期間に重なるバックログの木、スプリント、休日と、日付なしの件数、ワークスペースの今日と週の始まりを返す',
+    '指定期間に重なるバックログの木、タスクの前後関係、スプリント、休日と、日付なしの件数、ワークスペースの今日と週の始まりを返す',
   mode: 'read',
   permission: 'member',
   workspace: true,
@@ -67,6 +74,7 @@ export const ganttView = defineOperation({
     epics: z.array(ganttEpicSchema),
     stories: z.array(ganttStorySchema),
     tasks: z.array(ganttTaskSchema),
+    dependencies: z.array(ganttDependencySchema).optional(),
     parent_choices: z
       .object({
         epics: z.array(parentChoice),
