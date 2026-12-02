@@ -109,7 +109,7 @@ test('上の帯に検索の欄があり、ワークスペースの画面では�
       children: createRawSnippet(() => ({ render: () => '<p>架空の本文</p>' })),
     },
   }).body;
-  expect(body).toMatch(/<input[^>]*role="combobox"[^>]*aria-label="画面とタスクを探す"/);
+  expect(body).toMatch(/<input[^>]*role="combobox"[^>]*aria-label="画面とサブタスクを探す"/);
   expect(body).toContain('aria-keyshortcuts="Control+K Meta+K"');
 });
 

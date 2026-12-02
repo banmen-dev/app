@@ -7,7 +7,7 @@ const target: FavoriteTarget = {
   target_type: 'task',
   target_id: 'one',
   workspace_id: 'workspace',
-  title: '架空のタスク',
+  title: '架空のサブタスク',
 };
 function setup(items: Favorite[] = []) {
   let source = { scope: 'aoba/person', slug: 'aoba', items, available: true };

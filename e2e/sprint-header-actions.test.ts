@@ -92,7 +92,7 @@ for (const [today, day, remaining] of [
     await expect(button).toBeFocused();
 
     // 小窓の外の欄を押すと閉じ、押した欄に残る。地を押して閉じた後に欄を押しても、離した時にボタンへ奪い返さない
-    const draft = page.getByRole('textbox', { name: 'タスクを足す: 未着手', exact: true });
+    const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true });
     await openSprintPopover(page);
     await draft.click();
     await expect(popover).toBeHidden();

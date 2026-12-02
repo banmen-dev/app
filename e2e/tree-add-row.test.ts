@@ -28,7 +28,7 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   await createWorkspace(page, '空の行のワークスペース');
 
   // 何も無いバックログにも、空の状態の下に木の末尾の空の行が出る。最初の1件は、その空の行でタスクを作る
-  await addTaskRow(page, '最初のタスク');
+  await addTaskRow(page, '最初のサブタスク');
 
   // 木の末尾の「エピックを足す」。空のまま Enter を押しても何も作らない
   const epicInput = await chooseTreeKind(page, 'エピック');
@@ -86,40 +86,40 @@ test('タスクを、ストーリーの配下の末尾と木の末尾の空の�
   page,
 }) => {
   const collect = await watchViolations(page);
-  await createWorkspace(page, 'タスクの空の行のワークスペース');
+  await createWorkspace(page, 'サブタスクの空の行のワークスペース');
 
   await addStoryRow(page, '親のストーリー');
 
   // ストーリーの配下の末尾の「タスクを足す」。空のまま Enter を押しても何も作らない
   const story = page.locator('.tree-group', { has: page.getByRole('link', { name: '親のストーリー', exact: true }) });
-  const underStory = story.getByRole('textbox', { name: 'タスクを足す: 親のストーリー' });
+  const underStory = story.getByRole('textbox', { name: 'サブタスクを足す: 親のストーリー' });
   await underStory.press('Enter');
   await expect(story.locator('.entry')).toHaveCount(0);
 
   // 2件続けて作る。作れたら入力は空に戻り、フォーカスが残る
-  await underStory.fill('一つ目のタスク');
+  await underStory.fill('一つ目のサブタスク');
   await underStory.press('Enter');
-  await expect(story.getByText('一つ目のタスク', { exact: true })).toBeVisible();
+  await expect(story.getByText('一つ目のサブタスク', { exact: true })).toBeVisible();
   await expect(underStory).toHaveValue('');
   await expect(underStory).toBeFocused();
-  await underStory.fill('二つ目のタスク');
+  await underStory.fill('二つ目のサブタスク');
   await underStory.press('Enter');
-  await expect(story.getByText('二つ目のタスク', { exact: true })).toBeVisible();
-  await expect(story.getByText('一つ目のタスク', { exact: true })).toBeVisible();
+  await expect(story.getByText('二つ目のサブタスク', { exact: true })).toBeVisible();
+  await expect(story.getByText('一つ目のサブタスク', { exact: true })).toBeVisible();
 
   // 木の末尾の「タスクを足す」は、親のないタスクを作る
-  const rootInput = await chooseTreeKind(page, 'タスク');
-  await rootInput.fill('親のないタスク');
+  const rootInput = await chooseTreeKind(page, 'サブタスク');
+  await rootInput.fill('親のないサブタスク');
   await rootInput.press('Enter');
-  await expect(page.getByText('親のないタスク', { exact: true })).toBeVisible();
-  await expect(story.getByText('親のないタスク', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('親のないサブタスク', { exact: true })).toBeVisible();
+  await expect(story.getByText('親のないサブタスク', { exact: true })).toHaveCount(0);
 
   // 読み直しても、親は同じ
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
-  await expect(story.getByText('一つ目のタスク', { exact: true })).toBeVisible();
-  await expect(story.getByText('二つ目のタスク', { exact: true })).toBeVisible();
-  await expect(story.getByText('親のないタスク', { exact: true })).toHaveCount(0);
+  await expect(story.getByText('一つ目のサブタスク', { exact: true })).toBeVisible();
+  await expect(story.getByText('二つ目のサブタスク', { exact: true })).toBeVisible();
+  await expect(story.getByText('親のないサブタスク', { exact: true })).toHaveCount(0);
   expect(await collect()).toEqual([]);
 });
 
@@ -137,7 +137,7 @@ test('seed の受託開発チームで、木の末尾の空の行から親なし
     await page.goto(`/aoba/w/${AOBA_CLIENT_WORKSPACE_ID}`);
     await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
 
-    const rootInput = treeTail(page).getByRole('textbox', { name: 'タスクを足す', exact: true });
+    const rootInput = treeTail(page).getByRole('textbox', { name: 'サブタスクを足す', exact: true });
     await rootInput.fill(first);
     await rootInput.press('Enter');
     await expect(page.getByText(first, { exact: true })).toBeVisible();
@@ -159,11 +159,11 @@ test('seed の受託開発チームで、木の末尾の空の行から親なし
 test('タスクの空の行が断られたら、理由を出して題を残す。親が完了していたら、トーストで知らせて木を読み直す', async ({
   page,
 }) => {
-  await createWorkspace(page, 'タスクの空の行が断られるワークスペース');
+  await createWorkspace(page, 'サブタスクの空の行が断られるワークスペース');
 
   await addStoryRow(page, '断られるストーリー');
 
-  const input = page.getByRole('textbox', { name: 'タスクを足す: 断られるストーリー' });
+  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 断られるストーリー' });
 
   // 題が使えない（400）。行の下に理由が出て、題が残る
   const unroute = await failOperation(page, taskCreate, { slug: 'aoba' }, 400, 'invalid_input');
@@ -176,11 +176,11 @@ test('タスクの空の行が断られたら、理由を出して題を残す�
   // 親のストーリーが完了していた（409 の conflict）。トーストで知らせ、題は残る
   await failOperation(page, taskCreate, { slug: 'aoba' }, 409, 'conflict');
   await input.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを足せません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを足せません' })).toBeVisible();
   // 題は消えずに残り、行の下にも理由が出る（差し込んだ 409 では親が実際には完了していないので、読み直しても行は消えず、
   // 空の行がフォーカスを取り戻す。行が消えるときの見出しへのフォーカスは、ストーリーの空の行と同じ rowGone が受け持つ）
   await expect(input).toHaveValue('断られる題');
-  await expect(page.locator('.draft-error')).toContainText('タスクを足せません');
+  await expect(page.locator('.draft-error')).toContainText('サブタスクを足せません');
 });
 
 // 木の末尾の空の行は1つで、種類（エピック、ストーリー、タスク）を行の中で選ぶ（#1645）
@@ -193,9 +193,9 @@ test('木の末尾の空の行は1つ。種類を選んで3種類を作れ、書
   await expect(treeTail(page)).toHaveCount(1);
   const kinds = treeTail(page).getByRole('radiogroup', { name: '足す種類' });
   await expect(kinds.getByRole('radio')).toHaveCount(3);
-  await expect(kinds.getByRole('radio', { name: 'タスク', exact: true })).toBeChecked();
-  const input = treeTail(page).getByRole('textbox', { name: 'タスクを足す', exact: true });
-  await expect(input).toHaveAttribute('placeholder', 'タスクを足す（題を打って Enter）');
+  await expect(kinds.getByRole('radio', { name: 'サブタスク', exact: true })).toBeChecked();
+  const input = treeTail(page).getByRole('textbox', { name: 'サブタスクを足す', exact: true });
+  await expect(input).toHaveAttribute('placeholder', 'サブタスクを足す（題を打って Enter）');
 
   // 題を書きかけのまま種類を替えても、題は残る。欄の案内文と読み上げの名前は選んだ種類に変わる
   await input.fill('書きかけの題');
@@ -213,10 +213,10 @@ test('木の末尾の空の行は1つ。種類を選んで3種類を作れ、書
   await storyInput.fill('親のないストーリー');
   await storyInput.press('Enter');
   await expect(page.locator('.tree-row.is-story').getByText('親のないストーリー', { exact: true })).toBeVisible();
-  const taskInput = await chooseTreeKind(page, 'タスク');
-  await taskInput.fill('親のないタスク');
+  const taskInput = await chooseTreeKind(page, 'サブタスク');
+  await taskInput.fill('親のないサブタスク');
   await taskInput.press('Enter');
-  await expect(page.getByText('親のないタスク', { exact: true })).toBeVisible();
+  await expect(page.getByText('親のないサブタスク', { exact: true })).toBeVisible();
 
   // 最後に選んだ種類は、読み直しても選ばれている
   await chooseTreeKind(page, 'ストーリー');
@@ -232,5 +232,5 @@ test('木の末尾の空の行は1つ。種類を選んで3種類を作れ、書
   // `c` のショートカット（名前は「タスクを書く」）で、種類がタスクに戻り、この行の題の欄にフォーカスが移る
   await page.getByRole('heading', { level: 1, name: 'バックログ' }).click();
   await page.keyboard.press('c');
-  await expect(treeTail(page).getByRole('textbox', { name: 'タスクを足す', exact: true })).toBeFocused();
+  await expect(treeTail(page).getByRole('textbox', { name: 'サブタスクを足す', exact: true })).toBeFocused();
 });

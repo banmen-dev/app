@@ -111,7 +111,7 @@ test('見本の引き出し: タブを切り替えても、作り直しても、
   const palette = page.locator('#assist-palette');
   await expect(palette).toBeVisible();
   const ask = palette.locator('input, textarea').first();
-  await ask.fill('遅れているタスクは');
+  await ask.fill('遅れているサブタスクは');
   await ask.press('Enter');
   const ref = palette.locator(`.assist-refs a[data-task]:not([data-task="${secondId}"])`).first();
   await expect(ref).toBeVisible();

@@ -411,7 +411,7 @@ test('担当の保存が断られたら、タスクが消えた、所属を外�
   let unAssign = await failOperation(page, taskAssign, { slug: 'aoba' }, 404, 'not_found');
   const unDetail = await failOperation(page, taskDetail, { slug: 'aoba' }, 404, 'not_found');
   await chooseMember();
-  await expect(page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' })).toBeVisible();
   await expect(chip).toBeVisible();
   await unDetail();
   await unAssign();

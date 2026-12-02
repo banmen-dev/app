@@ -45,7 +45,7 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
 
   const group = storyGroup(page, 'ポイント制度を公開する');
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');
-  await expect(group.getByText('タスクはまだありません')).toBeVisible();
+  await expect(group.getByText('サブタスクはまだありません')).toBeVisible();
 
   // ストーリーの末尾の「タスクを足す」の空の行で、その下に作る。ポイントは作った後に行のチップで選ぶ
   await addTaskRow(page, '付与のバッチを書く', 'ポイント制度を公開する');
@@ -59,7 +59,7 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
   const row = group.locator('.entry', { hasText: '付与のバッチを書く' });
   await expect(row).toHaveCount(1);
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');
-  await expect(group.getByText('タスクはまだありません')).toHaveCount(0);
+  await expect(group.getByText('サブタスクはまだありません')).toHaveCount(0);
   await row.getByRole('button', { name: 'ポイント: 未設定' }).click();
   await page.getByRole('menuitemradio', { name: '3 pt', exact: true }).click();
   await expect(row.getByRole('button', { name: 'ポイント: 3 pt' })).toBeVisible();
@@ -327,12 +327,12 @@ test('完了したストーリーには「タスクを足す」の空の行を�
   await page.goto(SEED_CLIENT_WORKSPACE);
   const done = storyGroup(page, 'ポイントの付与と失効を管理画面で確かめられる');
   await expect(done.locator('.tree-ratio')).toBeVisible();
-  await expect(done.getByRole('textbox', { name: /タスクを足す/ })).toHaveCount(0);
+  await expect(done.getByRole('textbox', { name: /サブタスクを足す/ })).toHaveCount(0);
   await expect(done.locator('.tree-row .chip')).toHaveText(seedDueMonthDay(3));
   await expect(done.locator('.tree-row .chip.is-warn')).toHaveCount(0);
   // もう一方のストーリーには出る
   await expect(
-    storyGroup(page, '問い合わせの一次回答を早くする').getByRole('textbox', { name: /タスクを足す/ }),
+    storyGroup(page, '問い合わせの一次回答を早くする').getByRole('textbox', { name: /サブタスクを足す/ }),
   ).toBeVisible();
 });
 
@@ -344,7 +344,9 @@ test('seed の社内ツール: ストーリーの行の合計と畳んだ件数�
   await expect(group.locator('.tree-ratio')).toHaveText('完了 1 / 6 pt');
   await expect(group.locator('.tree-folded')).toHaveText('完了 1 件を折りたたんでいます');
   await expect(group.locator('.entry')).toHaveCount(2);
-  await expect(storyGroup(page, '有給の残日数を自分で確かめられる').getByText('タスクはまだありません')).toBeVisible();
+  await expect(
+    storyGroup(page, '有給の残日数を自分で確かめられる').getByText('サブタスクはまだありません'),
+  ).toBeVisible();
   // ストーリーの段が先で、親のないタスクは後
   const order = await page
     .locator('.tree > .tree-group, .tree > div:not(.draft-row)')
@@ -363,8 +365,8 @@ test('閉じたワークスペースでは、作る操作と「タスクを足�
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: /ストーリーを足す|エピックを足す/ })).toHaveCount(0);
   await expect(page.getByRole('radiogroup', { name: '足す種類' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /タスクを足す/ })).toHaveCount(0);
-  await expect(page.getByRole('textbox', { name: /タスクを足す/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /サブタスクを足す/ })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: /サブタスクを足す/ })).toHaveCount(0);
 
   await page.getByRole('link', { name: 'ポイントの付与と失効を管理画面で確かめられる', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'ポイントの付与と失効を管理画面で確かめられる', exact: true });

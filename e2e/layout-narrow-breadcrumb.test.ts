@@ -43,7 +43,7 @@ for (const [path, name] of [
     await expect(page.locator('.topbar')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'パンくず' })).toHaveCount(0);
     await expect(page.locator('.page-title')).toHaveText(name);
-    await expect(page.getByRole('combobox', { name: '画面とタスクを探す' })).toBeHidden();
+    await expect(page.getByRole('combobox', { name: '画面とサブタスクを探す' })).toBeHidden();
     for (const theme of LAYOUT_THEMES) {
       await applyTheme(page, theme);
       const result = await measureFrame(page);
@@ -106,8 +106,8 @@ test('PageHead のない詳細では長いワークスペース名を出し、�
   await expect(page.locator('.mobile-page-head .page-title')).toHaveText(name);
   await expect(page.locator('.mobile-page-tools')).toHaveCount(1);
   expect((await measureFrame(page)).gap).toBeGreaterThanOrEqual(0);
-  await page.getByRole('button', { name: '画面とタスクを探す' }).click();
-  await page.getByRole('combobox', { name: '画面とタスクを探す' }).fill('今日');
+  await page.getByRole('button', { name: '画面とサブタスクを探す' }).click();
+  await page.getByRole('combobox', { name: '画面とサブタスクを探す' }).fill('今日');
   await page.getByRole('option', { name: '今日やること', exact: true }).click();
   await expect(page).toHaveURL('/aoba');
   await expect(page.locator('.mobile-page-head')).toHaveCount(0);
@@ -130,7 +130,7 @@ for (const width of [761, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     await page.goto(WORKSPACE);
     await expect(page.locator('.topbar')).toBeVisible();
-    await expect(page.getByRole('combobox', { name: '画面とタスクを探す' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: '画面とサブタスクを探す' })).toBeVisible();
     await expect(page.locator('.nav-search-toggle')).toBeHidden();
     await expect(page.locator('.account-menu-button .me-detail')).toBeVisible();
     await page.setViewportSize(NARROW_VIEWPORT);
@@ -150,7 +150,7 @@ test('Wiki の読み込み失敗で見出しが複数あっても、検索とア
   await expect(page.locator('.page-head')).toHaveCount(2);
   await expect(page.locator('.mobile-page-tools')).toHaveCount(1);
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('combobox', { name: '画面とタスクを探す' })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: '画面とサブタスクを探す' })).toBeFocused();
 });
 
 for (const width of [320, 390]) {
@@ -179,10 +179,10 @@ for (const width of [320, 390]) {
       expect(Math.abs(list!.x - row!.x)).toBeLessThanOrEqual(1);
       expect(Math.abs(list!.width - row!.width)).toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');
-      const search = page.getByRole('button', { name: '画面とタスクを探す' });
+      const search = page.getByRole('button', { name: '画面とサブタスクを探す' });
       await search.click();
       await expect(search).toHaveAttribute('aria-expanded', 'true');
-      const box = await page.getByRole('search', { name: '画面とタスクを探す' }).boundingBox();
+      const box = await page.getByRole('search', { name: '画面とサブタスクを探す' }).boundingBox();
       expect(box).not.toBeNull();
       expect(box!.y - row!.y - row!.height).toBeGreaterThanOrEqual(0);
       expect(box!.y - row!.y - row!.height).toBeLessThanOrEqual(8);

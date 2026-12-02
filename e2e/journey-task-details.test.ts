@@ -3,7 +3,7 @@ import { addTaskRow, waitForResponses } from './helpers.ts';
 import { journeyTitle, openMemberBacklog } from './task-journey-fixture.ts';
 
 test('引き出しで直したタスクの題・担当・ポイントが読み直しても残る', async ({ page, baseURL }) => {
-  await openMemberBacklog(page, baseURL, 'タスクの編集');
+  await openMemberBacklog(page, baseURL, 'サブタスクの編集');
   const title = journeyTitle('見積もりを用意する');
   const edited = journeyTitle('見積もりを送る');
   await addTaskRow(page, title);

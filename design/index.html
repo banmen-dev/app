@@ -92,14 +92,14 @@ const COLORS = [
   ["状態", [["危", "--color-danger", "期限切れ、重量オーバー"], ["注", "--color-warn", "今週が期限、未見積もり"], ["良", "--color-ok", "取り込み元で完了、余力あり"]]],
 ];
 const SCREENS = [
-  ["create-sheet.html", "全画面の起票シート", "スマホでタスクとストーリーを題・本文・属性付きで作る"],
+  ["create-sheet.html", "全画面の起票シート", "スマホでサブタスクとストーリーを題・本文・属性付きで作る"],
   ["consent.html", "同意の確認", "利用規約とプライバシーポリシーへの同意、同意済み、更新、読み込み失敗"],
   ["signup.html", "会員登録", "登録の認証方法を選び、利用開始へ進む"],
   ["onboarding.html", "利用開始のプレビュー", "プロフィールで個人用URLを設定し、招待時にチーム利用を選ぶ見本"],
   ["onboarding-live.html", "利用開始の保存と失敗", "プロフィール保存済み・保存エラー・個人用の停止・招待の部分失敗の静的見本"],
   ["login.html", "ログイン", "ログイン、ログインできないとき、会員登録、届いた招待"],
   ["organizations.html", "組織の選択", "入れる組織が2つ以上の人のログイン直後"],
-  ["today.html", "今日やること", "全ワークスペースの自分のタスク、積載量"],
+  ["today.html", "今日やること", "全ワークスペースの自分のサブタスク、積載量"],
   ["gantt.html?view=personal", "自分のガント", "自分の担当をワークスペースごとに並べる一枚の時間軸"],
   ["notifications.html", "通知", "画面の中の知らせ、既読"],
   ["favorites.html", () => t("favorites"), "本人が星を付けた対象の一覧。?state=empty で空、?state=failed で読み込みの失敗"],
@@ -108,7 +108,7 @@ const SCREENS = [
   ["billing.html", "請求管理者", "本人承諾、担当者の指名・交代と履歴（業務利用とは独立）"],
   ["operator.html", "運用", "組織の一覧、作成、停止、管理者の指名し直し（運用者）"],
   ["inbox.html", () => t("inbox"), "取り込んだものの仕分け"],
-  ["backlog.html", () => t("backlog"), "エピック、ストーリー、タスクの木"],
+  ["backlog.html", () => t("backlog"), "エピック、ストーリー、サブタスクの木"],
   ["sprint.html", () => t("sprint"), "列とカード、ゴール、延長と終了"],
   ["plan.html", () => t("plan"), "ベロシティ、先のスプリント、積載量"],
   ["gantt.html", "ガントチャート", "題の木と時間軸。バー、補った端、片方の日付だけの印、今日の線、スプリントの帯、依存の線、目盛り（日、週、月）"],
@@ -117,12 +117,12 @@ const SCREENS = [
   ["wiki.html?scope=organization", "Wiki（組織）", "組織の Wiki。組織の全員が見て、書ける"],
   ["capacity.html", () => t("capacity"), "メンバー × 月、スプリント"],
   ["records.html", "完了の記録", "区分と計上月、記録の修正"],
-  ["archive.html", () => t("archive"), "扱わない取り込んだタスク"],
+  ["archive.html", () => t("archive"), "扱わない取り込んだサブタスク"],
   ["connections.html", () => t("connection"), "取り込み元の状態と登録"],
   ["members.html", "メンバー", "ロール、配分、招待"],
   ["settings.html", "設定", "列、決まった欄、完成の定義、区分ほか"],
-  ["settings.html?workspace=wa#task-templates", "テンプレートの設定", "繰り返し使うタスクの組を編集する"],
-  ["backlog.html?workspace=wa#template-apply", "テンプレートの適用", "ストーリーとタスクをまとめて作る"],
+  ["settings.html?workspace=wa#task-templates", "テンプレートの設定", "ストーリーとサブタスクの並びを編集する"],
+  ["backlog.html?workspace=wa#template-apply", "テンプレートの適用", "ストーリーとサブタスクをまとめて作る"],
   ["backlog.html?workspace=wa&template-state=changed#template-apply", "テンプレートの再確認", "担当を選んで作成すると、担当が変わった状態を試せる"],
   ["history.html", "変更の履歴", "権限、配分、接続などの変更"],
   ["today.html?first=member", "最初の日・一般", "招待を承諾した直後。最初にやることと空の状態"],
@@ -232,7 +232,7 @@ function assistDemo() {
 }
 
 const SECTIONS = [
-  ["screens", "画面の見本", () => block("screens", "画面の見本", "部品だけで組んだ画面。メニューから行き来でき、タスクを押すと詳細が開く。各画面の上の帯の「見本」で、使い込んだ状態と最初の日（一般、リーダー、管理者）を切り替えられる。",
+  ["screens", "画面の見本", () => block("screens", "画面の見本", "部品だけで組んだ画面。メニューから行き来でき、サブタスクを押すと詳細が開く。各画面の上の帯の「見本」で、使い込んだ状態と最初の日（一般、リーダー、管理者）を切り替えられる。",
     `<div class="screens">${SCREENS.map(([href, name, note]) => `<a href="${href}"><b>${typeof name === "function" ? name() : name}</b><span>${note}</span></a>`).join("")}</div>`)],
   ["colors", "色", () => block("colors", "色", "色は役割で名前を付ける。部品は tokens.css の変数だけを使い、素の値を書かない。テーマを切り替えると、同じ名前のまま値が入れ替わる。",
     colorBlock(), ["完了の色は完了の印だけ、金の色は今日やるの印とエピックだけに使い、他の意味を持たせない。", "状態の色は、必ずアイコンか文字と一緒に使う（色だけで区別しない）。", "操作の色は操作と選択と進みの色。飾りには使わない。"])],
@@ -272,7 +272,7 @@ const SECTIONS = [
   ["mobile-navigation", "スマホのタブバー", () => block("mobile-navigation", "スマホのタブバーと浮きメニュー", "760px以下で下に浮くタブバー。今日やること、お気に入り、バックログ、すべてのメニューの順。各画面の見本をスマホ幅で開くと、最後のボタンから組織とワークスペースを切り替えられる。",
     `<div class="cat-mobile-navigation">${SQ.mobileTabsHtml("today", { live: false })}</div>`,
     ["現在地は背景と枠と点（data-selected）、aria-currentで示す。各タブは48px四方。", "押している間は中の絵だけを少し沈め、点は出るたびに小さく弾む。本番は押したタブへ移る間（読み込み中）だけ data-selected を行き先へ先に移し、aria-current は着くまで元のタブに残す。", "本番は760px以下で別の画面へ移るとき、次の画面を少し下から120msで重ねて出す（戻る・進むと動きを減らす設定では出さない）。", "右の48pxは起票シートを開く丸ボタン。所属先が無いときはバックログと起票を出さない。", "浮きメニューは背景を操作できなくし、Escと外を押すと閉じる。"], ".mobile-navigation .mobile-tabs .mobile-tab / .mobile-menu .mobile-menu-sheet")],
-  ["create-sheet", "全画面の起票シート", () => block("create-sheet", "全画面の起票シート", "題・本文・横に送る属性チップでタスクかストーリーを作る。",
+  ["create-sheet", "全画面の起票シート", () => block("create-sheet", "全画面の起票シート", "題・本文・横に送る属性チップでサブタスクかストーリーを作る。",
     `<button class="btn" type="button" data-create-sheet-open>起票シートを開く</button><p><a href="create-sheet.html?state=loading">読み込み中</a> ／ <a href="create-sheet.html?state=sending">送信中</a> ／ <a href="create-sheet.html?state=error">エラー</a></p>`,
     ["上の行は固定し、本文と属性を送る。", "題が空の理由、破棄の確認、送信中・失敗の状態を示す。", "本文の下に箇条書き・チェックリスト・コード・引用の44px四方のボタンを置く。書式ボタンは起票シートと Wiki の編集の本文にだけ出す。"], ".create-sheet .create-sheet-head .create-sheet-body .create-sheet-attrs / .markdown-toolbar")],
   ["heads", "見出しと集計", () => block("heads", "画面の見出しと集計", "画面の先頭には、見出しと「今気にすること」の件数を置く。画面の主な操作は見出しの右。",
@@ -372,7 +372,7 @@ const SECTIONS = [
     <div class="callout is-info">${icon("lock")}<span id="catalog-token-reauth">API トークンを発行するには、ログインし直してください。発行はログインから10分以内に限られます。</span><div class="callout-actions"><a class="btn is-primary" href="login.html?return_to=%2Faoba%2Fme" aria-describedby="catalog-token-reauth">ログインし直す</a></div></div>
     <div class="callout is-danger">${icon("alert")}<span>認証に失敗したので止めました。</span></div>
     <div class="callout is-warn">${icon("alert")}<span role="alert">${t("workspace")}の一覧を更新できませんでした</span><div class="callout-actions"><button class="btn is-sm" type="button">もう一度試す</button><span class="field-hint" role="status">まだ読み込めませんでした</span></div></div>`,
-    ["期日の印は、期限切れが赤、今日と今週が橙、それより先は色なし。完了したら色を付けない。", "is-ok は取り込み元の状態や進行中のような「良い状態」、is-done は完了（完了の印と同じ役の色）。", "取り込み元の期限には「（取り込み元）」を添える。", "区分、リポジトリ、入っているスプリントの名前は .chip.is-name で出す。名前は利用者が付ける（50 字まで）ので、行の幅を超えたら折り返して全文を出す。区分はタグ、リポジトリは git、スプリントは暦のアイコンを添えて、状態の印と見分けられるようにする。名前の無いスプリントは期間（M/D〜M/D）を .mono で出す。種類は見えない文字（「区分：」「リポジトリ：」「スプリント：」）で読み上げに添える。", "長い URL を載せる所（エピックの画面の概要など）は、URL を .source-key.is-wrap で折り返して全文を出し、その横に aria-label 付きの「開く」（.btn.is-sm）を置く。引き出しの中は .drawer .source-key が同じ折り返しを持つ。", "ポイントは枠付きの数字、未見積もりは点線の「未」。", "囲みに操作を付けるときは、ボタンと状態の文を .callout-actions にまとめる。右に寄り、狭い幅では本文の下へ折り返す。3 列のレーンの中（.lane、幅 1081px 以上）は幅が狭いので、いつも本文の下の 1 行に置く。狭い幅と指で押す画面では、中の小さいボタン（.btn.is-sm）の押せる範囲を、見た目を変えずに 44px 四方以上へ広げる（.form-actions の中も同じ）。失敗の知らせ（role=\"alert\"）は本文の span に付け、状態の文（role=\"status\"）を alert の中に入れ子にしない。", "読み直しの失敗の前に済んだ操作は、何が済んだかを先に言う囲み（.callout.is-warn）で画面に残す（トーストは消えるので）。行とカードの「⋯」から消した後に一覧ごと読めなかったときは、読み込みの失敗の画面の見出しの下に「タスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。」の囲みだけを置き、「もう一度試す」は空の状態の1つにする。", "終了したワークスペースの帯は .callout.is-info で、ワークスペースの中のどの画面にも先頭に置く。再開するボタンは置かず、管理者には組織の管理へのリンクだけを添える。"],
+    ["期日の印は、期限切れが赤、今日と今週が橙、それより先は色なし。完了したら色を付けない。", "is-ok は取り込み元の状態や進行中のような「良い状態」、is-done は完了（完了の印と同じ役の色）。", "取り込み元の期限には「（取り込み元）」を添える。", "区分、リポジトリ、入っているスプリントの名前は .chip.is-name で出す。名前は利用者が付ける（50 字まで）ので、行の幅を超えたら折り返して全文を出す。区分はタグ、リポジトリは git、スプリントは暦のアイコンを添えて、状態の印と見分けられるようにする。名前の無いスプリントは期間（M/D〜M/D）を .mono で出す。種類は見えない文字（「区分：」「リポジトリ：」「スプリント：」）で読み上げに添える。", "長い URL を載せる所（エピックの画面の概要など）は、URL を .source-key.is-wrap で折り返して全文を出し、その横に aria-label 付きの「開く」（.btn.is-sm）を置く。引き出しの中は .drawer .source-key が同じ折り返しを持つ。", "ポイントは枠付きの数字、未見積もりは点線の「未」。", "囲みに操作を付けるときは、ボタンと状態の文を .callout-actions にまとめる。右に寄り、狭い幅では本文の下へ折り返す。3 列のレーンの中（.lane、幅 1081px 以上）は幅が狭いので、いつも本文の下の 1 行に置く。狭い幅と指で押す画面では、中の小さいボタン（.btn.is-sm）の押せる範囲を、見た目を変えずに 44px 四方以上へ広げる（.form-actions の中も同じ）。失敗の知らせ（role=\"alert\"）は本文の span に付け、状態の文（role=\"status\"）を alert の中に入れ子にしない。", "読み直しの失敗の前に済んだ操作は、何が済んだかを先に言う囲み（.callout.is-warn）で画面に残す（トーストは消えるので）。行とカードの「⋯」から消した後に一覧ごと読めなかったときは、読み込みの失敗の画面の見出しの下に「サブタスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。」の囲みだけを置き、「もう一度試す」は空の状態の1つにする。", "終了したワークスペースの帯は .callout.is-info で、ワークスペースの中のどの画面にも先頭に置く。再開するボタンは置かず、管理者には組織の管理へのリンクだけを添える。"],
     ".chip .is-danger .is-warn .is-ok .is-done .is-carry .is-name / .tag / .status-dot .is-wrap / .source-key / .pts .is-none / .kind .is-epic .is-story / .callout .is-ok .is-warn .is-info .callout-actions")],
   ["people", "人", () => block("people", "人", "人はアバターで示す。画像が無ければ頭文字の円にする。",
     `<div class="cat-row">
@@ -381,13 +381,13 @@ const SECTIONS = [
       <span class="avatar-stack">${avatarOf("u2")}${avatarOf("u1")}${avatarOf("u3")}</span>
     </div>`,
     ["離脱した人は薄くし、title に「離脱済み」を出す。", "ログインの手段の側の画像（運用者が指名する人を確かめるときの GitHub のアバター）は、頭文字の円の中に重ねる（.avatar > img）。画像の組の右側は、画像が読み込めない例で、頭文字に戻る。"],".avatar .is-lg .is-none .is-left / .avatar > img / .avatar-stack")],
-  ["ledger", "台帳", () => block("ledger", "台帳（タスクの一覧）", "タスクの一覧はすべてこの形。左に今日やるの印、右に期日、ポイント、担当、完了の操作。右端の丸を押すと完了の印が付く。題を押すと詳細が開く。",
+  ["ledger", "台帳", () => block("ledger", "台帳（サブタスクの一覧）", "サブタスクの一覧はすべてこの形。左に今日やるの印、右に期日、ポイント、担当、完了の操作。右端の丸を押すと完了の印が付く。題を押すと詳細が開く。",
     book(SAMPLE, { showAssignee: true }) +
     `<div class="field cat-compact-book"><h3>組織ホームの台帳</h3>${book(SAMPLE, { compact: true, showWs: true, showSprint: true, showAssignee: { labelled: true }, showParent: false, showStatus: false, showCarry: false, showCategory: false })}</div>` +
     `<div class="cat-row"><button class="done-btn" type="button" aria-disabled="true" aria-label="送信中">${icon("check")}</button><span class="field-hint">完了の操作を送っている最中（aria-disabled）</span></div>` +
     `<div class="cat-row"><button class="sun" type="button" aria-pressed="false" aria-disabled="true" aria-label="今日やる: 送信中の見本" title="今日やる">${icon("sun")}</button><button class="sun" type="button" aria-pressed="true" aria-disabled="true" aria-label="今日やる: 送信中の見本（印あり）" title="今日やる">${icon("sun")}</button><span class="field-hint">今日やるの印を送っている最中（aria-disabled）。押された状態（左は印なし、右は印あり）の色は保ち、薄くして押しても何も起きない</span></div>` +
     `<div class="cat-row"><span class="entry-end"><span class="hanko" role="img" aria-label="${t("done")}">${icon("check")}</span><button class="link-btn" type="button" aria-label="${t("done")}を戻す: 見本" aria-disabled="false">戻す</button><button class="link-btn" type="button" aria-label="${t("done")}を戻す: 送信中の見本" aria-disabled="true">戻す</button></span><span class="field-hint">完了の行の「戻す」（.entry-end .link-btn。折り返さず、縮めない）。右は送っている最中（aria-disabled）</span></div>`,
-    ["行の左端の太陽は「今日やる」。押すと金色になる。", "完了は印で示し、すぐ横に「戻す」を置く。", "完了の操作を送っている最中は、丸を薄くして押しても何も起きないようにする（aria-disabled。フォーカスは残す）。", "今日やるの印の太陽は、送っている最中は薄くして押しても何も起きないようにする（aria-disabled。押された状態の色は保つ）。読み上げの名前は題を添える（「今日やる: <題>」）。","狭い幅（760px 以下）と指で押す画面では、完了の操作と今日やるの太陽と完了の行の「戻す」（.entry-end .link-btn）の押せる範囲を 44px 四方以上に広げる（見た目は変えず、::after で広げる）。ポイントなどの .segmented の選択肢も 44px の高さにする。", "取り込んだタスクは、キーと取り込み元のアイコンを必ず添える。"],
+    ["行の左端の太陽は「今日やる」。押すと金色になる。", "完了は印で示し、すぐ横に「戻す」を置く。", "完了の操作を送っている最中は、丸を薄くして押しても何も起きないようにする（aria-disabled。フォーカスは残す）。", "今日やるの印の太陽は、送っている最中は薄くして押しても何も起きないようにする（aria-disabled。押された状態の色は保つ）。読み上げの名前は題を添える（「今日やる: <題>」）。","狭い幅（760px 以下）と指で押す画面では、完了の操作と今日やるの太陽と完了の行の「戻す」（.entry-end .link-btn）の押せる範囲を 44px 四方以上に広げる（見た目は変えず、::after で広げる）。ポイントなどの .segmented の選択肢も 44px の高さにする。", "取り込んだサブタスクは、キーと取り込み元のアイコンを必ず添える。"],
     ".book .book.is-compact .entry .is-done .entry-main .entry-title .entry-meta .entry-end / .sun[aria-pressed] .sun[aria-disabled] / .done-btn .done-btn[aria-disabled] / .hanko .is-new / .entry-end .link-btn")],
   ["board", "列とカード", () => block("board", "列とカード", "スプリントの列。列の名前は見出しの書体。完了の列にだけ完成の定義を添える。狭いときは横に送る。",
     board("sp14", { key: "story-highlight", highlightStory: "s1" }) + `<div class="board-page">${SQ.boardToolbar("sp14", { story: "s1", assignees: ["u1"] })}${board("sp14", { key: "story-filter", story: "s1", assignees: ["u1"], draft: true })}</div>` + `<h3>道具の帯（絞っていない）</h3><div class="board-page">${SQ.boardToolbar("sp14")}</div>` + board("sp14") + `<h3>列を折りたたんだ状態</h3>` + board("sp14", { key: "collapsed", collapsed: (c) => c.done }) + `<h3>リーダーの列の頭と上限</h3>` + board("sp14", { key: "lead", lead: true }) + `<h3>長い列名</h3>` + board("sp14", { key: "long-name", columnName: (c) => c.name + "・先方への確認と受け入れの結果を待っている作業" }) +
@@ -412,12 +412,12 @@ const SECTIONS = [
     ["カードはカード全体をつかめる（つかめるカードは draggable=\"true\" で、カーソルは grab）。題のリンクは draggable=\"false\" にして、リンクの既定のドラッグがカードのドラッグを奪わないようにする。「⋯」のボタンは押すだけで動き出さない。指（タッチ）でも、カードの長押しで動かせる。書き込めるカードは完了カードもすべてつかめる。戻せないカードは not-allowed のカーソルを出し、完了でない列へ落とすと送らずに理由を知らせる。終了したワークスペースのカードはつかめない。", "落とす位置は [data-drop] で示す。before と after はカードとカードの間の線（--color-accent の 2px と左端の小さな丸。カードの幅いっぱい）で、カードの上半分に重ねると前、下半分に重ねると後ろ。into は列（.board-col）の囲みで、.dropzone.is-over と同じ --color-accent の枠と --color-accent-soft の地。カードの無い所と列の頭に重ねると、その列の末尾に入る。", "完了の列は、どこに重ねても列を囲む（位置の線は出さない）。完了でないカードを離すと完了にし、完了の列の中で動かし直しても何も起きない。完了の列のカードを別の列へ落とすと、完了を戻してから落とした列と位置へ移す。元と同じ位置には何も示さない。ストーリーやエピックの別の帯には拒否の印を出す。", "つかんだカードは元の位置で薄くする（.is-dragging）。落としたカードは、背景を --color-accent-soft から地の色へ約 0.8 秒（--duration-flash）で戻し、--color-accent の 1px の枠も同じ長さで消して光らせる（.is-dropped）。prefers-reduced-motion のときは光らせず、薄くするのも切り替えだけにする。", "色は既存のトークンだけで、どのテーマにも新しい色は足さない。キーボードとボタンの操作は「列とカード」のまま使える。"],
     ".card[draggable=true] .card-title[draggable=false] / .card[data-drop=before] .card[data-drop=after] / .board-col[data-drop=into] / .is-dragging .is-dropped（.card.is-dropped） / .board-group .board-lane .board-lane-toggle .board-col[data-drop=blocked] .board-drop-blocked");
   }],
-  ["tree", "木", () => block("tree", "木（バックログ）", "エピック、ストーリー、タスクの階層。エピックの行は一段下の地と見出しの書体で区切る。",
+  ["tree", "木", () => block("tree", "木（バックログ）", "エピック、ストーリー、サブタスクの階層。エピックの行は一段下の地と見出しの書体で区切る。",
     `<div class="tree">${SQ.entry(SQ.task("t15"), { showAssignee: true, showSprint: true, order: { first: true, last: true, parent: true } })}</div>` +
     `<div class="tree">${treeEpic("e2")}${treeStory("s4", true)}${treeStory("s1", true, { doneAt: "2026-10-22" })}</div>` +
     `<div class="tree">${treeEpic("e1", { cleared: true, order: { first: true, last: false }, key: "e1-cleared" })}${treeEpic("e1", { empty: true, key: "e1-empty" })}</div>` +
     `<div class="cat-row"><span class="order-actions"><button class="icon-btn" type="button" aria-label="上へ" title="上へ" aria-disabled="true">${icon("up")}</button><button class="icon-btn" type="button" aria-label="下へ" title="下へ">${icon("down")}</button><button class="icon-btn" type="button" aria-label="親を移す" title="親を移す">${icon("swap")}</button></span><span class="field-hint">行の並べ替えと親の移動。先頭の行の「上へ」は aria-disabled</span></div>`,
-    ["先頭のタスクは横送りの見本。760px以下で木の幅が640px以下なら、属性（.entry-attributes / .entry-chips）だけを1段で横に送り、操作（.entry-actions）は右端に残す。Tabでも隠れた属性へ移れる。", "最上段はエピック、親のないストーリー、親のないタスクの順。エピックの行の題はエピックの画面へのリンク、ストーリーの行の題は引き出しを開くリンク（どちらも a.tree-link）。配下が無いエピックには「ストーリーはまだありません」の1行を出す。", "右端の数は「完了 / 全体」のポイント。エピックの行は、配下のストーリーの合計。", "完了したタスクは折りたたみ、件数だけ出す。", "ストーリーの行の右端に「完了にする」（.btn.is-sm）を置く。配下に未完了のタスクが残るあいだは、押してもフォーカスが残るよう aria-disabled にし、横に「残り N 件のタスク」（.tree-note）と、見えない文字の押せない理由を置き、どちらも aria-describedby で結ぶ。完了したストーリー（エピックとストーリーの木の下の行）は、「＋タスク」を出さず、完了の印（.hanko）と「取り消す」（.btn.is-sm.is-quiet）を置く。", "完了したエピックの木は、完了したエピック（.chip.is-done。完了の印と同じ役の色）と、配下の無いエピック。完了したエピックの期日には色を付けず、配下の「完了にする」と「取り消す」は必ず断られるので aria-disabled にして、理由（.tree-note）を横に出す。エピックの行には区分の印を出さない（本番と同じ）。", "ストーリーの行の「親を移す」は、完了したエピックの配下では出さず、理由も出さない。同じエピック内の並べ替えは残す。移す先は親なしと、完了していないエピックから選ぶ（タスクの「親を移す」と同じダイアログ）。", "行は普通の要素（div）で、開閉は左端の caret のボタン（button.tree-caret の aria-expanded と aria-controls）だけが受け持つ。details と summary は使わない（行の中のボタンと開閉がぶつかるため）。", "ストーリーの題はリンク（a.tree-link。?story=&lt;ID&gt;）で、押すとタスクと同じ引き出しをストーリーの形で開く（下の「引き出し（ストーリー）」）。行の「⋯」は並べ替えと親を移すだけで、削除は引き出しの「⋯」にある。行の右端の「＋タスク」（.tree-end）は、親を選んだ状態でタスクのダイアログを開く。caret、題、「＋タスク」は独立したボタンで、狭い幅（760px 以下）と指で押す画面では、見た目は変えず押せる範囲を 44px 四方以上に広げる。", "書き込めるときは、タスクの行（.entry-end）とストーリーとエピックの行（.tree-end）の右に .order-actions の「上へ」「下へ」を置き（エピックは親を持たないので「親を移す」は無い）、タスクの行には「親を移す」も添える。行の中で Alt と ↑ ↓ を押しても同じ。端の向きは、押した後もフォーカスが残るよう disabled でなく aria-disabled にする。狭い幅と指で押す画面では、ボタンを 44px 四方にする。"],
+    ["先頭のサブタスクは横送りの見本。760px以下で木の幅が640px以下なら、属性（.entry-attributes / .entry-chips）だけを1段で横に送り、操作（.entry-actions）は右端に残す。Tabでも隠れた属性へ移れる。", "最上段はエピック、親のないストーリー、親のないサブタスクの順。エピックの行の題はエピックの画面へのリンク、ストーリーの行の題は引き出しを開くリンク（どちらも a.tree-link）。配下が無いエピックには「ストーリーはまだありません」の1行を出す。", "右端の数は「完了 / 全体」のポイント。エピックの行は、配下のストーリーの合計。", "完了したサブタスクは折りたたみ、件数だけ出す。", "ストーリーの行の右端に「完了にする」（.btn.is-sm）を置く。配下に未完了のサブタスクが残るあいだは、押してもフォーカスが残るよう aria-disabled にし、横に「残り N 件のサブタスク」（.tree-note）と、見えない文字の押せない理由を置き、どちらも aria-describedby で結ぶ。完了したストーリー（エピックとストーリーの木の下の行）は、「＋サブタスク」を出さず、完了の印（.hanko）と「取り消す」（.btn.is-sm.is-quiet）を置く。", "完了したエピックの木は、完了したエピック（.chip.is-done。完了の印と同じ役の色）と、配下の無いエピック。完了したエピックの期日には色を付けず、配下の「完了にする」と「取り消す」は必ず断られるので aria-disabled にして、理由（.tree-note）を横に出す。エピックの行には区分の印を出さない（本番と同じ）。", "ストーリーの行の「親を移す」は、完了したエピックの配下では出さず、理由も出さない。同じエピック内の並べ替えは残す。移す先は親なしと、完了していないエピックから選ぶ（サブタスクの「親を移す」と同じダイアログ）。", "行は普通の要素（div）で、開閉は左端の caret のボタン（button.tree-caret の aria-expanded と aria-controls）だけが受け持つ。details と summary は使わない（行の中のボタンと開閉がぶつかるため）。", "ストーリーの題はリンク（a.tree-link。?story=&lt;ID&gt;）で、押すとサブタスクと同じ引き出しをストーリーの形で開く（下の「引き出し（ストーリー）」）。行の「⋯」は並べ替えと親を移すだけで、削除は引き出しの「⋯」にある。行の右端の「＋サブタスク」（.tree-end）は、親を選んだ状態でサブタスクのダイアログを開く。caret、題、「＋サブタスク」は独立したボタンで、狭い幅（760px 以下）と指で押す画面では、見た目は変えず押せる範囲を 44px 四方以上に広げる。", "書き込めるときは、サブタスクの行（.entry-end）とストーリーとエピックの行（.tree-end）の右に .order-actions の「上へ」「下へ」を置き（エピックは親を持たないので「親を移す」は無い）、サブタスクの行には「親を移す」も添える。行の中で Alt と ↑ ↓ を押しても同じ。端の向きは、押した後もフォーカスが残るよう disabled でなく aria-disabled にする。狭い幅と指で押す画面では、ボタンを 44px 四方にする。"],
     ".entry.has-attrs .entry-attributes .entry-chips .entry-actions / .tree .tree-group .tree-row .is-epic .is-story .is-root .tree-caret .tree-title .tree-ratio .tree-note .tree-end .tree-children .tree-folded / .chip.is-done / a.tree-link / button.tree-caret[aria-expanded] / .order-actions .icon-btn[aria-disabled]")],
   ["gantt", "ガントチャート", () => {
     // バーの状態の見本。実物の行がない行は、題と担当を行に直に書く（D.gantt の rows と同じ形）
@@ -445,7 +445,7 @@ const SECTIONS = [
     `<div class="field"><span class="field-label">本番の週表示</span><a href="gantt.html?view=weekly">月・スプリント・週の見出し、「今日」の段、狭い幅の担当・状態、短いバーと右端の日付を確かめる</a></div>` +
     `<div class="field"><span class="field-label">月初の週表示</span><a href="gantt.html?view=month-start">12月の見出しと「今日」の札を確かめる</a></div>` +
     `<div class="field"><span class="field-label">広い幅の全体（週の目盛り）。エピックは金、ほかは操作の色。破線の縁は補った端、菱形は片方の日付だけの行、細い縦線は今日、依存は直角の線と矢じり</span>${SQ.ganttToolbar("week")}${SQ.gantt(SQ.D.gantt, { scale: "week" })}${SQ.ganttLegend()}</div>` +
-    `<div class="field"><span class="field-label">タスクの前後関係</span><a href="gantt.html?view=dependencies">矢印、日程の食い違いの警告、畳まれた相手の印、バーの持ち手</a></div>` +
+    `<div class="field"><span class="field-label">サブタスクの前後関係</span><a href="gantt.html?view=dependencies">矢印、日程の食い違いの警告、畳まれた相手の印、バーの持ち手</a></div>` +
     `<div class="field"><span class="field-label">編集できる左表</span><a href="gantt.html?view=editing">起票欄、担当チップ、行メニューを幅を変えて確かめる</a>${SQ.gantt(SQ.D.gantt, { editing: true })}</div>` +
     `<div class="field"><span class="field-label">絞り込みとグループ</span><a href="gantt.html?view=filtered&amp;group=assignee&amp;hideDone=1">担当でまとめ、完了を隠した状態と日付なし一覧</a></div>` +
     `<div class="field"><span class="field-label">自分のガント</span><a href="gantt.html?view=personal">ワークスペースごとに並ぶ自分の担当</a>${SQ.gantt(SQ.D.myGantt, { personal: true })}</div>` +
@@ -463,7 +463,7 @@ const SECTIONS = [
     `<div class="field"><span class="field-label">保存の状態（欄の横に小さく出す）</span><div class="cat-row"><span class="save-state is-saved" role="status">${icon("check")}保存しました</span><span class="save-state is-failed" role="status">${icon("alert")}保存できませんでした</span></div></div>` +
     `<div class="field"><span class="field-label">取り消せるトースト（消す操作はすぐ行い、10 秒のあいだ「取り消す」で戻せる。ポインターかフォーカスがある間は消えない）</span><div class="cat-row"><button class="btn" type="button" data-toast="${t("task")}を削除しました" data-toast-action="取り消す">取り消せる知らせを出す</button></div></div>` +
     `<div class="field"><span class="field-label">「/」の小窓（行の先頭で / を打つと開く。上下で選び、Enter で入れ、Esc で閉じる。一覧の行で Enter を押すと次の行に同じ印を付ける）</span><div class="slash-wrap"><label class="visually-hidden" for="cat-slash">Markdown の欄の見本</label><textarea class="textarea" id="cat-slash" data-slash placeholder="/ を打ってみる"></textarea></div></div>`,
-    ["空の行は一覧の末尾に置く入力欄で、作る前の確認も保存のボタンも無い。バックログの木では、タスクに加えて、木の末尾に「エピックを足す」「ストーリーを足す」（親のないストーリー）、完了していない各エピックの配下の末尾に「ストーリーを足す」を置く。日本語の変換中の Enter（<code>isComposing</code>、<code>keyCode</code> 229）では作らず、Esc か空のまま離れたときも作らない。作ったら同じ欄に戻り、続けて打てる。失敗したときは、行の直下に <code>.field-error.draft-error</code>（<code>role=\"alert\"</code>）で理由を出し、入力は <code>aria-invalid</code> にして書きかけを残す。エピックの配下の行の読み上げの名前は「ストーリーを足す: <題>」と親の題を添える。", "属性のチップは、未設定なら薄い破線（<code>.chip-btn.is-unset</code>）。作るときは題だけを決め、ポイントや担当は行のチップから後で決める。ただしボードの列の末尾だけは、題の欄の下に担当と期日のチップ（<code>.draft-attrs</code>）を並べ、選んでから作れる。作ったら選んだ値も空に戻し、Esc で書きかけと一緒に捨てる。", "行の操作は、完了の丸のほかを「⋯」（<code>.row-menu</code>）にまとめる。木の行とスプリントのカードの並べ替えの操作はこのメニューに入り、<code>.order-actions</code> は設定の並べ替えられる一覧だけが使う（下の「木」「列とカード」の説明のうち、行の右端やカードの下に <code>.order-actions</code> を並べる記述は、本番が追従するまでの今の形）。メニューは <code>role=\"menu\"</code>、上下の矢印で項目を移り、Esc で閉じて「⋯」に戻る。例外として、引き出しの帯の「⋯」（ストーリーの引き出し。下の「引き出し（ストーリー）」）は、ホバーする行が無いので広い幅でも常に出す（<code>.drawer .row-menu-btn</code>）。", "タスクとコメントは確認なしですぐ消し、取り消せるトーストを出す。配下のあるストーリーとエピックは確認のダイアログを残す。", "保存の状態（<code>.save-state</code>）は、色に加えてアイコンと文字で示し、読み上げは <code>role=\"status\"</code> が受け持つ。", "「/」の小窓（<code>.slash-menu</code>）は本文の欄の下に出て、欄に <code>role</code> は付けず、候補の数と選んでいる項目を見えない <code>role=\"status\"</code> の領域で伝える。"],
+    ["空の行は一覧の末尾に置く入力欄で、作る前の確認も保存のボタンも無い。バックログの木では、サブタスクに加えて、木の末尾に「エピックを足す」「ストーリーを足す」（親のないストーリー）、完了していない各エピックの配下の末尾に「ストーリーを足す」を置く。日本語の変換中の Enter（<code>isComposing</code>、<code>keyCode</code> 229）では作らず、Esc か空のまま離れたときも作らない。作ったら同じ欄に戻り、続けて打てる。失敗したときは、行の直下に <code>.field-error.draft-error</code>（<code>role=\"alert\"</code>）で理由を出し、入力は <code>aria-invalid</code> にして書きかけを残す。エピックの配下の行の読み上げの名前は「ストーリーを足す: <題>」と親の題を添える。", "属性のチップは、未設定なら薄い破線（<code>.chip-btn.is-unset</code>）。作るときは題だけを決め、ポイントや担当は行のチップから後で決める。ただしボードの列の末尾だけは、題の欄の下に担当と期日のチップ（<code>.draft-attrs</code>）を並べ、選んでから作れる。作ったら選んだ値も空に戻し、Esc で書きかけと一緒に捨てる。", "行の操作は、完了の丸のほかを「⋯」（<code>.row-menu</code>）にまとめる。木の行とスプリントのカードの並べ替えの操作はこのメニューに入り、<code>.order-actions</code> は設定の並べ替えられる一覧だけが使う（下の「木」「列とカード」の説明のうち、行の右端やカードの下に <code>.order-actions</code> を並べる記述は、本番が追従するまでの今の形）。メニューは <code>role=\"menu\"</code>、上下の矢印で項目を移り、Esc で閉じて「⋯」に戻る。例外として、引き出しの帯の「⋯」（ストーリーの引き出し。下の「引き出し（ストーリー）」）は、ホバーする行が無いので広い幅でも常に出す（<code>.drawer .row-menu-btn</code>）。", "サブタスクとコメントは確認なしですぐ消し、取り消せるトーストを出す。配下のあるストーリーとエピックは確認のダイアログを残す。", "保存の状態（<code>.save-state</code>）は、色に加えてアイコンと文字で示し、読み上げは <code>role=\"status\"</code> が受け持つ。", "「/」の小窓（<code>.slash-menu</code>）は本文の欄の下に出て、欄に <code>role</code> は付けず、候補の数と選んでいる項目を見えない <code>role=\"status\"</code> の領域で伝える。"],
     ".draft-row .draft-error .draft-attrs / .chip-btn .is-unset / .row-menu .row-menu-btn .row-menu-list .menu-item（末尾の .is-danger の項目は上に罫線） / .save-state .is-saved .is-failed / .toast .toast-action / .slash-wrap .slash-menu .slash-item / .input.is-inline")],
   ["key-hint", "ショートカットのヒント", () => block("key-hint", "ショートカットのヒント", "⌘（Windows と Linux は Ctrl）を約 0.3 秒押し続けた間だけ、ショートカットのあるボタンの右上の角に出るキー。ボタンに常時キーを並べず、覚えるきっかけだけを出す。",
     `<div class="field"><span class="field-label">形（見本に置いた静止画）</span><div class="cat-row"><span class="key-hint-host"><button class="pill" type="button" aria-label="次の${SQ.t("task")}" aria-keyshortcuts="]">${icon("down")}</button><kbd class="kbd key-hint is-static" aria-hidden="true">]</kbd></span><span class="key-hint-host"><button class="btn" type="button" aria-keyshortcuts="Control+K Meta+K">探す</button><kbd class="kbd key-hint is-static" aria-hidden="true">⌘K</kbd></span></div></div>` +
@@ -502,20 +502,20 @@ const SECTIONS = [
     `<section class="token-notice" aria-label="発行の知らせ（読取失敗）"><div class="token-notice-body"><p>API トークンの発行の知らせを読み込めませんでした。</p></div><div class="token-notice-actions"><button class="btn" type="button">もう一度試す</button></div></section>`,
     ["自分のセッションでだけ確認する。取り消し済みの発行も出す。名前は全文を折り返し、操作は44px以上にする。"],
     ".token-notice .token-notice-body .token-notice-title .token-notice-actions")],
-  ["completed", "完了の一覧", () => block("completed", "完了の一覧（バックログの折りたたみ）", "完了にしたタスクの「完了 N 件を折りたたんでいます」の行を、開閉のボタンにした部品。開くと完了した行を新しい順に並べる。",
+  ["completed", "完了の一覧", () => block("completed", "完了の一覧（バックログの折りたたみ）", "完了にしたサブタスクの「完了 N 件を折りたたんでいます」の行を、開閉のボタンにした部品。開くと完了した行を新しい順に並べる。",
     `<div class="tree">${completedTasks("catalog-open", SQ.tasksWhere((x) => x.story === "s3" && x.doneAt), { open: true, title: SQ.D.stories.s3.title, status: "more" })}</div>` +
     `<div class="cat-row"><span class="field-hint">開いた状態。末尾に「さらに見る」（20 件ずつ読む）。chevron は開くと 90 度回る</span></div>` +
     `<div class="tree">${completedTasks("catalog-root", SQ.tasksWhere((x) => x.ws === "wa" && !x.story && x.doneAt), { root: true })}</div>` +
-    `<div class="cat-row"><span class="field-hint">閉じた状態（親のないタスク）。既定は閉じ、開いた状態は覚えない</span></div>` +
+    `<div class="cat-row"><span class="field-hint">閉じた状態（親のないサブタスク）。既定は閉じ、開いた状態は覚えない</span></div>` +
     `<div class="tree">${completedTasks("catalog-loading", [], { open: true, root: true, status: "loading" })}</div>` +
     `<div class="cat-row"><span class="field-hint">読み込み中。開いた時点で出す（role="status" の領域は常に置き、中身だけを替える）</span></div>` +
     `<div class="tree">${completedTasks("catalog-failed", [], { open: true, root: true, status: "failed" })}</div>` +
     `<div class="cat-row"><span class="field-hint">読めなかったとき。その場で「もう一度試す」</span></div>` +
     `<div class="tree">${completedTasks("catalog-empty", [], { open: true, root: true, status: "empty" })}</div>` +
     `<div class="cat-row"><span class="field-hint">開いて読んだ結果が 0 件（引き出しで戻した後など）</span></div>`,
-    ["閉じているときは button.tree-folded（aria-expanded と、一覧の id を指す aria-controls）。見える文言は「完了 N 件を折りたたんでいます」、開くと「完了 N 件を閉じる」。ストーリーの配下では、読み上げの名前に題を添える（「完了 N 件を折りたたんでいます（<題>）」）。開閉の印は木の caret と同じ chevron。", "開いた一覧は div.completed-list（role=\"group\"。名前は「<題>の完了した<タスク>」）。行は .entry で、題の button.entry-title（引き出しを開く）、完了した日（<time datetime>。日付は .mono）、ポイント（.pts）、担当（アバター）。つまみ（.grip）と完了の丸（.done-btn）は出さず、落とし先にもしない。", "「さらに見る」「もう一度試す」は .completed-status の .btn.is-sm。狭い幅（760px 以下）と指で押す画面では、見た目は変えず押せる範囲を 44px 四方以上に広げる。開閉のボタンは行の高さごと 44px にする。", "押したボタンが消えたら（最後まで読んだ、再試行で読めた）、フォーカスは新しく並んだ先頭の行の題へ移す。"],
+    ["閉じているときは button.tree-folded（aria-expanded と、一覧の id を指す aria-controls）。見える文言は「完了 N 件を折りたたんでいます」、開くと「完了 N 件を閉じる」。ストーリーの配下では、読み上げの名前に題を添える（「完了 N 件を折りたたんでいます（<題>）」）。開閉の印は木の caret と同じ chevron。", "開いた一覧は div.completed-list（role=\"group\"。名前は「<題>の完了した<サブタスク>」）。行は .entry で、題の button.entry-title（引き出しを開く）、完了した日（<time datetime>。日付は .mono）、ポイント（.pts）、担当（アバター）。つまみ（.grip）と完了の丸（.done-btn）は出さず、落とし先にもしない。", "「さらに見る」「もう一度試す」は .completed-status の .btn.is-sm。狭い幅（760px 以下）と指で押す画面では、見た目は変えず押せる範囲を 44px 四方以上に広げる。開閉のボタンは行の高さごと 44px にする。", "押したボタンが消えたら（最後まで読んだ、再試行で読めた）、フォーカスは新しく並んだ先頭の行の題へ移す。"],
     ".tree-folded button.tree-folded[aria-expanded] / .completed-list[role=group] .completed-status / button.entry-title / time .mono")],
-  ["drag", "木のドラッグ", () => block("drag", "木のドラッグ（バックログの行）", "行の先頭のつまみ（.grip）をつかんで、エピック、ストーリー、タスクを並べ替え、ストーリーとタスクを別の親へ移す。落とす位置は、行と行の間の線か、親の行の囲みで示す。",
+  ["drag", "木のドラッグ", () => block("drag", "木のドラッグ（バックログの行）", "行の先頭のつまみ（.grip）をつかんで、エピック、ストーリー、サブタスクを並べ替え、ストーリーとサブタスクを別の親へ移す。落とす位置は、行と行の間の線か、親の行の囲みで示す。",
     `<div class="tree">${treeEpic("e1", { order: { first: true }, storyOpts: (s) => (s === "s1" ? { entryMarks: (x, i) => (i === 1 ? { drop: "after" } : undefined) } : {}) })}</div>` +
     `<div class="cat-row"><span class="field-hint">${t("task")}の行の下の線。開いた${t("story")}の中なので、${t("task")}の字下げから始まる</span></div>` +
     `<div class="tree">${treeEpic("e1", { order: { first: true }, storyOpts: (s) => (s === "s2" ? { mark: { drop: "before" } } : {}) })}</div>` +
@@ -532,7 +532,7 @@ const SECTIONS = [
     `<div class="cat-row"><button class="btn is-sm" type="button" data-replay-flash>${icon("redo")}もう一度光らせる</button><span class="field-hint">1行目はつかんだ行（元の位置で薄くする）、2行目は落とした行（背景を戻しながら光る）</span></div>` +
     `<div class="tree">${treeStory("s1", true, { order: { first: true, last: true, parent: true } })}<div class="tree-slot"><div class="dropzone is-over">${icon("swap")}<span class="dropzone-text"><b>親なしの${t("task")}へ移す</b></span></div></div></div>` +
     `<div class="cat-row"><span class="field-hint">親なしの段が空のとき、行をつかんでいる間だけ出す落とし先（.tree-slot の中の .dropzone）。重ねると .is-over で囲み、離すと親なしの末尾に入る。つかんでいないときは出さない</span></div>`,
-    ["つかむ場所は行の先頭のつまみ（.grip。飾りで aria-hidden）だけ。題の文字は選べ、ボタンを押すつもりで動き出さない。キーボードと読み上げの人は、行の「上へ」「下へ」と Alt と ↑ ↓ を使う。", "つまみの列は、書き込めるときだけ行（.entry、.tree-row）に .has-grip を付けて空ける。つかめない行（完了にした直後の行）は .grip.is-off で列だけ空ける。狭い幅（760px 以下）と指で押す画面（pointer: coarse）では、つまみを出さず、列も空けない。", "落とす位置は [data-drop] で示す。before と after は行と行の間の線（--color-accent の 2px と左端の小さな丸）で、その行の字下げ（--row-indent）から始める。into は親の行（タスクを運ぶときのストーリーの行、ストーリーを運ぶときのエピックの行）の囲みで、.dropzone.is-over と同じ --color-accent の枠と --color-accent-soft の地。落とせない場所には何も示さない。", "エピックは親を持たず、エピックの段（完了したエピックも含む）の中で並べ替える。運ぶときはエピックの行の前後にだけ線を出し、線は配下を含めた塊（.tree-group）の上端と下端に、エピックの段の字下げから引く。エピックの行の真ん中に重ねても囲みは出さない（囲みはストーリーを運ぶときだけ）。ストーリー、タスク、折りたたみの行、親なしの段の落とし先には何も示さない。", "親なしの段（親なしのタスク、親のないストーリー）が空のときは、その種類の行をつかんでいる間だけ、段の場所に落とし先（.tree-slot の .dropzone）を出す。", "つかんだ行は元の位置で薄くする（.is-dragging）。落とした行は、背景を --color-accent-soft から地の色へ約 0.8 秒（--duration-flash）で戻し、--color-accent の 1px の枠も同じ長さで消して光らせる（.is-dropped。地と accent-soft の差が小さいテーマでも見えるように）。prefers-reduced-motion のときは光らせず、薄くするのも切り替えだけにする。", "並べ替えの案内（.action-note）のうち、つまみのドラッグに触れる文は .drag-note に入れ、つまみを出さない条件（狭い幅と指で押す画面）では隠す。", "色は既存のトークンだけで、どのテーマにも新しい色は足さない。"],
+    ["つかむ場所は行の先頭のつまみ（.grip。飾りで aria-hidden）だけ。題の文字は選べ、ボタンを押すつもりで動き出さない。キーボードと読み上げの人は、行の「上へ」「下へ」と Alt と ↑ ↓ を使う。", "つまみの列は、書き込めるときだけ行（.entry、.tree-row）に .has-grip を付けて空ける。つかめない行（完了にした直後の行）は .grip.is-off で列だけ空ける。狭い幅（760px 以下）と指で押す画面（pointer: coarse）では、つまみを出さず、列も空けない。", "落とす位置は [data-drop] で示す。before と after は行と行の間の線（--color-accent の 2px と左端の小さな丸）で、その行の字下げ（--row-indent）から始める。into は親の行（サブタスクを運ぶときのストーリーの行、ストーリーを運ぶときのエピックの行）の囲みで、.dropzone.is-over と同じ --color-accent の枠と --color-accent-soft の地。落とせない場所には何も示さない。", "エピックは親を持たず、エピックの段（完了したエピックも含む）の中で並べ替える。運ぶときはエピックの行の前後にだけ線を出し、線は配下を含めた塊（.tree-group）の上端と下端に、エピックの段の字下げから引く。エピックの行の真ん中に重ねても囲みは出さない（囲みはストーリーを運ぶときだけ）。ストーリー、サブタスク、折りたたみの行、親なしの段の落とし先には何も示さない。", "親なしの段（親なしのサブタスク、親のないストーリー）が空のときは、その種類の行をつかんでいる間だけ、段の場所に落とし先（.tree-slot の .dropzone）を出す。", "つかんだ行は元の位置で薄くする（.is-dragging）。落とした行は、背景を --color-accent-soft から地の色へ約 0.8 秒（--duration-flash）で戻し、--color-accent の 1px の枠も同じ長さで消して光らせる（.is-dropped。地と accent-soft の差が小さいテーマでも見えるように）。prefers-reduced-motion のときは光らせず、薄くするのも切り替えだけにする。", "並べ替えの案内（.action-note）のうち、つまみのドラッグに触れる文は .drag-note に入れ、つまみを出さない条件（狭い幅と指で押す画面）では隠す。", "色は既存のトークンだけで、どのテーマにも新しい色は足さない。"],
     ".grip .grip.is-off / .entry.has-grip .tree-row.has-grip / [data-drop=before] [data-drop=after] [data-drop=into] / .tree-slot .dropzone.is-over / .is-dragging .is-dropped / .action-note .drag-note")],
   ["panes", "面とダッシュボード", () => block("panes", "面とダッシュボード", "組織のホームの形。左の列に今日やることとニュース、右の列にワークスペースと最近の更新を上から並べる。",
     `${dashboard(
@@ -554,7 +554,7 @@ const SECTIONS = [
       pane("pane-demo-updates-failed", t("paneActivity"), SQ.activityFailed()) +
       pane("pane-demo-updates-failed-again", t("paneActivity"), SQ.activityFailed({ status: t("retryFailed") })) +
       pane("pane-demo-updates-more-failed", t("paneActivity"), SQ.activity([{ label: D.todayLabel, rows: [{ href: "#panes", title: D.tasks[0].title, kind: "task", ws: "受託開発チーム", at: "2026-10-20T05:05:00.000Z", time: "14:05", text: t("activityCreated").replace("{actor}", D.users.u2.name) }] }], { more: true, moreFailed: true })) +
-      pane("pane-demo-updates-empty", t("paneActivity"), SQ.emptyState("clock", t("activityEmptyTitle"), t("activityEmptyText").replace("{workspace}", t("workspace")).replace("{task}", t("task")).replace("{story}", t("story")).replace("{epic}", t("epic")), "", "notice")) +
+      pane("pane-demo-updates-empty", t("paneActivity"), SQ.emptyState("clock", t("activityEmptyTitle"), t("activityEmptyText").replace("{task}", t("task")).replace("{story}", t("story")).replace("{epic}", t("epic")), "", "notice")) +
       pane("pane-demo-updates-all", t("paneActivity"), `<div class="callout is-info">${icon("list-bullet")}<span>ほか 2 組織は読み込んでいません</span></div><div class="choice-list"><a class="choice" href="#panes"><div><b>ひばり工房</b><span>最近の更新を読めませんでした</span></div>${icon("chevron")}</a></div>` + SQ.activity([{ label: D.todayLabel, rows: [{ href: "#panes", title: D.tasks[0].title, kind: "task", org: "あおば開発", ws: "受託開発チーム", at: "2026-10-20T05:05:00.000Z", time: "14:05", text: t("activityCreated").replace("{actor}", D.users.u2.name) }] }])) +
       pane("pane-demo-org-blocks", t("organization"), `<div class="org-blocks">
         <div class="org-block"><a class="choice" href="#panes"><div><b>あおば開発</b><span class="mono">banmen.ucan-lab.workers.dev/aoba/</span></div>${icon("chevron")}</a><div class="org-block-body"><ul class="pane-list" aria-label="あおば開発で所属する${t("workspace")}"><li><a class="pane-link" href="#panes"><b>受託開発チーム</b><span class="pane-link-role">${t("leader")}</span>${icon("chevron")}</a></li><li><a class="pane-link" href="#panes"><b>社内ツール</b><span class="pane-link-role">${t("member")}</span>${icon("chevron")}</a></li></ul></div></div>
@@ -581,7 +581,7 @@ const SECTIONS = [
     ".popover .popover-btn .popover-btn-text .popover-btn-note .popover-btn.is-warn / .popover-panel .popover-head .popover-title .popover-meta .popover-section .popover-label .popover-text .popover-actions")],
   ["records", "記録", () => block("records", "記録（積載量）", "計器の見た目。積載量は5%の目盛りで、許容幅の両端を縦線で示す。",
     `<div class="two"><section class="panel"><div class="panel-title"><b>${t("capacity")}</b>判定の5つ</div>${capacityRows()}${load("社内ツール", "配分 40%", 30.4, 30.0, { lead: avatarOf("u1") })}</section></div>`,
-    ["判定は重量オーバー（赤）、範囲内（藍）、余力あり（緑）、未見積もりあり（灰）、配分未設定（斜線）。必ず文字を添える。", "未見積もりのタスクが1件でもあれば、余力ありの色は付けない。", "時間は0.1時間に丸めて出す。"],
+    ["判定は重量オーバー（赤）、範囲内（藍）、余力あり（緑）、未見積もりあり（灰）、配分未設定（斜線）。必ず文字を添える。", "未見積もりのサブタスクが1件でもあれば、余力ありの色は付けない。", "時間は0.1時間に丸めて出す。"],
     ".panel .panel-title / .load .cap .is-over .is-free .is-unknown .is-unset .cap-band .cap-fill .verdict")],
   ["plan", "速度とレーン", () => block("plan", "速度とレーン", "計画の画面の部品。ベロシティの棒は、除外した回を斜線で示す。レーンは1本のスプリントで、入れたポイントとベロシティを比べる。",
     `<div class="panel"><div class="velocity"><div class="stat"><span class="stat-label">ベロシティ</span><span class="stat-num">31.7<small>pt</small></span></div>
@@ -594,7 +594,7 @@ const SECTIONS = [
       <div class="lane-row">${pts(null)}<a href="#" data-task="t13">ポイント失効の通知メールを作る</a><span class="lane-row-end">${avatarOf(null)}<button class="icon-btn" type="button" aria-label="外す: ポイント失効の通知メールを作る" title="外す">${icon("x")}</button></span></div>
       <div class="lane-row is-done">${pts(2)}<a href="#" data-task="t7">タイムアウトの閾値を見直す</a><span class="lane-row-end"><span class="hanko" role="img" aria-label="タイムアウトの閾値を見直す: ${t("done")}">${icon("check")}</span>${avatarOf("u4")}<span class="lane-row-slot" aria-hidden="true"></span></span></div>
       <button class="btn is-sm" type="button" data-dialog="sprintTaskAdd">${icon("plus")}${t("backlog")}から入れる</button></section></div>`,
-    ["入っているタスクは .lane-row（ポイント、タイトル、右端の .lane-row-end）。右端は担当と「外す」（.icon-btn。狭い幅と指で押す画面では 44px 四方）。完了したタスクは .lane-row.is-done で薄くし、担当の左に完了の印（.hanko。読み上げは「<題>: 完了」）を置き、「外す」の代わりに同じ幅の空き（.lane-row-slot）を置いて担当の位置をそろえる。", "「<バックログ>から入れる」はスプリントに入れるダイアログを開く。ストーリーを見出し（.pick-row.is-head）にして配下を字下げした行（.pick-row.is-child）で並べ、一覧（.pick-list）は高さに上限を付けて中でスクロールする。足元に選んだ件数（.pick-count）と主ボタン。"],
+    ["入っているサブタスクは .lane-row（ポイント、タイトル、右端の .lane-row-end）。右端は担当と「外す」（.icon-btn。狭い幅と指で押す画面では 44px 四方）。完了したサブタスクは .lane-row.is-done で薄くし、担当の左に完了の印（.hanko。読み上げは「<題>: 完了」）を置き、「外す」の代わりに同じ幅の空き（.lane-row-slot）を置いて担当の位置をそろえる。", "「<バックログ>から入れる」はスプリントに入れるダイアログを開く。ストーリーを見出し（.pick-row.is-head）にして配下を字下げした行（.pick-row.is-child）で並べ、一覧（.pick-list）は高さに上限を付けて中でスクロールする。足元に選んだ件数（.pick-count）と主ボタン。"],
     ".velocity .stat .stat-label .stat-num / .bars .bars-avg .bars-legend .bar-col .is-excluded .bars-labels / .lanes .lane .is-active .lane-head .lane-title .lane-sub .lane-goal .lane-goal-label .lane-fill .lane-fill-bar .is-over .lane-row .lane-row-end .lane-row-slot / .pick-list .pick-group .pick-row .is-head .is-child .pick-meta .pick-empty .pick-count")],
   ["table", "表", () => block("table", "表", "数が並ぶ一覧は表にする。数の列は右に揃える。",
     `<div class="table-wrap"><table class="table"><thead><tr><th>${t("epic")}</th><th class="is-num">残り（pt）</th><th>進み</th><th>${t("due")}</th><th class="is-actions"><span class="visually-hidden">操作</span></th></tr></thead>
@@ -634,9 +634,9 @@ const SECTIONS = [
       <button class="btn" type="button" data-dialog="sprintEnd">${t("sprint")}を終える</button>
       <button class="btn" type="button" data-dialog="createTask">${t("create")}</button>
       <button class="btn" type="button" data-dialog="moveTask">親を移す</button>
-      <button class="btn" type="button" data-dialog="taskDependency">先に終えるタスクを選ぶ</button>
-      <button class="btn" type="button" data-dialog="taskDependency" data-state="empty">先に終えるタスクを選ぶ（候補なし）</button>
-      <button class="btn" type="button" data-dialog="taskDependency" data-state="cycle">先に終えるタスクを選ぶ（循環で断られた）</button>
+      <button class="btn" type="button" data-dialog="taskDependency">先に終えるサブタスクを選ぶ</button>
+      <button class="btn" type="button" data-dialog="taskDependency" data-state="empty">先に終えるサブタスクを選ぶ（候補なし）</button>
+      <button class="btn" type="button" data-dialog="taskDependency" data-state="cycle">先に終えるサブタスクを選ぶ（循環で断られた）</button>
       <button class="btn" type="button" data-dialog="moveStory">${t("story")}の親を移す</button>
       <button class="btn" type="button" data-dialog="convertKind" data-convert-kind="task" data-convert-id="t1">種類を変える（${t("task")}）</button>
       <button class="btn" type="button" data-dialog="convertKind" data-convert-kind="story" data-convert-id="s1">種類を変える（${t("story")}）</button>
@@ -776,7 +776,7 @@ const SECTIONS = [
     </nav>
   </div>
 </div>`)}</code></pre></div>`,
-    ["画面を移るリンクの並びなので、.tabs（aria-selected の tablist とタブパネル）とは分け、nav の中のリンクにする。今の画面には aria-current=\"page\" を付け、色と太さ（600）と下の操作の色の線で示す。", "太さで幅が変わって並びが動かないよう、data-label に同じ名前を入れ、::after で太い字の幅を先に取る。", "タブの高さは 36px、指で押す画面は 44px。", "タスクとエピックの詳細ではどのタブも選ばない。Wiki の下の階層（ページ）では Wiki を選ぶ。", "幅が足りないときは、入るだけを前から並べて残りを「その他 <件数>」のボタンにまとめ、押すとボタンの下に残りの一覧を開く。今の画面が一覧の中にあれば、ボタンを今のタブと同じ印にし、一覧の中のその項目に aria-current=\"page\" を付ける。一覧は Esc と外を押すと閉じ、フォーカスをボタンへ戻す。760px 以下も同じ形で出し、浮きメニューにはこれらの項目を出さない。"],
+    ["画面を移るリンクの並びなので、.tabs（aria-selected の tablist とタブパネル）とは分け、nav の中のリンクにする。今の画面には aria-current=\"page\" を付け、色と太さ（600）と下の操作の色の線で示す。", "太さで幅が変わって並びが動かないよう、data-label に同じ名前を入れ、::after で太い字の幅を先に取る。", "タブの高さは 36px、指で押す画面は 44px。", "サブタスクとエピックの詳細ではどのタブも選ばない。Wiki の下の階層（ページ）では Wiki を選ぶ。", "幅が足りないときは、入るだけを前から並べて残りを「その他 <件数>」のボタンにまとめ、押すとボタンの下に残りの一覧を開く。今の画面が一覧の中にあれば、ボタンを今のタブと同じ印にし、一覧の中のその項目に aria-current=\"page\" を付ける。一覧は Esc と外を押すと閉じ、フォーカスをボタンへ戻す。760px 以下も同じ形で出し、浮きメニューにはこれらの項目を出さない。"],
     ".sheet-head / .sheet-tabs / .route-tabs / .route-tab / aria-current=\"page\"")],
   ["account-menu", "アカウントのメニュー", () => block("account-menu", "アカウントのメニュー", "上の帯の右端に置く、自分の名前のボタンと、押すと開くメニュー。中は「マイプロフィール」「組織の管理」（管理者だけ）「ログアウト」の順。招待が届いているとボタンに点、「マイプロフィール」に件数を出す。枠の外の画面（組織の選択、運用の画面）には置かず、紙の一番下の静かなボタン（btn is-sm is-quiet）でログアウトする。",
     `<div class="two"><div class="field"><span class="field-label">閉じているとき（管理者でなく、招待なし。点は出ない）</span><div style="display:flex;justify-content:flex-end">${SQ.accountMenuHtml({ open: false, id: "cat-account-menu-closed", live: false, admin: false, invitationCount: 0 })}</div></div>
@@ -885,15 +885,15 @@ const SECTIONS = [
   ["monthly", "月の積載量", () => block("monthly", "月の積載量", "メンバー × 月の表のセル。",
     `<div class="cat-row" style="align-items:flex-start">${[[103.2, 118, 0], [172, 168, 0], [86, 60, 1], [80, 60, 0], "unset", null].map((c) => `<div class="panel" style="padding:var(--space-3)">${SQ.miniCap(c)}</div>`).join("")}</div>`,
     ["スプリントが1つもない月は、余力ありではなく「計画なし」と出す。"], ".mini-cap .is-none .mini-cap-num / .cap.is-mini")],
-  ["task-drawer", "引き出し", () => block("task-drawer", "引き出し（タスクの詳細）", "タスクの詳細は上の帯で横、真ん中、ページ全体、新しいタブを選ぶ。端末に既定を覚え、次に開くときも使う。横と真ん中は幕のあるダイアログ。ページ全体は詳細だけを幅 960px までで中央に置く。620px 以下では真ん中を隠し、既定が真ん中なら横で開く。書きかけがあるときは、形を替える前にも捨てるかを確かめる。横と真ん中の上の帯には、開いた画面に今見えているタスクの行の順で前後へ移るボタンがあり（端では押せない）、移る前にも書きかけを確かめる。Esc と閉じるボタンで閉じ、最後に表示したタスクの行へフォーカスを戻す。コメントの書きかけは、コメントと変更の履歴のタブを切り替えても、引き出しを作り直しても（幅の切り替えなど）残る（タブの切り替えは引き出し全体を作り直さない）。別のタスクを開くか閉じると捨てる。ページ全体を直接開いたときの閉じる先はバックログ。",
+  ["task-drawer", "引き出し", () => block("task-drawer", "引き出し（サブタスクの詳細）", "サブタスクの詳細は上の帯で横、真ん中、ページ全体、新しいタブを選ぶ。端末に既定を覚え、次に開くときも使う。横と真ん中は幕のあるダイアログ。ページ全体は詳細だけを幅 960px までで中央に置く。620px 以下では真ん中を隠し、既定が真ん中なら横で開く。書きかけがあるときは、形を替える前にも捨てるかを確かめる。横と真ん中の上の帯には、開いた画面に今見えているサブタスクの行の順で前後へ移るボタンがあり（端では押せない）、移る前にも書きかけを確かめる。Esc と閉じるボタンで閉じ、最後に表示したサブタスクの行へフォーカスを戻す。コメントの書きかけは、コメントと変更の履歴のタブを切り替えても、引き出しを作り直しても（幅の切り替えなど）残る（タブの切り替えは引き出し全体を作り直さない）。別のサブタスクを開くか閉じると捨てる。ページ全体を直接開いたときの閉じる先はバックログ。",
     `<div class="grid-2">
-      <div class="field"><span class="field-label">ふだんの形（タスクの前後関係がある）</span>${drawerDemo("a", "t1")}</div>
-      <div class="field"><span class="field-label">タスクの前後関係がない</span>${drawerDemo("dependencies-none", "t9")}</div>
+      <div class="field"><span class="field-label">ふだんの形（サブタスクの前後関係がある）</span>${drawerDemo("a", "t1")}</div>
+      <div class="field"><span class="field-label">サブタスクの前後関係がない</span>${drawerDemo("dependencies-none", "t9")}</div>
       <div class="field"><span class="field-label">真ん中の形（幕のあるダイアログ。中央に幅 960px まで。620px 以下では真ん中のボタンを出さず、横で開く）</span>${drawerDemo("r", "t1", [], { shape: "center" })}</div>
       <div class="field"><span class="field-label">ページ全体の形（幕も外側を操作できなくする指定も無い通常の領域。幅 960px までで中央に置く）</span>${drawerDemo("s", "t1", [], { shape: "page" })}</div>
-      <div class="field"><span class="field-label">一覧の先頭のタスク（「前の${t("task")}」は押せない。端で止まる）</span>${drawerDemo("u", "t1", [], { adjacent: { prev: null, next: "t2" } })}</div>
-      <div class="field"><span class="field-label">一覧の末尾のタスク（「次の${t("task")}」は押せない）</span>${drawerDemo("v", "t1", [], { adjacent: { prev: "t5", next: null } })}</div>
-      <div class="field"><span class="field-label">タスクの行を持たない画面（メンバーなど）の上に開いた形（前後のボタンを出さない）</span>${drawerDemo("w", "t1", [], { adjacent: null })}</div>
+      <div class="field"><span class="field-label">一覧の先頭のサブタスク（「前の${t("task")}」は押せない。端で止まる）</span>${drawerDemo("u", "t1", [], { adjacent: { prev: null, next: "t2" } })}</div>
+      <div class="field"><span class="field-label">一覧の末尾のサブタスク（「次の${t("task")}」は押せない）</span>${drawerDemo("v", "t1", [], { adjacent: { prev: "t5", next: null } })}</div>
+      <div class="field"><span class="field-label">サブタスクの行を持たない画面（メンバーなど）の上に開いた形（前後のボタンを出さない）</span>${drawerDemo("w", "t1", [], { adjacent: null })}</div>
       <div class="field"><span class="field-label">タイトル、リンク、本文を書いている途中（手を止めるか欄を離れると保存する。「編集」「保存」のボタンは無い）</span>${drawerDemo("b", "t1", [], { drafts: { title: "ポイント付与のバッチを作る（月末の扱いを含める）", link: "https://example.com/notes/42", body: "月末の扱いを決める\n- 失効日の計算に足す" } })}</div>
       <div class="field"><span class="field-label">自分のコメントを直している途中（見出しの右の操作は隠れ、本文が書く欄に替わる）</span>${drawerDemo("j", "t1", [], { commentEditing: 1 })}</div>
       <div class="field"><span class="field-label">新しいコメントを空のまま送った（欄の下に理由）</span>${drawerDemo("k", "t1", [], { errors: { comment: "コメントを書いてから送ってください" } })}</div>
@@ -914,17 +914,17 @@ const SECTIONS = [
       "タイトル、リンク、本文、決まった欄は、いつも入力欄（<code>.input.is-inline</code>、<code>.textarea.is-inline</code>）で、押せば書ける。「編集」「保存」「取り消し」のボタンは無い。手を止めて 1.5 秒たつか、欄を離れるか、1 行の欄で Enter を押すと自動で保存し、欄の横に保存の状態（<code>.save-state</code>）を出す。Esc は保存していない書きかけを保存した値に戻す。" + `${t("points")}と${t("due")}は選んだら保存する。保存した欄は、その場で一覧の行に反映する。`,
       `完了した${t("task")}の${t("points")}は直せない。欄は読み取り専用にし、薄めずに選んだ値の色を保って、鍵のアイコンと「${t("done")}した${t("task")}の${t("points")}は直せません」を添える（理由の文は欄の <code>aria-describedby</code> に結ぶ。${t("sprint")}の集計が完了の記録の値を使うため）。ほかの属性は完了の後も直せる。`,
       "決まった欄の見出し（<code>.field-label</code>）には、リーダーが付けた名前（50 字まで）が入る。空白の無い長い名前（英数字の連続）も途中で折り返し（<code>overflow-wrap: anywhere</code>）、右の「書く」「編集」のボタンを押し出さない。",
-      "タスクの前後関係に、先に終えるタスクとこのタスクを待つタスクを、題と完了状態（<code>.chip</code>）を添えて並べる。外すボタンは題と方向を読み上げる。候補を選ぶダイアログは「ダイアログと演出」で試せる。",
+      "サブタスクの前後関係に、先に終えるサブタスクとこのサブタスクを待つサブタスクを、題と完了状態（<code>.chip</code>）を添えて並べる。外すボタンは題と方向を読み上げる。候補を選ぶダイアログは「ダイアログと演出」で試せる。",
       "書きかけ（直している途中で、値が元と違う欄）があるまま閉じる（か別の" + t("task") + "へ移る）ときは、アプリの中のダイアログで捨てるかを確かめる。安全な側（書き続ける）を主ボタンにし、ブラウザの <code>confirm</code> は使わない。削除も確認を挟み、消したら引き出しを閉じる。",
       "開き方は上の帯の <code>.drawer-mode</code>（<code>role=\"group\"</code> の <code>.pill</code> 4 つ。横、真ん中、ページ全体、新しいタブのアイコンで、名前は <code>aria-label</code> と <code>title</code>）で選ぶ。今の形は <code>aria-pressed</code> で示し（背景の塗りと枠の色に加えて、アイコンの線を太くし、枠を内側に足して二重にする）、各ボタンは押した時点で実行する。<code>select</code> は矢印キーを押すだけで確認なしに移ってしまうので使わない。620px 以下では真ん中のボタンを出さない。",
-      "前後のタスクへは、開き方の左の <code>.drawer-steps</code>（<code>role=\"group\"</code> の <code>.pill</code> 2 つ。矢印のアイコンで、名前は <code>aria-label</code> と <code>title</code>）か、キーボードの <code>[</code>（前）と <code>]</code>（次）で移る。順は開いた画面に今見えているタスクの行の順で、畳んだ枝の中、絞り込みで外れた行、エピックとストーリーの行は飛ばす。各ボタンは <code>aria-keyshortcuts</code>（<code>[</code>、<code>]</code>）でキーを伝え、<code>title</code> にだけ「（[）」「（]）」を添える（読み上げの名前は変えない）。端では <code>aria-disabled</code> にして押しても何もせず、<code>title</code> は「先頭です」「最後です」にする。ボタン（クリックと Enter）で移ったときは、移った先で読み込み中から押したのと同じ向きのボタンへフォーカスを置き、移った先のタイトルを <code>role=\"status\"</code> の領域で読み上げる（端で押せなければ見出し。<code>[</code> <code>]</code> のキーで移ったときは見出し）。文字や数字を入れる型の <code>input</code>、<code>textarea</code>、<code>select</code>、<code>contenteditable</code> の中、日本語の変換中、Ctrl・⌘・Alt 付きでは移らない（ポイントの <code>radio</code> など文字を打たない型の中では移る）。行を持たない画面と、ページ全体、新しいタブでは出さない。620px 以下でも出す。",
+      "前後のサブタスクへは、開き方の左の <code>.drawer-steps</code>（<code>role=\"group\"</code> の <code>.pill</code> 2 つ。矢印のアイコンで、名前は <code>aria-label</code> と <code>title</code>）か、キーボードの <code>[</code>（前）と <code>]</code>（次）で移る。順は開いた画面に今見えているサブタスクの行の順で、畳んだ枝の中、絞り込みで外れた行、エピックとストーリーの行は飛ばす。各ボタンは <code>aria-keyshortcuts</code>（<code>[</code>、<code>]</code>）でキーを伝え、<code>title</code> にだけ「（[）」「（]）」を添える（読み上げの名前は変えない）。端では <code>aria-disabled</code> にして押しても何もせず、<code>title</code> は「先頭です」「最後です」にする。ボタン（クリックと Enter）で移ったときは、移った先で読み込み中から押したのと同じ向きのボタンへフォーカスを置き、移った先のタイトルを <code>role=\"status\"</code> の領域で読み上げる（端で押せなければ見出し。<code>[</code> <code>]</code> のキーで移ったときは見出し）。文字や数字を入れる型の <code>input</code>、<code>textarea</code>、<code>select</code>、<code>contenteditable</code> の中、日本語の変換中、Ctrl・⌘・Alt 付きでは移らない（ポイントの <code>radio</code> など文字を打たない型の中では移る）。行を持たない画面と、ページ全体、新しいタブでは出さない。620px 以下でも出す。",
       "横と真ん中は <code>aria-modal=\"true\"</code> で外側を操作できなくする。ページ全体は通常の領域として出し、引き出しの外（左のメニューなど）にフォーカスがあるときの Esc では閉じない。終了したワークスペースでは直す口と削除を出さず、読み取り専用で開く。",
       "下の「コメント N」と「変更の履歴」はタブ（<code>role=\"tablist\"</code>、左右の矢印キーで移る）。N は消していないコメントの数。コメントは書いた順に並べ、50 件より前は上の「前のコメントを読む」で足す。本文は Markdown の <code>.doc-box</code> を枠なしで描く。見出し（名前、日時、編集済み）の右（<code>.comment-actions</code>）には、許された操作だけを <code>.btn.is-sm.is-quiet</code> の「編集」「削除」で出す（自分のコメントは両方、" + t("leader") + "は人のコメントの「削除」）。「編集」は本文がその場で書く欄に替わり、「削除」は確かめのダイアログを挟む。消したものは「削除されました」、本人以外が消したら「〇〇が削除しました」と残る。新しいコメントの欄と、直している途中のコメントは書きかけに数え、タブを切り替えても残す。終了した" + t("workspace") + "では、書く欄と操作を出さない。"],
     ".drawer .is-center .is-page .scrim .drawer-top .drawer-tools .drawer-steps .drawer-mode .drawer-close .drawer-title / .edit-trigger .is-empty .edit-form .edit-actions .field-head / .props .props-note / .doc-box .is-empty / .done-bar .done-bar-done .done-bar-dod .done-bar-dod-title .done-bar-dod-body / .tabs .tab / .thread .comment .comment-head .comment-actions .comment-body .is-deleted .composer-foot / .history .history-changes")],
   ["story-drawer", "引き出し（ストーリー）", () => block("story-drawer", "引き出し（ストーリー）",
-    `バックログの木のストーリーの題は、エピックの題と同じリンク（<code>a.tree-link</code>、<code>?story=&lt;ID&gt;</code>）で、押すとタスクと同じ枠（<code>.drawer</code>）をストーリーの形で開く。直すのは引き出しで、ダイアログは無い（見本の「ストーリーを作る」のダイアログは、本番に無い見本だけの残り）。開き方は横と真ん中（ページ全体と新しいタブは無い）。`,
-    `<div class="field"><span class="field-label">ふだんの形（配下の未完了のタスクが残るあいだ、「${t("complete")}」は押せず、横に残りの件数を添える）</span>${drawerDemo("st1", "s1", [], { kind: "story" })}</div>
-     <div class="field"><span class="field-label">配下の未完了のタスクが無い（「${t("complete")}」が押せる）</span>${drawerDemo("st2", "s4", [], { kind: "story", remaining: 0 })}</div>
+    `バックログの木のストーリーの題は、エピックの題と同じリンク（<code>a.tree-link</code>、<code>?story=&lt;ID&gt;</code>）で、押すとサブタスクと同じ枠（<code>.drawer</code>）をストーリーの形で開く。直すのは引き出しで、ダイアログは無い（見本の「ストーリーを作る」のダイアログは、本番に無い見本だけの残り）。開き方は横と真ん中（ページ全体と新しいタブは無い）。`,
+    `<div class="field"><span class="field-label">ふだんの形（配下の未完了のサブタスクが残るあいだ、「${t("complete")}」は押せず、横に残りの件数を添える）</span>${drawerDemo("st1", "s1", [], { kind: "story" })}</div>
+     <div class="field"><span class="field-label">配下の未完了のサブタスクが無い（「${t("complete")}」が押せる）</span>${drawerDemo("st2", "s4", [], { kind: "story", remaining: 0 })}</div>
      <div class="field"><span class="field-label">${t("done")}したストーリー（完了の印と日付、「取り消す」。帯の種類の印の横にも「${t("done")}」）</span>${drawerDemo("st3", "s2", [], { kind: "story", doneAt: "10/20 10:12", remaining: 0 })}</div>
      <div class="field"><span class="field-label">親の${t("epic")}が${t("done")}している（「${t("complete")}」も「取り消す」も押せず、理由を添える）</span>${drawerDemo("st4", "s2", [], { kind: "story", parentFinished: true, remaining: 0 })}${drawerDemo("st5", "s1", [], { kind: "story", parentFinished: true, doneAt: "10/20 10:12", remaining: 0 })}</div>
      <div class="field"><span class="field-label">削除できない人（作った人でも${t("leader")}でもない。「⋯」に削除を出さず、本文の下に理由を出す）</span>${drawerDemo("st6", "s4", [], { kind: "story", canDelete: false })}</div>
@@ -933,11 +933,11 @@ const SECTIONS = [
      <div class="field"><span class="field-label">終了した${t("workspace")}（読み取り専用。「⋯」と直す口と完了の操作を出さない）</span>${drawerDemo("st9", "s4", [], { kind: "story", view: "readonly" })}</div>
      <div class="field"><span class="field-label">読み込み中と、読めなかったとき（もう一度試す）</span>${drawerDemo("st10", "s4", [], { kind: "story", view: "loading" })}${drawerDemo("st11", "s4", [], { kind: "story", view: "failed" })}</div>`,
     [`帯は、種類の印「${t("story")}」（<code>.chip</code>）、完了していれば「${t("done")}」の印（<code>.chip.is-ok</code>）、「⋯」（<code>.row-menu</code>）、右に前後・開き方・閉じるを並べる。「⋯」はホバーする行が無いので、広い幅でも常に出す（<code>.drawer .row-menu-btn</code>）。項目は「親を移す」と「この${t("story")}を削除する」（<code>is-danger</code>）。削除は引き出しの上に確認のダイアログを開き、削除したら引き出しも閉じる。`,
-     `欄の順は、題、期日、${t("category")}（親の${t("epic")}があれば引き継ぎで、選べない）、リンク、${t("ac")}、本文、完了の帯。題、リンク、${t("ac")}、本文はいつも入力欄で自動保存し、期日は選んだら保存する（タスクと同じ。保存の状態は <code>.save-state</code>）。コメント、変更の履歴、添付、今日やるは無い。`,
-     `完了の帯（<code>.done-bar</code>）は、木の行の「${t("complete")}」と同じ規則。配下の未完了のタスクが残るあいだと、親の${t("epic")}が${t("done")}しているあいだは、押してもフォーカスが残るよう <code>aria-disabled</code> にし、理由（<code>.props-note</code>）を <code>aria-describedby</code> で結ぶ。完了したら完了の印（<code>.hanko</code>）へフォーカスを移す。`,
-     `前後のボタン（<code>[</code>、<code>]</code>）は、開いた画面に今見えているストーリーの題のリンクの順で移る。端では <code>aria-disabled</code>。書きかけがあるときの確認はタスクと同じ。`],
+     `欄の順は、題、期日、${t("category")}（親の${t("epic")}があれば引き継ぎで、選べない）、リンク、${t("ac")}、本文、完了の帯。題、リンク、${t("ac")}、本文はいつも入力欄で自動保存し、期日は選んだら保存する（サブタスクと同じ。保存の状態は <code>.save-state</code>）。コメント、変更の履歴、添付、今日やるは無い。`,
+     `完了の帯（<code>.done-bar</code>）は、木の行の「${t("complete")}」と同じ規則。配下の未完了のサブタスクが残るあいだと、親の${t("epic")}が${t("done")}しているあいだは、押してもフォーカスが残るよう <code>aria-disabled</code> にし、理由（<code>.props-note</code>）を <code>aria-describedby</code> で結ぶ。完了したら完了の印（<code>.hanko</code>）へフォーカスを移す。`,
+     `前後のボタン（<code>[</code>、<code>]</code>）は、開いた画面に今見えているストーリーの題のリンクの順で移る。端では <code>aria-disabled</code>。書きかけがあるときの確認はサブタスクと同じ。`],
     ".drawer .drawer-top .row-menu .row-menu-btn .chip.is-ok .props .done-bar .done-bar-done .hanko .save-state .field-hint / SQ.drawerHtml（drawer.kind = story）/ a.tree-link[data-story]")],
-  ["files", "添付ファイル", () => block("files", "添付ファイル", "タスク、ストーリー、エピック、コメントに付ける。画像も動画もそれ以外も1行ずつ並べ、容量、上げた人、上げた日時を横に出す。名前を押すとプレビューが開く。「ファイルを選ぶ」は複数を選べて、選んだ数だけ行が増える（ドラッグでも同じ）。",
+  ["files", "添付ファイル", () => block("files", "添付ファイル", "サブタスク、ストーリー、エピック、コメントに付ける。画像も動画もそれ以外も1行ずつ並べ、容量、上げた人、上げた日時を横に出す。名前を押すとプレビューが開く。「ファイルを選ぶ」は複数を選べて、選んだ数だけ行が増える（ドラッグでも同じ）。",
     `<div class="field"><span class="field-label">一覧と上げる場所</span>${SQ.attachments("t1")}</div>
      <div class="field"><span class="field-label">上げている途中と失敗</span>
        ${SQ.fileRow({ id: "x1", name: "スクリーンショット 2026-10-20 11.41.png", type: "image", size: "1.8 MB", state: "uploading", pct: 60 })}
@@ -962,7 +962,7 @@ const SECTIONS = [
     ] }),
     [".markdown-editor は入力欄、上げる場所、ファイル行を --space-2 の間隔で並べる。狭い幅では説明とボタンが折り返す。", "上げているファイルは「やめる」、失敗は「閉じる」、保存待ちは「外す」で取り除く。未編集の自動挿入画像は本文からも外し、編集済みの本文は残す。取り除いたら入力欄へフォーカスを戻し、結果を読み上げる。", "ファイルと一緒にコピーした本文は選択範囲へ貼り付ける。コピー元が渡したファイル名だけの文字列は本文に入れない。", "容量上限の案内は欄全体に1回だけ出し、各行には短い理由を示す。終了したワークスペースの欄は読むだけにし、ファイルの追加と保存待ちの取り外しを止める。", "1ファイル50 MBまで。画像は Markdown の ![ファイル名](…) で差し込み、画像以外は本文に差し込まず添付する。生の HTML は許さない。"],
     ".markdown-editor / .textarea / .dropzone.is-disabled / .files .file-row .file-main .file-name .file-meta .file-actions .is-error .file-bar / .field-error .field-hint")],
-  ["markdown", "Markdown の本文", () => block("markdown", "Markdown の本文", "タスクの本文、コメント、決まった欄、ストーリーとエピックの本文を描く。生の HTML は文字で出し、リンクは http と https の絶対 URL だけにする。",
+  ["markdown", "Markdown の本文", () => block("markdown", "Markdown の本文", "サブタスクの本文、コメント、決まった欄、ストーリーとエピックの本文を描く。生の HTML は文字で出し、リンクは http と https の絶対 URL だけにする。",
     `<div class="field"><span class="field-label">見出し、段落、リスト、チェックリスト、引用、コード、区切り線、表</span>${SQ.markdownSample()}</div>
      <div class="field"><span class="field-label">リンクにしないもの（HTML、相対リンク、mailto:、外部の画像）</span>${SQ.markdownSample("unsafe")}</div>
      <div class="field"><span class="field-label">1秒で終わらなかったとき（書かれたまま出し、注記を添える。変換を待つ間は注記の無い同じ見た目）</span>${SQ.markdownSample("plain")}</div>`,
@@ -970,7 +970,7 @@ const SECTIONS = [
     ".doc-box h1-h6 .doc-h1 .doc-h6 / ul ol li.is-task / blockquote pre code hr del a .doc-literal / .doc-table table th td .is-center .is-right / .doc-box.is-plain .props-note")],
   ["assistant", "AI のアシスタント", () => block("assistant", "AI のアシスタント", "画面から AI に、言葉で質問したり操作を頼んだりする。上の帯のボタンでパレットを開いて頼み、続けて話したいときだけ「横の欄で続ける」で右の欄へ移す。画面の見本でも、上の帯から開いて試せる。",
     assistDemo(),
-    ["開いている画面（タスクの詳細を開いていればそのタスク）を前提として渡し、入力の下の札で示す。札の × で外せる。", "読むだけの頼みごとは、そのまま答える。答えに出た" + t("task") + "は押すと詳細が開く。", "変える頼みごとは、行ごとに「項目・今・変えた後」を出し、人が「実行する」を押してから1回で変える。外した行は変えない。5 件を超えると、先頭の 5 件だけ出して残りを畳み、残りを開くまで実行できない。", "できないことは、できない理由と、誰に頼めばできるかを書く。失敗したときは、何も変えていないことを書く。", "送る先と、会話を保存しないことを、いつも下に出す。", "横の欄は、1500px 以上の画面では本文を左へ寄せ、それより狭いと右に重ねる。タスクの詳細の引き出しは横の欄の上に出す。", "操作の色は押せる所だけに使う。アシスタントの名前、考え中の印、確認の枠は文字と形で示す。"],
+    ["開いている画面（サブタスクの詳細を開いていればそのサブタスク）を前提として渡し、入力の下の札で示す。札の × で外せる。", "読むだけの頼みごとは、そのまま答える。答えに出た" + t("task") + "は押すと詳細が開く。", "変える頼みごとは、行ごとに「項目・今・変えた後」を出し、人が「実行する」を押してから1回で変える。外した行は変えない。5 件を超えると、先頭の 5 件だけ出して残りを畳み、残りを開くまで実行できない。", "できないことは、できない理由と、誰に頼めばできるかを書く。失敗したときは、何も変えていないことを書く。", "送る先と、会話を保存しないことを、いつも下に出す。", "横の欄は、1500px 以上の画面では本文を左へ寄せ、それより狭いと右に重ねる。サブタスクの詳細の引き出しは横の欄の上に出す。", "操作の色は押せる所だけに使う。アシスタントの名前、考え中の印、確認の枠は文字と形で示す。"],
     ".assist-launch .kbd / .assist-palette .assist-sheet .assist-ask .assist-input .assist-context .assist-ctx .assist-body .assist-foot / .assist-suggest .assist-example / .assist-msg .is-user .is-ai .assist-who .assist-steps .assist-spin .assist-text .assist-caret .assist-refs / .assist-confirm .assist-changes .assist-change .assist-change-diff .assist-confirm-foot .assist-after .is-done / .assist-panel .assist-panel-head .assist-thread / .callout.is-danger")],
 ];
 

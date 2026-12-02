@@ -58,7 +58,7 @@ test('失敗のトーストは左に縦線が付き、成功の倍の 8 秒ほ�
   await page.goto('/aoba');
 
   await page.getByRole('button', { name: '今日やる: 消えた行' }).click();
-  const toast = page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' });
+  const toast = page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' });
   await expect(toast).toBeVisible();
   await expect(toast).toHaveClass(/is-failure/);
   // 左の縦線は 4px の実線。成功のトーストには付かない
@@ -122,7 +122,7 @@ test('390px の失敗トーストは下のタブバーを覆わない（#1102）
   await routeOperation(page, taskTodayMark, { slug: 'aoba' }, (call) => call.fail(404, 'not_found'));
   await page.goto('/aoba');
   await page.getByRole('button', { name: '今日やる: 消えた行' }).click();
-  const toast = page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' });
+  const toast = page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' });
   await expect(toast).toBeVisible();
   const toastBox = await toast.boundingBox();
   const tabsBox = await page.locator('.mobile-tabs').boundingBox();

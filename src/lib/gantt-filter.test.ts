@@ -73,7 +73,7 @@ test('完了の行は種類を問わず隠し、未完了の子の字下げを�
   ]);
 });
 
-test.each(['assignee', 'category'] as const)('グループ %s はタスクを平らに並べ、未設定を末尾に出す', (group) => {
+test.each(['assignee', 'category'] as const)('グループ %s はサブタスクを平らに並べ、未設定を末尾に出す', (group) => {
   const filter = filterOf(`q=abc&group=${group}`);
   expect(
     groupedGanttTasks(rows, filter, group).map(({ id, rows }) => [id, rows.map((row) => [row.id, row.depth])]),

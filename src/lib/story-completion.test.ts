@@ -9,7 +9,7 @@ function conflict(reason: string, code = 'conflict') {
 describe('completionFailureMessage', () => {
   test('未完了のタスクが残っている、すでに完了している、親が完了している、は理由の文を返し、木を読み直す', () => {
     expect(completionFailureMessage(conflict('open_tasks'), 'complete')).toEqual({
-      message: '未完了のタスクが残っているため、完了にできません。一覧を読み直します',
+      message: '未完了のサブタスクが残っているため、完了にできません。一覧を読み直します',
       reload: true,
     });
     expect(completionFailureMessage(conflict('completed'), 'complete').message).toContain('すでに完了です');

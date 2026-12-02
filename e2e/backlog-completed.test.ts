@@ -43,7 +43,7 @@ test('親なしと配下の完了をキーボードで開閉し、詳細を開�
     await page.getByRole('button', { name: `${done}にする: ${title}`, exact: true }).click();
     await completed;
     // 経験値は付かないので、トーストに XP の行を出さない（#1431）
-    const toast = page.getByRole('status').filter({ hasText: 'タスクを完了にしました' }).last();
+    const toast = page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' }).last();
     await expect(toast).toBeVisible();
     await expect(toast).not.toContainText('XP');
   }
@@ -90,7 +90,7 @@ test('親なしと配下の完了をキーボードで開閉し、詳細を開�
   await page.getByRole('button', { name: childClosedName, exact: true }).click();
   const childOpen = page.getByRole('button', { name: `${done} 1 件を閉じる（目標-${suffix}）`, exact: true });
   await expect(childOpen).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('group', { name: `目標-${suffix}の${done}したタスク` })).toBeVisible();
+  await expect(page.getByRole('group', { name: `目標-${suffix}の${done}したサブタスク` })).toBeVisible();
   const childTitle = page.locator('.completed-list').getByRole('button', { name: `配下の完了-${suffix}`, exact: true });
   await expectModalFocus(page, {
     opener: childTitle,
@@ -152,7 +152,7 @@ test('絞り込み中は、完了だけを持つストーリーに「まだあ�
   await bar.getByRole('searchbox', { name: 'タイトルで探す' }).fill(story);
   const folded = page.locator('p.tree-folded', { hasText: '完了 1 件を折りたたんでいます' });
   await expect(folded).toBeVisible();
-  await expect(page.getByText('タスクはまだありません')).toHaveCount(0);
+  await expect(page.getByText('サブタスクはまだありません')).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^完了 1 件を(折りたたんでいます|閉じる)/ })).toHaveCount(0);
 
   // 絞り込みを外すと、開いていた一覧は閉じた状態に戻る
@@ -195,11 +195,11 @@ test('開いた直後に空の案内を出さず、押したボタンが消え�
     const flag = window as Window & { emptyShown?: boolean };
     flag.emptyShown = false;
     new MutationObserver(() => {
-      if (document.body.textContent?.includes('完了したタスクはありません')) flag.emptyShown = true;
+      if (document.body.textContent?.includes('完了したサブタスクはありません')) flag.emptyShown = true;
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
   await page.getByRole('button', { name: '親のない完了 1 件を折りたたんでいます', exact: true }).click();
-  const list = page.getByRole('group', { name: '親のない完了したタスク' });
+  const list = page.getByRole('group', { name: '親のない完了したサブタスク' });
   await expect(list.getByRole('status')).toHaveText('読み込んでいます');
   await expect(list.locator('.entry')).toHaveCount(20);
   await expect(list.getByRole('status')).toHaveText('');

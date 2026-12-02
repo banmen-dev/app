@@ -353,7 +353,7 @@ h1, h2, h3 { margin: 0; text-wrap: balance; }
   </div>
 </header>
 <main class="tiles" id="tiles"></main>
-<p class="foot-note">部品: 色、文字、ボタン、状態の印、タスクの行、エピックのカード、レベルと積載量。</p>
+<p class="foot-note">部品: 色、文字、ボタン、状態の印、サブタスクの行、エピックのカード、レベルと積載量。</p>
 
 <script>
 "use strict";
@@ -362,7 +362,7 @@ const WORDS = {
   detail: "詳細", points: "ポイント",
   due: "期日", capacity: "作業量と基準", over: "超過",
   done: "完了", complete: "完了にする",
-  task: "タスク", sprint: "スプリント",
+  task: "サブタスク", sprint: "スプリント",
 };
 const w = (k) => WORDS[k];
 const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;

@@ -20,7 +20,7 @@ test('断られた題の保存の理由を、状態と code で分ける', () =>
   expect(fail(409).message).toContain('ほかの人が同時に直した');
   expect(fail(409, 'workspace_closed').stale).toBe(true);
   expect(fail(401).stale).toBe(true);
-  expect(fail(404).message).toContain('タスク');
+  expect(fail(404).message).toContain('サブタスク');
   expect(fail(400).message).toContain('入力を受け付けられません');
   expect(fail(0).message).toContain('保存できませんでした');
 });

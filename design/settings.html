@@ -193,7 +193,7 @@ SQ.mount("settings", () => `
         <button class="btn is-sm" type="button">${t("retry")}</button><span class="field-hint" role="status">${t("retryFailed")}</span>
         <div class="form-actions"><button class="btn is-primary" type="button">${t("sprintNamingSave")}</button><span class="field-hint" role="status">${t("sprintNamingUnchanged")}</span></div>
       </details>`)}
-    ${SQTaskTemplates.canReadSettings() ? setting(t("taskTemplate"), `繰り返し使う${t("task")}の組を用意します。`, SQTaskTemplates.settings()) : ""}
+    ${SQTaskTemplates.canReadSettings() ? setting(t("taskTemplate"), t("taskTemplateDescription"), SQTaskTemplates.settings()) : ""}
     ${setting(t("dod"), `すべての${t("task")}に共通する完了の基準。${t("backlog")}の上と、完了の操作の横に出します。`, `
       <div class="field"><label class="field-label" for="dod">Markdown</label><textarea class="textarea" id="dod" rows="8" aria-describedby="dod-hint">${D.definitionOfDone.map((d) => `- ${esc(d)}`).join("\n")}</textarea>
         <span class="field-hint" id="dod-hint">Markdown で書けます。空にして保存すると、どこにも出しません。</span>
@@ -201,7 +201,7 @@ SQ.mount("settings", () => `
     ${setting(t("category"), `${t("epic")}に振ると配下が引き継ぎます。「月ごとに計上する」${t("category")}は、完了の記録に計上月を持ちます。`,
       orderList(Object.values(D.categories).map((c) => ({ html: `<span class="order-main"><input class="input" value="${esc(c.name)}" aria-label="名前"><label class="toggle"><input type="checkbox" ${c.monthly ? "checked" : ""}><span>月ごとに計上する</span></label></span>` }))) +
       `<div><button class="btn is-sm" type="button">${icon("plus")}${t("category")}を足す</button></div>`)}
-    ${setting("リポジトリ", `${t("task")}がどのリポジトリの作業かを示します。${t("task")}に1つまで振れ、行のチップかタスクの詳細で選びます。取り込み元の入る先を結ぶと、そこから取り込んだ${t("task")}に自動で振ります。`,
+    ${setting("リポジトリ", `${t("task")}がどのリポジトリの作業かを示します。${t("task")}に1つまで振れ、行のチップかサブタスクの詳細で選びます。取り込み元の入る先を結ぶと、そこから取り込んだ${t("task")}に自動で振ります。`,
       orderList(Object.values(D.repositories).map((r) => ({ html: `<span class="order-main"><input class="input" value="${esc(r.name)}" aria-label="名前"><select class="select" aria-label="結ぶ取り込み元の入る先"><option ${r.source ? "" : "selected"}>結ばない</option>${D.connections.filter((c) => c.provider === "github").flatMap((c) => c.scope.items).map((it) => `<option ${it === r.source ? "selected" : ""}>${esc(it)}（GitHub）</option>`).join("")}</select></span>` }))) +
       `<div><button class="btn is-sm" type="button">${icon("plus")}リポジトリを足す</button></div>`)}
     ${setting(`${t("points")}の換算`, `${t("capacity")}で、${t("points")}を時間に直す比率。適用を始める月を付けて変えるので、過去の月の値は動きません。`, `

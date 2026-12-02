@@ -124,7 +124,7 @@ test('絞った状態の作成はそのストーリーを親にし、その場�
     });
   });
   await page.goto(`${PATH}?story=${STORY.id}`);
-  const input = page.getByRole('textbox', { name: 'タスクを足す: 未着手', exact: true });
+  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true });
   await input.fill('絞り込みで追加する札');
   await input.press('Enter');
   await expect(page.locator('.card-title', { hasText: '絞り込みで追加する札' })).toBeVisible();
@@ -137,11 +137,11 @@ test('完了したストーリーへの作成の409は既存の理由を出す',
   await mockOperation(page, sprintBoard, { slug: 'aoba' }, sample());
   await routeOperation(page, taskCreate, { slug: 'aoba' }, (call) => call.fail(409, 'conflict'));
   await page.goto(`${PATH}?story=${STORY.id}`);
-  const input = page.getByRole('textbox', { name: 'タスクを足す: 未着手', exact: true });
+  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true });
   await input.fill('断られる札');
   await input.press('Enter');
   await expect(
-    page.getByText('このストーリーは完了したので、タスクを足せません。一覧を読み直します', { exact: true }),
+    page.getByText('このストーリーは完了したので、サブタスクを足せません。一覧を読み直します', { exact: true }),
   ).toBeVisible();
 });
 
@@ -270,11 +270,11 @@ test('親付き作成の404は親も含む理由を出し、親を引き継ぐ�
   await page.goto(`${PATH}?story=${STORY.id}`);
   const column = page.locator('.board-col').first();
   await expect(column).toContainText('絞り込んだストーリーの下に追加します');
-  const input = column.getByRole('textbox', { name: 'タスクを足す: 未着手', exact: true });
+  const input = column.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true });
   await input.fill('親が消えた札');
   await input.press('Enter');
   await expect(column).toContainText(
-    'このストーリーかスプリントか列が見つかりません。タスクは作られていません。一覧を読み直します',
+    'このストーリーかスプリントか列が見つかりません。サブタスクは作られていません。一覧を読み直します',
   );
 });
 
@@ -298,7 +298,7 @@ test('絞り込みと列の畳み・保存・下書き・移動先フォーカ�
   await expect(todo.locator('.board-col-pts')).toHaveText('5 pt');
   await expect(draft).toBeHidden();
   await page.keyboard.press('c');
-  await expect(page.getByRole('textbox', { name: 'タスクを足す: 作業中', exact: true })).toBeFocused();
+  await expect(page.getByRole('textbox', { name: 'サブタスクを足す: 作業中', exact: true })).toBeFocused();
   await todoToggle.click();
   await expect(draft).toHaveValue('畳んでも残る下書き');
   const workingToggle = page.getByRole('button', { name: '作業中の開閉', exact: true });
@@ -393,7 +393,7 @@ test('ポインタが乗ったまま消したカードの強調を残さない',
   await card.locator('.card-foot').hover();
   await expect(page.locator('.card.is-story-highlighted')).toHaveCount(3);
   await card.locator('.row-menu-btn').click();
-  await card.getByRole('menuitem', { name: 'このタスクを削除する', exact: true }).click();
+  await card.getByRole('menuitem', { name: 'このサブタスクを削除する', exact: true }).click();
   await expect(page.locator('.card')).toHaveCount(3);
   await expect(page.locator('.card.is-story-highlighted')).toHaveCount(0);
   await expect(page.locator('.card.is-story-dimmed')).toHaveCount(0);
@@ -430,7 +430,7 @@ test('隙間で保った強調のストーリーが盤から消えたら、残�
   await expect(page.locator('.card.is-story-dimmed')).toHaveCount(3);
   // ポインタを動かさずに、キーボードで「⋯」から削除する
   await card.locator('.row-menu-btn').press('Enter');
-  await card.getByRole('menuitem', { name: 'このタスクを削除する', exact: true }).press('Enter');
+  await card.getByRole('menuitem', { name: 'このサブタスクを削除する', exact: true }).press('Enter');
   await expect(page.locator('.card')).toHaveCount(3);
   await expect(page.locator('.card.is-story-highlighted')).toHaveCount(0);
   await expect(page.locator('.card.is-story-dimmed')).toHaveCount(0);
@@ -501,7 +501,7 @@ test('最後の対象カードを削除したら中立の案内で絞り込み�
   await page.goto(`${PATH}?story=${STORY.id}`);
   await expect(page.locator('.card')).toHaveCount(1);
   await page.locator('.card .row-menu-btn').click();
-  await page.getByRole('menuitem', { name: 'このタスクを削除する', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'このサブタスクを削除する', exact: true }).click();
   await expect(page).not.toHaveURL(/story=/);
   await expect(page.locator('.card')).toHaveCount(3);
   await expect(
@@ -579,7 +579,7 @@ test('絞り込み中も戻せない完了カードは理由を伝え、書き�
   await expect(
     page.getByRole('status').filter({
       hasText:
-        '完了したストーリーの下のタスクは戻せません。先にストーリーの完了を取り消してください。一覧を読み直します',
+        '完了したストーリーの下のサブタスクは戻せません。先にストーリーの完了を取り消してください。一覧を読み直します',
     }),
   ).toBeVisible();
   await waitForSettled(page);

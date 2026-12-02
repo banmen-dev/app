@@ -59,7 +59,7 @@ test('タスクをストーリーに変える: 引き継がれないものが出
 
   await dialog.getByRole('button', { name: '変える', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator('.toasts:visible .toast', { hasText: 'タスクをストーリーに変えました' })).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: 'サブタスクをストーリーに変えました' })).toBeVisible();
   // 木には、ストーリーの行（題のリンクは data-story-id を持つ）が出て、フォーカスがそこへ移る
   const story = page.locator('a[data-story-id]', { hasText: '見積もりを出す' });
   await expect(story).toBeVisible();
@@ -74,7 +74,7 @@ test('ストーリーをエピックに変える（行の「⋯」。エピッ�
 
   const dialog = await openConvert(page, '会員の登録を簡単にする');
   const group = dialog.getByRole('radiogroup', { name: '変える先' });
-  await expect(group.getByRole('radio', { name: 'タスク' })).toBeChecked();
+  await expect(group.getByRole('radio', { name: 'サブタスク' })).toBeChecked();
   await group.getByRole('radio', { name: 'エピック' }).check();
   await dialog.getByRole('button', { name: '変える', exact: true }).click();
 
@@ -90,11 +90,11 @@ test('子のあるストーリーは、理由が添えられて変える先を�
   await addTaskRow(page, 'カードの決済を足す', '決済を整える');
 
   const dialog = await openConvert(page, '決済を整える');
-  const reason = dialog.getByText('配下にタスクがあるため、種類を変えられません。', { exact: false });
+  const reason = dialog.getByText('配下にサブタスクがあるため、種類を変えられません。', { exact: false });
   await expect(reason).toBeVisible();
   for (const radio of await dialog.getByRole('radio').all()) {
     await expect(radio).toBeDisabled();
-    await expect(radio).toHaveAccessibleDescription(/配下にタスクがあるため/);
+    await expect(radio).toHaveAccessibleDescription(/配下にサブタスクがあるため/);
   }
   const submit = dialog.getByRole('button', { name: '変える', exact: true });
   await expect(submit).toHaveAttribute('aria-disabled', 'true');
@@ -109,7 +109,7 @@ test('子のあるストーリーは、理由が添えられて変える先を�
 });
 
 test('コメントのあるタスクは、送ると理由が出て変えられない', async ({ page, baseURL }) => {
-  await createWorkspace(page, 'コメントのあるタスクのワークスペース');
+  await createWorkspace(page, 'コメントのあるサブタスクのワークスペース');
   await addTaskRow(page, '仕様を確かめる');
   const taskId = await page.locator('a[data-task-id]', { hasText: '仕様を確かめる' }).getAttribute('data-task-id');
   const created = await page.request.post(`/api/aoba/${commentCreate.name}`, {
@@ -163,7 +163,7 @@ test('タスクの引き出しの「種類を変える」から変えると、�
   const epic = page.locator('a[data-epic-id]', { hasText: '引き出しで変える' });
   await expect(epic).toBeVisible();
   await expect(epic).toBeFocused();
-  await expect(page.locator('.toasts:visible .toast', { hasText: 'タスクをエピックに変えました' })).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: 'サブタスクをエピックに変えました' })).toBeVisible();
 });
 
 test('ストーリーとエピックの引き出しの「⋯」にも「種類を変える」が出る', async ({ page }) => {

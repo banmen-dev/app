@@ -33,7 +33,7 @@ test('3つの集計が見本の順に並び、起票と完了を反映し、絞�
   await createWorkspace(page, '見出しの件数');
   const tallies = page.locator('.page-head .tally');
   // 「詳細 未記入」は出さない（#1263）
-  await expect(tallies.locator('dt')).toHaveText(['未完了のタスク', '未見積もり', 'スプリントに入っていない']);
+  await expect(tallies.locator('dt')).toHaveText(['未完了のサブタスク', '未見積もり', 'スプリントに入っていない']);
   await expect(tallies.locator('dd')).toHaveText(['0', '0', '0']);
   await expect(tallies.locator('.is-warn')).toHaveCount(0);
   await addTaskRow(page, '請求の確認');
@@ -114,7 +114,7 @@ test('絞り込みで隠れる起票も、木の応答が来る前から全体�
   });
   const finishReading = await holdTree(page);
   try {
-    const input = await chooseTreeKind(page, 'タスク');
+    const input = await chooseTreeKind(page, 'サブタスク');
     await input.fill('手順を書く');
     const saved = waitForResponses(page, '/task-create');
     await input.press('Enter');

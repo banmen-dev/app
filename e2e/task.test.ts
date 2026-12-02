@@ -50,7 +50,7 @@ test('作ったワークスペース: タスクを作って完了にすると、
   await createWorkspace(page, '一本道ワークスペース');
 
   // タスクが無いうちは、最初の一歩を示す
-  await expect(page.getByText('まだタスクがありません')).toBeVisible();
+  await expect(page.getByText('まだサブタスクがありません')).toBeVisible();
 
   await addTaskRow(page, '見積もりを送る');
   await expect(page.getByRole('status').filter({ hasText: 'バックログの末尾に足しました' })).toBeVisible();
@@ -73,7 +73,7 @@ test('作ったワークスペース: タスクを作って完了にすると、
   await expect(stamp).toBeVisible();
   await expect(stamp).toBeFocused();
   await expect(row.getByRole('button', { name: /完了にする/ })).toHaveCount(0);
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを完了にしました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' })).toBeVisible();
   // 読み直すまで、折りたたみの件数には入らない
   await expect(page.locator('.tree-folded')).toHaveCount(0);
 
@@ -82,7 +82,7 @@ test('作ったワークスペース: タスクを作って完了にすると、
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
   await expect(page.locator('.entry')).toHaveCount(0);
   // 未完了が0件で完了済みがあるときは、折りたたみの行の上に次の一歩を示す
-  await expect(page.getByText('未完了のタスクはありません')).toBeVisible();
+  await expect(page.getByText('未完了のサブタスクはありません')).toBeVisible();
   await expect(page.locator('.tree-folded.is-root')).toHaveText('親のない完了 1 件を折りたたんでいます');
   expect(await collect()).toEqual([]);
 });
@@ -90,7 +90,7 @@ test('作ったワークスペース: タスクを作って完了にすると、
 test('スクラムの言葉: 同じ流れで、言葉がスクラムの言葉になる。ポイントを選ばないと未見積もり', async ({ page }) => {
   const collect = await watchViolations(page);
   await createWorkspace(page, '一本道チーム');
-  await expect(page.getByText('まだタスクがありません')).toBeVisible();
+  await expect(page.getByText('まだサブタスクがありません')).toBeVisible();
 
   await addTaskRow(page, '請求書を出す');
 
@@ -99,7 +99,7 @@ test('スクラムの言葉: 同じ流れで、言葉がスクラムの言葉に
   await row.getByRole('button', { name: /完了にする/ }).click();
   await expect(row.getByRole('button', { name: 'ポイント: 未設定' })).toBeVisible();
   await expect(row.getByRole('img', { name: '請求書を出す: 完了' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを完了にしました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' })).toBeVisible();
 
   await page.reload();
   await expect(page.locator('.tree-folded.is-root')).toHaveText('親のない完了 1 件を折りたたんでいます');
@@ -141,12 +141,12 @@ test('詳細の引き出しで完了にしたタスクは、完了の帯の「�
   // 完了していないうちは「戻す」を出さない
   await expect(bar.getByRole('button', { name: /を戻す/ })).toHaveCount(0);
   await bar.getByRole('button', { name: '完了にする', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを完了にしました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' })).toBeVisible();
   await expect(bar.getByRole('img', { name: '完了' })).toBeFocused();
 
   // 戻すと、確かめずに送り、「完了にする」に替わって、そこへフォーカスが移る
   await bar.getByRole('button', { name: '完了を戻す: 議事録をまとめる' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'タスクの完了を戻しました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクの完了を戻しました' })).toBeVisible();
   const completeButton = bar.getByRole('button', { name: '完了にする', exact: true });
   await expect(completeButton).toBeFocused();
   await expect(bar.getByRole('button', { name: /を戻す/ })).toHaveCount(0);

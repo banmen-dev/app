@@ -77,7 +77,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
     ]);
     await expect(rows.nth(1).getByRole('button', { name: 'ハルカを外す' })).toHaveText('外す');
     await expect(page.locator('.action-note')).toHaveText(
-      '外すと、その人の未完了のタスクは担当なしに戻ります。完了の記録は残ります。',
+      '外すと、その人の未完了のサブタスクは担当なしに戻ります。完了の記録は残ります。',
     );
 
     // 承諾待ちの招待。招待した日はワークスペースのタイムゾーン（東京）の日付
@@ -303,7 +303,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
     // やめると送らない
     await remove.click();
     await expect(dialog).toContainText(
-      'ハルカはワークスペースから外れます。担当していた未完了のタスクは担当なしに戻ります。完了の記録は残ります。戻すには、もう一度招待します。',
+      'ハルカはワークスペースから外れます。担当していた未完了のサブタスクは担当なしに戻ります。完了の記録は残ります。戻すには、もう一度招待します。',
     );
     await dialog.getByRole('button', { name: 'やめる' }).click();
     await expect(dialog).toBeHidden();
@@ -459,7 +459,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
 
     await page.getByRole('button', { name: `${name}から抜ける` }).click();
     const dialog = page.getByRole('dialog', { name: `${name}から抜けますか` });
-    await expect(dialog).toContainText('担当していた未完了のタスクは担当なしに戻ります。');
+    await expect(dialog).toContainText('担当していた未完了のサブタスクは担当なしに戻ります。');
     await dialog.getByRole('button', { name: '抜ける' }).click();
     await expect(page).toHaveURL(/\/aoba$/);
     await expect(page.locator('.toasts:visible .toast').last()).toHaveText(`${name}から抜けました`);
@@ -648,7 +648,7 @@ test.describe('一般のユーザー（あおば開発のハルカ）', () => {
     await page.goto(MEMBERS_PATH);
     await page.getByRole('button', { name: '受託開発チームから抜ける' }).click();
     const dialog = page.getByRole('dialog', { name: '受託開発チームから抜けますか' });
-    await expect(dialog).toContainText('担当していた未完了のタスクは担当なしに戻ります。');
+    await expect(dialog).toContainText('担当していた未完了のサブタスクは担当なしに戻ります。');
     await expect(dialog).not.toContainText('入れなくなります');
     await dialog.getByRole('button', { name: 'やめる' }).click();
     await expect(dialog).toBeHidden();

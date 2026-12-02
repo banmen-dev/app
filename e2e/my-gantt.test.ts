@@ -125,7 +125,7 @@ test('担当タスクがないときは空の状態を表示する', async ({ pa
     },
   );
   await page.goto('/aoba/gantt');
-  await expect(page.getByText('自分が担当するタスクはありません')).toBeVisible();
+  await expect(page.getByText('自分が担当するサブタスクはありません')).toBeVisible();
   await expect(page.getByRole('link', { name: 'バックログを開く', exact: true })).toBeVisible();
   await expect(page.locator('.gantt')).toHaveCount(0);
 });

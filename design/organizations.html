@@ -110,7 +110,7 @@ const myTodayStates = () => {
       body: '<p class="book-empty">今日やることはまだありません。各組織のバックログから探せます。</p>' },
     { name: "上限の先に未読の組織がある", id: "omitted",
       body: `${omitted}<p class="book-empty">読み込んだ組織には今日やることがありません。</p>`,
-      note: "先頭10組織だけを読んでいるため、全組織にタスクが無いとは案内しません。" },
+      note: "先頭10組織だけを読んでいるため、全組織にサブタスクが無いとは案内しません。" },
     { name: "一部の組織だけ読めなかった", id: "partial",
       body: `<div class="choice-list"><a class="choice" href="today.html"><div><b>${esc(failedName)}</b><span>今日やることを読めませんでした</span></div>${icon("chevron")}</a></div>${section("my-today-partial-today", "今日やると決めたもの", 1, `<div class="book">${myTodayEntry(task)}</div>`, "", 3)}`,
       note: "読めた組織の分は残します。読めなかった組織も、折り返す押せる行でホームへ移れます。" },

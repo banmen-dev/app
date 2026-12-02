@@ -50,7 +50,7 @@ test('設定で欄を足す → 欄が空でも木と見出しに未記入は出
   await addTaskRow(page, '履歴の画面を作る');
   const row = page.locator('.entry', { hasText: '失効の通知を直す' });
   await expect(page.locator('.page-head .tally dt')).toHaveText([
-    '未完了のタスク',
+    '未完了のサブタスク',
     '未見積もり',
     'スプリントに入っていない',
   ]);
@@ -137,7 +137,7 @@ test('計画の画面の先のスプリントとスプリントに入れるダ�
   page,
 }) => {
   await createWorkspace(page, '計画の欄ワークスペース');
-  await addTaskRow(page, '書いていないタスク');
+  await addTaskRow(page, '書いていないサブタスク');
 
   // 計画の画面でスプリントを作り、欄が空のタスクを入れる
   await page.getByRole('link', { name: '計画', exact: true }).click();
@@ -152,8 +152,8 @@ test('計画の画面の先のスプリントとスプリントに入れるダ�
 
   await page.getByRole('button', { name: 'バックログから入れる: スプリント「第1回」' }).click();
   const picker = page.getByRole('dialog', { name: 'スプリント「第1回」に入れる' });
-  const list = picker.getByRole('group', { name: '入れるタスク' });
-  const checkbox = list.getByRole('checkbox', { name: /^書いていないタスク/ });
+  const list = picker.getByRole('group', { name: '入れるサブタスク' });
+  const checkbox = list.getByRole('checkbox', { name: /^書いていないサブタスク/ });
   await checkbox.check();
   // 選んだ件数だけを出し、行の読み上げにも未記入を添えない
   await expect(picker.locator('.pick-count')).toHaveText('1 件を選んでいます');

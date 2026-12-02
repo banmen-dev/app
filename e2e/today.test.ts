@@ -307,7 +307,7 @@ test('担当のタスクが無いときは今日やると決めたものだけ�
   const section = region(page, '今日やると決めたもの');
   // 空でも出す節なので件数は出さず、集計の 0 と空の状態の案内で伝える。線画は今日やるの印と同じ太陽
   await expect(section.locator('.section-count')).toHaveCount(0);
-  await expect(section.getByText('今日やるタスクはまだありません')).toBeVisible();
+  await expect(section.getByText('今日やるサブタスクはまだありません')).toBeVisible();
   await expect(section.locator('.empty .art use')).toHaveAttribute('href', '#a-sun');
   await expect(page.locator('symbol#a-sun path').first()).toBeAttached();
   await expect(section.locator('.empty')).not.toContainText('太陽');
@@ -637,14 +637,14 @@ test('今日やることを読めなかったときは、空の一覧にせず�
   await page.goto('/aoba');
 
   await expect(page.getByRole('heading', { level: 1, name: '読み込めませんでした' })).toBeVisible();
-  await expect(page.getByText('今日やるタスクはまだありません')).toHaveCount(0);
+  await expect(page.getByText('今日やるサブタスクはまだありません')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '今日やると決めたもの' })).toHaveCount(0);
 
   await unroute();
   await mockOperation(page, today, { slug: 'aoba' }, { tasks: [], sprint_goals: [] });
   await page.getByRole('button', { name: 'もう一度試す' }).click();
   await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
-  await expect(page.getByText('今日やるタスクはまだありません')).toBeVisible();
+  await expect(page.getByText('今日やるサブタスクはまだありません')).toBeVisible();
 });
 
 // 読み取りの行を外す。見つからないときは何も外さない（findIndex の -1 を splice に渡すと最後の行が消える）
@@ -724,8 +724,8 @@ test('完了にすると今日の完了に移って静止でなく判を押す�
 
   await page.getByRole('button', { name: '完了にする: 終わらせる' }).click();
   const done = region(page, '今日の完了').locator('.entry', { hasText: '終わらせる' });
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを完了にしました' })).toBeVisible();
-  const toastText = page.getByRole('status').filter({ hasText: 'タスクを完了にしました' }).locator('span');
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' })).toBeVisible();
+  const toastText = page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' }).locator('span');
   await expect(toastText).toHaveCSS('white-space', 'pre-line');
   const toastBox = await toastText.boundingBox();
   expect(toastBox).not.toBeNull();
@@ -748,7 +748,7 @@ test('完了の知らせに経験値を出さない', async ({ page }) => {
   await routeTodayState(page, [row('見積もり済み', { today_on: TODAY, points: 3 })]);
   await page.goto('/aoba');
   await page.getByRole('button', { name: '完了にする: 見積もり済み' }).click();
-  const toast = page.getByRole('status').filter({ hasText: 'タスクを完了にしました' });
+  const toast = page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' });
   await expect(toast).toBeVisible();
   await expect(toast).not.toContainText('XP');
 });
@@ -802,7 +802,7 @@ test('印を断られたら理由を知らせて読み直し、完了を戻せ�
   );
 
   await page.getByRole('button', { name: '完了を戻す: 親が完了した' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'の下のタスクは戻せません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'の下のサブタスクは戻せません' })).toBeVisible();
   await expect(region(page, '今日の完了').locator('.entry-title')).toHaveText(['親が完了した']);
 });
 
@@ -816,7 +816,7 @@ test('行が消えていて印を 404 で断られたら、読み直して行を
   await page.goto('/aoba');
 
   await page.getByRole('button', { name: '今日やる: 消えた行' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' })).toBeVisible();
   await expect(page.locator('.entry-title')).toHaveText(['残る行']);
   await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeFocused();
 });
@@ -848,11 +848,11 @@ test('完了を 409 の conflict で断られたとき、読み直して完了�
   await page.goto('/aoba');
 
   await page.getByRole('button', { name: '完了にする: 先に完了された' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'このタスクは、すでに完了です' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは、すでに完了です' })).toBeVisible();
   await expect(region(page, '今日の完了').locator('.entry-title')).toHaveText(['先に完了された']);
 
   await page.getByRole('button', { name: '完了にする: 読み取りから外れた' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' })).toBeVisible();
 
   await page.getByRole('button', { name: '完了にする: 競合に負け続けた' }).click();
   await expect(page.getByRole('status').filter({ hasText: '完了にできませんでした' })).toBeVisible();
@@ -876,7 +876,7 @@ test('完了を 409 の conflict で断られた後に今日を読み直せな�
 
   await page.getByRole('button', { name: '完了にする: 読み直せない行' }).click();
   await expect(page.getByRole('status').filter({ hasText: '完了にできませんでした' })).toBeVisible();
-  await expect(page.getByText('このタスクは見つかりません')).toHaveCount(0);
+  await expect(page.getByText('このサブタスクは見つかりません')).toHaveCount(0);
 });
 
 // #906: seed の自分用の組織（ユズキ）。依頼先アサヒの付いたタスクが、本物の today の応答で「依頼中」に出る

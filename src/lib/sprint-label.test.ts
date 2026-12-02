@@ -2,8 +2,8 @@ import { expect, test } from 'vitest';
 import { word } from '../shared/vocabulary.ts';
 import { sprintLabel, sprintLabelWithPeriod, completedMessage } from './sprint-label.ts';
 test('完了の知らせは1行で、始まっていないスプリントから外れたら添える', () => {
-  expect(completedMessage(false, word)).toBe('タスクを完了にしました');
-  expect(completedMessage(true, word)).toBe('タスクを完了にしました。始まっていないスプリントから外れました');
+  expect(completedMessage(false, word)).toBe('サブタスクを完了にしました');
+  expect(completedMessage(true, word)).toBe('サブタスクを完了にしました。始まっていないスプリントから外れました');
 });
 
 for (const [name, label, withPeriod] of [

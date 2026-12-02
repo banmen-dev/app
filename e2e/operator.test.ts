@@ -312,7 +312,7 @@ test.describe('運用者', () => {
       '組織・slug',
       '人数 / 上限',
       'ワークスペースの数',
-      'タスクの数',
+      'サブタスクの数',
       '添付・Wiki / 上限',
       '最後に使われた日時',
       '操作',
@@ -320,7 +320,7 @@ test.describe('運用者', () => {
     const aoba = rows.filter({ hasText: 'あおば開発' });
     await expect(aoba.locator('td[data-label="人数 / 上限"]')).toHaveText('5 / 15');
     await expect(aoba.locator('td[data-label="ワークスペースの数"]')).toHaveText('3');
-    await expect(aoba.locator('td[data-label="タスクの数"]')).toHaveText('1,284');
+    await expect(aoba.locator('td[data-label="サブタスクの数"]')).toHaveText('1,284');
     // 上限の下に、人数と容量の上限を変える文字のボタンを置く。読み上げの名前に、どの組織かを添える
     const aobaQuota = aoba.locator('td[data-label="添付・Wiki / 上限"]');
     // 値の下に契約の印（未契約）、続けて契約の変更の文字のボタンを置く

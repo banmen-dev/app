@@ -16,7 +16,7 @@ test('見本の近道一覧はスプリントとカタログだけにカード�
   const labels = [
     '選んだカードを隣の列へ（完了のカードは左で戻す）',
     '選んだ未完了カードを列の中で動かす',
-    '列の末尾の空の行に題を打ち、タスクを足す',
+    '列の末尾の空の行に題を打ち、サブタスクを足す',
   ];
   for (const name of ['sprint.html', 'backlog.html', 'index.html', ''] as const) {
     const errors = await openCatalog(page, name);
@@ -478,13 +478,15 @@ test('見本のチップ: ロックの理由、読み込み中、再試行と離
   await examples.locator('summary').click();
   const locked = examples.locator('[data-chip-example="locked"] .chip-btn').first();
   await expect(locked).toHaveAttribute('aria-disabled', 'true');
-  await expect(locked).toHaveAccessibleDescription('このタスクは完了になっているため、ポイントは直せません。');
+  await expect(locked).toHaveAccessibleDescription('このサブタスクは完了になっているため、ポイントは直せません。');
   await locked.focus();
   await locked.press('Enter');
   await expect(locked).not.toHaveAttribute('aria-expanded');
   const lockedAssignee = examples.locator('[data-chip-example="locked"] .attr-chip').last().locator('.chip-btn');
   await expect(lockedAssignee).toHaveAttribute('aria-disabled', 'true');
-  await expect(lockedAssignee).toHaveAccessibleDescription('このタスクは完了になっているため、担当は替えられません。');
+  await expect(lockedAssignee).toHaveAccessibleDescription(
+    'このサブタスクは完了になっているため、担当は替えられません。',
+  );
   // ロックしたチップには押せる印（山形）を置かず、押せるチップには置く（本番の AttrChip と同じ）
   await expect(examples.locator('[data-chip-example="locked"] .chip-btn .ico')).toHaveCount(0);
   await expect(examples.locator('[data-chip-example="left"] .chip-btn')).toHaveCount(2);

@@ -24,7 +24,7 @@ function row(index: number, target_type: Favorite['target_type'], title: string,
 // 返す順のとおりに並ぶことを確かめるため、id は返す順と逆にし、種類も決まった順にしない（画面が並べ替えると落ちる）
 const ROWS: Favorite[] = [
   row(4, 'task', '朝会の進め方をまとめる', true),
-  row(3, 'story', '招待から最初のタスクまで迷わず進める', true),
+  row(3, 'story', '招待から最初のサブタスクまで迷わず進める', true),
   row(2, 'epic', '初めて使う人が仕事を始められるようにする', true),
   row(1, 'wiki_page', 'ふくろう班の開発手順', false),
 ];
@@ -38,8 +38,8 @@ test('付けた対象が返った順に、種類と一緒に並び、押すと�
   await expect(page.getByRole('heading', { level: 1, name: 'お気に入り' })).toBeVisible();
   const links = page.getByRole('main').locator('.choice-list').getByRole('link');
   await expect(links).toHaveText([
-    /朝会の進め方をまとめる\s*タスク/,
-    /招待から最初のタスクまで迷わず進める\s*ストーリー/,
+    /朝会の進め方をまとめる\s*サブタスク/,
+    /招待から最初のサブタスクまで迷わず進める\s*ストーリー/,
     /初めて使う人が仕事を始められるようにする\s*エピック/,
     /ふくろう班の開発手順\s*Wiki のページ/,
   ]);
@@ -60,7 +60,7 @@ test('お気に入りが無いときは、どこで星を付けるかを出す',
 
   await expect(page.getByText('お気に入りはまだありません')).toBeVisible();
   await expect(
-    page.getByText('タスク、ストーリー、エピック、Wiki のページの星を押すと、ここに並びます。'),
+    page.getByText('サブタスク、ストーリー、エピック、Wiki のページの星を押すと、ここに並びます。'),
   ).toBeVisible();
 });
 

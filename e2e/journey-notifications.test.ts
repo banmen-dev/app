@@ -25,7 +25,7 @@ test('通知を開いて既読にし、受信箱でタスクの取り込み元�
   await signIn(context, baseURL, 'member');
   await page.goto(`/aoba/w/${AOBA_CLIENT_WORKSPACE_ID}/inbox`);
   const task = page
-    .getByRole('list', { name: '受信箱のタスク' })
+    .getByRole('list', { name: '受信箱のサブタスク' })
     .getByRole('listitem')
     .filter({ hasText: '決済の確認画面で金額が欠ける' });
   const source = task.getByRole('link', { name: 'aoba/point-api#41', exact: true });

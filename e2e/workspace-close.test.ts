@@ -58,7 +58,7 @@ test.describe('管理者（あおば開発のミナト）', () => {
     const workspaceUrl = await createWorkspace(page, name);
     // 進行中のうちは帯が無く、タスクの空の行で作れる
     await expect(bannerOf(page)).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: 'タスクを足す', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'サブタスクを足す', exact: true })).toBeVisible();
 
     await page.goto('/aoba/admin');
     const row = workspacesOf(page).locator('tbody tr', { hasText: name });
@@ -107,7 +107,7 @@ test.describe('管理者（あおば開発のミナト）', () => {
     expect(colors[0]).toBe(colors[1]);
     await expect(link).toHaveCSS('text-decoration-line', 'underline');
     await expect(banner.getByRole('button')).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: 'タスクを足す', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'サブタスクを足す', exact: true })).toHaveCount(0);
     // 見出しの右上の「終了 <日>」の印は、帯と重なるので出さない
     await expect(page.locator('.page-head .chip')).toHaveCount(0);
     await expect(link).toHaveAttribute('href', /\/settings#workspace-state$/);
@@ -123,7 +123,7 @@ test.describe('管理者（あおば開発のミナト）', () => {
     await page.goto(workspaceUrl);
     await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
     await expect(bannerOf(page)).toHaveCount(0);
-    await expect(page.getByRole('textbox', { name: 'タスクを足す', exact: true })).toBeVisible();
+    await expect(page.getByRole('textbox', { name: 'サブタスクを足す', exact: true })).toBeVisible();
     expect(await collect()).toEqual([]);
   });
 
@@ -163,7 +163,7 @@ test.describe('管理者（あおば開発のミナト）', () => {
     await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveCount(0);
 
     await page.goto(workspaceUrl);
-    await expect(page.getByRole('textbox', { name: 'タスクを足す', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: 'サブタスクを足す', exact: true })).toHaveCount(0);
     await bannerOf(page).getByRole('link', { name: '設定で再開する' }).click();
     await expect(page).toHaveURL(`${settingsUrl}#workspace-state`);
     await expect(reopen).toBeFocused();

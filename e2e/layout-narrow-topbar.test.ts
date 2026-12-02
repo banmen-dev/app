@@ -182,7 +182,7 @@ test('760pxまでタブを出し、761px以上では既存の枠・検索・表�
       await expect(page.locator('.binding')).toBeVisible();
       await expect(page.locator('.topbar-start .brand')).toBeVisible();
       await expect(page.locator('.nav-toggle')).toBeVisible();
-      await expect(page.getByRole('combobox', { name: '画面とタスクを探す' })).toBeVisible();
+      await expect(page.getByRole('combobox', { name: '画面とサブタスクを探す' })).toBeVisible();
       await expect(page.locator('.account-menu-button .me-detail')).toBeVisible();
     }
   }

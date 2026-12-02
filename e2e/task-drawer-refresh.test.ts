@@ -10,15 +10,15 @@ test.beforeEach(async ({ context, baseURL }) => {
 
 test('後発の詳細を待った保存でも、存在するタスクを消えたと判断しない', async ({ page }) => {
   await createWorkspace(page, '再読み込みが重なる');
-  await addTaskRow(page, '消えていないタスク');
+  await addTaskRow(page, '消えていないサブタスク');
   await rewriteOperation(page, categoryRepositoryList, { slug: 'aoba' }, (output) => ({
     ...output,
     repositories: [{ id: '019a0000-0000-7000-8000-000000000999', name: '削除された接続' }],
   }));
-  await page.getByRole('link', { name: '消えていないタスク', exact: true }).click();
-  const drawer = page.getByRole('dialog', { name: '消えていないタスク' });
+  await page.getByRole('link', { name: '消えていないサブタスク', exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: '消えていないサブタスク' });
   await drawer.getByRole('combobox', { name: '担当', exact: true }).selectOption({ label: 'ミナト' });
-  const sun = drawer.getByRole('button', { name: '今日やる: 消えていないタスク', exact: true });
+  const sun = drawer.getByRole('button', { name: '今日やる: 消えていないサブタスク', exact: true });
   await expect(sun).toHaveAttribute('aria-disabled', 'false');
   let captured = false;
   let first = true;
@@ -211,7 +211,7 @@ test('印の読み直しを完了の読み直しが追い越しても、404 な�
   }
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
-    page.locator('.toast:visible').filter({ hasText: 'このタスクは見つかりません。一覧を読み直します' }),
+    page.locator('.toast:visible').filter({ hasText: 'このサブタスクは見つかりません。一覧を読み直します' }),
   ).toHaveCount(1);
 });
 

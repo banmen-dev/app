@@ -114,7 +114,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
     await expect(page.getByRole('navigation', { name: 'パンくず' }).locator('[aria-current="page"]')).toHaveText(
       'メンバー',
     );
-    const search = page.getByRole('combobox', { name: '画面とタスクを探す' });
+    const search = page.getByRole('combobox', { name: '画面とサブタスクを探す' });
     await search.fill('ボード');
     await expect(page.getByRole('option', { name: /ボード/ }).first()).toBeVisible();
     await search.fill('ガントチャート');

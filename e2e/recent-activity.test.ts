@@ -77,7 +77,7 @@ test('作ったタスクとコメントが日付ごとの見出しの下に新�
   // した人の名前、ワークスペース名、種類、時刻、コメントの本文の先頭
   await expect(comment).toContainText('ミナト');
   await expect(comment).toContainText(`更新のワークスペース ${suffix}`);
-  await expect(comment.locator('.chip')).toHaveText('タスク');
+  await expect(comment.locator('.chip')).toHaveText('サブタスク');
   await expect(comment.locator('time')).toHaveText(/^\d{2}:\d{2}$/);
   await expect(comment.locator('.activity-body')).toHaveText(body);
 
@@ -553,7 +553,7 @@ test('所属する閉じていないワークスペースが無いときは、�
   await page.goto('/aoba');
   const pane = activityPane(page);
   await expect(pane.locator('.book > .book-empty')).toContainText(
-    'ワークスペースに所属すると、タスク、ストーリー、エピックの更新がここに並びます。',
+    'ワークスペースに所属すると、サブタスク、ストーリー、エピックの更新がここに並びます。',
   );
   await expect(pane.locator('.empty')).toHaveCount(0);
   await expect(pane.getByText('まだ更新はありません')).toHaveCount(0);

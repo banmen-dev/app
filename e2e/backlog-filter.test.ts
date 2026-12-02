@@ -57,10 +57,10 @@ test('担当、エピック、検索で絞り、URL に残る。絞っている�
   const collect = await watchViolations(page);
   await createWorkspace(page, '絞り込みワークスペース');
   // 何も無いときの最初の一歩には、帯を出さない
-  await expect(page.getByText('まだタスクがありません')).toBeVisible();
+  await expect(page.getByText('まだサブタスクがありません')).toBeVisible();
   await expect(filterBar(page)).toHaveCount(0);
   // 空の一覧には線画が出る。読み上げから外れ、文とボタンを押し出さない大きさに収まる
-  const emptyArt = page.locator('.empty', { hasText: 'まだタスクがありません' }).locator('svg.art');
+  const emptyArt = page.locator('.empty', { hasText: 'まだサブタスクがありません' }).locator('svg.art');
   await expect(emptyArt).toBeVisible();
   await expect(emptyArt).toHaveAttribute('aria-hidden', 'true');
   await expect(emptyArt.locator('use')).toHaveAttribute('href', '#a-notice');
@@ -189,7 +189,7 @@ test('絞っているときに作ったタスクやストーリーが当たら�
 }) => {
   const collect = await watchViolations(page);
   await createWorkspace(page, '絞り込みと作成のワークスペース');
-  await addTaskRow(page, '自分のタスク');
+  await addTaskRow(page, '自分のサブタスク');
   const bar = filterBar(page);
   // 空の行は題だけを送る（担当は付かない）ので、題の検索で絞る
   await bar.getByRole('searchbox', { name: 'タイトルで探す' }).fill('自分');
@@ -200,19 +200,19 @@ test('絞っているときに作ったタスクやストーリーが当たら�
   const added = page.getByRole('status').filter({ hasText: 'バックログの末尾に足しました' });
   await expect(added).toHaveCount(0);
   await addTaskRow(page, '自分のもう1つ');
-  await expect(taskTitles(page)).toHaveText(['自分のタスク', '自分のもう1つ']);
+  await expect(taskTitles(page)).toHaveText(['自分のサブタスク', '自分のもう1つ']);
   await expect(added).toBeVisible();
   const notice = page.getByRole('status').filter({ hasText: '作りました。絞り込みに当たらないので表示していません' });
   await expect(notice).toHaveCount(0);
 
   // 当たらないタスクは出さず、「表示していません」の1つだけで知らせる（作った知らせは重ねない）
   await page.reload();
-  const taskInput = await chooseTreeKind(page, 'タスク');
-  await taskInput.fill('誰かのタスク');
+  const taskInput = await chooseTreeKind(page, 'サブタスク');
+  await taskInput.fill('誰かのサブタスク');
   await taskInput.press('Enter');
   await expect(notice).toBeVisible();
   await expect(added).toHaveCount(0);
-  await expect(taskTitles(page)).toHaveText(['自分のタスク', '自分のもう1つ']);
+  await expect(taskTitles(page)).toHaveText(['自分のサブタスク', '自分のもう1つ']);
 
   // ストーリーも同じ（題に当たらず、配下も無いストーリーは当たらない）。前のトーストを消すため読み直す（絞り込みは残る）
   await page.reload();
@@ -229,7 +229,7 @@ test('絞っているときに作ったタスクやストーリーが当たら�
   await notice.getByRole('button', { name: '絞り込みを外す' }).click();
   await expect(notice).toHaveCount(0);
   await expect(page).toHaveURL(/\/w\/[0-9a-f-]{36}$/);
-  await expect(taskTitles(page)).toHaveText(['自分のタスク', '自分のもう1つ', '誰かのタスク']);
+  await expect(taskTitles(page)).toHaveText(['自分のサブタスク', '自分のもう1つ', '誰かのサブタスク']);
   await expect(page.getByRole('link', { name: '新しい目標', exact: true })).toBeVisible();
 
   // 絞り込みは戻る操作の履歴を積まない。戻ると、絞り込みの手前（バックログ）ではなく、その前の画面（ワークスペースを作った管理の画面）へ戻る
@@ -244,7 +244,7 @@ test('絞っているときに、木に出ていないストーリーへ親を�
   const collect = await watchViolations(page);
   await createWorkspace(page, '絞り込みと親の移動のワークスペース');
   await create(page, 'ストーリーを作る', '配下の無い目標');
-  await addTask(page, '自分のタスク', { assignee: 'ミナト' });
+  await addTask(page, '自分のサブタスク', { assignee: 'ミナト' });
   await addTask(page, '自分の2つ目', { assignee: 'ミナト' });
   await filterBar(page).getByRole('combobox', { name: '担当' }).selectOption({ label: '自分' });
   await expect(page).toHaveURL(/\?assignee=me$/);
@@ -252,8 +252,8 @@ test('絞っているときに、木に出ていないストーリーへ親を�
   await expect(page.getByRole('link', { name: '配下の無い目標', exact: true })).toHaveCount(0);
 
   // 親の候補には、木に出ていないストーリーも出る
-  await chooseRowAction(page, '自分のタスク', '親を移す');
-  const dialog = page.getByRole('dialog', { name: '「自分のタスク」の親を移す' });
+  await chooseRowAction(page, '自分のサブタスク', '親を移す');
+  const dialog = page.getByRole('dialog', { name: '「自分のサブタスク」の親を移す' });
   await dialog.getByLabel('移す先').selectOption({ label: '配下の無い目標' });
   // 移す要求を止めておき、通った後の読み直し（フォーカスを失っていれば見出しへ移す）より前の状態を確かめる
   let release: () => void = () => {};
@@ -262,7 +262,7 @@ test('絞っているときに、木に出ていないストーリーへ親を�
     await held;
     await call.passThrough();
   });
-  const opener = rowMenuItem(page, '自分のタスク', '親を移す');
+  const opener = rowMenuItem(page, '自分のサブタスク', '親を移す');
   await dialog.getByRole('button', { name: '移す' }).click();
   await expect(dialog).toBeHidden();
   // 件数の読み上げも、描かれる行（親なしの1行）と合う。読み直すまで 2 件のままにしない
@@ -275,10 +275,10 @@ test('絞っているときに、木に出ていないストーリーへ親を�
   release();
   // 通った後に読み直すので、移した先のストーリーが当たるようになり、その下に出る。もう1つは親なしのまま
   await expect(page.getByRole('link', { name: '配下の無い目標', exact: true })).toBeVisible();
-  await expect(taskTitles(page)).toHaveText(['自分のタスク', '自分の2つ目']);
+  await expect(taskTitles(page)).toHaveText(['自分のサブタスク', '自分の2つ目']);
   // 再読み込みしても同じ（サーバーに通っている）
   await page.reload();
   await expect(page.getByRole('link', { name: '配下の無い目標', exact: true })).toBeVisible();
-  await expect(taskTitles(page)).toHaveText(['自分のタスク', '自分の2つ目']);
+  await expect(taskTitles(page)).toHaveText(['自分のサブタスク', '自分の2つ目']);
   expect(await collect()).toEqual([]);
 });

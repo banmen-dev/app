@@ -46,7 +46,7 @@ test('上限を超えた列は件数を警告の色で出し、リーダーは�
   await expect(columnOf(page, '作業中').locator('.board-col-head .visually-hidden')).toHaveText('1 件（上限 1 件）');
 
   // 上限を超えていても、その列で作れる（足す行は残る）
-  await expect(page.getByRole('textbox', { name: 'タスクを足す: 未着手', exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true })).toBeVisible();
 
   // 完了の列には名前のボタンも「⋯」も無い
   const done = columnOf(page, '完了');
