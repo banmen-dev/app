@@ -23,7 +23,11 @@ const JOURNEY_MESSAGE =
 const JOURNEY_MOCKS =
   'mockOperation|failOperation|rewriteOperation|routeOperation|routeBinaryOperation|mockSeedAdminLists';
 const JOURNEY_CHECKS =
-  'setViewportSize|getBoundingClientRect|getComputedStyle|toHaveCSS|boundingBox|applyTheme|shownBox|NARROW_VIEWPORT|findA11yViolations|checkA11y|expectNoA11yViolations(InThemes)?|find(TargetSize|Overflow)Violations|createLayoutCheck|expectNarrowLayout|setCaptureViewport|setSeedTheme|captureScreen';
+  'setViewportSize|getBoundingClientRect|getComputedStyle|toHaveCSS|boundingBox|shownBox|' +
+  '(client|offset|scroll)(Width|Height)|emulateMedia|applyTheme|setSeedTheme|(CAPTURE|A11Y|LAYOUT|CATALOG)_THEMES|' +
+  'findA11yViolations|checkA11y|expectNoA11yViolations(InThemes)?|' +
+  'find(TargetSize|Overflow)Violations|createLayoutCheck|expectNarrowLayout|' +
+  '(DESKTOP|NARROW)_VIEWPORT|setCaptureViewport|captureScreen|routeDesignCatalog|openCatalog';
 const JOURNEY_MEMBERS = `^(route|routeFromHAR|routeWebSocket|${JOURNEY_MOCKS}|${JOURNEY_CHECKS})$`;
 
 export default defineConfig(
@@ -116,6 +120,7 @@ export default defineConfig(
   {
     files: ['e2e/journey-*.test.ts'],
     rules: {
+      // 既存ファイルの route 制限を含め、流れではルートの参照自体を止める。
       'no-restricted-syntax': [
         'error',
         {
@@ -131,6 +136,15 @@ export default defineConfig(
           selector: 'ImportExpression[source.value=/^(@axe-core|axe-core)/]',
           message: JOURNEY_MESSAGE,
         },
+        {
+          selector: String.raw`ImportExpression[source.value=/\bdesign-samples(\.[cm]?[jt]s)?$/]`,
+          message: JOURNEY_MESSAGE,
+        },
+        {
+          selector:
+            "CallExpression[callee.object.name='test']:matches([callee.property.name='use'], [callee.property.value='use']) > ObjectExpression.arguments > Property:matches([key.name='viewport'], [key.value='viewport'])",
+          message: JOURNEY_MESSAGE,
+        },
       ],
       'no-restricted-globals': ['error', { name: 'getComputedStyle', message: JOURNEY_MESSAGE }],
       'no-restricted-imports': [
@@ -139,6 +153,7 @@ export default defineConfig(
           paths: [E2E_FIXTURES_IMPORT],
           patterns: [
             { regex: '^(?:@axe-core/|axe-core(?:/|$))', message: JOURNEY_MESSAGE },
+            { regex: '^\\.{1,2}/.*\\bdesign-samples(?:\\.[cm]?[jt]s)?$', message: JOURNEY_MESSAGE },
             {
               regex: '^\\.{1,2}/.*\\b(?:operations|helpers|screen-capture)(?:\\.[cm]?[jt]s)?$',
               importNamePattern: `^(${JOURNEY_MOCKS}|${JOURNEY_CHECKS})$`,

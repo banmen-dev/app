@@ -38,6 +38,7 @@ function listTestCounts(config: string): Counts {
           PLAYWRIGHT_JSON_OUTPUT_NAME: '',
         },
         maxBuffer: 10 * 1024 * 1024,
+        timeout: 60_000,
       },
     ),
   ) as { suites: Suite[] };
@@ -91,7 +92,9 @@ test('流れの一覧と既存 e2e の上限は、ファイル名と文書に対
   }
 
   const docs = readFileSync(new URL('../docs/development.md', import.meta.url), 'utf8');
-  const documented = [...docs.matchAll(/\| `e2e\/(journey-[a-z0-9-]+\.test\.ts)` \|/g)].map(([, file]) => file);
+  const documented = [...docs.matchAll(/\|[ \t]*`e2e\/(journey-[a-z0-9-]+\.test\.ts)`[ \t]*\|/g)].map(
+    ([, file]) => file,
+  );
   assert.deepEqual(documented, Object.keys(approved));
 });
 

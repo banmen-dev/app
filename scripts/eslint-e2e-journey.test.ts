@@ -17,6 +17,7 @@ describe('流れの e2e の lint', () => {
     ),
     "import { mockSeedAdminLists as replace } from './helpers.ts'; void replace;",
     'const replace = page.route; void replace;',
+    "page.route('**', handler);",
     'const { routeFromHAR: replace } = context; void replace;',
     "context['routeWebSocket']('**');",
     'page.setViewportSize({ width: 390, height: 844 });',
@@ -24,15 +25,21 @@ describe('流れの e2e の lint', () => {
     'getComputedStyle(document.body);',
     "expect(locator).toHaveCSS('display', 'grid');",
     'locator.boundingBox();',
+    'expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);',
+    "page.emulateMedia({ colorScheme: 'dark' });",
+    'test.use({ viewport: { width: 390, height: 844 } });',
     "import { applyTheme as theme } from './helpers.ts'; void theme;",
     "import { expectNarrowLayout as narrow } from './helpers.ts'; void narrow;",
     "import { NARROW_VIEWPORT as viewport } from './screen-capture.ts'; void viewport;",
+    "import { CAPTURE_THEMES as themes } from './screen-capture.ts'; void themes;",
     ...['setCaptureViewport', 'setSeedTheme', 'captureScreen'].map(
       (name) => `import { ${name} as capture } from './screen-capture.ts'; void capture;`,
     ),
     "import { expectNoA11yViolationsInThemes as check } from './helpers.ts'; void check;",
     "import AxeBuilder from '@axe-core/playwright'; void AxeBuilder;",
     "await import('@axe-core/playwright');",
+    "import { openCatalog } from './design-samples.ts'; void openCatalog;",
+    "await import('./design-samples.ts');",
   ];
 
   for (const code of prohibited) {
@@ -52,6 +59,8 @@ describe('流れの e2e の lint', () => {
           const saved = waitForResponses(page, '/api/me');
           await page.getByRole('button').click();
           await saved;
+          const response = await page.request.post('/api/me');
+          expect(response.ok()).toBeTruthy();
           await expect(page.getByRole('heading')).toBeVisible();
         });
       `),
