@@ -168,7 +168,7 @@ describe('seedSql', () => {
 
 // 空の D1 に流して中身を数える。wrangler の手元の D1 を使うので数秒かかる
 describe('pnpm db:seed', () => {
-  test('2回流しても通り、組織9つと依頼先つきのタスク、全セッション、運用者と請求管理者が入る', () => {
+  test('2回流しても通り、組織と依頼先つきのタスク、全セッション、運用者と請求管理者が入る', () => {
     const persistTo = mkdtempSync(path.join(tmpdir(), 'banmen-seed-test-'));
     const root = fileURLToPath(new URL('..', import.meta.url));
     const wrangler = path.join(root, 'node_modules', '.bin', 'wrangler');
