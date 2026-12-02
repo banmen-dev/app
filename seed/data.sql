@@ -488,3 +488,13 @@ UPDATE tasks SET start_on = {{T-1}} WHERE id = '019a0000-0000-7000-8000-00000000
 UPDATE tasks SET start_on = {{T-4}} WHERE id = '019a0000-0000-7000-8000-000000000821';
 UPDATE tasks SET start_on = {{T+0}} WHERE id = '019a0000-0000-7000-8000-000000000822';
 UPDATE tasks SET start_on = {{T+1}} WHERE id = '019a0000-0000-7000-8000-000000000803';
+
+-- 通知の流れ用。e2e-repeat は途中で seed を入れ直さないため、5回とも別の未読通知を使う。
+WITH warnings(used_bytes) AS (VALUES (81), (82), (83), (84), (85))
+INSERT INTO notifications (id, user_id, kind, payload_json, created_at)
+SELECT printf('019a0000-0000-7000-8000-0000000075%02d', used_bytes),
+       '019a0000-0000-7000-8000-000000000301',
+       'attachment_quota_warning',
+       json_object('used_bytes', used_bytes, 'quota_bytes', 100),
+       strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+FROM warnings;
