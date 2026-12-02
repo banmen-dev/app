@@ -497,6 +497,7 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
               ...mergeTargetConditions(eb, organizationId, entity, mergeTarget),
               // 書く欄が、読んだときの値のまま
               ...(values.title === undefined ? [] : [eb('title', 'is', current.title)]),
+              // 種類の変更と重なったとき、バグやタスクに受け入れ基準を書き込まない
               ...(values.acceptance_criteria_md === undefined
                 ? []
                 : [

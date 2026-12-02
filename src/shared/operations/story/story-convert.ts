@@ -30,7 +30,7 @@ export function storyConvertConflictReasonOf(details: unknown): StoryConvertConf
 export const storyConvert = defineOperation({
   name: 'story-convert',
   description:
-    'ストーリー・バグ・タスクの種類を変える。同階層は kind: story、bug、issue_task を使い、ID を維持する。エピックとサブタスクへは作り直す。作った人とリーダー（管理者を含む）が変えられる',
+    'ストーリー・バグ・タスクの種類を変える。同じ階層（kind: story、bug、issue_task）は ID を保ち、エピック・サブタスク（kind: epic、task）へは作り直す。expected_issue_type を渡すと、想定した元の種類と同じ場合だけ変更する。既に先の種類なら同じ ID を返す。作った人かリーダー（管理者を含む）が変えられる。完了済み、配下あり、親のエピックが完了済み、受け入れ基準を写した本文が上限を超えると断る',
   mode: 'write',
   permission: 'member',
   workspace: true,

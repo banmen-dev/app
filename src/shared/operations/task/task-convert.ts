@@ -33,7 +33,7 @@ export function taskConvertConflictReasonOf(details: unknown): TaskConvertConfli
 export const taskConvert = defineOperation({
   name: 'task-convert',
   description:
-    'サブタスクをストーリー・バグ・タスク（kind: story、bug、issue_task）かエピックに作り直す。作った人とリーダー（管理者を含む）が変えられる。取り込んだサブタスクは対象外',
+    'サブタスクをストーリー、バグ、タスク（kind: story、bug、issue_task）かエピックに作り直す。作った人かリーダー（管理者を含む）が変えられる。完了済み、取り込み、スプリント内、コメント・添付・有効な決まった欄の値・前後の関係があると断る。エピックの配下へ作るときは、親のエピックが完了している場合も断る',
   mode: 'write',
   permission: 'member',
   workspace: true,

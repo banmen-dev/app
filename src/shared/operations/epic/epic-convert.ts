@@ -21,7 +21,7 @@ export function epicConvertConflictReasonOf(details: unknown): EpicConvertConfli
 export const epicConvert = defineOperation({
   name: 'epic-convert',
   description:
-    'エピックをストーリー・バグ・タスク（kind: story、bug、issue_task）かサブタスク（kind: task）に作り直す。作った人とリーダー（管理者を含む）が変えられる',
+    'エピックをストーリー、バグ、タスク（kind: story、bug、issue_task）かサブタスク（kind: task）に作り直す。作った人かリーダー（管理者を含む）が変えられる。完了済み、または削除していない配下がある場合は断る',
   mode: 'write',
   permission: 'member',
   workspace: true,

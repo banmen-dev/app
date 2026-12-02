@@ -5,10 +5,10 @@
 // seed のセッション（seed/sessions.ts）の Cookie で開く。あおば開発の管理者はミナト。書き換える確かめは、作ったワークスペースで行う
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { commentCreate } from '../src/shared/operations/task/index.ts';
+import { commentCreate, taskConvert } from '../src/shared/operations/task/index.ts';
 import { backlogTree } from '../src/shared/operations/task/backlog-tree.ts';
 import { taskDetail } from '../src/shared/operations/task/task-detail.ts';
-import { rewriteOperation } from './operations.ts';
+import { failOperation, rewriteOperation } from './operations.ts';
 import {
   addEpicRow,
   addStoryRow,
@@ -45,6 +45,23 @@ test('タスクをストーリーに変える: 引き継がれないものが出
   const collect = await watchViolations(page);
   await createWorkspace(page, '種類を変えるワークスペース');
   await addTaskRow(page, '見積もりを出す');
+
+  const unroute = await failOperation(page, taskConvert, AOBA, 409, 'conflict', {
+    details: { reason: 'parent_completed' },
+  });
+  const blocked = await openConvert(page, '見積もりを出す');
+  await blocked.getByRole('radio', { name: 'ストーリー', exact: true }).check();
+  const blockedSubmit = blocked.getByRole('button', { name: '変える', exact: true });
+  await blockedSubmit.click();
+  await expect(blocked.getByRole('alert')).toContainText('置く先のエピック');
+  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'true');
+  await expect(blockedSubmit).toHaveAccessibleDescription(/変える先を選び直してください/);
+  await expect(blocked.getByRole('radio', { name: 'エピック', exact: true })).not.toBeChecked();
+  await blocked.getByRole('radio', { name: 'エピック', exact: true }).check();
+  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'false');
+  await blocked.getByRole('button', { name: 'やめる' }).click();
+  await expect(blocked).toBeHidden();
+  await unroute();
 
   const dialog = await openConvert(page, '見積もりを出す');
   // 変える先は元の種類を除く4つで、先頭のストーリーが既定
@@ -111,6 +128,7 @@ test('同じ階層では URL とお気に入りを保ち、階層を変えると
   await expect(dialog.getByRole('radio', { name: 'サブタスク', exact: true })).toBeChecked();
   await dialog.getByRole('radio', { name: 'エピック', exact: true }).check();
   await dialog.getByRole('button', { name: '変える', exact: true }).click();
+  await expect(page.locator('.toasts:visible .toast', { hasText: 'ストーリーをエピックに変えました' })).toBeVisible();
   await expect(page.locator('a[data-epic-id]', { hasText: toEpic })).toBeFocused();
 
   await page.goto('/aoba');

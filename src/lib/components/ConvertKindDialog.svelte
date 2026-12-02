@@ -31,7 +31,7 @@
   // 読めなければ、そのまま開く（サーバーが今の状態で判定する）。
   // 変えられないと分かったら、選択肢を選べなくして理由を添える（TreeDeleteDialog の押せない選択肢と同じ形）。送って断られた理由
   // （409 の details.reason。コメント、添付、決まった欄の値、置く先のエピックの完了、本文の上限）は、ダイアログの中の role="alert" に出し、
-  // 以後その理由で選べなくする。置く先のエピックの完了は、ストーリーに変えるときだけの理由なので、それ以外の行き先は選べる。
+  // 以後その理由で選べなくする。置く先のエピックが完了していても、サブタスクからエピックへの行き先は選べる。
   // 送っている間は、主ボタンを押しても無視し、ダイアログも閉じられない。
   // 結果は onfinish で親に渡す。変えられた（converted。already は、別の人が先に変えていた）、元が見つからない（gone）、
   // 終了したワークスペース（closed）は、親が閉じて木を読み直す。権限が無い（403）、通信や 5xx は、ダイアログの中に理由を出す
@@ -62,6 +62,7 @@
   const ids = $props.id();
   const legendId = `${ids}-target`;
   const reasonId = `${ids}-reason`;
+  const chooseAgainId = `${ids}-choose-again`;
   const outcomeHintId = `${ids}-outcome`;
   const alertId = `${ids}-alert`;
   const heading = $derived(source?.title ?? '');
@@ -82,6 +83,7 @@
   const usable = $derived(targets.filter((target) => !blocked(target)));
   const noneUsable = $derived(source !== null && usable.length === 0);
   const chosen = $derived(choice === null ? (usable[0] ?? null) : usable.includes(choice) ? choice : null);
+  const chooseAgain = $derived(source !== null && !loading && !noneUsable && chosen === null);
   const sameLevel = $derived(source?.kind === 'story' && chosen !== null && isMiddleKind(chosen));
   const reasonText = $derived(
     source === null
@@ -159,6 +161,7 @@
     if (source === null || submitting || loading || chosen === null || noneUsable) return;
     const current = source;
     const target = chosen;
+    choice = target;
     const mine = generation;
     submitting = true;
     submitError = null;
@@ -224,7 +227,13 @@
     {#if source !== null}
       <div class="field">
         <span class="field-label" id={legendId}>{t('convertKindField')}</span>
-        <div class="choice-list" role="radiogroup" aria-labelledby={legendId} aria-busy={loading}>
+        <div
+          class="choice-list"
+          role="radiogroup"
+          aria-labelledby={legendId}
+          aria-busy={loading}
+          aria-describedby={chooseAgain ? chooseAgainId : undefined}
+        >
           {#each targets as target (target)}
             <label class="choice">
               <input
@@ -250,6 +259,9 @@
           <span class="field-hint" aria-hidden="true">{t('convertKindLoading')}</span>
         {:else if reasonText !== null}
           <span class="field-hint" id={reasonId}>{reasonText}</span>
+        {/if}
+        {#if chooseAgain}
+          <span class="field-hint" id={chooseAgainId} role="status">{t('convertKindChooseAgain')}</span>
         {/if}
       </div>
       <div class="field">
@@ -282,7 +294,15 @@
       type="submit"
       form="{ids}-form"
       aria-disabled={submitting || loading || noneUsable || chosen === null}
-      aria-describedby={noneUsable && reasonText !== null ? reasonId : chosen !== null ? outcomeHintId : undefined}
+      aria-describedby={chooseAgain
+        ? chooseAgainId
+        : chosen !== null
+          ? outcomeHintId
+          : reasonText !== null
+            ? reasonId
+            : submitError !== null
+              ? alertId
+              : undefined}
     >
       {submitting ? t('convertKindSubmitting') : t('convertKindSubmit')}
     </button>

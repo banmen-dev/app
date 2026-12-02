@@ -2507,6 +2507,7 @@ export const dictionary = defineDictionary({
   convertKindLostEpic: '報酬の段階と依頼主',
   convertKindLostNone: 'ありません',
   convertKindNewTask: '{task}は未着手で、{points}と{assignee}は空になります',
+  convertKindChooseAgain: '選んだ種類には変えられません。変える先を選び直してください。',
   convertKindLoading: '読み込んでいます',
   convertKindForbidden: '種類を変えられるのは、作った人と{leader}だけです',
   // 変えられない理由。選べなくして添える（読んで分かるもの）と、送って断られたときの文（409 の details.reason）。

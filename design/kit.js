@@ -3255,8 +3255,11 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       ...(source === "epic" ? ["報酬の段階と依頼主"] : []),
       ...(target === "task" ? [`${t("task")}は未着手で、${t("points")}と${t("assignee")}は空になります`] : []),
     ];
-    const lostMarkup = (target) => (lost(target).length ? lost(target) : ["ありません"])
-      .map((line) => `<span class="field-hint">${line}</span>`).join("");
+    const lostMarkup = (target) => {
+      const lines = lost(target);
+      return `<span class="field-label">引き継がれないもの</span>${(lines.length ? lines : ["ありません"])
+        .map((line) => `<span class="field-hint">${line}</span>`).join("")}`;
+    };
     const urlHint = (target) => kind === "story" && ["story", "bug", "issueTask"].includes(target)
       ? "ID、URL、お気に入りはそのままです。変更履歴に種類が残ります。"
       : "作り直すので、URL が変わります。変える前の URL を開くと、変えた先へ案内します。";
@@ -3270,7 +3273,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
            ${targets.map((k) => `<label class="choice"><input type="radio" name="d-conv" value="${k}"${k === initial && !reason ? " checked" : ""}${reason ? ` disabled aria-describedby="d-conv-reason"` : ""}><div><b>${t(k)}</b></div></label>`).join("")}
          </div>${reason ? `<span class="field-hint" id="d-conv-reason">${reason}</span>` : ""}</div>
        <div class="field"><span class="field-label">引き継ぐもの</span><span class="field-hint">題、本文、${t("due")}、リンク、${t("requester")}、${t("category")}</span></div>
-       <div class="field"><span class="field-label">引き継がれないもの</span><span id="d-conv-lost">${lostMarkup(initial)}</span></div>
+       <div class="field" id="d-conv-lost">${lostMarkup(initial)}</div>
        ${reason ? "" : `<p class="field-hint" id="d-conv-hint">${urlHint(initial)}</p>`}
        ${opts.alert ? `<div class="callout is-danger" role="alert">${icon("alert")}<span>${opts.alert}</span></div>` : ""}`,
       `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button>${reason
