@@ -1,5 +1,4 @@
 import { issueTypeSchema } from '../../shared/story.ts';
-import { generateKeyBetween } from 'fractional-indexing';
 import { now } from '../../shared/clock.ts';
 import {
   storyChoices,
@@ -39,6 +38,7 @@ import { issueKeyOf, issueKeyStatement } from './issue-key.ts';
 import { notFoundOf } from './kind-conversion.ts';
 import {
   MAX_TIES,
+  createPositionWindow,
   moveConflict,
   placeAfter,
   placeFirst,
@@ -253,24 +253,12 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
     throw new ApiError(400, 'invalid_input');
   }
 
-  // 位置は親の配下（親なしなら、親のないストーリー）の末尾。完了したストーリーも並びに残っているので、それも含めた末尾に置く
-  const last = await db.first(
-    db.statement((q) =>
-      q
-        .selectFrom('stories')
-        .select('stories.position')
-        .where('stories.workspace_id', '=', workspaceId)
-        .where('stories.epic_id', parentId === null ? 'is' : '=', parentId)
-        .where('stories.deleted_at', 'is', null)
-        .orderBy('stories.position', 'desc')
-        .orderBy('stories.id', 'desc')
-        .limit(1),
-    ),
-  );
+  const afterId = input.after_story_id;
+  if (afterId != null && parentId === null) await throwIfClosed(db, workspaceId);
   const at = now();
   const createdAt = at.toISOString();
   const storyId = uuidv7(at);
-  const position = generateKeyBetween(last?.position ?? null, null);
+  const { plan, after } = await planStoryMove(db, workspaceId, parentId, storyId, afterId);
 
   const created: Record<string, [null, unknown]> = {
     title: [null, input.title],
@@ -282,6 +270,13 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
   if (category !== null) created.category = [null, category];
   // 親のエピックの下に作ったときは、親を履歴に残す（story-move の {"epic": [前, 後]} と同じ値の形）
   if (parent !== null) created.epic = [null, { id: parent.id, title: parent.title }];
+
+  const createdRow = (from: Pick<QueryCreator<OrganizationTables>, 'selectFrom'>) =>
+    from
+      .selectFrom('stories')
+      .select('stories.id')
+      .where('stories.id', '=', storyId)
+      .where('stories.workspace_id', '=', workspaceId);
 
   const [inserted, , keyResult] = await db.batch([
     db.statement((q) =>
@@ -319,7 +314,7 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
               eb.val(input.link_url).as('link_url'),
               eb.val(category?.id ?? null).as('category_id'),
               eb.val(actorUserId).as('created_by'),
-              eb.val(position).as('position'),
+              eb.val(plan.position).as('position'),
               eb.val(createdAt).as('created_at'),
               eb.val(createdAt).as('updated_at'),
             ])
@@ -333,7 +328,22 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
             )
             .$if(category !== null, (qb) =>
               qb.where((eb) => eb.exists(categoryRow(eb, workspaceId, category!.id).select('categories.id'))),
-            ),
+            )
+            .$if(after !== null, (qb) => {
+              const { lastPosition, expected } = createPositionWindow(after!, plan);
+              const current = siblingStories(q, workspaceId, parentId, storyId)
+                .where('stories.position', '>=', after!.position)
+                .where('stories.position', '<=', lastPosition)
+                .where((eb) => eb.or([eb('stories.position', '>', after!.position), eb('stories.id', '>=', after!.id)]))
+                .select((eb) =>
+                  eb.fn
+                    .agg<string>('json_group_array', [eb.fn('json_array', ['stories.position', 'stories.id'])])
+                    .orderBy('stories.position')
+                    .orderBy('stories.id')
+                    .as('positions'),
+                );
+              return qb.where((eb) => eb(current, '=', expected));
+            }),
         ),
     ),
     // 作った行があるときだけ履歴を書く
@@ -354,25 +364,38 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
               eb.val(JSON.stringify(created)).as('changes_json'),
               eb.val(createdAt).as('created_at'),
             ])
-            .where((eb) =>
-              eb.exists(
-                eb
-                  .selectFrom('stories')
-                  .select('stories.id')
-                  .where('stories.id', '=', storyId)
-                  .where('stories.workspace_id', '=', workspaceId),
-              ),
-            ),
+            .where((eb) => eb.exists(createdRow(q))),
         ),
     ),
     issueKeyStatement(db, workspaceId, 'stories', storyId),
+    ...plan.renumber.map((row) =>
+      db.statement((q) =>
+        q
+          .updateTable('stories')
+          .set({ position: row.to, updated_at: createdAt })
+          .where('id', '=', row.id)
+          .where('workspace_id', '=', workspaceId)
+          .where('epic_id', parentId === null ? 'is' : '=', parentId)
+          .where('position', '=', row.from)
+          .where('deleted_at', 'is', null)
+          .where((eb) => eb.exists(createdRow(q))),
+      ),
+    ),
   ]);
 
-  // 読んでから書くまでに、ワークスペースが閉じたか、区分が削除されたら何も入らない
   if (inserted.changes === 0) {
     await throwIfClosed(db, workspaceId);
     // 読んでから書くまでに親のエピックがクリアか削除されたかを読み直して、404 か 409 を返す
     if (parentId !== null) await readParentEpic(db, workspaceId, parentId);
+    if (category !== null) await readCategoryRef(db, workspaceId, category.id);
+    if (after !== null) {
+      const latest = await db.first(
+        db.statement((q) =>
+          siblingStories(q, workspaceId, parentId, storyId).select('stories.id').where('stories.id', '=', after.id),
+        ),
+      );
+      if (latest !== undefined) throw moveConflict('changed');
+    }
     throw new ApiError(404, 'not_found');
   }
   const key = keyResult.rows[0];
