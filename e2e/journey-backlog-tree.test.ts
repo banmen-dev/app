@@ -98,7 +98,7 @@ test('旧版でバグの下に入ったサブタスクを木で開ける', async
   // 旧版では種類の列を参照せずに親を選べた。子が残ったまま新版で読む応答を再現する。
   await rewriteOperation(page, backlogTree, { slug: 'aoba' }, (output) => ({
     ...output,
-    stories: output.stories.map((story) => (story.title === parent ? { ...story, issue_type: 'bug' } : story)),
+    stories: output.stories.map((story) => (story.title === parent ? { ...story, issue_type: 'bug' as const } : story)),
   }));
   await page.reload();
 
