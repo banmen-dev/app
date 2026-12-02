@@ -218,7 +218,7 @@ describe('pnpm db:seed', () => {
       assert.equal(result.status, 0, result.stderr);
       const [row] = (JSON.parse(result.stdout) as { results: Record<string, number>[] }[])[0].results;
       assert.deepEqual(row, {
-        organizations: 9,
+        organizations: 10,
         personal_organizations: 1,
         personal_delegatees: 2,
         delegated_tasks: 1,
