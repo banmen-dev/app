@@ -336,11 +336,13 @@ h1, h2, h3 { text-wrap: balance; }
 }
 /* 帯の高さ。各段の余白と罫を含めて足し、フォーカスと脇の欄が帯の下に隠れないようにする */
 :root {
+  --header-min-height: calc(var(--space-10) + var(--space-5));
+  --topbar-rule-width: 1px;
   /* 上の帯の下限は 60px。文字を拡大したときは、検索欄とメニューボタンの行高、枠、内側の余白を含める */
   --header-height: max(
-    var(--space-10) + var(--space-5),
-    var(--text-body) * var(--leading-body) + 2 * var(--space-1) + 3px,
-    var(--text-sm) * var(--leading-body) + 4 * var(--space-1) + 3px
+    var(--header-min-height),
+    var(--text-body) * var(--leading-body) + 2 * var(--space-1) + 3 * var(--topbar-rule-width),
+    var(--text-sm) * var(--leading-body) + 4 * var(--space-1) + 3 * var(--topbar-rule-width)
   );
   --crumbs-min-height: var(--space-6);
   --crumbs-height: max(var(--crumbs-min-height), calc(var(--text-sm) * var(--leading-body)));
@@ -356,6 +358,7 @@ h1, h2, h3 { text-wrap: balance; }
   html:has(.sheet-head > .sheet-crumbs) { --sticky-crumbs-height: calc(var(--space-4) + var(--crumbs-height)); }
   html:has(.sheet-head > .sheet-tabs) { --sticky-tabs-height: calc(var(--space-2) + var(--tabs-height) + var(--tabs-rule-width)); }
   .sheet-head { position: sticky; top: var(--header-height); z-index: 6; background: var(--color-bg); }
+  /* カタログの静止見本は .sheet-crumbs を直接置き、同じ本文の余白を使う */
   .sheet-head:has(> .sheet-crumbs):not(:has(> .sheet-tabs)) + .content,
   .sheet-crumbs + .content { padding-top: var(--space-2); }
   .sheet-head .route-tabs-more-list {
@@ -363,7 +366,7 @@ h1, h2, h3 { text-wrap: balance; }
     max-height: min(60dvh, calc(100dvh - var(--sticky-top) - var(--space-1) - var(--tabs-menu-bottom)));
   }
 }
-/* パンくず。組織 › ワークスペース › 画面。上の帯ではなく、本文（.content）の直前の帯（.sheet-crumbs）に置き、本文の見出しのすぐ上に出す。
+/* パンくず。組織 › ワークスペース › 画面。本文の前にある .sheet-head の先頭（.sheet-crumbs）に置く。
    帯の下の本文の上の余白を詰め、パンくずと見出しを1つのまとまりに見せる。名前は1行に収めて省略し、全文は title に残す。
    帯の中の高さ（padding を除く）は 24px（指で押す画面は 44px）とパンくずの1行の高さの大きいほうにし、文字を大きくしても位置を揃える。760px 以下は出さない */
 .sheet-crumbs {
@@ -380,7 +383,7 @@ h1, h2, h3 { text-wrap: balance; }
 a.breadcrumb-item:hover { color: var(--color-fg); text-decoration: underline; }
 .breadcrumb-item[aria-current="page"] { max-width: 100%; color: var(--color-fg); font-weight: 600; }
 /* ワークスペースの画面のタブ（#1514）。受信箱、バックログ、ボード、計画、Wiki、接続、メンバー（と、リーダーと管理者には設定）の画面へ移る。
-   パンくずの帯（.sheet-crumbs）の下、本文（.content）の直前の帯（.sheet-tabs）に置き、本文の見出しの上に出す。帯の下の本文の上の余白は既定の --space-4 に戻す。
+   .sheet-head の中でパンくずの下（.sheet-tabs）に置く。帯の下の本文の上の余白は既定の --space-4 に戻す。
    画面を移るリンクの並びなので、.tabs（aria-selected の tablist とタブパネル）とは分け、nav の中のリンクにして今の画面に aria-current="page" を付ける。
    今の画面は、文字の色と太さ（600。パンくずと左のメニューと同じ）と、下の操作の色の線で示す。太さで幅が変わって並びが動かないよう、::after で太い字の幅を先に取る。
    タブの高さは 36px（指で押す画面は 44px）。
@@ -489,7 +492,8 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
 }
 /* 760px を超える幅では帯を1段に固定し、帯の高さ（綴じの貼り付く位置）がずれないようにする。幅が足りないときは検索の欄（9rem まで）、アカウントの長い表示名、所属していない管理者の印が縮む */
 @media not (max-width: 760px) {
-  .topbar { flex-wrap: nowrap; }
+  .topbar { flex-wrap: nowrap; border-bottom-width: var(--topbar-rule-width); }
+  .topbar .nav-search, .topbar .org-menu-button, .topbar .account-menu-button { border-width: var(--topbar-rule-width); }
   .topbar > :not(.account-menu, .nav-search, .org-menu), .topbar-tools > * { flex: none; }
   /* 組織の切り替えは縮めず、幅が足りないときは検索の欄とアカウントの表示名が受ける。
      長い名前は幅の上限（16rem と、画面の幅の 1/4 の小さいほう）で省略して受け、帯を1段に保つ。
