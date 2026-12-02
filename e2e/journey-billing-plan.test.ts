@@ -1,3 +1,4 @@
+import { sessionCookieName } from '../src/shared/session-cookie.ts';
 import { expect, test } from './fixtures.ts';
 import { signIn } from './helpers.ts';
 
@@ -5,9 +6,11 @@ const name = 'かえで製作所';
 const slug = 'kaede';
 
 test.afterEach(async ({ context, baseURL }) => {
+  if (!baseURL || !(await context.cookies(baseURL)).some((cookie) => cookie.name === sessionCookieName(baseURL)))
+    return;
   // seed の契約へ戻す。保存前に失敗した場合も、同じ契約の指定は成功する。
   const response = await context.request.post('/api/organization-plan-update', {
-    headers: { Origin: baseURL ?? '' },
+    headers: { Origin: baseURL },
     data: {
       slug,
       plan: 'team',

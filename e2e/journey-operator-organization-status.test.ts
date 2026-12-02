@@ -1,3 +1,4 @@
+import { sessionCookieName } from '../src/shared/session-cookie.ts';
 import { expect, test } from './fixtures.ts';
 import { signIn } from './helpers.ts';
 
@@ -6,9 +7,11 @@ const slug = 'sazanami';
 
 test.afterEach(async ({ context, baseURL }, info) => {
   if (info.status === 'passed') return;
+  if (!baseURL || !(await context.cookies(baseURL)).some((cookie) => cookie.name === sessionCookieName(baseURL)))
+    return;
   // 本体の時間切れでも、次の試行に停止状態を残さない。
   const response = await context.request.post('/api/organization-resume', {
-    headers: { Origin: baseURL ?? '' },
+    headers: { Origin: baseURL },
     data: { slug },
   });
   // 停止前か再開後に失敗した場合は、すでに利用中なので 409 を返す。
