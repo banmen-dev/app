@@ -1,7 +1,5 @@
-import { backlogTree } from '../src/shared/operations/task/index.ts';
 import { expect, test } from './fixtures.ts';
 import { addEpicRow, addStoryRow, addTaskRow, chooseRowAction, chooseTreeKind, waitForResponses } from './helpers.ts';
-import { rewriteOperation } from './operations.ts';
 import { journeyTitle, openMemberBacklog } from './task-journey-fixture.ts';
 
 test('エピック・ストーリー・タスクを起票し、並べ替えと親の移動が読み直しても残る', async ({ page, baseURL }) => {
@@ -86,30 +84,4 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   await search.press('Enter');
   await expect(status).toHaveText('1 件に絞りました');
   await expect(page.getByRole('link', { name: epic, exact: true })).toBeVisible();
-});
-
-test('旧版でバグの下に入ったサブタスクを木で開ける', async ({ page, baseURL }) => {
-  await openMemberBacklog(page, baseURL, '旧版の親を表示する');
-  const parent = journeyTitle('日付の表示を直す');
-  const child = journeyTitle('年月日の表示を確認する');
-  await addStoryRow(page, parent);
-  await addTaskRow(page, child, parent);
-
-  // 旧版では種類の列を参照せずに親を選べた。子が残ったまま新版で読む応答を再現する。
-  await rewriteOperation(page, backlogTree, { slug: 'aoba' }, (output) => ({
-    ...output,
-    stories: output.stories.map((story) => (story.title === parent ? { ...story, issue_type: 'bug' as const } : story)),
-  }));
-  await page.reload();
-
-  const group = page.locator('.tree > .tree-group', {
-    has: page.getByRole('link', { name: parent, exact: true }),
-  });
-  const subtask = group.getByRole('link', { name: child, exact: true });
-  await expect(group.getByText('バグ', { exact: true })).toBeVisible();
-  await expect(subtask).toBeVisible();
-  await group.getByRole('button', { name: `${parent}を閉じる` }).click();
-  await expect(subtask).toBeHidden();
-  await group.getByRole('button', { name: `${parent}を開く` }).click();
-  await expect(subtask).toBeVisible();
 });

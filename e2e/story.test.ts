@@ -415,3 +415,27 @@ test('狭い幅では、caret と題の押せる範囲が 44px 四方以上に�
   // 範囲を超えた点は当たらない
   expect(await reaches(title, 0, -60)).toBe(false);
 });
+
+test('旧版でバグの下に入ったサブタスクを木で開ける', async ({ page }) => {
+  await createWorkspace(page, '旧版の親を表示する');
+  const parent = '日付の表示を直す';
+  const child = '年月日の表示を確認する';
+  await addStoryRow(page, parent);
+  await addTaskRow(page, child, parent);
+
+  // 旧版では種類の列を参照せずに親を選べた。子が残ったまま新版で読む応答を再現する。
+  await rewriteOperation(page, backlogTree, { slug: 'aoba' }, (output) => ({
+    ...output,
+    stories: output.stories.map((story) => (story.title === parent ? { ...story, issue_type: 'bug' as const } : story)),
+  }));
+  await page.reload();
+
+  const group = storyGroup(page, parent);
+  const subtask = group.getByRole('link', { name: child, exact: true });
+  await expect(group.getByText('バグ', { exact: true })).toBeVisible();
+  await expect(subtask).toBeVisible();
+  await group.getByRole('button', { name: `${parent}を閉じる` }).click();
+  await expect(subtask).toBeHidden();
+  await group.getByRole('button', { name: `${parent}を開く` }).click();
+  await expect(subtask).toBeVisible();
+});
