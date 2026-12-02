@@ -123,4 +123,19 @@ export const SEED_SESSIONS = {
     description:
       'くもラボの一般のユーザー（シオン）。e2e のプロフィール画像だけが、唯一のワークスペースを抜けて画像が消えることを確かめる',
   },
+  journeyAdmin: {
+    token: 'dev-seed-journey-admin-00000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000118',
+    description: 'きり工房の管理者（エマ）。ワークスペースの流れ専用',
+  },
+  journeyLeader: {
+    token: 'dev-seed-journey-leader-0000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000119',
+    description: 'きり工房のリーダー（スイ）。ワークスペースの流れ専用',
+  },
+  journeyMember: {
+    token: 'dev-seed-journey-member-0000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000120',
+    description: 'きり工房の一般のユーザー（ユナ）。ワークスペースの流れ専用',
+  },
 } as const satisfies Record<string, SeedSession>;
