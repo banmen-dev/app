@@ -932,9 +932,9 @@ CI は既存のものを使う。
 
 [`ci.yml`](../.github/workflows/ci.yml) は PR ごと、main への push、毎日 06:43 JST、手動実行で動く。main は文書だけの変更でも型・lint・整形・ユニットテスト・マイグレーション・流れの E2E（通常・開発ビルド）を検査する。`ci.yml` の定期実行は、push が無い日もこれらの検査を再実行して main の状態を確かめるために残す。`e2e-repeat` は PR の変更テスト用。cache、accepting、ready、e2e-daily、scheduled-health は別のワークフローで、setup と playwright は各ジョブが使う composite action。
 
-[`e2e-daily.yml`](../.github/workflows/e2e-daily.yml) は毎日 06:43 JST と手動実行で動く。見本・axe・390px 幅を含む既存の E2E を通常ビルドで、流れを含む全件を開発ビルドで確かめる。main の結果は [定期 E2E の失敗通知と復旧](#定期-e2e-の失敗通知と復旧) で扱う。
+[`e2e-daily.yml`](../.github/workflows/e2e-daily.yml) は毎日 06:43 JST と手動実行で動く。見本・axe・390px 幅を含む既存の E2E を通常ビルドで、流れを含む全件を開発ビルドで確かめる。main の結果は [定期 E2E の失敗通知と復旧](#定期-e2e-の失敗通知と復旧) で扱う。既存の E2E は日次側で失敗を通知するため、PR で手動実行しなければマージ後の定期実行で初めて見つかることがある。
 
-枠やデザインシステムを変える PR では、マージ前に PR のブランチを指定して全件を確かめる。GitHub の Actions で `e2e-daily` を開き、Run workflow のブランチに PR のブランチを選ぶ。CLI では `gh workflow run e2e-daily.yml --ref <ブランチ>` とし、`gh run list --workflow e2e-daily.yml --branch <ブランチ>` で実行 ID を調べ、`gh run watch <run_id> --exit-status` で全ジョブの結果を確認する。通常ビルドの流れは PR の `e2e` の結果を見る。
+枠、デザインシステム、パスワードログインや管理者指名を変える PR では、マージ前に PR のブランチを指定して全件を確かめる。管理者指名は `e2e-password-nomination (normal)` と `e2e-password-nomination (dev)` の結果を見る。GitHub の Actions で `e2e-daily` を開き、Run workflow のブランチに PR のブランチを選ぶ。CLI では `gh workflow run e2e-daily.yml --ref <ブランチ>` とし、`gh run list --workflow e2e-daily.yml --branch <ブランチ>` で実行 ID を調べ、`gh run watch <run_id> --exit-status` で全ジョブの結果を確認する。通常ビルドの流れは PR の `e2e` の結果を見る。
 
 | ジョブ | 中身 |
 | --- | --- |
@@ -1079,7 +1079,7 @@ GitHub の通知を受け取る人は、リポジトリの **Watch → Custom �
 
 ローカルでもクラウドでもセッションは再現させず、GitHub Actions のログと成果物で調べる（#521）。流れの失敗は `ci.yml` の `e2e` と `e2e-dev`、変更したテストの繰り返しの失敗は `e2e-repeat` で確認する。既存の E2E の失敗は `e2e-daily.yml` で追い、main 上では [定期 E2E の失敗通知と復旧](#定期-e2e-の失敗通知と復旧) の Issue で扱う。
 
-trace には要求・応答・Cookie が残り、成果物はリポジトリを読める人が取得できる。CI では seed のセッションを使う。
+trace には要求・応答・Cookie が残り、成果物はリポジトリを読める人が取得できる。E2E の認証情報には seed の値だけを使う。
 
 テスト開始前の seed でローカル D1 の `SQLITE_BUSY` が出たときは、同じ操作を500ms、1000ms待って最大2回再試行する。ロック以外の失敗と再試行後の失敗はそのまま CI を落とす。
 
