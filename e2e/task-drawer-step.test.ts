@@ -40,11 +40,11 @@ async function taskIdOf(page: Page, title: string): Promise<string> {
 
 // 帯の前後のボタン（開き方の左）。名前はワークスペースの言葉（「タスク」）
 function stepGroup(scope: Page | Locator): Locator {
-  return scope.getByRole('group', { name: '前後のタスク' });
+  return scope.getByRole('group', { name: '前後のサブタスク' });
 }
 
 function stepButton(scope: Page | Locator, direction: '前' | '次'): Locator {
-  return stepGroup(scope).getByRole('button', { name: `${direction}のタスク`, exact: true });
+  return stepGroup(scope).getByRole('button', { name: `${direction}のサブタスク`, exact: true });
 }
 
 // 木の空の行で作る（作った行は読み直さずに木へ入る）
@@ -340,7 +340,7 @@ async function createSprint(page: Page, startOn: string, name: string): Promise<
 async function putIntoSprint(page: Page, sprint: string, titles: string[]): Promise<void> {
   await page.getByRole('button', { name: `バックログから入れる: スプリント「${sprint}」` }).click();
   const picker = page.getByRole('dialog', { name: `スプリント「${sprint}」に入れる` });
-  const list = picker.getByRole('group', { name: '入れるタスク' });
+  const list = picker.getByRole('group', { name: '入れるサブタスク' });
   for (const title of titles) await list.getByRole('checkbox', { name: new RegExp(`^${title}`) }).check();
   await picker.getByRole('button', { name: `${titles.length} 件入れる` }).click();
   await expect(picker).toBeHidden();

@@ -58,8 +58,8 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   const parent = '申し込みを受けられる';
   await addRoot('エピック', '申し込みを改善する');
   await addRoot('ストーリー', parent);
-  await addRoot('タスク', first);
-  const childDraft = table.getByRole('textbox', { name: `タスクを足す: ${parent}` });
+  await addRoot('サブタスク', first);
+  const childDraft = table.getByRole('textbox', { name: `サブタスクを足す: ${parent}` });
   await childDraft.fill(second);
   await table.getByRole('button', { name: `${parent}の配下を閉じる` }).click();
   await table.getByRole('button', { name: `${parent}の配下を開く` }).click();
@@ -67,11 +67,11 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await childDraft.press('Enter');
   await expect(link(second)).toBeVisible();
   await expect(childDraft).toHaveValue('');
-  await expect(table.getByRole('textbox', { name: 'タスクを足す: 受け付けを終える' })).toHaveCount(0);
+  await expect(table.getByRole('textbox', { name: 'サブタスクを足す: 受け付けを終える' })).toHaveCount(0);
   await rowMenuToggle(table, closed.title).press('Enter');
-  const blockedCreate = rowMenuItem(table, closed.title, 'タスクを足す');
+  const blockedCreate = rowMenuItem(table, closed.title, 'サブタスクを足す');
   await expect(blockedCreate).toBeDisabled();
-  await expect(blockedCreate).toHaveAccessibleDescription('このストーリーは完了したため、タスクを足せません。');
+  await expect(blockedCreate).toHaveAccessibleDescription('このストーリーは完了したため、サブタスクを足せません。');
   await blockedCreate.press('Escape');
 
   await row(first).getByRole('button', { name: '担当: 未設定' }).click();
@@ -175,7 +175,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     .toBe(true);
 
   // 書き込みと再取得の結果を別々に扱い、書き直して二重に作ることを防ぐ。
-  const rootInput = root.getByRole('textbox', { name: 'タスクを足す' });
+  const rootInput = root.getByRole('textbox', { name: 'サブタスクを足す' });
   const restoreGanttView = await failOperation(page, ganttView, { slug: 'aoba' }, 503, 'unavailable');
   const afterRetry = '帳票を照合する';
   await rootInput.fill(afterRetry);

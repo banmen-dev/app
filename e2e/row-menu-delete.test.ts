@@ -22,7 +22,7 @@ import {
 import { failOperation, rewriteOperation, routeOperation } from './operations.ts';
 
 const AOBA = { slug: 'aoba' };
-const DELETE = 'このタスクを削除する';
+const DELETE = 'このサブタスクを削除する';
 
 test.use({ timezoneId: 'Asia/Tokyo' });
 
@@ -54,7 +54,7 @@ async function startSprintWithCards(page: Page, titles: string[]) {
   await expect(start).toBeHidden();
   await page.getByRole('link', { name: 'ボード', exact: true }).click();
   await expectBoardHeading(page, '第9回');
-  const input = page.getByRole('textbox', { name: 'タスクを足す: 未着手' });
+  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手' });
   for (const title of titles) {
     await input.fill(title);
     await input.press('Enter');
@@ -81,7 +81,7 @@ test('バックログの行の「⋯」の末尾に危険色の削除が出て�
   await expect(undo).not.toBeFocused();
 
   await undo.click();
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを戻しました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを戻しました' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'マウスで消す行', exact: true })).toBeVisible();
 });
 
@@ -95,7 +95,7 @@ test('キーボードで選んで消すと「取り消す」へフォーカス�
   await expect(page.getByRole('link', { name: '鍵盤で消す行', exact: true })).toHaveCount(0);
 
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを戻しました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを戻しました' })).toBeVisible();
   await expect(page.getByRole('link', { name: '鍵盤で消す行', exact: true })).toBeFocused();
 });
 
@@ -149,13 +149,13 @@ test('失敗は理由をトーストで知らせる（403、409、404）', async
 
   const unrouteConflict = await failOperation(page, taskDelete, AOBA, 409, 'conflict');
   await chooseRowAction(page, '取り込みの行', DELETE);
-  await expect(page.locator('.toasts:visible .toast', { hasText: '取り込んだタスクは削除せず' })).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: '取り込んだサブタスクは削除せず' })).toBeVisible();
   await expect(page.getByRole('link', { name: '取り込みの行', exact: true })).toBeVisible();
   await unrouteConflict();
 
   await failOperation(page, taskDelete, AOBA, 404, 'not_found');
   await chooseRowAction(page, '消えた行', DELETE);
-  await expect(page.locator('.toasts:visible .toast', { hasText: 'このタスクは見つかりません' })).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: 'このサブタスクは見つかりません' })).toBeVisible();
 });
 
 test('スプリントのカードの「⋯」にも削除が出て、キーボードで消すと「取り消す」へ移り、Esc で隣のカードへ移る', async ({
@@ -192,7 +192,7 @@ test('スプリントのカードをマウスで消して「取り消す」で�
   await expect(page.getByRole('link', { name: 'マウスで消すカード', exact: true })).toHaveCount(0);
   await undo.click();
   // 取り消しはスプリントには戻さない（task-restore）。バックログに戻るので、ボードには出ず、戻したことだけを知らせる
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを戻しました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを戻しました' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'マウスで消すカード', exact: true })).toHaveCount(0);
 
   await rewriteOperation(page, sprintBoard, AOBA, (output) => ({
@@ -299,7 +299,7 @@ test('消した後の読み直しが失敗すると、トーストが消えた�
   await chooseRowAction(page, '読み直しに落ちる行', DELETE);
 
   const notice = page.locator('[data-task-reload-note]');
-  await expect(notice).toHaveText('タスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。');
+  await expect(notice).toHaveText('サブタスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。');
   await expect(notice.getByRole('alert')).toBeVisible();
   const retry = page.getByRole('button', { name: 'もう一度試す', exact: true });
   await expect(retry).toBeVisible();
@@ -340,7 +340,7 @@ test('「取り消す」で戻した後の読み直しが失敗すると、「�
   const unroute = await failOperation(page, backlogTree, AOBA, 500, 'internal');
   await undo.click();
   const notice = page.locator('[data-task-reload-note]');
-  await expect(notice).toHaveText('タスクは戻しましたが、画面を読み直せませんでした。もう一度試してください。');
+  await expect(notice).toHaveText('サブタスクは戻しましたが、画面を読み直せませんでした。もう一度試してください。');
 
   await unroute();
   await page.getByRole('button', { name: 'もう一度試す', exact: true }).click();
@@ -358,7 +358,7 @@ test('スプリントのカードを消した後のボードの読み直しが�
   await chooseRowAction(page, '読み直しに落ちるカード', DELETE);
 
   const notice = page.locator('[data-task-reload-note]');
-  await expect(notice).toHaveText('タスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。');
+  await expect(notice).toHaveText('サブタスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。');
   const retry = page.getByRole('button', { name: 'もう一度試す', exact: true });
   await expect(retry).toBeVisible();
   await expectNoA11yViolationsInThemes(page, 'sprint');
@@ -388,13 +388,13 @@ test('引き出しの「このタスクを削除する」の後の読み直し�
   const drawer = page.getByRole('dialog', { name: '引き出しで消す行' });
   await expect(drawer).toBeVisible();
   const unroute = await failOperation(page, backlogTree, AOBA, 500, 'internal');
-  await drawer.getByRole('button', { name: 'このタスクを削除する' }).click();
+  await drawer.getByRole('button', { name: 'このサブタスクを削除する' }).click();
   await expect(drawer).toBeHidden();
   const notice = page.locator('[data-task-reload-note]');
-  await expect(notice).toHaveText('タスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。');
+  await expect(notice).toHaveText('サブタスクは削除しましたが、画面を読み直せませんでした。もう一度試してください。');
   // 木が読めないまま、トーストの「取り消す」で戻す。戻したことが済んでいると印を替える
   await page.getByRole('button', { name: '取り消す: 引き出しで消す行' }).click();
-  await expect(notice).toHaveText('タスクは戻しましたが、画面を読み直せませんでした。もう一度試してください。');
+  await expect(notice).toHaveText('サブタスクは戻しましたが、画面を読み直せませんでした。もう一度試してください。');
   await unroute();
   await page.getByRole('button', { name: 'もう一度試す', exact: true }).click();
   await expect(notice).toHaveCount(0);
@@ -411,7 +411,7 @@ test('引き出しの削除が 404（先に消えていた）で、その後の�
   await expect(drawer).toBeVisible();
   await failOperation(page, taskDelete, AOBA, 404, 'not_found');
   await failOperation(page, backlogTree, AOBA, 500, 'internal');
-  await drawer.getByRole('button', { name: 'このタスクを削除する' }).click();
+  await drawer.getByRole('button', { name: 'このサブタスクを削除する' }).click();
   await expect(drawer).toBeHidden();
   // 何も消していないので、断られた後と同じ文にする
   await expect(page.locator('[data-task-reload-note]')).toHaveText(

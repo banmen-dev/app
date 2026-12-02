@@ -8,10 +8,10 @@ test('閉じたワークスペースで添付がないタスクにも空の理�
   if (baseURL === undefined) throw new Error('baseURL が無い');
   await signIn(context, baseURL, 'admin');
   await createWorkspace(page, '添付の読み取り専用の確認');
-  await addTaskRow(page, '添付がないタスク');
+  await addTaskRow(page, '添付がないサブタスク');
   await page
-    .locator('.entry', { hasText: '添付がないタスク' })
-    .getByRole('link', { name: '添付がないタスク', exact: true })
+    .locator('.entry', { hasText: '添付がないサブタスク' })
+    .getByRole('link', { name: '添付がないサブタスク', exact: true })
     .click();
   const workspaceId = new URL(page.url()).pathname.split('/')[3]!;
   const response = await page.request.post(`/api/aoba/${workspaceClose.name}`, {

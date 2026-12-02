@@ -145,14 +145,14 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
   const addButton = page.getByRole('button', { name: 'バックログから入れる: スプリント「第1回」' });
   await addButton.click();
   const picker = page.getByRole('dialog', { name: 'スプリント「第1回」に入れる' });
-  const list = picker.getByRole('group', { name: '入れるタスク' });
+  const list = picker.getByRole('group', { name: '入れるサブタスク' });
   // ストーリーの見出しと、その下の2件、親のないタスクの1件。同じタスクを二度描かない
   await expect(list.getByRole('checkbox')).toHaveCount(4);
   await expect(picker.getByRole('button', { name: '入れる', exact: true })).toBeVisible();
   const story = list.getByRole('checkbox', { name: /^ログインを作り直す/ });
   const form = list.getByRole('checkbox', { name: /^フォームを置く/ });
   const send = list.getByRole('checkbox', { name: /^送信を確かめる/ });
-  const search = picker.getByRole('searchbox', { name: 'タスクとストーリーのタイトルで絞る' });
+  const search = picker.getByRole('searchbox', { name: 'サブタスクとストーリーのタイトルで絞る' });
   // 絞っている間の見出しは、見えている配下だけを選ぶ
   await search.fill('送信');
   await expect(list.getByRole('checkbox')).toHaveCount(2);
@@ -182,11 +182,11 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
   expect(await story.evaluate((node) => (node as HTMLInputElement).indeterminate)).toBe(false);
   await expect(story).toBeChecked();
   // タイトルで絞る。絞っても選んだものは残る
-  await picker.getByRole('searchbox', { name: 'タスクとストーリーのタイトルで絞る' }).fill('ヘルプ');
+  await picker.getByRole('searchbox', { name: 'サブタスクとストーリーのタイトルで絞る' }).fill('ヘルプ');
   await expect(list.getByRole('checkbox')).toHaveCount(1);
   await list.getByRole('checkbox', { name: /^ヘルプを書く/ }).check();
   await expect(picker.locator('.pick-count')).toHaveText('3 件を選んでいます');
-  await picker.getByRole('searchbox', { name: 'タスクとストーリーのタイトルで絞る' }).fill('');
+  await picker.getByRole('searchbox', { name: 'サブタスクとストーリーのタイトルで絞る' }).fill('');
   await picker.getByRole('button', { name: '3 件入れる' }).click();
   await expect(picker).toBeHidden();
   await expect(page.getByRole('status').filter({ hasText: '3 件入れました' })).toBeVisible();
@@ -195,7 +195,9 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
 
   // もう入れられるタスクが無い
   await addButton.click();
-  await expect(picker.getByText('入れられる未完了のタスクがありません。バックログで起票してください。')).toBeVisible();
+  await expect(
+    picker.getByText('入れられる未完了のサブタスクがありません。バックログで起票してください。'),
+  ).toBeVisible();
   await picker.getByRole('button', { name: 'やめる' }).click();
   await expect(picker).toBeHidden();
 
@@ -212,7 +214,7 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
   await expect(drawer.locator('.props')).toContainText('計画の画面で出し入れします');
   await drawer.getByRole('button', { name: '完了にする' }).click();
   await expect(
-    page.getByRole('status').filter({ hasText: 'タスクを完了にしました。始まっていないスプリントから外れました' }),
+    page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました。始まっていないスプリントから外れました' }),
   ).toBeVisible();
   await expect(drawer.locator('.props')).not.toContainText('第1回');
   await expect(page.locator('.lane-row a')).toHaveText(['送信を確かめる']);
@@ -256,9 +258,9 @@ test('入れるダイアログ: 読めなければ枠と「もう一度試す」
   await expect(picker.locator('.callout.is-danger')).toHaveCount(0);
   await unroute();
   await picker.getByRole('button', { name: 'もう一度試す' }).click();
-  const search = picker.getByRole('searchbox', { name: 'タスクとストーリーのタイトルで絞る' });
+  const search = picker.getByRole('searchbox', { name: 'サブタスクとストーリーのタイトルで絞る' });
   await expect(search).toBeFocused();
-  await expect(picker.getByRole('group', { name: '入れるタスク' }).getByRole('checkbox')).toHaveCount(2);
+  await expect(picker.getByRole('group', { name: '入れるサブタスク' }).getByRole('checkbox')).toHaveCount(2);
 
   // 飛ばしたものがあれば、閉じずに結果を残す（読む前に消えない）
   await rewriteOperation(page, sprintTaskAdd, { slug: 'aoba' }, (output) => ({
@@ -271,7 +273,7 @@ test('入れるダイアログ: 読めなければ枠と「もう一度試す」
     '1 件入れました。1 件は完了済みのため入れませんでした',
   );
   await expect(picker).toBeVisible();
-  await expect(picker.getByRole('group', { name: '入れるタスク' }).getByRole('checkbox')).toHaveCount(1);
+  await expect(picker.getByRole('group', { name: '入れるサブタスク' }).getByRole('checkbox')).toHaveCount(1);
   await picker.getByRole('button', { name: 'やめる' }).click();
   await expect(page.locator('.lane-row a')).toHaveText(['地図を描く']);
 
@@ -292,9 +294,9 @@ test('入れるダイアログ: 読めなければ枠と「もう一度試す」
   await picker.getByRole('button', { name: 'やめる' }).click();
   await expect(picker).toBeHidden();
   await addButton.click();
-  await expect(picker.getByRole('group', { name: '入れるタスク' }).getByRole('checkbox')).toHaveCount(1);
+  await expect(picker.getByRole('group', { name: '入れるサブタスク' }).getByRole('checkbox')).toHaveCount(1);
   release();
-  await expect(picker.getByRole('group', { name: '入れるタスク' }).getByRole('checkbox')).toHaveCount(1);
+  await expect(picker.getByRole('group', { name: '入れるサブタスク' }).getByRole('checkbox')).toHaveCount(1);
 });
 
 test('スクラムの言葉: スプリントが無いときは空の状態を出し、一般のメンバーには作るのはリーダーだと伝える', async ({

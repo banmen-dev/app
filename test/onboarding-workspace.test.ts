@@ -78,7 +78,9 @@ describe('チーム導入のワークスペース準備', () => {
       responses.map(async (response) => (await response.json()) as { workspace_id: string }),
     );
     expect(first).toEqual(second);
-    expect(await workspaces(target)).toEqual([{ id: first!.workspace_id, name: 'チームのタスク', closed_at: null }]);
+    expect(await workspaces(target)).toEqual([
+      { id: first!.workspace_id, name: 'チームのサブタスク', closed_at: null },
+    ]);
     expect(await (await prepare(target)).json()).toEqual(first);
     const db = orgDb(env, target.organization.verified);
     const members = await db.rows(

@@ -211,7 +211,7 @@ test('絞っている間に追加の行で作ったタスクが絞り込みに�
   });
   await page.goto(`${PATH}?q=%E7%AE%A1%E7%90%86`);
   await expect(cards(page)).toHaveCount(1);
-  const input = page.getByRole('textbox', { name: 'タスクを足す: 未着手', exact: true });
+  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true });
   await input.fill('請求の確認');
   await input.press('Enter');
   await expect(

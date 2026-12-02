@@ -54,7 +54,7 @@ for (const kind of ['task', 'story'] as const) {
     await expect(sheet.getByLabel('タイトル', { exact: true })).toBeFocused();
     await expect(sheet.getByRole('button', { name: '作る', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await expect(sheet).toContainText('タイトルを入れてください');
-    await sheet.getByRole('button', { name: kind === 'task' ? 'タスク' : 'ストーリー', exact: true }).click();
+    await sheet.getByRole('button', { name: kind === 'task' ? 'サブタスク' : 'ストーリー', exact: true }).click();
     const title = `シートで作った${kind}-${crypto.randomUUID().slice(0, 8)}`;
     await sheet.getByLabel('タイトル', { exact: true }).fill(title);
     await sheet.getByLabel('本文', { exact: true }).fill('起票シートの本文です。');

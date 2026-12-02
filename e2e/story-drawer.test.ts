@@ -323,16 +323,16 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await create(page, 'ストーリーを作る', '配下のあるストーリー');
   await create(page, 'ストーリーを作る', '配下のないストーリー');
   // タスクは、配下の末尾の空の行で足す
-  const draft = page.getByRole('textbox', { name: 'タスクを足す: 配下のあるストーリー' });
-  await draft.fill('残っているタスク');
+  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 配下のあるストーリー' });
+  await draft.fill('残っているサブタスク');
   await draft.press('Enter');
-  await expect(page.locator('.entry-title', { hasText: '残っているタスク' })).toBeVisible();
+  await expect(page.locator('.entry-title', { hasText: '残っているサブタスク' })).toBeVisible();
   // 配下に未完了のタスクが残るあいだは、押しても何も起きず、理由が読み上げと一緒に出る（引き出しの完了の状態は story-get から読むので、空の行で足した直後のタスクも、読み直さずに数える）
   const blocked = await openStory(page, '配下のあるストーリー');
   const complete = blocked.getByRole('button', { name: '完了にする' });
   await expect(complete).toHaveAttribute('aria-disabled', 'true');
-  await expect(blocked.getByText('残り 1 件のタスク')).toBeVisible();
-  await expect(complete).toHaveAccessibleDescription(/残り 1 件のタスク/);
+  await expect(blocked.getByText('残り 1 件のサブタスク')).toBeVisible();
+  await expect(complete).toHaveAccessibleDescription(/残り 1 件のサブタスク/);
   // aria-disabled のボタンは Playwright が「押せない」と待ち続けるので、force で押して、何も起きないことを確かめる
   await complete.click({ force: true });
   await expect(blocked.getByRole('img', { name: '完了' })).toHaveCount(0);
@@ -629,14 +629,14 @@ test('押せない「完了にする」を押すと完了の状態を読み直�
   await page.setViewportSize({ width: 1280, height: 900 });
   await createWorkspace(page, '読み直すワークスペース');
   await create(page, 'ストーリーを作る', '読み直されるストーリー');
-  const draft = page.getByRole('textbox', { name: 'タスクを足す: 読み直されるストーリー' });
-  await draft.fill('残っているタスク');
+  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 読み直されるストーリー' });
+  await draft.fill('残っているサブタスク');
   await draft.press('Enter');
-  await expect(page.locator('.entry-title', { hasText: '残っているタスク' })).toBeVisible();
+  await expect(page.locator('.entry-title', { hasText: '残っているサブタスク' })).toBeVisible();
   const drawer = await openStory(page, '読み直されるストーリー');
   const complete = drawer.getByRole('button', { name: '完了にする' });
   await expect(complete).toHaveAttribute('aria-disabled', 'true');
-  await expect(drawer.getByText('残り 1 件のタスク')).toBeVisible();
+  await expect(drawer.getByText('残り 1 件のサブタスク')).toBeVisible();
 
   // 件数が残ったまま: 応答を止めて連打しても story-get は1本だけ。返ると、残りの件数を読み上げ、押せないまま
   let reads = 0;
@@ -652,7 +652,7 @@ test('押せない「完了にする」を押すと完了の状態を読み直�
   await complete.click({ force: true });
   await expect.poll(() => reads).toBe(1);
   // 重ならないことを縛るのは、応答を返した後の reads（下の toBe(1)）。ここでは最初の1本が届いたことだけを見る
-  const note = drawer.getByRole('status').filter({ hasText: '残り 1 件のタスク' });
+  const note = drawer.getByRole('status').filter({ hasText: '残り 1 件のサブタスク' });
   await expect(note).toHaveCount(0);
   release();
   await expect(note).toBeVisible();
@@ -667,7 +667,7 @@ test('押せない「完了にする」を押すと完了の状態を読み直�
   });
   await complete.click({ force: true });
   await expect(
-    drawer.getByRole('status').filter({ hasText: '残りのタスクは 0 件になりました。完了にできます' }),
+    drawer.getByRole('status').filter({ hasText: '残りのサブタスクは 0 件になりました。完了にできます' }),
   ).toBeVisible();
   await expect(complete).not.toHaveAttribute('aria-disabled', 'true');
 });

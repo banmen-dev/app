@@ -98,7 +98,7 @@ test('自分用の引き出しで依頼先を作成・付け外しし、設定�
       await select.selectOption('');
       await refreshed;
       await expect(
-        page.getByRole('alert').filter({ hasText: '依頼先またはタスクの状態が変わった可能性' }),
+        page.getByRole('alert').filter({ hasText: '依頼先またはサブタスクの状態が変わった可能性' }),
       ).toBeVisible();
       await expect(select).toHaveAttribute('aria-disabled', 'false');
       await expect(select.locator('option:checked')).toHaveText(name);
@@ -125,7 +125,7 @@ test('自分用の引き出しで依頼先を作成・付け外しし、設定�
       .getByRole('button', { name: '削除する', exact: true })
       .click();
     const dialog = page.getByRole('dialog', { name: '依頼先を削除しますか' });
-    await expect(dialog).toContainText('未完了のタスクから外します');
+    await expect(dialog).toContainText('未完了のサブタスクから外します');
     await dialog.getByRole('button', { name: '削除する', exact: true }).click();
     await expect(section.getByRole('textbox', { name: renamed, exact: true })).toHaveCount(0);
     await page.goto(url);
@@ -205,5 +205,5 @@ test('空の名簿ではタスクの引き出しから足す方法を案内す�
   await page.goto('/personal/admin');
   const section = page.getByRole('region', { name: '依頼先', exact: true });
   await expect(section.getByText('依頼先はまだありません', { exact: true })).toBeVisible();
-  await expect(section).toContainText('タスクの引き出しで新しい名前を入力すると');
+  await expect(section).toContainText('サブタスクの引き出しで新しい名前を入力すると');
 });

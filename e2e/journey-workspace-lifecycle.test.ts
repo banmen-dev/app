@@ -7,7 +7,7 @@ test('管理者がワークスペースを作成し、終了してから再開�
   const name = `運用確認チーム ${repeatEachIndex}-${retry}`;
   const backlog = page.getByRole('heading', { level: 1, name: 'バックログ' });
   const readOnly = page.getByText('に終了しました。読み取り専用です。', { exact: false });
-  const addTask = page.getByRole('textbox', { name: 'タスクを足す', exact: true });
+  const addTask = page.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
 
   await page.goto('/aoba/admin');
   await page.getByRole('button', { name: 'ワークスペースを作る' }).first().click();

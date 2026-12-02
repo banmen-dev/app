@@ -78,7 +78,7 @@ describe('引き継ぎの文', () => {
 describe('変えられない理由の文', () => {
   test('配下の呼び名は、元がエピックならストーリー、それ以外はタスク', () => {
     expect(blockText('has_children', 'epic')).toContain('ストーリー');
-    expect(blockText('has_children', 'story')).toContain('タスク');
+    expect(blockText('has_children', 'story')).toContain('サブタスク');
   });
 
   test('操作が断る理由のすべてに文がある', () => {

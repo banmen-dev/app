@@ -49,7 +49,7 @@ async function startBoard(page: Page, titles: readonly string[], stories = true)
   await expect(start).toBeHidden();
   await page.getByRole('link', { name: 'ボード', exact: true }).click();
   await expectBoardHeading(page, '第3回');
-  const draft = page.getByRole('textbox', { name: 'タスクを足す: 未着手' });
+  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手' });
   for (const title of titles) {
     const created = waitForResponses(page, '/task-create');
     await draft.fill(title);
@@ -187,11 +187,11 @@ test('完了したカードでは列と親の変更が押せず、押すと理�
   const parent = rowMenuItem(page, '片付ける', '親を変更');
   await expect(column).toHaveAttribute('aria-disabled', 'true');
   await expect(column).toHaveAccessibleDescription(
-    'このタスクは完了になっているため、列は変えられません。先に完了を戻してください。',
+    'このサブタスクは完了になっているため、列は変えられません。先に完了を戻してください。',
   );
   await expect(parent).toHaveAttribute('aria-disabled', 'true');
   await expect(parent).toHaveAccessibleDescription(
-    'このタスクは完了になっているため、親は変えられません。先に完了を戻してください。',
+    'このサブタスクは完了になっているため、親は変えられません。先に完了を戻してください。',
   );
   // 押すとメニューが閉じ、理由をトーストで知らせる。ダイアログは開かない
   await rowMenuToggle(page, '片付ける').click();

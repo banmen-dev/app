@@ -191,7 +191,7 @@ test('存在しないタスクの URL を直接開くと、トーストで知ら
   await createWorkspace(page, '消えた詳細ワークスペース');
   const backlog = page.url();
   await page.goto(`${backlog}/tasks/019a0000-0000-7000-8000-00000000ffff`);
-  await expect(page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' })).toBeVisible();
   await expect(page).toHaveURL(backlog);
 });
 

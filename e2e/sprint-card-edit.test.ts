@@ -39,7 +39,7 @@ async function startBoard(page: Page, titles: readonly string[]): Promise<void> 
   await expect(start).toBeHidden();
   await page.getByRole('link', { name: 'ボード', exact: true }).click();
   await expectBoardHeading(page, '第3回');
-  const draft = page.getByRole('textbox', { name: 'タスクを足す: 未着手' });
+  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手' });
   for (const title of titles) {
     const created = waitForResponses(page, '/task-create');
     await draft.fill(title);
@@ -197,13 +197,13 @@ test('完了したカードのチップと鉛筆は押せず理由が読める�
   await expect(done).toBeVisible();
   const points = done.getByRole('button', { name: 'ポイント: 未設定' });
   await expect(points).toHaveAttribute('aria-disabled', 'true');
-  await expect(points).toHaveAccessibleDescription('このタスクは完了になっているため、ポイントは直せません。');
+  await expect(points).toHaveAccessibleDescription('このサブタスクは完了になっているため、ポイントは直せません。');
   await expect(done.getByRole('button', { name: '担当: 未設定' })).toHaveAccessibleDescription(
-    'このタスクは完了になっているため、担当は替えられません。',
+    'このサブタスクは完了になっているため、担当は替えられません。',
   );
   const pencil = done.getByRole('button', { name: 'タイトルを直す: 終える札' });
   await expect(pencil).toHaveAttribute('aria-disabled', 'true');
-  await expect(pencil).toHaveAccessibleDescription('このタスクは完了になっているため、タイトルは直せません。');
+  await expect(pencil).toHaveAccessibleDescription('このサブタスクは完了になっているため、タイトルは直せません。');
   await pencil.click({ force: true });
   await expect(done.getByRole('textbox', { name: 'タイトル' })).toHaveCount(0);
   // aria-disabled のボタンは Playwright が押せるまで待つので、force で押して開かないことを確かめる

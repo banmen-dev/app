@@ -118,8 +118,8 @@ test('作ったワークスペース: エピックを作り、ストーリーを
   await expect(task.getByRole('button', { name: 'ポイント: 3 pt' })).toBeVisible();
   const completeStory = rowMenuItem(story, '残高が見える', '完了にする');
   await expect(completeStory).toHaveAttribute('aria-disabled', 'true');
-  await expect(story.locator('.tree-note')).toHaveText('残り 1 件のタスク');
-  await expect(completeStory).toHaveAccessibleDescription('残り 1 件のタスク');
+  await expect(story.locator('.tree-note')).toHaveText('残り 1 件のサブタスク');
+  await expect(completeStory).toHaveAccessibleDescription('残り 1 件のサブタスク');
   await expect(epic.locator('.tree-row.is-epic .tree-ratio')).toHaveText('完了 0 / 3 pt');
   // 押しても何も送らない
   let sent = 0;
@@ -149,7 +149,7 @@ test('作ったワークスペース: エピックを作り、ストーリーを
   const reopen = story.getByRole('button', { name: '完了を取り消す: 残高が見える' });
   await expect(reopen).toBeFocused();
   // 完了したストーリーには、タスクの空の行が出ない
-  await expect(story.getByRole('textbox', { name: /タスクを足す/ })).toHaveCount(0);
+  await expect(story.getByRole('textbox', { name: /サブタスクを足す/ })).toHaveCount(0);
 
   // 取り消すと「完了にする」に戻る
   await reopen.click();
@@ -193,7 +193,7 @@ test('スクラムの言葉: 配下の無いストーリーは完了にでき、
   await expect(
     page
       .getByRole('status')
-      .filter({ hasText: '未完了のタスクが残っているため、完了にできません。一覧を読み直します' }),
+      .filter({ hasText: '未完了のサブタスクが残っているため、完了にできません。一覧を読み直します' }),
   ).toBeVisible();
   await expect.poll(() => reloaded).toBeGreaterThan(0);
   await unrouteStoryComplete();

@@ -12,7 +12,7 @@ test('バックログから消したタスクが取り消しで戻り、読み�
 
   const drawer = page.getByRole('dialog', { name: title, exact: true });
   const deleted = waitForResponses(page, '/task-delete');
-  await drawer.getByRole('button', { name: 'このタスクを削除する', exact: true }).click();
+  await drawer.getByRole('button', { name: 'このサブタスクを削除する', exact: true }).click();
   expect((await deleted).ok()).toBe(true);
   await expect(task).toHaveCount(0);
 

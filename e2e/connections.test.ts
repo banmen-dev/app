@@ -759,7 +759,7 @@ test('接続の画面で状態に列を対応させると、取り込んだタ�
   await page.getByRole('button', { name: `バックログから入れる: スプリント「${sprint}」` }).click();
   const picker = page.getByRole('dialog', { name: `スプリント「${sprint}」に入れる` });
   await picker
-    .getByRole('group', { name: '入れるタスク' })
+    .getByRole('group', { name: '入れるサブタスク' })
     .getByRole('checkbox', { name: new RegExp(`^${title}`) })
     .check();
   await picker.getByRole('button', { name: '1 件入れる' }).click();

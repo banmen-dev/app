@@ -36,7 +36,7 @@ test('グループを選び、折りたたみと起票の書きかけを保ち�
   await setupBoard(page);
   await page.goto(PATH);
   const select = groupSelect(page);
-  const draft = page.getByRole('textbox', { name: 'タスクを足す: 未着手', exact: true });
+  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true });
   await draft.fill('書きかけの題');
   await expect(select).toHaveValue('');
   for (const [label, missing] of [
@@ -153,9 +153,9 @@ for (const { index, failure } of moveCases) {
     const assignedMessage = `「${TITLE}」の担当を「ミナト」に変更しました`;
     const expectedMessage =
       failure === 'assign'
-        ? 'このタスクは見つかりません。一覧を読み直します'
+        ? 'このサブタスクは見つかりません。一覧を読み直します'
         : failure === 'move'
-          ? `${assignedMessage}。このタスクか列が見つかりません。一覧を読み直します`
+          ? `${assignedMessage}。このサブタスクか列が見つかりません。一覧を読み直します`
           : assignedMessage;
     await expect(page.getByRole('status').filter({ hasText: expectedMessage })).toHaveText(expectedMessage);
     if (failure === 'complete') {
@@ -204,7 +204,7 @@ test('カードがない帯は、絞り込んだ状態と起票できる空の�
   for (const column of board.columns) column.tasks = [];
   await page.goto(`${PATH}?group=story`);
   const empty = page.locator('.board-lane-head.board-empty');
-  await expect(empty).toHaveText('カードはありません。列の末尾の行からタスクを足せます。');
+  await expect(empty).toHaveText('カードはありません。列の末尾の行からサブタスクを足せます。');
   for (const toggle of await page.locator('.board-col-toggle').all()) await toggle.click();
   await expect(empty).toHaveText('カードはありません');
   await page.getByRole('searchbox', { name: 'ボードを検索' }).fill('管理');

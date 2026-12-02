@@ -55,10 +55,10 @@ test('列の末尾の行で担当と期日を選んで作ると、カードに�
   await expectBoardHeading(page, '第5回');
 
   // 完了でない列ごとに、行の下に担当と期日のチップが未設定で並ぶ。完了の列には無い
-  await expect(page.getByRole('group', { name: /^作るタスクの担当と期日: / })).toHaveCount(3);
+  await expect(page.getByRole('group', { name: /^作るサブタスクの担当と期日: / })).toHaveCount(3);
   await expect(page.getByRole('region', { name: '完了', exact: true }).locator('.draft-attrs')).toHaveCount(0);
   const todo = page.getByRole('region', { name: '未着手', exact: true });
-  const attrs = todo.getByRole('group', { name: '作るタスクの担当と期日: 未着手' });
+  const attrs = todo.getByRole('group', { name: '作るサブタスクの担当と期日: 未着手' });
   const assigneeChip = (value: string) => attrs.getByRole('button', { name: `担当: ${value}` });
   const dueChip = (value: string) => attrs.getByRole('button', { name: `期日: ${value}` });
   await expect(assigneeChip('未設定')).toBeVisible();
@@ -81,7 +81,7 @@ test('列の末尾の行で担当と期日を選んで作ると、カードに�
   await expect(dueChip('6/10')).toBeVisible();
 
   // 題を打って Enter で、担当と期日の付いたカードが列の末尾に出る。行の題、担当、期日は空に戻る
-  const input = page.getByRole('textbox', { name: 'タスクを足す: 未着手' });
+  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手' });
   const created = waitForResponses(page, '/task-create');
   await input.fill('見積もりを送る');
   await input.press('Enter');

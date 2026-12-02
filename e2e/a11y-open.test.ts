@@ -94,7 +94,7 @@ test('スプリントに入れるダイアログ（SprintTaskPicker）を開い�
   await waitForSettled(page);
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'スプリント「年末の仕上げ」に入れる' });
-  await expect(dialog.getByRole('group', { name: '入れるタスク' })).toBeVisible();
+  await expect(dialog.getByRole('group', { name: '入れるサブタスク' })).toBeVisible();
   await expect(page.locator('[aria-busy="true"]:visible')).toHaveCount(0);
   await expectNoA11yViolationsInThemes(page, 'sprint-task-picker');
 });

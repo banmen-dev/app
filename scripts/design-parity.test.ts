@@ -347,7 +347,7 @@ test('スプリントの見本の開始と削除は、名前なしでも期間�
     const context = vm.createContext({
       D: { sprints: { sp15: sprint, sp16: sprint } },
       md: (value: string) => `${Number(value.slice(5, 7))}/${Number(value.slice(8))}`,
-      t: (key: string) => ({ sprint: 'スプリント', task: 'タスク' })[key],
+      t: (key: string) => ({ sprint: 'スプリント', task: 'サブタスク' })[key],
       esc: (value: string) => value,
     });
     vm.runInContext(labels, context);

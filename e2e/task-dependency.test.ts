@@ -13,9 +13,9 @@ test('引き出しで先に終えるタスクを付け外しし、相手側の�
     return page.getByRole('dialog', { name: title, exact: true });
   }
   async function choose(title: string, query = title) {
-    await page.getByRole('button', { name: '先に終えるタスクを選ぶ' }).click();
-    const picker = page.getByRole('dialog', { name: '先に終えるタスクを選ぶ', exact: true });
-    await picker.getByLabel('タスクの題', { exact: true }).fill(query);
+    await page.getByRole('button', { name: '先に終えるサブタスクを選ぶ' }).click();
+    const picker = page.getByRole('dialog', { name: '先に終えるサブタスクを選ぶ', exact: true });
+    await picker.getByLabel('サブタスクの題', { exact: true }).fill(query);
     await picker.getByRole('button', { name: '探す', exact: true }).click();
     await picker.getByLabel('候補', { exact: true }).selectOption({ label: `${title}（未完了）` });
     await picker.getByRole('button', { name: '付ける', exact: true }).click();
@@ -23,14 +23,14 @@ test('引き出しで先に終えるタスクを付け外しし、相手側の�
   }
 
   const waiting = await openTask('履歴を一覧にする');
-  const dependencies = waiting.getByRole('region', { name: 'タスクの前後関係' });
+  const dependencies = waiting.getByRole('region', { name: 'サブタスクの前後関係' });
   const picker = await choose('履歴を読む API を先に作る');
   await expect(picker).toBeHidden();
   await expect(dependencies.getByRole('listitem').filter({ hasText: '履歴を読む API を先に作る' })).toBeVisible();
 
   await waiting.getByRole('button', { name: '閉じる', exact: true }).click();
   const prior = await openTask('履歴を読む API を先に作る');
-  const reverse = prior.getByRole('region', { name: 'タスクの前後関係' });
+  const reverse = prior.getByRole('region', { name: 'サブタスクの前後関係' });
   await expect(reverse.getByRole('listitem').filter({ hasText: '履歴を一覧にする' })).toBeVisible();
 
   await choose('履歴を一覧にする', '履歴');

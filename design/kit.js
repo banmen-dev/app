@@ -58,11 +58,11 @@
 
   // ---- 言葉の辞書（各キーはスクラムの言葉の文字列1つ） ----
   const DICT = {
-    ganttDependencyConnect: "別のタスクのバーへ引いて、前後の関係を付ける",
+    ganttDependencyConnect: "別のサブタスクのバーへ引いて、前後の関係を付ける",
     ganttDependencyRelation: "「{first}」を先に終え、「{waiting}」が待つ",
-    ganttDependencyConflict: "待つタスクの開始日が、先に終えるタスクの終了日より前です。",
+    ganttDependencyConflict: "待つサブタスクの開始日が、先に終えるサブタスクの終了日より前です。",
     ganttDependencyWarnLabel: "{relation}。{warning}",
-    ganttDependencyHidden: "「{title}」と表示されていないタスクの関係を読む",
+    ganttDependencyHidden: "「{title}」と表示されていないサブタスクの関係を読む",
     ganttDragStart: "開始日を変える", ganttDragEnd: "期日を変える",
     ganttDragReversed: "両日を動かすには、先に端を引いて日付の順序を直してください。",
     ganttDatesSaving: "日付を保存しています",
@@ -96,10 +96,13 @@
     feedbackImageTooMany: "付けられる画像は{count}枚までです。",
     feedbackImageTooLarge: "1枚 {size} MiB まで、一辺 {side} 画素までの画像だけ付けられます。",
     feedbackImageUnsupported: "PNG、JPEG、WebP の静止画だけ付けられます。",
+    navSearchLabel: "画面とサブタスクを探す",
+    navSearchPlaceholder: "画面やサブタスクを探す",
+    taskTemplateDescription: "繰り返し使うストーリーとサブタスクの並びを用意します。",
     taskTemplateEmpty: "テンプレートがまだありません。",
     taskTemplateAskLeader: "ワークスペースのリーダーにテンプレートの作成を依頼してください。",
     taskTemplateManage: "テンプレートの設定を開く",
-    taskTemplateChooseTask: "作るタスクを1件以上選んでください。",
+    taskTemplateChooseTask: "作るサブタスクを1件以上選んでください。",
     taskTemplateChooseDestination: "追加先を選んでください。",
     taskTemplateEnterTarget: "対象を入力してください。",
     taskTemplateEnterStart: "開始日を入力してください。",
@@ -107,7 +110,7 @@
     taskTemplateDueLimit: "期日が暦の範囲を超えています。",
     taskTemplateOmitted: "削除された決まった欄、区分、リポジトリの値は使わずに作ります。",
     taskTemplateChanged: "担当に選べるメンバーが変わりました。まだ作成されていません。最新の内容を確認してください。",
-    taskTemplateItemLimit: "1つのテンプレートに登録できるタスクは50件までです。",
+    taskTemplateItemLimit: "1つのテンプレートに登録できるサブタスクは50件までです。",
     organizationList: "ダッシュボード",
     avatarTitle: "プロフィール画像",
     avatarDescription: "この組織だけで使う画像。PNG、JPEG、WebP を選び、正方形に切り抜いて上げます。",
@@ -250,13 +253,13 @@
     orgPlanContactPersonal: '容量を足すときは、運用者に問い合わせてください。',
     orgPlanExtraUnits: '+{size} GB × {units} 口',
 
-  delegateeEmptyText: 'タスクの引き出しで新しい名前を入力すると、名簿に追加できます。',
-  delegateeAssignFailed: '依頼先を変更できませんでした。タスクの状態や名簿を確認し、もう一度選んでください。',
-  delegateeAssignUnavailable: '依頼先またはタスクの状態が変わった可能性があります。名簿とタスクを確認して、もう一度試してください。',
+  delegateeEmptyText: 'サブタスクの引き出しで新しい名前を入力すると、名簿に追加できます。',
+  delegateeAssignFailed: '依頼先を変更できませんでした。サブタスクの状態や名簿を確認し、もう一度選んでください。',
+  delegateeAssignUnavailable: '依頼先またはサブタスクの状態が変わった可能性があります。名簿とサブタスクを確認して、もう一度試してください。',
   delegateeDeleteFailed: '依頼先を削除できませんでした。一覧を確認して、もう一度試してください。',
-  delegateeReloadFailed: '依頼先は保存済みですが、タスクを読み直せませんでした。引き出しを開き直してください。',
+  delegateeReloadFailed: '依頼先は保存済みですが、サブタスクを読み直せませんでした。引き出しを開き直してください。',
   delegateeLoading: '名簿を読み込んでいます',
-  delegateeReadonly: '完了済み、バックログ以外、または書き込みできないタスクの依頼先は変更できません。',
+  delegateeReadonly: '完了済み、バックログ以外、または書き込みできないサブタスクの依頼先は変更できません。',
 
   delegateeNone: '依頼先なし',
   delegateeNew: '新しい依頼先の名前',
@@ -265,12 +268,12 @@
   delegateeRemove: '削除する',
   delegateeCancel: 'やめる',
   delegateeDeleteTitle: '依頼先を削除しますか',
-  delegateeDeleteText: '「{name}」を名簿から削除し、未完了のタスクから外します。元には戻せません。完了したタスクには名前が残ります。',
+  delegateeDeleteText: '「{name}」を名簿から削除し、未完了のサブタスクから外します。元には戻せません。完了したサブタスクには名前が残ります。',
   delegateeFailed: '依頼先を更新できませんでした。名前の重複や名簿の上限を確認し、もう一度試してください。',
   delegateeLoadFailed: '依頼先を読み込めませんでした',
   delegateeRefreshFailed: '依頼先の一覧を更新できませんでした',
   delegateeEmpty: '依頼先はまだありません',
-  delegateeDesc: 'タスクの引き出しで足した依頼先の名前を直したり、削除できます。',
+  delegateeDesc: 'サブタスクの引き出しで足した依頼先の名前を直したり、削除できます。',
   delegateeBusy: '保存しています',
   delegateeInvalid: '名前は1〜50文字で入力してください。改行や制御文字は使えません。',
 
@@ -351,7 +354,7 @@
   onboardingReturnOrganizations: "ダッシュボードに戻る",
   onboardingInviteChoiceLiveNote: "個人用はこのまま使い始められます。チームで使う場合は、組織と招待先のワークスペースを作ります。チーム利用はあとからでも始められます。",
   onboardingStartPersonal: "個人用で使い始める",
-  onboardingTeamCreateNote: "チームの{organization}は30日間のお試しで作成します。招待先として「チームのタスク」というワークスペースも作ります。",
+  onboardingTeamCreateNote: "チームの{organization}は30日間のお試しで作成します。招待先として「{workspaceName}」というワークスペースも作ります。",
   onboardingCreateTeam: "組織を作って進む",
   onboardingInviteLiveLead: "Googleアカウントで参加するメンバーの招待リンクを作りましょう。",
   onboardingGoogleEmails: "招待するGoogleアカウントのメールアドレス",
@@ -570,14 +573,14 @@
     workspace: "ワークスペース", inbox: "受信箱", backlog: "バックログ", board: "ボード", sprint: "スプリント", plan: "計画", ganttTab: "ガント", ganttPrevious: "前の週へ", ganttNext: "次の週へ", ganttToday: "今日", ganttOpen: "未完了", epic: "エピック", story: "ストーリー", taskTemplate: "テンプレート",
     menuCollapse: "メニューを閉じる", menuExpand: "メニューを開く", navResize: "メニューの幅", navResizeTip: "ダブルクリックで閉じる", breadcrumb: "パンくず", organizationMoving: "移っています",
     personalOrganizationName: "自分用", dashboardPersonalHome: "ホーム", createPersonalOrganizationAction: "自分用を作る",
-    task: "タスク", archive: "アーカイブ", connection: "接続", sprintGoal: "スプリントゴール", detail: "詳細", ac: "受け入れ基準", due: "期日",
+    task: "サブタスク", archive: "アーカイブ", connection: "接続", sprintGoal: "スプリントゴール", detail: "詳細", ac: "受け入れ基準", due: "期日",
     points: "ポイント", assignee: "担当", category: "区分", capacity: "作業量と基準", over: "超過", done: "完了", column: "列",
     doneToday: "今日の完了", complete: "完了にする", requester: "作成者",
-    taskDependencies: "タスクの前後関係", taskDependencyPrerequisites: "先に終えるタスク", taskDependencyDependents: "このタスクを待つタスク",
-    taskDependencyNone: "なし", taskDependencyChoose: "先に終えるタスクを選ぶ", taskDependencySearch: "タスクの題", taskDependencySearchButton: "探す",
+    taskDependencies: "サブタスクの前後関係", taskDependencyPrerequisites: "先に終えるサブタスク", taskDependencyDependents: "このサブタスクを待つサブタスク",
+    taskDependencyNone: "なし", taskDependencyChoose: "先に終えるサブタスクを選ぶ", taskDependencySearch: "サブタスクの題", taskDependencySearchButton: "探す",
     taskDependencyCandidate: "候補", taskDependencySelect: "候補を選ぶ", taskDependencyOption: "{title}（{status}）", taskDependencyIncomplete: "未完了",
     taskDependencyNoCandidates: "候補がありません", taskDependencyAdd: "付ける", taskDependencyRemoveLabel: "「{title}」との関係を外す（{relation}）",
-    taskDependencyCycle: "この関係を付けると、タスクが互いの完了を待つため付けられません。アーカイブや受信箱のタスクとの関係も含めて判定します。",
+    taskDependencyCycle: "この関係を付けると、サブタスクが互いの完了を待つため付けられません。アーカイブや受信箱のサブタスクとの関係も含めて判定します。",
     historyCreated: "作成した", historyUpdated: "変更した", clear: "エピックを完了にする", create: "起票", leader: "リーダー",
     member: "メンバー", dod: "完成の定義", organization: "組織", admin: "管理者", assistant: "アシスタント",
     epicPageRequest: "概要", accountMenuLabel: "{name}。アカウントのメニュー", pageToday: "今日やること", pageMe: "マイプロフィール", pageOrgAdmin: "組織の管理", navInvitationsBadge: "招待 {count}", navInvitationsLabel: "、届いた招待 {count}件", logout: "ログアウト", invitationCountLoading: "招待の件数を読み込んでいます", invitationCountFailed: "招待の件数を読み込めませんでした。",
@@ -1184,7 +1187,7 @@
 
   // カタログ用のスマホ見出し。実際の検索とメニューは画面見本で操作する。
   function mobilePageHead(title) {
-    return `<header class="page-head"><div class="page-head-row page-title-row"><h1 class="page-title">${esc(title)}</h1><div class="mobile-page-tools" role="group" aria-label="${t("mobilePageToolsLabel")}"><button class="nav-search-toggle" type="button" aria-label="画面とタスクを探す" data-toast="画面見本の検索から画面を探せます">${icon("search")}</button><button class="account-menu-button" type="button" aria-label="${esc(accountMenuLabel())}" data-toast="画面見本のアカウントからメニューを開けます">${avatarOf(D.me)}</button></div></div></header>`;
+    return `<header class="page-head"><div class="page-head-row page-title-row"><h1 class="page-title">${esc(title)}</h1><div class="mobile-page-tools" role="group" aria-label="${t("mobilePageToolsLabel")}"><button class="nav-search-toggle" type="button" aria-label="${t("navSearchLabel")}" data-toast="画面見本の検索から画面を探せます">${icon("search")}</button><button class="account-menu-button" type="button" aria-label="${esc(accountMenuLabel())}" data-toast="画面見本のアカウントからメニューを開けます">${avatarOf(D.me)}</button></div></div></header>`;
   }
 
   // スプリントのカード（列の中）。上に題、次に期日などの印、下の段の左に親のストーリー、右にポイントと担当（#1498）
@@ -3447,7 +3450,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
         : [];
       openDialog("ショートカットの一覧",
         group("この画面", [[`${t("task")}を書く`, "c"], ...sprintRows]) +
-        group("どの画面でも", [["画面とタスクを探す", keyHints.mac ? "⌘K" : "Ctrl K"], [`${t("backlog")}へ移る`, "g b"], [`${t("pageToday")}へ移る`, "g t"], ["ショートカットの一覧", "?"]]),
+        group("どの画面でも", [[t("navSearchLabel"), keyHints.mac ? "⌘K" : "Ctrl K"], [`${t("backlog")}へ移る`, "g b"], [`${t("pageToday")}へ移る`, "g t"], ["ショートカットの一覧", "?"]]),
         "");
     },
     // 引き出しで書きかけの欄があるまま閉じる（か別のタスクへ移る）ときに、捨てるかを確かめる。安全な側（続ける）を主ボタンにする
@@ -4794,8 +4797,8 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
           <button class="nav-toggle" type="button" data-nav-toggle aria-expanded="${!navCollapsed}" aria-controls="app-nav" aria-label="${t(navCollapsed ? "menuExpand" : "menuCollapse")}">${icon("panel")}<span class="nav-tip" aria-hidden="true">${t(navCollapsed ? "menuExpand" : "menuCollapse")}</span></button>
           <a class="brand" href="index.html" title="デザインシステムのカタログへ">${brandSymbol}<span class="visually-hidden">Banmen</span></a>
         </div>
-        <button class="nav-search-toggle" type="button" data-nav-search-toggle aria-label="画面とタスクを探す" aria-expanded="false" aria-controls="nav-search-box" aria-keyshortcuts="Control+K Meta+K">${icon("search")}</button>
-        <div class="nav-search" id="nav-search-box" role="search" aria-label="画面とタスクを探す">${icon("search")}<input class="nav-search-input" id="nav-search-input" type="text" role="combobox" autocomplete="off" spellcheck="false" aria-label="画面とタスクを探す" aria-expanded="false" aria-controls="nav-search-list" aria-autocomplete="list" aria-keyshortcuts="Control+K Meta+K" placeholder="画面やタスクを探す"><kbd class="kbd nav-search-key" aria-hidden="true">${ASSIST_KEY}</kbd><ul class="nav-search-list" id="nav-search-list" role="listbox" aria-label="画面とタスクを探す" hidden></ul><span class="visually-hidden" role="status" id="nav-search-status"></span></div>
+        <button class="nav-search-toggle" type="button" data-nav-search-toggle aria-label="${t("navSearchLabel")}" aria-expanded="false" aria-controls="nav-search-box" aria-keyshortcuts="Control+K Meta+K">${icon("search")}</button>
+        <div class="nav-search" id="nav-search-box" role="search" aria-label="${t("navSearchLabel")}">${icon("search")}<input class="nav-search-input" id="nav-search-input" type="text" role="combobox" autocomplete="off" spellcheck="false" aria-label="${t("navSearchLabel")}" aria-expanded="false" aria-controls="nav-search-list" aria-autocomplete="list" aria-keyshortcuts="Control+K Meta+K" placeholder="${t("navSearchPlaceholder")}"><kbd class="kbd nav-search-key" aria-hidden="true">${ASSIST_KEY}</kbd><ul class="nav-search-list" id="nav-search-list" role="listbox" aria-label="${t("navSearchLabel")}" hidden></ul><span class="visually-hidden" role="status" id="nav-search-status"></span></div>
         <div class="topbar-tools">
           <button class="pill assist-launch" type="button" data-assist-open>${icon("spark")}<span data-assist-label></span></button>
           <button class="pill" type="button" data-switch="theme">${icon("moon")}<span data-theme-label></span></button>

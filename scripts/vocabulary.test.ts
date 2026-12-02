@@ -32,8 +32,15 @@ describe('言葉の辞書', () => {
   });
 
   test('word はスクラムの言葉を引く', () => {
-    assert.equal(word('task'), 'タスク');
+    assert.equal(word('task'), 'サブタスク');
     assert.equal(word('organization'), '組織');
+  });
+
+  test('作業の最小単位をサブタスクと呼ぶ', () => {
+    for (const [key, text] of Object.entries(dictionary)) {
+      assert.doesNotMatch(text, /(?<!サブ)タスク/, key);
+    }
+    assert.match(word('taskTemplateDescription'), /ストーリーとサブタスクの並び/);
   });
 
   test('題名の組み立ては辞書の1項目で、画面の既定の題名は辞書の名前と同じ', () => {

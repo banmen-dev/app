@@ -129,7 +129,7 @@ test('2テーマで引き出しは最初だけ出現し、前後移動とペー�
     await expectDrawerEntrance(page);
     await waitForSettled(page);
     await clearMotion(page);
-    await drawer.getByRole('button', { name: '次のタスク', exact: true }).click();
+    await drawer.getByRole('button', { name: '次のサブタスク', exact: true }).click();
     await expect(page.getByRole('dialog', { name: '出現の二' })).toBeVisible();
     await waitForSettled(page);
     expect((await motions(page)).filter((entry) => /\bdrawer\b|\bscrim\b/.test(entry.target))).toEqual([]);
@@ -190,7 +190,7 @@ test('追加したタスク・ストーリー・エピックだけが一度光�
   await watchMotion(page);
   await createWorkspace(page, '行の合図を確かめる');
   for (const [title, add] of [
-    ['光るタスク', addTaskRow],
+    ['光るサブタスク', addTaskRow],
     ['光るストーリー', addStoryRow],
     ['光るエピック', addEpicRow],
   ] as const) {
@@ -208,12 +208,12 @@ test('追加したタスク・ストーリー・エピックだけが一度光�
   await expectNoFlash(page);
 });
 
-for (const kind of ['タスク', 'ストーリー'] as const) {
+for (const kind of ['サブタスク', 'ストーリー'] as const) {
   test(`絞り込み中の${kind}追加は、読み直して表示された行だけが一度光る`, async ({ page, context, baseURL }) => {
     await signIn(context, baseURL, 'admin');
     await watchMotion(page);
     await createWorkspace(page, `絞り込みと${kind}の光`);
-    await addTaskRow(page, '一致する既存タスク');
+    await addTaskRow(page, '一致する既存サブタスク');
     const search = page
       .getByRole('search', { name: 'バックログの絞り込み' })
       .getByRole('searchbox', { name: 'タイトルで探す' });

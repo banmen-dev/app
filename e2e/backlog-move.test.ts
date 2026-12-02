@@ -193,7 +193,7 @@ test('並べ替えを断られたら、理由を知らせて読み直す', async
 
   // 409 の conflict は、理由（details.reason）で知らせる文を選ぶ
   for (const [reason, message] of [
-    ['task_completed', 'このタスクは完了しています。一覧を読み直します'],
+    ['task_completed', 'このサブタスクは完了しています。一覧を読み直します'],
     ['changed', 'ほかの画面で変わったため、移せませんでした。一覧を読み直します'],
   ] as const) {
     await unrouteTaskMove();
@@ -269,7 +269,7 @@ test('エピックを「上へ」「下へ」と Alt と ↑ ↓ で並べ替え
   await createWorkspace(page, 'エピックの並べ替えワークスペース');
   for (const title of ['ポイント制度を公開する', '決済の障害を減らす', '会員ランクを見直す'])
     await addEpic(page, title);
-  await expect(page.getByText(/上にあるものほど優先します。エピック、ストーリー、タスクは/)).toBeVisible();
+  await expect(page.getByText(/上にあるものほど優先します。エピック、ストーリー、サブタスクは/)).toBeVisible();
   await expect(epicTitles(page)).toHaveText(['ポイント制度を公開する', '決済の障害を減らす', '会員ランクを見直す']);
 
   // 端の向きは押せない（フォーカスは残せるよう aria-disabled）
@@ -545,7 +545,7 @@ test('親なしの段が空でも、つかんでいる間だけ出る落とし�
   const collect = await watchViolations(page);
   await createWorkspace(page, '引き出しワークスペース');
   await addStory(page, 'ポイント制度を公開する');
-  const draft = page.getByRole('textbox', { name: 'タスクを足す: ポイント制度を公開する' });
+  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: ポイント制度を公開する' });
   await draft.fill('付与のバッチを書く');
   await draft.press('Enter');
   await expect(page.locator('.entry-title', { hasText: '付与のバッチを書く' })).toBeVisible();
@@ -558,7 +558,7 @@ test('親なしの段が空でも、つかんでいる間だけ出る落とし�
   await dragTo(page, taskGrip(page, '付与のバッチを書く'), slot, 'middle', async () => {
     // つかんでいる間は出て、重ねると囲む
     await expect(slot).toHaveClass(/is-over/);
-    await expect(slot).toContainText('親なしのタスクへ移す');
+    await expect(slot).toContainText('親なしのサブタスクへ移す');
   });
   await expect(rootTitles(page)).toHaveText(['付与のバッチを書く']);
   await expect(storyGroup(page, 'ポイント制度を公開する').locator('.entry-title')).toHaveCount(0);
@@ -733,8 +733,8 @@ test('引き出しの保存と終了で読み直した木が、空の行で作�
     await call.fulfill(body);
     created.resolve();
   });
-  const draft = await chooseTreeKind(page, 'タスク');
-  await draft.fill('遅れた木にも消されないタスク');
+  const draft = await chooseTreeKind(page, 'サブタスク');
+  await draft.fill('遅れた木にも消されないサブタスク');
   await draft.press('Enter');
   await creating.promise;
 
@@ -776,13 +776,13 @@ test('引き出しの保存と終了で読み直した木が、空の行で作�
     await created.promise;
     // 応答を受け取るだけでなく、画面が追加したことを確認してから古い木を返す。
     // 引き出しがまだ開いている場合もあるので、ここでは表示ではなく DOM への追加を見る。
-    await expect(taskRow(page, '遅れた木にも消されないタスク')).toBeAttached();
+    await expect(taskRow(page, '遅れた木にも消されないサブタスク')).toBeAttached();
     release.resolve();
     await closed;
     await expect(renamed).toBeHidden();
     await waitForSettled(page);
     await expect(storyRow(page, '読み直した後のストーリー')).toBeVisible();
-    await expect(rootTitles(page)).toHaveText(['遅れた木にも消されないタスク']);
+    await expect(rootTitles(page)).toHaveText(['遅れた木にも消されないサブタスク']);
   } finally {
     create.resolve();
     release.resolve();

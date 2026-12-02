@@ -44,7 +44,7 @@ test('書きかけのあるタスクの引き出しを開いたまま、背後�
   page,
 }) => {
   test.setTimeout(60_000);
-  await createWorkspace(page, '引き出しの背後のタスク');
+  await createWorkspace(page, '引き出しの背後のサブタスク');
   await addTaskRow(page, '書きかけの行');
   await page.getByRole('link', { name: '書きかけの行', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: '書きかけの行' });
@@ -62,13 +62,13 @@ test('ストーリーの引き出しを開いたまま、背後の子タスク�
   test.setTimeout(60_000);
   await createWorkspace(page, '引き出しの背後のストーリー');
   await addStoryRow(page, '背後のストーリー');
-  await addTaskRow(page, 'ストーリーの子タスク', '背後のストーリー');
+  await addTaskRow(page, 'ストーリーの子サブタスク', '背後のストーリー');
   await page.getByRole('link', { name: '背後のストーリー', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: '背後のストーリー' });
   await expect(drawer).toBeVisible();
   await expect(page).toHaveURL(/[?&]story=[0-9a-f-]{36}/);
 
-  await expectRowMenuUnreachable(page, drawer, 'ストーリーの子タスク');
+  await expectRowMenuUnreachable(page, drawer, 'ストーリーの子サブタスク');
 });
 
 test('エピックの引き出しを開いたまま、背後の配下のタスクの行の「⋯」へは着けない（#978）', async ({ page }) => {
@@ -76,13 +76,13 @@ test('エピックの引き出しを開いたまま、背後の配下のタス�
   await createWorkspace(page, '引き出しの背後のエピック');
   await addEpicRow(page, '背後のエピック');
   await addStoryRow(page, 'エピックのストーリー', '背後のエピック');
-  await addTaskRow(page, 'エピックの孫タスク', 'エピックのストーリー');
+  await addTaskRow(page, 'エピックの孫サブタスク', 'エピックのストーリー');
   await page.getByRole('link', { name: '背後のエピック', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: '背後のエピック' });
   await expect(drawer).toBeVisible();
   await expect(page).toHaveURL(/[?&]epic_id=[0-9a-f-]{36}/);
 
-  await expectRowMenuUnreachable(page, drawer, 'エピックの孫タスク');
+  await expectRowMenuUnreachable(page, drawer, 'エピックの孫サブタスク');
 });
 
 // 引き出しを開いている間に、背後の一覧が作り直される（木の読み込みの失敗で読み込みの失敗の画面に替わり、戻ると木を作り直す）。

@@ -17,7 +17,7 @@ test('受信箱に、取り込み元のキーと届いた日時と最後に成�
   const collect = await watchViolations(page);
   await page.goto(`${WORKSPACE}/inbox`);
   await expect(page.getByRole('heading', { level: 1, name: '受信箱' })).toBeVisible();
-  const list = page.getByRole('list', { name: '受信箱のタスク' });
+  const list = page.getByRole('list', { name: '受信箱のサブタスク' });
   await expect(list.getByRole('listitem')).toHaveCount(3);
   const row = list.getByRole('listitem').filter({ hasText: '決済の確認画面で金額が欠ける' });
   await expect(row.getByRole('link', { name: 'aoba/point-api#41' })).toHaveAttribute(
@@ -53,7 +53,7 @@ test('接続が無いワークスペースでは、接続の登録へ誘う空�
     'href',
     '#a-notice',
   );
-  await expect(page.getByRole('list', { name: '受信箱のタスク' })).toHaveCount(0);
+  await expect(page.getByRole('list', { name: '受信箱のサブタスク' })).toHaveCount(0);
 });
 
 test('受信箱から、1件とまとめて選んだタスクをバックログの末尾へ入れる', async ({ page }) => {
@@ -65,7 +65,7 @@ test('受信箱から、1件とまとめて選んだタスクをバックログ�
   await seedInboxTasks(workspaceId, ADMIN_USER_ID, titles);
 
   await page.goto(`/aoba/w/${workspaceId}/inbox`);
-  const list = page.getByRole('list', { name: '受信箱のタスク' });
+  const list = page.getByRole('list', { name: '受信箱のサブタスク' });
   await expect(list.getByRole('listitem')).toHaveCount(3);
 
   // 行の「バックログへ」で1件
@@ -101,7 +101,7 @@ test('レビューの完了印と再依頼後の受信箱を表示し、同じ�
   if (workspaceId === undefined) throw new Error('ワークスペースの ID を URL から取れなかった');
   await seedInboxReviewStates(workspaceId, ADMIN_USER_ID);
   await page.goto(`/aoba/w/${workspaceId}/inbox`);
-  const list = page.getByRole('list', { name: '受信箱のタスク' });
+  const list = page.getByRole('list', { name: '受信箱のサブタスク' });
   const done = list.getByRole('listitem').filter({ hasText: '提出済みのレビュー' });
   const again = list.getByRole('listitem').filter({ hasText: '再依頼されたレビュー' });
   await expect(done.getByText('取り込み元で完了', { exact: true })).toBeVisible();
@@ -114,7 +114,7 @@ test('レビューの完了印と再依頼後の受信箱を表示し、同じ�
 
   await expect(again.getByText('取り込み元で完了', { exact: true })).toHaveCount(0);
   const taskId = await again.getAttribute('data-row-id');
-  if (!taskId) throw new Error('タスク ID が無い');
+  if (!taskId) throw new Error('サブタスク ID が無い');
   const response = waitForResponses(page, '/inbox-to-backlog');
   await again.getByRole('button', { name: '「再依頼されたレビュー」をバックログへ入れる' }).click();
   await response;
@@ -142,7 +142,7 @@ test('取り込み元で見つからない項目に、印と最後に確認で�
   await seedInboxTasks(workspaceId, ADMIN_USER_ID, ['消えた課題', '残っている課題']);
   await seedInboxMissingSource(workspaceId);
   await page.goto(`/aoba/w/${workspaceId}/inbox`);
-  const list = page.getByRole('list', { name: '受信箱のタスク' });
+  const list = page.getByRole('list', { name: '受信箱のサブタスク' });
   const missing = list.getByRole('listitem').filter({ hasText: '消えた課題' });
   const kept = list.getByRole('listitem').filter({ hasText: '残っている課題' });
   await expect(missing.locator('.chip.is-warn')).toHaveText(
@@ -162,7 +162,7 @@ test('受信箱から選んだタスクをアーカイブへ移し、アーカ�
   await seedInboxTasks(workspaceId, ADMIN_USER_ID, titles);
 
   await page.goto(`/aoba/w/${workspaceId}/inbox`);
-  const list = page.getByRole('list', { name: '受信箱のタスク' });
+  const list = page.getByRole('list', { name: '受信箱のサブタスク' });
   await expect(list.getByRole('listitem')).toHaveCount(3);
 
   // 行の「アーカイブへ」で1件
@@ -182,7 +182,7 @@ test('受信箱から選んだタスクをアーカイブへ移し、アーカ�
   // アーカイブの一覧に出て、バックログには出ない
   await page.getByRole('link', { name: 'アーカイブを見る' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'アーカイブ' })).toBeVisible();
-  const archived = page.getByRole('list', { name: 'アーカイブしたタスク' });
+  const archived = page.getByRole('list', { name: 'アーカイブしたサブタスク' });
   await expect(archived.getByRole('listitem')).toHaveCount(2);
   await expect(archived.getByRole('listitem').first()).toContainText(titles[1]!);
   // 木の読み込みが済んでから、出ないことを確かめる（読み込み中の空の画面で早く通らないように）
@@ -199,7 +199,7 @@ test('受信箱から選んだタスクをアーカイブへ移し、アーカ�
   await back;
   await expect(archived.getByRole('listitem')).toHaveCount(1);
   await page.goto(`/aoba/w/${workspaceId}/inbox`);
-  await expect(page.getByRole('list', { name: '受信箱のタスク' }).getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('list', { name: '受信箱のサブタスク' }).getByRole('listitem')).toHaveCount(2);
 });
 
 test('引き出しから、取り込んだタスクをアーカイブへ移す。外れたものだけをトーストで伝え、完了済みには出さない', async ({
@@ -244,6 +244,6 @@ test('引き出しから、取り込んだタスクをアーカイブへ移す�
 
   // アーカイブの一覧に、移した 3 件が出る
   await page.goto(`/aoba/w/${workspaceId}/archive`);
-  const archived = page.getByRole('list', { name: 'アーカイブしたタスク' });
+  const archived = page.getByRole('list', { name: 'アーカイブしたサブタスク' });
   await expect(archived.getByRole('listitem')).toHaveCount(3);
 });

@@ -247,7 +247,7 @@ test.describe('管理者（あおば開発のミナト）', () => {
     ).toBeVisible();
     // ワークスペースの中の言葉はスクラム。組織の言葉（管理者）はそのまま
     await expect(page.locator('.nav-group')).toHaveText(['ワークスペース']);
-    await expect(page.getByText('まだタスクがありません')).toBeVisible();
+    await expect(page.getByText('まだサブタスクがありません')).toBeVisible();
     // 作った管理者は所属していない。それでも画面に入れて、印が出る
     // 印は上の帯の直接の子。組織の切り替えとアカウントのボタンの中のチップ（招待、管理者）と分けて数える（#1510）
     await expect(page.locator('.topbar > .chip')).toHaveText(['所属せず管理者として開いています']);

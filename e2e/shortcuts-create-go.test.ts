@@ -12,11 +12,12 @@ test.beforeEach(async ({ context, baseURL }) => {
 // 木にタスクが1件ある状態にする（最初の1件は木の末尾の空の行で作る）
 async function createWorkspaceWithTree(page: Page, name: string): Promise<void> {
   await createWorkspace(page, name);
-  await addTaskRow(page, '最初のタスク');
+  await addTaskRow(page, '最初のサブタスク');
 }
 
 // 木の末尾の、親なしのタスクの空の行
-const rootTaskRow = (page: Page) => page.locator('.tree > .draft-row').getByRole('textbox', { name: 'タスクを足す' });
+const rootTaskRow = (page: Page) =>
+  page.locator('.tree > .draft-row').getByRole('textbox', { name: 'サブタスクを足す' });
 
 test('バックログで c を押すと、親なしのタスクの空の行にフォーカスが移り、文字は入らない', async ({ page }) => {
   const collect = await watchViolations(page);

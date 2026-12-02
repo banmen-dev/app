@@ -12,7 +12,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 // 木の末尾の空の行で最初のタスクを作る（起票のダイアログは無い）。作った行は題のリンクで、フォーカスを置く先に使える
 async function createWorkspaceWithTree(page: Page, name: string): Promise<void> {
   await createWorkspace(page, name);
-  await addTaskRow(page, '最初のタスク');
+  await addTaskRow(page, '最初のサブタスク');
 }
 
 const help = (page: Page) => page.getByRole('dialog', { name: 'ショートカットの一覧' });
@@ -26,7 +26,7 @@ test('? で一覧が開き、この画面のキーを上に、どの画面でも
 }) => {
   const collect = await watchViolations(page);
   await createWorkspaceWithTree(page, 'キーの一覧');
-  const opener = page.getByRole('link', { name: '最初のタスク', exact: true });
+  const opener = page.getByRole('link', { name: '最初のサブタスク', exact: true });
   await opener.focus();
 
   await page.keyboard.press('?');
@@ -35,15 +35,15 @@ test('? で一覧が開き、この画面のキーを上に、どの画面でも
   await expect(groups).toHaveText(['この画面', 'どの画面でも']);
 
   // この画面（バックログ）: c。どの画面でも: 検索、g の移動（今いる画面のバックログは除く）、? 自身
-  await expect(group(page, 'この画面').locator('.shortcut-row dt')).toHaveText(['タスクを書く']);
+  await expect(group(page, 'この画面').locator('.shortcut-row dt')).toHaveText(['サブタスクを書く']);
   await expect(group(page, 'どの画面でも').locator('.shortcut-row dt')).toHaveText([
-    '画面とタスクを探す',
+    '画面とサブタスクを探す',
     'ボードへ移る',
     '今日やることへ移る',
     'ショートカットの一覧',
   ]);
-  await expect(rowOf(page, 'タスクを書く').locator('kbd')).toHaveText('c');
-  await expect(rowOf(page, '画面とタスクを探す').locator('kbd')).toHaveText(/^(⌘K|Ctrl K)$/);
+  await expect(rowOf(page, 'サブタスクを書く').locator('kbd')).toHaveText('c');
+  await expect(rowOf(page, '画面とサブタスクを探す').locator('kbd')).toHaveText(/^(⌘K|Ctrl K)$/);
   await expect(rowOf(page, 'ボードへ移る').locator('kbd')).toHaveText('g s');
   await expect(rowOf(page, '今日やることへ移る').locator('kbd')).toHaveText('g t');
   await expect(rowOf(page, 'ショートカットの一覧').locator('kbd')).toHaveText('?');
@@ -57,7 +57,7 @@ test('? で一覧が開き、この画面のキーを上に、どの画面でも
 
 test('入力欄に打っているときの ? は文字になり、一覧は開かない', async ({ page }) => {
   await createWorkspaceWithTree(page, 'キーの一覧');
-  const row = page.locator('.tree > .draft-row').getByRole('textbox', { name: 'タスクを足す' });
+  const row = page.locator('.tree > .draft-row').getByRole('textbox', { name: 'サブタスクを足す' });
   await row.focus();
   await page.keyboard.type('これは?');
   await expect(row).toHaveValue('これは?');

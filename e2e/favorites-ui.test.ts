@@ -196,7 +196,7 @@ test('お気に入りのタスクを削除するとナビから消え、取り�
     'true',
   );
   const initialReads = reads;
-  await drawer.getByRole('button', { name: 'このタスクを削除する', exact: true }).click();
+  await drawer.getByRole('button', { name: 'このサブタスクを削除する', exact: true }).click();
   await expect(drawer).toBeHidden();
   const deletedToast = page.locator('.toasts:visible .toast', { hasText: `「${item.row.title}」を削除しました` });
   const undo = deletedToast.getByRole('button', { name: '取り消す' });

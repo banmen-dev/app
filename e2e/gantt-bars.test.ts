@@ -233,7 +233,7 @@ test('バーを結び、循環の拒否を読み、線を選んで外す', async
 
   await connect(page, barFor(page, waiting.id), barFor(page, first.id));
   await expect(
-    page.getByRole('status').filter({ hasText: /この関係を付けると、タスクが互いの完了を待つため/ }),
+    page.getByRole('status').filter({ hasText: /この関係を付けると、サブタスクが互いの完了を待つため/ }),
   ).toBeVisible();
   await expect(page.locator('.gantt-dependency-line')).toHaveCount(1);
 
@@ -242,7 +242,7 @@ test('バーを結び、循環の拒否を読み、線を選んで外す', async
     return { x: point.x, y: point.y };
   });
   await page.mouse.click(click.x, click.y);
-  const dialog = page.getByRole('dialog', { name: 'タスクの前後関係' });
+  const dialog = page.getByRole('dialog', { name: 'サブタスクの前後関係' });
   await expect(dialog.getByText(/開始日が.*終了日より前/)).toBeVisible();
   await dialog.getByRole('button', { name: '関係を外す' }).click();
   await expect(line).toHaveCount(0);
@@ -283,7 +283,7 @@ test('折りたたみと絞り込みで隠れた相手を読み、グループ�
   await post(taskDependencyAdd.name, { prerequisite_task_id: first.id, task_id: waiting.id });
 
   const line = page.getByRole('button', { name: '「稿を確認する」を先に終え、「稿を公開する」が待つ' });
-  const hidden = page.getByRole('button', { name: '「稿を公開する」と表示されていないタスクの関係を読む' });
+  const hidden = page.getByRole('button', { name: '「稿を公開する」と表示されていないサブタスクの関係を読む' });
   await page.goto(href);
   await expect(line).toHaveCount(1);
   await page.getByRole('button', { name: '公開の準備の配下を閉じる' }).click();

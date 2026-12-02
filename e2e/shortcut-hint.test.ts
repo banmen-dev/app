@@ -11,7 +11,7 @@ test.beforeEach(async ({ context, baseURL }) => {
 test('検索の欄: 押し続けると出て、離すと消える。⌘C のように別のキーを押すと出ない', async ({ page }) => {
   await page.goto('/aoba');
   const hint = page.locator('.key-hints .key-hint');
-  await expect(page.getByRole('combobox', { name: '画面とタスクを探す' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '画面とサブタスクを探す' })).toBeVisible();
 
   await page.keyboard.down('ControlOrMeta');
   await expect(hint).toHaveCount(1);
@@ -31,7 +31,7 @@ test('検索の欄: 押し続けると出て、離すと消える。⌘C のよ�
 test('検索の欄: ポインターを押す、ウィンドウを離れる、スクロールすると消える', async ({ page }) => {
   await page.goto('/aoba');
   const hint = page.locator('.key-hints .key-hint');
-  await expect(page.getByRole('combobox', { name: '画面とタスクを探す' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: '画面とサブタスクを探す' })).toBeVisible();
   const cancels: Array<() => Promise<unknown>> = [
     () => page.mouse.down().then(() => page.mouse.up()),
     () => page.evaluate(() => window.dispatchEvent(new Event('blur'))),

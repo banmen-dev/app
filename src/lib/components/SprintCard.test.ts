@@ -82,15 +82,15 @@ test('書き込めるカードは、ポイントと担当をチップにし、�
 
 test('完了したカードのチップと鉛筆は押せず、理由が読める', () => {
   const body = editable({ completed_at: '2026-11-16T00:00:00.000Z' });
-  expect(body).toContain('このタスクは完了になっているため、ポイントは直せません。');
-  expect(body).toContain('このタスクは完了になっているため、担当は替えられません。');
-  expect(body).toContain('このタスクは完了になっているため、タイトルは直せません。');
+  expect(body).toContain('このサブタスクは完了になっているため、ポイントは直せません。');
+  expect(body).toContain('このサブタスクは完了になっているため、担当は替えられません。');
+  expect(body).toContain('このサブタスクは完了になっているため、タイトルは直せません。');
   expect(body).toMatch(/card-edit-btn[^>]*aria-disabled="true"/);
 });
 
 test('取り込んだタスクの鉛筆は押せず、理由が読める。チップは押せる', () => {
   const body = editable({ is_imported: true });
-  expect(body).toContain('取り込んだタスクのタイトルは直せません。');
+  expect(body).toContain('取り込んだサブタスクのタイトルは直せません。');
   expect(body).toMatch(/card-edit-btn[^>]*aria-disabled="true"/);
   expect(body).toContain('aria-haspopup="menu"');
 });
@@ -134,8 +134,8 @@ test('完了したカードでは、列と親の変更を押せなくし、理�
   }).body;
   const labels = [...body.matchAll(/role="menuitem"[^>]*>.*?<span>([^<]+)<\/span>/g)].map((match) => match[1]);
   expect(labels).toEqual(['前の列へ（完了を戻す）', '列を変更', '親を変更', 'リンクをコピー']);
-  const column = 'このタスクは完了になっているため、列は変えられません。先に完了を戻してください。';
-  const parent = 'このタスクは完了になっているため、親は変えられません。先に完了を戻してください。';
+  const column = 'このサブタスクは完了になっているため、列は変えられません。先に完了を戻してください。';
+  const parent = 'このサブタスクは完了になっているため、親は変えられません。先に完了を戻してください。';
   expect(body).toContain(`title="${column}"`);
   expect(body).toContain(`title="${parent}"`);
   expect(body).toMatch(new RegExp(`class="visually-hidden" id="[^"]+-column-reason">${column}`));
@@ -156,7 +156,7 @@ test('完了を戻せないカードの理由には、「先に完了を戻し�
       onchangeparent: () => {},
     },
   }).body;
-  expect(body).toContain('title="このタスクは完了になっているため、列は変えられません。"');
-  expect(body).toContain('title="このタスクは完了になっているため、親は変えられません。"');
+  expect(body).toContain('title="このサブタスクは完了になっているため、列は変えられません。"');
+  expect(body).toContain('title="このサブタスクは完了になっているため、親は変えられません。"');
   expect(body).not.toContain('先に完了を戻してください');
 });

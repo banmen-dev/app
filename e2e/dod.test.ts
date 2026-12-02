@@ -76,7 +76,7 @@ test('完成の定義を書く → バックログと引き出しに出る → �
   await expect(bar.getByRole('region', { name: '完成の定義' })).toHaveAttribute('tabindex', '0');
   await expect(bar.getByRole('listitem')).toHaveText(['レビューを1人以上が通した', '手順書を 直した']);
   await bar.getByRole('button', { name: '完了にする', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを完了にしました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' })).toBeVisible();
   await expect(bar.getByRole('button', { name: '完了にする', exact: true })).toHaveCount(0);
   const mark = bar.getByRole('img', { name: '完了' });
   await expect(mark).toBeFocused();

@@ -66,7 +66,7 @@ test('バックログの先頭2行が390×844pxに入り、補助情報を各1�
     await page.evaluate(() => scrollTo(0, 0));
     for (const button of [summary, filters, help]) await expect(button).toHaveAttribute('aria-expanded', 'false');
     await expect(bar.getByRole('searchbox')).toBeVisible();
-    await expect(header.getByText('未完了のタスク', { exact: true })).toBeVisible();
+    await expect(header.getByText('未完了のサブタスク', { exact: true })).toBeVisible();
     await expect(page.locator('.breadcrumb')).toHaveCount(0);
     await expect(header.locator('.mobile-page-tools')).toHaveCount(1);
     for (const label of ['未見積もり', 'スプリントに入っていない']) {
@@ -379,7 +379,7 @@ test('スプリントの列の「タスクを足す」の欄の案内が、390px
   const input = page.locator('.board-col .draft-row .input').first();
   await expect(input).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await expect(input).toHaveAttribute('placeholder', 'タスクを足す');
+  await expect(input).toHaveAttribute('placeholder', 'サブタスクを足す');
   // 案内の文字の幅が、欄の中身の幅（余白を除く）に収まる
   const fits = await input.evaluate((el: HTMLInputElement) => {
     const style = getComputedStyle(el);

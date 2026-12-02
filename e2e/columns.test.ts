@@ -30,7 +30,7 @@ async function startSprintWith(page: Page, name: string, startOn: string, titles
   const picker = page.getByRole('dialog', { name: `スプリント「${name}」に入れる` });
   for (const title of titles) {
     await picker
-      .getByRole('group', { name: '入れるタスク' })
+      .getByRole('group', { name: '入れるサブタスク' })
       .getByRole('checkbox', { name: new RegExp(`^${title}`) })
       .check();
   }
@@ -101,11 +101,11 @@ test('リーダーは列を足し、名前を直し、ボタンとキーで並�
   // タスクの残る列を削除する。移し先を選ぶ確かめが出て、選んだ列の末尾へ移る
   await columns.getByRole('button', { name: '削除: 未着手' }).click();
   const confirm = page.getByRole('dialog', { name: '「未着手」を削除する' });
-  await expect(confirm).toContainText('2 件のタスクが残っています');
+  await expect(confirm).toContainText('2 件のサブタスクが残っています');
   await confirm.getByLabel('移し先の列').selectOption({ label: '作業中' });
   await confirm.getByRole('button', { name: '削除する' }).click();
   await expect(confirm).toBeHidden();
-  await expect(status('「未着手」を削除し、2 件のタスクを「作業中」へ移しました')).toBeVisible();
+  await expect(status('「未着手」を削除し、2 件のサブタスクを「作業中」へ移しました')).toBeVisible();
   await expect(rows).toHaveText([/公開確認/, /作業中/, /レビュー/, /完了/]);
   await expect(rows.nth(1)).toContainText('削除すると 2 件を移す');
 
@@ -122,7 +122,7 @@ test('リーダーは列を足し、名前を直し、ボタンとキーで並�
   for (const name of ['公開確認', 'レビュー']) {
     await columns.getByRole('button', { name: `削除: ${name}` }).click();
     const empty = page.getByRole('dialog', { name: `「${name}」を削除する` });
-    await expect(empty).toContainText('移すタスクはありません。終了したスプリントのタスクは変わりません。');
+    await expect(empty).toContainText('移すサブタスクはありません。終了したスプリントのサブタスクは変わりません。');
     await expect(empty.getByLabel('移し先の列')).toHaveCount(0);
     await empty.getByRole('button', { name: '削除する' }).click();
     await expect(empty).toBeHidden();

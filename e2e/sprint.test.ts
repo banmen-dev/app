@@ -73,7 +73,7 @@ test('リーダーはゴールを書いてスプリントを始め、2つ目は�
   await createSprint(page, '2099-03-15', '第2回');
   await page.getByRole('button', { name: 'バックログから入れる: スプリント「第1回」' }).click();
   const picker = page.getByRole('dialog', { name: 'スプリント「第1回」に入れる' });
-  const list = picker.getByRole('group', { name: '入れるタスク' });
+  const list = picker.getByRole('group', { name: '入れるサブタスク' });
   for (const title of ['A札', 'B札', 'C札'])
     await list.getByRole('checkbox', { name: new RegExp(`^${title}`) }).check();
   await picker.getByRole('button', { name: '3 件入れる' }).click();
@@ -84,7 +84,7 @@ test('リーダーはゴールを書いてスプリントを始め、2つ目は�
   await page.getByRole('button', { name: '始める: スプリント「第2回」' }).click();
   const secondDialog = page.getByRole('dialog', { name: 'スプリントを始める' });
   await expect(secondDialog).toContainText(
-    'スプリント「第2回（3/15〜3/28）」を始めます。入っているタスクは 0 件、0 pt です。',
+    'スプリント「第2回（3/15〜3/28）」を始めます。入っているサブタスクは 0 件、0 pt です。',
   );
   await expect(secondDialog.getByRole('alert')).toHaveCount(0);
 
@@ -94,7 +94,7 @@ test('リーダーはゴールを書いてスプリントを始め、2つ目は�
   const firstDialog = other.getByRole('dialog', { name: 'スプリントを始める' });
   // 入っているタスクは3件、ポイントは未見積もり。始めることはできる
   await expect(firstDialog).toContainText(
-    'スプリント「第1回（3/1〜3/14）」を始めます。入っているタスクは 3 件、0 pt です。',
+    'スプリント「第1回（3/1〜3/14）」を始めます。入っているサブタスクは 3 件、0 pt です。',
   );
   await expect(firstDialog.locator('.callout.is-warn')).toHaveText('未見積もりが 3 件あります。始めることはできます。');
   // ゴールの欄は任意だが、長すぎれば断られる
@@ -202,7 +202,7 @@ test('リーダーはゴールを書いてスプリントを始め、2つ目は�
   await expect(rowMenuItem(page, 'B札', '上へ')).toHaveAttribute('aria-disabled', 'true');
   await moved;
   await card('C札').press('Alt+ArrowRight');
-  await expect(status('タスクを完了にしました')).toBeVisible();
+  await expect(status('サブタスクを完了にしました')).toBeVisible();
   await expect(titlesIn(page, '完了')).toHaveText(['C札']);
   await expect(titlesIn(page, 'レビュー')).toHaveText([]);
   await expect(titlesIn(page, '完了').filter({ hasText: 'C札' })).toBeFocused();
@@ -249,7 +249,7 @@ test('リーダーはゴールを書いてスプリントを始め、2つ目は�
 
   // カードのメニューからの完了は task-complete を呼ぶだけ。完了の列のカードは完了の印と「⋯」を持ち、戻す文字のボタンを持たない
   await chooseRowAction(page, 'C札', '完了の列へ（完了にする）');
-  await expect(status('タスクを完了にしました')).toBeVisible();
+  await expect(status('サブタスクを完了にしました')).toBeVisible();
   await expect(titlesIn(page, '完了')).toHaveText(['C札']);
   await expect(titlesIn(page, 'レビュー')).toHaveText([]);
   await expect(titlesIn(page, '完了').filter({ hasText: 'C札' })).toBeFocused();
@@ -282,7 +282,7 @@ test('動かすのが断られたら理由を知らせて読み直し、カー�
   await createSprint(page, '2099-04-05', '第1回');
   await page.getByRole('button', { name: 'バックログから入れる: スプリント「第1回」' }).click();
   const picker = page.getByRole('dialog', { name: 'スプリント「第1回」に入れる' });
-  await picker.getByRole('group', { name: '入れるタスク' }).getByRole('checkbox', { name: /^D札/ }).check();
+  await picker.getByRole('group', { name: '入れるサブタスク' }).getByRole('checkbox', { name: /^D札/ }).check();
   await picker.getByRole('button', { name: '1 件入れる' }).click();
   await expect(picker).toBeHidden();
   await page.getByRole('button', { name: '始める: スプリント「第1回」' }).click();
@@ -379,7 +379,7 @@ test('スクラムの言葉でも、スプリントを始めて、列とカー�
   await expect(sprintDialog).toBeHidden();
   await page.getByRole('button', { name: /^バックログから入れる/ }).click();
   const picker = page.getByRole('dialog', { name: /に入れる$/ });
-  await picker.getByRole('group', { name: '入れるタスク' }).getByRole('checkbox', { name: /^E札/ }).check();
+  await picker.getByRole('group', { name: '入れるサブタスク' }).getByRole('checkbox', { name: /^E札/ }).check();
   await picker.getByRole('button', { name: '1 件入れる' }).click();
   await expect(picker).toBeHidden();
 
@@ -411,7 +411,7 @@ test('スクラムの言葉でも、スプリントを始めて、列とカー�
   await chooseRowAction(page, 'E札', '次の列へ');
   await expect(titlesIn(page, 'レビュー')).toHaveText(['E札']);
   await chooseRowAction(page, 'E札', '完了の列へ（完了にする）');
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを完了にしました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' })).toBeVisible();
   await expect(titlesIn(page, '完了')).toHaveText(['E札']);
   // 戻すと、完了の前の列へ戻る
   await chooseRowAction(page, 'E札', '前の列へ（完了を戻す）');
@@ -451,7 +451,7 @@ test('戻すのが断られたら理由を知らせて読み直す', async ({ pa
   await expect(
     page
       .getByRole('status')
-      .filter({ hasText: '終了したスプリントの中で完了したタスクは戻せません。一覧を読み直します' }),
+      .filter({ hasText: '終了したスプリントの中で完了したサブタスクは戻せません。一覧を読み直します' }),
   ).toBeVisible();
   // 読み直した画面（差し替えた応答）では、カードは完了の列に残る
   await expect(titlesIn(page, '完了')).toHaveText(['付与の履歴を返す API を作る']);
@@ -589,7 +589,7 @@ test('リーダーはスプリントを終え、終わらなかったタスク�
   await createSprint(page, '2099-03-15', '第2回');
   await page.getByRole('button', { name: 'バックログから入れる: スプリント「第1回」' }).click();
   const picker = page.getByRole('dialog', { name: 'スプリント「第1回」に入れる' });
-  const list = picker.getByRole('group', { name: '入れるタスク' });
+  const list = picker.getByRole('group', { name: '入れるサブタスク' });
   for (const title of ['A札', 'B札', 'C札'])
     await list.getByRole('checkbox', { name: new RegExp(`^${title}`) }).check();
   await picker.getByRole('button', { name: '3 件入れる' }).click();
@@ -609,7 +609,7 @@ test('リーダーはスプリントを終え、終わらなかったタスク�
   await titlesIn(page, '未着手').filter({ hasText: 'A札' }).click();
   const taskDrawer = page.getByRole('dialog', { name: 'A札' });
   await taskDrawer.locator('.done-bar').getByRole('button', { name: '完了にする', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを完了にしました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' })).toBeVisible();
   // トーストは詳細の再読込より先に出る。完了処理の終端（印へのフォーカス）を待ってから閉じる
   await expect(taskDrawer.locator('.done-bar').getByRole('img', { name: '完了', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -627,7 +627,7 @@ test('リーダーはスプリントを終え、終わらなかったタスク�
   await expect(closeDialog).toContainText(
     'スプリント「第1回（3/1〜3/14）」を終えます。終えたスプリントの期間と中身は、あとから変えられません。',
   );
-  const carry = closeDialog.getByRole('radiogroup', { name: '終わらなかったタスク 2 件の行き先' });
+  const carry = closeDialog.getByRole('radiogroup', { name: '終わらなかったサブタスク 2 件の行き先' });
   await expect(carry.getByRole('radio')).toHaveCount(2);
   await expect(carry.getByRole('radio', { name: /^スプリント「第2回（3\/15〜3\/28）」へ持ち越す/ })).toBeChecked();
   await expect(carry.getByRole('radio', { name: /^バックログへ戻す/ })).not.toBeChecked();
@@ -641,7 +641,7 @@ test('リーダーはスプリントを終え、終わらなかったタスク�
   await expect(
     page
       .getByRole('status')
-      .filter({ hasText: 'スプリント「第1回」を終えました。タスク 2 件をスプリント「第2回」へ持ち越しました' }),
+      .filter({ hasText: 'スプリント「第1回」を終えました。サブタスク 2 件をスプリント「第2回」へ持ち越しました' }),
   ).toBeVisible();
   // 進行中のスプリントが無い表示に戻り、フォーカスは見出しへ移る
   await expect(page.getByRole('heading', { level: 1, name: 'ボード', exact: true })).toBeFocused();
@@ -667,7 +667,7 @@ test('リーダーはスプリントを終え、終わらなかったタスク�
     .getByRole('button', { name: /^終える: / })
     .click();
   await expect(closeDialog).toBeVisible();
-  const backlogOnly = closeDialog.getByRole('radiogroup', { name: '終わらなかったタスク 2 件の行き先' });
+  const backlogOnly = closeDialog.getByRole('radiogroup', { name: '終わらなかったサブタスク 2 件の行き先' });
   await expect(backlogOnly.getByRole('radio')).toHaveCount(1);
   await expect(backlogOnly.getByRole('radio', { name: /^バックログへ戻す/ })).toBeChecked();
   await expect(backlogOnly.getByRole('radio', { name: /^バックログへ戻す/ })).toBeFocused();
@@ -678,7 +678,7 @@ test('リーダーはスプリントを終え、終わらなかったタスク�
   await expect(
     page
       .getByRole('status')
-      .filter({ hasText: 'スプリント「第2回」を終えました。タスク 2 件をバックログへ戻しました' }),
+      .filter({ hasText: 'スプリント「第2回」を終えました。サブタスク 2 件をバックログへ戻しました' }),
   ).toBeVisible();
 
   // 計画の画面には先のスプリントが無くなる（終えたスプリントがあるので、題は「先のスプリントはありません」）。バックログでは2件がどのスプリントにも入っていない
@@ -710,13 +710,13 @@ test('最終日を過ぎた進行中のスプリントには終えるのを促�
   await expect(notice).toHaveCount(0);
   const popover = await openSprintPopover(page);
   await expect(popover.locator('.callout.is-warn')).toContainText(
-    `${text}終わらなかったタスクの行き先を決めて、終えてください。`,
+    `${text}終わらなかったサブタスクの行き先を決めて、終えてください。`,
   );
   // 知らせの「終える」から、小窓の操作と同じダイアログを開く。持ち越し先は最終日より後に始まる第15回
   await popover.locator('.callout.is-warn').getByRole('button', { name: '終える: スプリント「第14回」' }).click();
   await expect(popover).toBeHidden();
   const dialog = page.getByRole('dialog', { name: 'スプリントを終える' });
-  const carry = dialog.getByRole('radiogroup', { name: '終わらなかったタスク 2 件の行き先' });
+  const carry = dialog.getByRole('radiogroup', { name: '終わらなかったサブタスク 2 件の行き先' });
   await expect(carry.getByRole('radio', { name: /^スプリント「第15回（10\/27〜11\/9）」へ持ち越す/ })).toBeChecked();
   // 別の画面で先に終えられていたら、理由を知らせてダイアログを閉じ、読み直す
   const unroute = await failOperation(page, sprintClose, { slug: 'aoba' }, 409, 'conflict', {
@@ -837,7 +837,7 @@ test.describe('カードのドラッグ', () => {
     const picker = page.getByRole('dialog', { name: 'スプリント「第1回」に入れる' });
     for (const title of ['A札', 'B札', 'C札'])
       await picker
-        .getByRole('group', { name: '入れるタスク' })
+        .getByRole('group', { name: '入れるサブタスク' })
         .getByRole('checkbox', { name: new RegExp(`^${title}`) })
         .check();
     await picker.getByRole('button', { name: '3 件入れる' }).click();
@@ -895,7 +895,7 @@ test.describe('カードのドラッグ', () => {
       await expect(columnOf(page, '完了')).toHaveAttribute('data-drop', 'into');
       await expect(page.locator('.card[data-drop]')).toHaveCount(0);
     });
-    await expect(statusOf(page, 'タスクを完了にしました')).toBeVisible();
+    await expect(statusOf(page, 'サブタスクを完了にしました')).toBeVisible();
     await expect(titlesIn(page, '完了')).toHaveText(['C札']);
     await expect(titlesIn(page, '未着手')).toHaveText([]);
     await expect(cardOf(page, 'C札')).toHaveClass(/is-dropped/);
@@ -992,7 +992,7 @@ test.describe('カードのドラッグ', () => {
       await sent;
       try {
         await cardOf(page, done.title).press('Alt+ArrowLeft');
-        await expect(statusOf(page, '完了したストーリーの下のタスクは戻せません。')).toBeVisible();
+        await expect(statusOf(page, '完了したストーリーの下のサブタスクは戻せません。')).toBeVisible();
       } finally {
         release();
       }
@@ -1052,7 +1052,7 @@ test.describe('カードのドラッグ', () => {
     });
     const blockedReason = statusOf(
       page,
-      '完了したストーリーの下のタスクは戻せません。先にストーリーの完了を取り消してください。一覧を読み直します',
+      '完了したストーリーの下のサブタスクは戻せません。先にストーリーの完了を取り消してください。一覧を読み直します',
     );
     await dragTo(page, grabOf(page, locked), headOf(page, 'レビュー'), 'middle');
     await expect(blockedReason).toBeVisible();
@@ -1088,7 +1088,7 @@ test.describe('カードのドラッグ', () => {
     const reloaded = page.waitForResponse((response) => response.url().includes('sprint-board'));
     await dragTo(page, grabOf(page, title), headOf(page, 'レビュー'), 'middle');
     await expect(
-      statusOf(page, '終了したスプリントの中で完了したタスクは戻せません。一覧を読み直します'),
+      statusOf(page, '終了したスプリントの中で完了したサブタスクは戻せません。一覧を読み直します'),
     ).toBeVisible();
     // 読み直しを待ってから確かめる。読み直す前の画面を見て通らないように
     await reloaded;
@@ -1132,7 +1132,7 @@ test.describe('カードのドラッグ', () => {
     await dragTo(page, grabOf(page, completing), headOf(page, '完了'), 'middle');
     await dragTo(page, grabOf(page, moving), headOf(page, 'レビュー'), 'middle');
     await expect.poll(() => columnMoves.length).toBe(1);
-    await expect(statusOf(page, 'タスクを完了にしました')).toBeVisible();
+    await expect(statusOf(page, 'サブタスクを完了にしました')).toBeVisible();
     // 捨てたことの知らせは出ない
     await expect(statusOf(page, '動かしている間に一覧が読み直されたため')).toHaveCount(0);
     await unrouteComplete();
@@ -1241,7 +1241,7 @@ test.describe('カードのドラッグ', () => {
     await waitForSettled(page);
     const reloaded = page.waitForResponse((response) => response.url().includes('sprint-board'));
     await dragTo(page, grabOf(page, title), headOf(page, '完了'), 'middle');
-    await expect(statusOf(page, 'このタスクは、すでに完了です')).toBeVisible();
+    await expect(statusOf(page, 'このサブタスクは、すでに完了です')).toBeVisible();
     // 列が空になった後に読み直す
     await reloaded;
     await waitForSettled(page);
@@ -1300,7 +1300,7 @@ test('名前なしの開始・削除・終了では、文中に期間を一度�
   await page.getByRole('button', { name: '始める: スプリント「10/27〜11/9」', exact: true }).click();
   const start = page.getByRole('dialog', { name: 'スプリントを始める' });
   await expect(
-    start.getByText('スプリント「10/27〜11/9」を始めます。入っているタスクは 0 件、0 pt です。', { exact: true }),
+    start.getByText('スプリント「10/27〜11/9」を始めます。入っているサブタスクは 0 件、0 pt です。', { exact: true }),
   ).toBeVisible();
   await start.getByRole('button', { name: 'やめる' }).click();
   await page.getByRole('button', { name: '削除する: スプリント「10/27〜11/9」', exact: true }).click();

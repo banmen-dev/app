@@ -102,10 +102,10 @@ test('スクラムの言葉: エピックを配下を残して削除し、残っ
   // 言葉と数、数と「件」の間は改行させない空白（U+00A0）
   await expect(
     confirm.getByText(
-      'ストーリー 1 件は親なしのストーリーとして末尾へ移り、その下のタスク 1 件はストーリーの下のままです。区分はエピックの区分を写します。',
+      'ストーリー 1 件は親なしのストーリーとして末尾へ移り、その下のサブタスク 1 件はストーリーの下のままです。区分はエピックの区分を写します。',
     ),
   ).toBeVisible();
-  await expect(confirm.getByText('ストーリー 1 件とタスク 1 件を削除します')).toBeVisible();
+  await expect(confirm.getByText('ストーリー 1 件とサブタスク 1 件を削除します')).toBeVisible();
 
   // やめると、「⋯」へ戻る
   await confirm.getByRole('button', { name: 'やめる' }).click();
@@ -131,7 +131,7 @@ test('スクラムの言葉: エピックを配下を残して削除し、残っ
   await askDeleteStory(storyDialog, 'カードの画面');
   const storyConfirm = page.getByRole('dialog', { name: 'ストーリーを削除する' });
   await expect(
-    storyConfirm.getByText('タスク 1 件を削除します。取り込んだタスクは削除せず、アーカイブへ移します'),
+    storyConfirm.getByText('サブタスク 1 件を削除します。取り込んだサブタスクは削除せず、アーカイブへ移します'),
   ).toBeVisible();
   await storyConfirm.getByRole('radio', { name: /配下もまとめて削除する/ }).check();
   await storyConfirm.getByRole('button', { name: '削除する' }).click();
@@ -204,11 +204,11 @@ test('確認は開いたときに件数とまとめて削除できるかを読�
   const submit = confirm.getByRole('button', { name: '削除する' });
   await expect(submit).toHaveAttribute('aria-disabled', 'true');
   const choices = confirm.getByRole('radiogroup');
-  await expect(choices.getByText('タスク 1 件は親なしのタスク')).toBeVisible();
+  await expect(choices.getByText('サブタスク 1 件は親なしのサブタスク')).toBeVisible();
   release();
   // 件数が変わったことは、読み上げの領域にも出す
-  await expect(confirm.getByRole('status').filter({ hasText: /タスク\s3\s件は親なしのタスク/ })).toHaveCount(1);
-  await expect(choices.getByText('タスク 3 件は親なしのタスク')).toBeVisible();
+  await expect(confirm.getByRole('status').filter({ hasText: /サブタスク\s3\s件は親なしのサブタスク/ })).toHaveCount(1);
+  await expect(choices.getByText('サブタスク 3 件は親なしのサブタスク')).toBeVisible();
   await expect(submit).toHaveAttribute('aria-disabled', 'false');
   const all = confirm.getByRole('radio', { name: /配下もまとめて削除する/ });
   await expect(all).toBeDisabled();
@@ -252,7 +252,7 @@ test('確認を開いた後の読み直しで配下が無くなったら、選�
   release();
   await expect(confirm.getByRole('radio')).toHaveCount(0);
   await expect(confirm.getByRole('button', { name: 'やめる' })).toBeFocused();
-  await expect(confirm.getByRole('status').filter({ hasText: '配下のタスクはありません。' })).toHaveCount(1);
+  await expect(confirm.getByRole('status').filter({ hasText: '配下のサブタスクはありません。' })).toHaveCount(1);
   await unrouteStoryGet();
 });
 

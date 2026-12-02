@@ -111,7 +111,10 @@ test.describe('一般', () => {
     await page.goto('/aoba');
 
     await expect(panel(page)).toBeVisible();
-    await expect(panel(page).locator('.step-title')).toHaveText([/受託開発チーム」に入る/, /自分のタスクを用意する/]);
+    await expect(panel(page).locator('.step-title')).toHaveText([
+      /受託開発チーム」に入る/,
+      /自分のサブタスクを用意する/,
+    ]);
     await expect(panel(page).locator('.step.is-done')).toHaveCount(1);
     await expect(panel(page)).toContainText('1 / 2 済み');
     // 面は今日やることの区分より前（先頭）に置く
@@ -177,14 +180,14 @@ test.describe('リーダー', () => {
     await expect(panel(page).locator('.step-title')).toHaveText([
       /リーダーになる/,
       /メンバーを招待する/,
-      /バックログに最初のタスクを入れる/,
+      /バックログに最初のサブタスクを入れる/,
       /最初のスプリントを作って始める/,
     ]);
     await expect(panel(page).locator('.step-title .chip')).toHaveText(['任意', '任意']);
     // 「任意」は招待の行とスプリントの行に付く。必須のバックログの行には付かない
     await expect(panel(page).locator('.step', { hasText: 'メンバーを招待する' }).locator('.chip')).toHaveText('任意');
     await expect(
-      panel(page).locator('.step', { hasText: 'バックログに最初のタスクを入れる' }).locator('.chip'),
+      panel(page).locator('.step', { hasText: 'バックログに最初のサブタスクを入れる' }).locator('.chip'),
     ).toHaveCount(0);
     await expect(panel(page).locator('.btn.is-primary')).toHaveCount(1);
     // 任意の招待ではなく、必須のバックログの行のボタンが主ボタンになる

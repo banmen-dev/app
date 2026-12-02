@@ -147,8 +147,8 @@ test('開く → 属性を直す → 本文に script を含む Markdown を書�
 
   // 削除は確認を挟まない。押した場で引き出しが閉じて、木から消え、「取り消す」付きのトーストが出る
   await row.getByRole('link', { name: '見積もりを送って確かめる' }).click();
-  await drawer.getByRole('button', { name: 'このタスクを削除する' }).click();
-  await expect(page.getByRole('dialog', { name: 'タスクを削除する' })).toHaveCount(0);
+  await drawer.getByRole('button', { name: 'このサブタスクを削除する' }).click();
+  await expect(page.getByRole('dialog', { name: 'サブタスクを削除する' })).toHaveCount(0);
   await expect(drawer).toBeHidden();
   const deletedToast = page.locator('.toasts:visible .toast', {
     hasText: '「見積もりを送って確かめる」を削除しました',
@@ -159,7 +159,7 @@ test('開く → 属性を直す → 本文に script を含む Markdown を書�
 
   // 「取り消す」を押すと、元の場所（親のないタスクの並び）に戻る
   await deletedToast.getByRole('button', { name: '取り消す' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'タスクを戻しました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを戻しました' })).toBeVisible();
   await expect(page.locator('.entry', { hasText: '見積もりを送って確かめる' })).toHaveCount(1);
 
   // 戻したタスクの変更の履歴に、削除と、削除を取り消した行が残る
@@ -184,14 +184,14 @@ test('完了したタスクのポイントは直せず、理由を添える。�
   await expect(row.getByRole('button', { name: 'ポイント: 3 pt' })).toBeVisible();
   await drawer.getByRole('button', { name: '完了にする', exact: true }).click();
   // 経験値は付かないので、トーストに XP の行を出さない（#1431）
-  const toast = page.getByRole('status').filter({ hasText: 'タスクを完了にしました' }).last();
+  const toast = page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました' }).last();
   await expect(toast).toBeVisible();
   await expect(toast).not.toContainText('XP');
   // 引き出しで完了すると背面の木は読み直して行を畳む。そのまま開いた引き出しで確かめる。
-  await expect(drawer.getByText('完了したタスクのポイントは直せません')).toBeVisible();
+  await expect(drawer.getByText('完了したサブタスクのポイントは直せません')).toBeVisible();
   // 理由の文は、ポイントの欄の説明に結ばれる。読み取り専用でも、選んだ値は薄めずに読める
   await expect(drawer.getByRole('radiogroup', { name: 'ポイント' })).toHaveAccessibleDescription(
-    '完了したタスクのポイントは直せません',
+    '完了したサブタスクのポイントは直せません',
   );
   await expect(drawer.getByRole('radio', { name: '3', exact: true })).toBeChecked();
   expect(
@@ -395,7 +395,7 @@ test('存在しないタスクの ID で開くと、トーストで知らせて�
   await createWorkspace(page, '見つからないワークスペース');
   const url = new URL(page.url());
   await page.goto(`${url.pathname}?task=019a0000-0000-7000-8000-00000000ffff`);
-  await expect(page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' })).toBeVisible();
   await expect(page).not.toHaveURL(/\?task=/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -414,7 +414,7 @@ test('終了したワークスペースは読み取り専用で開く（seed の
   await page.reload();
   await page.locator('.entry', { hasText: '読むだけ' }).getByRole('link', { name: '読むだけ' }).click();
   const drawer = page.getByRole('dialog', { name: '読むだけ' });
-  await expect(drawer.getByText('終了したワークスペースのタスクは、読み取りだけできます')).toBeVisible();
+  await expect(drawer.getByText('終了したワークスペースのサブタスクは、読み取りだけできます')).toBeVisible();
   await expect(drawer.getByRole('button', { name: '本文を書く' })).toHaveCount(0);
   await expect(drawer.getByRole('button', { name: /削除する/ })).toHaveCount(0);
   for (const radio of await drawer.getByRole('radio').all()) await expect(radio).toBeDisabled();
@@ -518,7 +518,7 @@ test('変更の履歴が 404（タスクが消えた）なら、「もう一度�
   await addTaskRow(page, '履歴が消える依頼');
   await failOperation(page, taskHistory, AOBA, 404, 'not_found');
   await page.locator('.entry').getByRole('link', { name: '履歴が消える依頼' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'このタスクは見つかりません' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' })).toBeVisible();
   await expect(page).not.toHaveURL(/\?task=/);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
@@ -793,7 +793,7 @@ test('終了したワークスペースでは、開始日を文字で出し（�
     scope.locator('.props > div').filter({ has: page.locator('dt', { hasText: /^開始日$/ }) });
 
   const filled = await openDrawer(page, '開始日がある');
-  await expect(filled.getByText('終了したワークスペースのタスクは、読み取りだけできます')).toBeVisible();
+  await expect(filled.getByText('終了したワークスペースのサブタスクは、読み取りだけできます')).toBeVisible();
   await expect(startRow(filled).locator('dd')).toHaveText('2099-12-01');
   await expect(filled.getByLabel('開始日', { exact: true })).toHaveCount(0);
   await expect(filled.getByRole('button', { name: '開始日をクリア' })).toHaveCount(0);
@@ -817,7 +817,7 @@ test('保存を409で断られたとき、送った欄に合う文を出す。�
   // 完了していないタスクの 409 は、「完了している」でなく、同時に直された競合の文（読み直した今の値で決める）
   const raced = 'ほかの人が同時に直したため、保存できませんでした';
   await expect(drawer.locator('.props').getByText(raced, { exact: false })).toBeVisible();
-  await expect(drawer.getByText('完了したタスクのポイントは直せません')).toHaveCount(0);
+  await expect(drawer.getByText('完了したサブタスクのポイントは直せません')).toHaveCount(0);
   await drawer
     .locator('.drawer-title')
     .getByRole('button', { name: /断られる/ })
@@ -889,7 +889,7 @@ test('メンバーの画面で開いて閉じても、メンバーの画面に�
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   // 削除して閉じたときも、メンバーの画面のまま
   await page.goto(`${workspacePath}/members?task=${taskId}`);
-  await drawer.getByRole('button', { name: 'このタスクを削除する' }).click();
+  await drawer.getByRole('button', { name: 'このサブタスクを削除する' }).click();
   await expect(drawer).toBeHidden();
   await expect(page).toHaveURL(`${new URL(page.url()).origin}${workspacePath}/members`);
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
@@ -1050,10 +1050,10 @@ test('取り込んだタスクは、タイトルを直せず、リンクの欄�
     task: { ...output.task, is_imported: true, can_delete: false, link_url: null },
   }));
   const drawer = await openDrawer(page, '取り込んだ体');
-  await expect(drawer.getByText('取り込んだタスクのタイトルは、ここでは直せません')).toBeVisible();
+  await expect(drawer.getByText('取り込んだサブタスクのタイトルは、ここでは直せません')).toBeVisible();
   await expect(drawer.locator('.drawer-title').getByRole('button', { name: /取り込んだ体/ })).toHaveCount(0);
   await expect(drawer.getByRole('button', { name: /削除する/ })).toHaveCount(0);
-  await expect(drawer.getByText('取り込んだタスクは削除せず、アーカイブへ移して外します。')).toBeVisible();
+  await expect(drawer.getByText('取り込んだサブタスクは削除せず、アーカイブへ移して外します。')).toBeVisible();
   await expect(drawer.getByText('リンク', { exact: true })).toHaveCount(0);
   expect(taskId).toMatch(/^[0-9a-f-]{36}$/);
 });

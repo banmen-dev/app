@@ -57,7 +57,7 @@ test('スプリントの各列の末尾の空の行に題を打って Enter で�
   await expect(page.getByRole('region', { name: '完了', exact: true }).locator('.draft-row')).toHaveCount(0);
 
   // `c` で、完了でない最初の列（未着手）の空の行へフォーカスが移る。キーは、その行だけが読み上げに伝える
-  const todoRow = page.getByRole('textbox', { name: 'タスクを足す: 未着手' });
+  const todoRow = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手' });
   await expect(todoRow).toHaveAttribute('aria-keyshortcuts', 'c');
   await expect(page.locator('.board-col .draft-row input[aria-keyshortcuts]')).toHaveCount(1);
   await page.keyboard.press('c');
@@ -67,8 +67,8 @@ test('スプリントの各列の末尾の空の行に題を打って Enter で�
   // 空の行の案内は近道一覧へ移したため、ボード下には常設しない（一覧の項目は専用E2Eで検査）
   await expect(page.locator('.action-note', { hasText: '空の行に題を打って Enter を押すと' })).toHaveCount(0);
 
-  const todoInput = page.getByRole('textbox', { name: 'タスクを足す: 未着手' });
-  await expect(todoInput).toHaveAttribute('placeholder', 'タスクを足す');
+  const todoInput = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手' });
+  await expect(todoInput).toHaveAttribute('placeholder', 'サブタスクを足す');
 
   // 空のまま Enter では作らない。201 字の題は理由を出して作らない
   await todoInput.press('Enter');
@@ -90,7 +90,7 @@ test('スプリントの各列の末尾の空の行に題を打って Enter で�
   await expect(titlesIn(page, '未着手')).toHaveText(['見積もりを送る', '請求書を出す']);
 
   // 別の列の末尾にも作れる。入るのはその列だけ
-  const doingInput = page.getByRole('textbox', { name: 'タスクを足す: 作業中' });
+  const doingInput = page.getByRole('textbox', { name: 'サブタスクを足す: 作業中' });
   await doingInput.fill('障害の連絡手順を書く');
   await doingInput.press('Enter');
   await expect(titlesIn(page, '作業中')).toHaveText(['障害の連絡手順を書く']);
@@ -139,7 +139,7 @@ test('作るのが断られたら、作られていないことを行の下に�
     await call.fulfill(SAMPLE_BOARD);
   });
   await page.goto('/aoba/w/019a0000-0000-7000-8000-000000000401/board');
-  const input = page.getByRole('textbox', { name: 'タスクを足す: 未着手' });
+  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 未着手' });
   await expect(input).toBeVisible();
   const alert = (text: string) => page.getByRole('alert').filter({ hasText: text });
 
@@ -149,15 +149,15 @@ test('作るのが断られたら、作られていないことを行の下に�
       status: 409,
       code: 'conflict',
       details: { reason: 'closed' },
-      text: 'もう進行中ではないので、タスクは作られていません',
+      text: 'もう進行中ではないので、サブタスクは作られていません',
     },
     {
       status: 409,
       code: 'conflict',
       details: { reason: 'done_column' },
-      text: '完了の列にはタスクを足せないので、作られていません',
+      text: '完了の列にはサブタスクを足せないので、作られていません',
     },
-    { status: 404, code: 'not_found', details: undefined, text: 'が見つかりません。タスクは作られていません' },
+    { status: 404, code: 'not_found', details: undefined, text: 'が見つかりません。サブタスクは作られていません' },
   ] as const;
   for (const { status, code, details, text } of cases) {
     const unroute = await failOperation(

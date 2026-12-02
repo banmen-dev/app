@@ -423,15 +423,15 @@ e2e はローカルでもクラウドでも、セッションでは走らせな�
 | `e2e/journey-member-invitation.test.ts` | リーダー | メンバーを招待し、招待された人が承諾して所属する |
 | `e2e/journey-member-management.test.ts` | リーダー | ロールを付け替え、メンバーを外す。メンバーは自分で抜ける |
 | `e2e/journey-organization-isolation.test.ts` | 全員 | 別の組織の slug と ID は「見つからない」になる（組織の分離） |
-| `e2e/journey-backlog-tree.test.ts` | メンバー | エピック・ストーリー・タスクを起票し、並べ替えと親の移動が読み直しても残る |
-| `e2e/journey-task-details.test.ts` | メンバー | タスクの引き出しで題・担当・ポイントを直し、読み直しても残る |
+| `e2e/journey-backlog-tree.test.ts` | メンバー | エピック・ストーリー・サブタスクを起票し、並べ替えと親の移動が読み直しても残る |
+| `e2e/journey-task-details.test.ts` | メンバー | サブタスクの引き出しで題・担当・ポイントを直し、読み直しても残る |
 | `e2e/journey-task-comments-attachments.test.ts` | メンバー | コメントを書き、添付を上げて、落とす |
 | `e2e/journey-task-delete-undo.test.ts` | メンバー | 行を消し、取り消しで戻す |
 | `e2e/journey-sprint-lifecycle.test.ts` | リーダー | スプリントを始め、カードを動かして完了にし、終えて持ち越す |
-| `e2e/journey-today.test.ts` | メンバー | 今日やることに自分のタスクが出て、完了にできる |
+| `e2e/journey-today.test.ts` | メンバー | 今日やることに自分のサブタスクが出て、完了にできる |
 | `e2e/journey-gantt-dates.test.ts` | メンバー | ガントチャートで期間を変え、読み直しても残る |
 | `e2e/journey-wiki.test.ts` | メンバー | Wiki のページを作り、直し、移し、探し、消す |
-| `e2e/journey-notifications.test.ts` | メンバー | 通知と受信箱から元のタスクを開く |
+| `e2e/journey-notifications.test.ts` | メンバー | 通知と受信箱から元のサブタスクを開く |
 | `e2e/journey-api-token.test.ts` | メンバー | API トークンを発行し、そのトークンで操作を呼び、失効させる |
 
 ### e2e の書き方

@@ -25,7 +25,7 @@ test('列と親を表示し、今日やるの印を付け外す', async ({ page 
   await expect(drawer.getByText('新しい窓口を公開する', { exact: true })).toBeVisible();
   const sun = drawer.getByRole('button', { name: '今日やる: 今日やるを切り替える', exact: true });
   await expect(sun).toHaveAttribute('aria-disabled', 'true');
-  await expect(drawer.getByText('自分が担当するタスクだけ今日やるの印を付け外しできます')).toBeVisible();
+  await expect(drawer.getByText('自分が担当するサブタスクだけ今日やるの印を付け外しできます')).toBeVisible();
   await drawer.getByRole('combobox', { name: '担当', exact: true }).selectOption({ label: 'ミナト' });
   await expect(sun).toHaveAttribute('aria-disabled', 'false');
   await sun.click();
@@ -63,7 +63,7 @@ test('完了したタスクは理由を添えて今日やるを無効にする',
   await drawer.getByRole('button', { name: '完了にする', exact: true }).click();
   const sun = drawer.getByRole('button', { name: '今日やる: 印を変えない', exact: true });
   await expect(sun).toHaveAttribute('aria-disabled', 'true');
-  await expect(sun).toHaveAccessibleDescription('完了したタスクの今日やるの印は付け外しできません');
+  await expect(sun).toHaveAccessibleDescription('完了したサブタスクの今日やるの印は付け外しできません');
   await expect(drawer.locator('.status-dot')).toHaveText('完了');
 });
 
@@ -121,7 +121,7 @@ test('今日やるの遅い応答で担当変更後の印を戻さない', async
     await sun.click();
     await expect.poll(() => applied).toBe(true);
     await assignee.selectOption({ label: '担当なし' });
-    await expect(drawer.getByText('自分が担当するタスクだけ今日やるの印を付け外しできます')).toBeVisible();
+    await expect(drawer.getByText('自分が担当するサブタスクだけ今日やるの印を付け外しできます')).toBeVisible();
   } finally {
     release();
   }
@@ -152,7 +152,7 @@ for (const width of [390, 1280]) {
     const [titleBox, bodyBox, labelBox, valueBox] = await Promise.all(
       [title, body, label, value].map((element) => element.boundingBox()),
     );
-    if (!titleBox || !bodyBox || !labelBox || !valueBox) throw new Error('タスクの詳細が表示されていません');
+    if (!titleBox || !bodyBox || !labelBox || !valueBox) throw new Error('サブタスクの詳細が表示されていません');
     expect(titleBox.y + titleBox.height).toBeLessThan(bodyBox.y);
     expect(bodyBox.y + bodyBox.height).toBeLessThan(labelBox.y);
     expect(labelBox.x + labelBox.width).toBeLessThan(valueBox.x);
@@ -204,7 +204,7 @@ test('古い詳細の応答で担当変更後の印を戻さない', async ({ pa
     await sun.click();
     await expect.poll(() => captured).toBe(true);
     await assignee.selectOption({ label: '担当なし' });
-    await expect(drawer.getByText('自分が担当するタスクだけ今日やるの印を付け外しできます')).toBeVisible();
+    await expect(drawer.getByText('自分が担当するサブタスクだけ今日やるの印を付け外しできます')).toBeVisible();
   } finally {
     release();
   }

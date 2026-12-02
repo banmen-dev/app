@@ -883,7 +883,7 @@ async function expectRowOrReload(page: Page, title: string, input: Locator): Pro
 }
 
 // 木の末尾の1つの空の行で、足す種類を選ぶ（選んだ種類はブラウザに覚えられ、欄の名前が「<種類>を足す」に替わる。#1645）
-export async function chooseTreeKind(page: Page, kind: 'エピック' | 'ストーリー' | 'タスク'): Promise<Locator> {
+export async function chooseTreeKind(page: Page, kind: 'エピック' | 'ストーリー' | 'サブタスク'): Promise<Locator> {
   await ensureTree(page);
   const row = page.locator('.tree > .draft-row');
   await row.getByRole('radio', { name: kind, exact: true }).check({ force: true });
@@ -917,8 +917,8 @@ export async function addTaskRow(page: Page, title: string, storyTitle?: string)
   await ensureTree(page);
   const input =
     storyTitle === undefined
-      ? await chooseTreeKind(page, 'タスク')
-      : page.getByRole('textbox', { name: `タスクを足す: ${storyTitle}`, exact: true });
+      ? await chooseTreeKind(page, 'サブタスク')
+      : page.getByRole('textbox', { name: `サブタスクを足す: ${storyTitle}`, exact: true });
   await input.fill(title);
   await input.press('Enter');
   await expectRowOrReload(page, title, input);
