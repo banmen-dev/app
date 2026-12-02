@@ -920,7 +920,7 @@
         <span class="entry-meta">
           ${opts.showWs ? `<span class="tag">${esc(D.workspaces[x.ws].name)}</span>` : ""}
           ${opts.showSprint ? sprintTag(x) : ""}${compact ? "" : repoTag(x)}${!compact && !x.story && opts.showCategory !== false ? categoryTag(x.cat) : ""}${sourceKey(x)}
-          ${showParent && parent ? `<span>${icon("flag")} ${esc(parent)}</span>` : ""}
+          ${showParent && parent ? `<span class="issue-type-title">${issueTypeIcon(storyIconType(D.stories[x.story]))}<span>${esc(parent)}</span></span>` : ""}
           ${compact && x.todayOn === D.today ? `<span class="entry-today">${icon("sun")}今日やる</span>` : ""}${opts.showStatus === false ? "" : x.doneAt ? `<span>${t("done")} ${esc(x.doneAt)}</span>` : colName(x) ? `<span class="status-dot">${esc(colName(x))}</span>` : ""}
           ${taskFlags(x, opts.showCarry)}${opts.meta ? opts.meta(x) : ""}
         </span>

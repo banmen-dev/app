@@ -1762,6 +1762,7 @@
         ondirty={(value) => (dirty.title = value)}
         onbegin={beginTitle}
       >
+        {#snippet inputPrefix()}<IssueTypeIcon type="subtask" />{/snippet}
         {#snippet view(begin)}{@render titleView(begin)}{/snippet}
       </AutoSaveEdit>
     {:else}

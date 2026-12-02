@@ -1283,7 +1283,7 @@
   onrequestclose={() => void requestClose()}
 >
   {#snippet top()}
-    <span class="chip">{issueLabel}</span>
+    <span class="chip" aria-hidden="true">{issueLabel}</span>
     {#if story !== null}
       <FavoriteButton
         targetType="story"
@@ -1330,6 +1330,7 @@
         ondirty={(value) => (dirty.title = value)}
         onbegin={(started) => (bases.title = started)}
       >
+        {#snippet inputPrefix()}<IssueTypeIcon type={story?.issue_type ?? 'story'} />{/snippet}
         {#snippet view(begin)}{@render titleView(begin)}{/snippet}
       </AutoSaveEdit>
     {:else}

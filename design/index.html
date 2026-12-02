@@ -367,7 +367,7 @@ const SECTIONS = [
       <span class="source-key">${icon("link")} SHOP-128</span><span class="source-key">${icon("git")} acme/shop#412</span>
       <span class="source-key is-wrap">${icon("link")} https://example.com/spec/points/very-long-path-without-any-space-that-must-wrap-inside-the-column-even-on-a-narrow-screen/0123456789012345678901234567890123456789</span><a class="btn is-sm" href="#" aria-label="リンクを新しいタブで開く">開く</a>
       ${pts(0)}${pts(5)}${pts(13)}${pts(null)}
-      <span class="kind is-epic">${icon("flag")}</span><span class="kind is-story">${icon("check")}</span>
+      ${issueTypeIcon("epic", "visible")}${issueTypeIcon("story", "visible")}
     </div>
     <div class="callout is-ok">${icon("check")}<span>取り込み元で完了になりました。完了にするかはここで決めます。</span></div>
     <div class="callout is-warn">${icon("alert")}<span>10月は配分の合計が 110% です。本人にだけ見えています。</span></div>

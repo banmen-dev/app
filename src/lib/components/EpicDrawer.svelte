@@ -997,7 +997,7 @@
   onrequestclose={() => void requestClose()}
 >
   {#snippet top()}
-    <span class="chip">{t('epic')}</span>
+    <span class="chip" aria-hidden="true">{t('epic')}</span>
     {#if canWrite && epic !== null && menuItems.length > 0}
       <RowMenu title={epic.title} items={menuItems} />
     {/if}
@@ -1034,6 +1034,7 @@
         ondirty={(value) => (dirty.title = value)}
         onbegin={(started) => (bases.title = started)}
       >
+        {#snippet inputPrefix()}<IssueTypeIcon type="epic" />{/snippet}
         {#snippet view(begin)}{@render titleView(begin)}{/snippet}
       </AutoSaveEdit>
     {:else}

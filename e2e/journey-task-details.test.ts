@@ -21,6 +21,9 @@ test('引き出しで直したタスクの題・担当・ポイントが読み�
 
   await drawer.getByRole('heading', { level: 2 }).getByRole('button', { name: title }).click();
   const input = drawer.getByRole('textbox', { name: 'タイトル' });
+  await expect(
+    drawer.getByRole('group', { name: 'タイトル', exact: true }).getByRole('img', { name: 'サブタスク' }),
+  ).toBeVisible();
   const renamed = waitForResponses(page, '/task-update');
   await input.fill(edited);
   await input.press('Enter');
