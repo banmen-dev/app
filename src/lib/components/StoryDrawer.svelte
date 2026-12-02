@@ -1525,9 +1525,9 @@
 
     {#if story.issue_type === 'story'}
       {@render textField(
-        t('ac'),
+        t('storyAcceptance'),
         story.acceptance_criteria_md ?? '',
-        (raw) => textProblem(raw, t('ac')),
+        (raw) => textProblem(raw, t('storyAcceptance')),
         saveAcceptance,
         (value) => (dirty.acceptance = value),
         (started) => (bases.acceptance_criteria_md = started),

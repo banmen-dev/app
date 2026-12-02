@@ -1687,6 +1687,7 @@
                 name={t('treeAddStoryUnder', { title: epic.title, story: issueLabel(type) })}
                 placeholder={type === 'story' ? t('storyTitleExample') : undefined}
                 hint={type === 'story' ? t('storyTitleDraftHint', { example: t('storyTitleExample') }) : undefined}
+                hintOnFocus
                 problem={(title) => rowTitleProblem('story', title)}
                 create={(title) => addStoryRow(epic.id, title, type)}
               >

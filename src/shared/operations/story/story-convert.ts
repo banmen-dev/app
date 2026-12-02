@@ -11,7 +11,7 @@ export type StoryConvertKind = (typeof storyConvertKinds)[number];
 // ストーリーの種類の変更を 409 の conflict で断った理由（details.reason）。
 // completed は完了している、has_children は配下に削除していないタスクがある（完了したものも数える）、
 // parent_completed は親のエピックが完了している（完了したエピックの下のストーリーは親を変えられない）、
-// too_long は受け入れ基準を本文の末尾に写すと本文の上限（1 万字）を超える、
+// too_long は受け入れ条件を本文の末尾に写すと本文の上限（1 万字）を超える、
 // changed は読んでから書くまでに別の要求がストーリーか親を変えた（先に変えた要求があったことを含む）
 export const storyConvertConflictReasons = [
   'completed',
@@ -30,7 +30,7 @@ export function storyConvertConflictReasonOf(details: unknown): StoryConvertConf
 export const storyConvert = defineOperation({
   name: 'story-convert',
   description:
-    'ストーリー・バグ・タスクの種類を変える。同じ階層（kind: story、bug、issue_task）は ID を保ち、エピック・サブタスク（kind: epic、task）へは作り直す。expected_issue_type を渡すと、想定した元の種類と同じ場合だけ変更する。既に先の種類なら同じ ID を返す。作った人かリーダー（管理者を含む）が変えられる。完了済み、配下あり、親のエピックが完了済み、受け入れ基準を写した本文が上限を超えると断る',
+    'ストーリー・バグ・タスクの種類を変える。同じ階層（kind: story、bug、issue_task）は ID を保ち、エピック・サブタスク（kind: epic、task）へは作り直す。expected_issue_type を渡すと、想定した元の種類と同じ場合だけ変更する。既に先の種類なら同じ ID を返す。作った人かリーダー（管理者を含む）が変えられる。完了済み、配下あり、親のエピックが完了済み、受け入れ条件を写した本文が上限を超えると断る',
   mode: 'write',
   permission: 'member',
   workspace: true,

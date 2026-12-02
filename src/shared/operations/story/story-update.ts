@@ -20,7 +20,7 @@ import { storyDetailSchema } from './story.ts';
 export const storyUpdate = defineOperation({
   name: 'story-update',
   description:
-    'ストーリーのタイトル、受け入れ基準、本文、期日、開始日（期日以前）、リンク、区分（親のないものだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
+    'ストーリーのタイトル、受け入れ条件、本文、期日、開始日（期日以前）、リンク、区分（親のないものだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
   mode: 'write',
   permission: 'member',
   workspace: true,

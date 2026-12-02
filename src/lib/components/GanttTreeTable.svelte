@@ -538,10 +538,10 @@
             draft={rootDraft}
             inactive={edit.stale}
             label={t(draftLabels[rootKind], { [rootKind]: t(rootKind) })}
-            placeholder={rootKind === 'story'
-              ? t('storyTitleExample')
-              : compact
-                ? t('ganttDraftPlaceholder')
+            placeholder={compact
+              ? t('ganttDraftPlaceholder')
+              : rootKind === 'story'
+                ? t('storyTitleExample')
                 : undefined}
             hint={rootKind === 'story' ? t('storyTitleDraftHint', { example: t('storyTitleExample') }) : undefined}
             problem={(title) => ganttTitleProblem(rootKind, title)}

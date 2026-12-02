@@ -55,7 +55,15 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   const underEpic = epic.getByRole('textbox', { name: 'ストーリーを足す: 会員ポイント制度を公開する' });
   await expect(underEpic).toHaveValue('');
   await expect(underEpic).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
+  const hint = epic.getByText(/ユーザーの視点から書けます/);
+  await expect(hint).toBeHidden();
+  await underEpic.focus();
+  await expect(hint).toBeVisible();
   await expect(underEpic).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
+  await underEpic.fill('残高\u200bを見せる');
+  await underEpic.press('Enter');
+  await expect(underEpic).toHaveAccessibleDescription(/ユーザーの視点から書けます.*タイトルに使えない文字/);
+  await expect(underEpic).toHaveAttribute('aria-invalid', 'true');
   await underEpic.fill('残高を見せる');
   await underEpic.press('Enter');
   await expect(epic.getByRole('link', { name: '残高を見せる', exact: true })).toBeVisible();
