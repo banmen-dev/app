@@ -45,6 +45,7 @@ test('グループを選び、折りたたみと起票の書きかけを保ち�
     ['担当者', '担当なし'],
   ]) {
     await select.selectOption({ label });
+    await expect(page.getByRole('status').filter({ hasText: `グループを「${label}」に変更しました` })).toBeVisible();
     await expect(lane(page, missing)).toBeVisible();
     await expect(page.locator('.board-lane').last()).toHaveAttribute('aria-label', missing);
   }

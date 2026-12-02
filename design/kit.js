@@ -135,6 +135,7 @@
     boardGroupNoParent: "親なし",
     boardGroupCount: "{count} 件",
     boardGroupDropBlocked: "ここには移動できません",
+    taskParentTitle: '親の題: {title}',
     sprintStoryFilterLabel: '{story}で絞り込む: {title}',
     sprintStoryTotalsNote: '{sprint}の小窓の進み具合は全体、列の件数と{points}は絞り込み後の値です',
     sprintStoryCreateUnder: '絞り込んだ{story}の下に追加します',
@@ -904,7 +905,7 @@
         ${title}
         <span class="entry-meta">
           ${opts.showWs ? `<span class="tag">${esc(D.workspaces[x.ws].name)}</span>` : ""}
-          ${showParent && parent ? `<span class="props-note"><span class="visually-hidden">親の題: ${esc(parent)}</span><span aria-hidden="true">${icon("flag")} ${esc(parent)}</span></span>` : ""}
+          ${showParent && parent ? `<span class="props-note"><span class="visually-hidden">${esc(t("taskParentTitle").replace("{title}", () => parent))}</span><span aria-hidden="true">${icon("flag")} ${esc(parent)}</span></span>` : ""}
           ${opts.showSprint ? sprintTag(x) : ""}${compact ? "" : repoTag(x)}${!compact && !x.story && opts.showCategory !== false ? categoryTag(x.cat) : ""}${sourceKey(x)}
           ${compact && x.todayOn === D.today ? `<span class="entry-today">${icon("sun")}今日やる</span>` : ""}${opts.showStatus === false ? "" : x.doneAt ? `<span>${t("done")} ${esc(x.doneAt)}</span>` : colName(x) ? `<span class="status-dot">${esc(colName(x))}</span>` : ""}
           ${taskFlags(x, opts.showCarry)}${opts.meta ? opts.meta(x) : ""}
@@ -1241,7 +1242,7 @@
     const people = tally(all.map((x) => [x.who || "none", x.who ? user(x.who).name : "担当なし"]));
     const named = people.filter((c) => c.id !== "none").sort((a, b) => a.label.localeCompare(b.label, "ja"));
     const groups = [
-      [t("story"), "story", tally(all.map((x) => [x.story || "none", x.story ? D.stories[x.story].title : `${t("story")}なし`]))],
+      [t("issue"), "story", tally(all.map((x) => [x.story || "none", x.story ? D.stories[x.story].title : t("boardGroupNoParent")]))],
       [t("epic"), "epic", tally(all.map((x) => { const e = x.story && D.stories[x.story].epic; return [e || "none", e ? D.epics[e].title : `${t("epic")}なし`]; }))],
       [t("assignee"), "assignee", [...named, ...people.filter((c) => c.id === "none")]],
       [t("category"), "category", tally(all.map((x) => { const k = boardCategoryOf(x); return [k || "none", k ? D.categories[k].name : `${t("category")}なし`]; }))],
@@ -1263,13 +1264,13 @@
     const groupOptions = [
       ["", t("boardGroupNone")],
       ["assignee", t("boardGroupAssignee")],
-      ...(ganttRows ? [["category", t("category")]] : [["story", t("story")], ["epic", t("epic")]]),
+      ...(ganttRows ? [["category", t("category")]] : [["story", t("issue")], ["epic", t("epic")]]),
     ];
     const filtering = Boolean(opts.story || assignees.length || opts.q || opts.hideDone);
     const conditions = [
       ...(opts.hideDone ? [hideDoneLabel] : []),
       ...(opts.q ? [`「${esc(opts.q)}」`] : []),
-      ...(opts.story ? [`${t("story")}: ${esc(D.stories[opts.story].title)}`] : []),
+      ...(opts.story ? [`${t("issue")}: ${esc(D.stories[opts.story].title)}`] : []),
       ...(assignees.length ? [`${t("assignee")}: ${assignees.map((id) => (id === "none" ? "担当なし" : esc(user(id).name))).join("、")}`] : []),
     ];
     return `<div class="toolbar board-toolbar">
@@ -3171,7 +3172,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const groups = order.map((eid) => ({ eid, sids: sids.filter((sid) => (D.stories[sid].epic || null) === eid) })).filter((g) => g.sids.length);
     const options = (list) => list.map((sid) => {
       const story = D.stories[sid];
-      const kind = story.issueType || "story";
+      const kind = story.issueType === "task" ? "issueTask" : story.issueType || "story";
       const title = kind === "story" ? story.title : `${story.title}（${t(kind)}）`;
       return `<option value="${esc(sid)}">${esc(title)}</option>`;
     }).join("");

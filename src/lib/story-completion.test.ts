@@ -51,6 +51,12 @@ describe('moveFailureMessage', () => {
     expect(moveFailureMessage(conflict('parent_completed'), 'task')).toContain('課題');
   });
 
+  test('サブタスクを親に移す場合は拒否の理由を伝える', () => {
+    expect(moveFailureMessage(conflict('subtask_cannot_have_children'), 'task')).toBe(
+      'サブタスクの下にはサブタスクを置けません。',
+    );
+  });
+
   test('見つからないと、それ以外の失敗は決まった文', () => {
     expect(moveFailureMessage({ status: 404, error: null }, 'story')).not.toBe(
       moveFailureMessage({ status: 500, error: null }, 'story'),

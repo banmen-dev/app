@@ -45,6 +45,7 @@
   const dirty = $derived(!!(title || body || storyId || epicId || assignee || points || due));
   const choices = $derived(creationChoices(tree));
   const stories = $derived(choices.stories);
+  const selectedStory = $derived(stories.find((story) => story.id === storyId));
   const epics = $derived(choices.epics);
   const people = $derived(choices.people);
   const locked = $derived(busy ? t('storyCreating') : loading ? t('loading') : undefined);
@@ -185,7 +186,7 @@
         : await callOperation(storyCreate, { ...common, epic_id: epicId || null, due_on: due || null }, { slug });
     busy = false;
     if (!result.ok) {
-      const parentConflict = taskCreateConflictReasonOf(result.error?.details);
+      const parentConflict = result.status === 409 ? taskCreateConflictReasonOf(result.error?.details) : undefined;
       failure =
         parentConflict === 'subtask_cannot_have_children'
           ? t('subtaskCannotHaveChildren', { task: t('task') })
@@ -324,7 +325,7 @@
           {#if kind === 'task'}
             <AttrChip
               attr={t('taskParent', { story: t('issue') })}
-              text={stories.find((s) => s.id === storyId)?.title ?? t('taskParentNone')}
+              text={selectedStory === undefined ? t('taskParentNone') : parentOptionTitle(selectedStory)}
               unset={!storyId}
               current={storyId}
               options={[

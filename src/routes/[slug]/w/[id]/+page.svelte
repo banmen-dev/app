@@ -1072,7 +1072,11 @@
         void invalidateAll();
         return t('workspaceClosedReadOnly', { workspace: t('workspace') });
       }
-      if (taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+      if (
+        result.status === 409 &&
+        taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children'
+      ) {
+        await invalidate('app:backlog-tree');
         return t('subtaskCannotHaveChildren', { task: t('task') });
       }
       if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {

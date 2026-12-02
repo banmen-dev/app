@@ -1,8 +1,16 @@
 import { describe, expect, test } from 'vitest';
-import { groupParents } from './parent-options.ts';
+import { groupParents, parentOptionTitle } from './parent-options.ts';
 
 const first = { id: 'e1', title: 'エピック1' };
 const second = { id: 'e2', title: 'エピック2' };
+
+test('同じ題の親候補を種類で判別できる', () => {
+  const title = '集計の見直し';
+  expect(parentOptionTitle({ title })).toBe(title);
+  expect(parentOptionTitle({ title, issue_type: 'story' })).toBe(title);
+  expect(parentOptionTitle({ title, issue_type: 'bug' })).toBe('集計の見直し（バグ）');
+  expect(parentOptionTitle({ title, issue_type: 'task' })).toBe('集計の見直し（タスク）');
+});
 
 describe('groupParents', () => {
   test('親のエピックごとに、並びを保ってまとめる。親のないストーリーは見出しが null', () => {

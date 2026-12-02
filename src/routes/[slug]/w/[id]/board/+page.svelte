@@ -348,7 +348,11 @@
     if (onlyGroupChanged) {
       const group = next.group;
       const name =
-        group === undefined ? t('boardGroupNone') : group === 'assignee' ? t('boardGroupAssignee') : t(group);
+        group === undefined
+          ? t('boardGroupNone')
+          : group === 'assignee'
+            ? t('boardGroupAssignee')
+            : t(group === 'story' ? 'issue' : group);
       await announce(t('boardGroupApplied', { group: name }));
       return;
     }
@@ -1235,7 +1239,11 @@
         void reloadBoard();
         return t('sprintBoardAddNotActive', { sprint: t('sprint'), task: t('task') });
       }
-      if (taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+      if (
+        result.status === 409 &&
+        taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children'
+      ) {
+        void reloadBoard();
         return t('subtaskCannotHaveChildren', { task: t('task') });
       }
       if (sentStoryId !== null && result.status === 409 && result.error?.code === 'conflict') {

@@ -2866,7 +2866,6 @@ export const dictionary = defineDictionary({
   boardFiltersCount: 'フィルター（{count}）',
   boardFiltersLabel: 'フィルター（{count} 件選択中）',
   boardFilterDialog: '{board}のフィルター',
-  boardFilterNoStory: '{story}なし',
   boardFilterNoChoices: '選べるものはありません',
   boardFilterClearAll: 'すべてクリア',
   boardFilterCleared: '絞り込みをすべて外しました',

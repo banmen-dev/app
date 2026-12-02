@@ -4,7 +4,7 @@
   import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
   import { epicGet } from '../../shared/operations/epic/index.ts';
   import { storyGet } from '../../shared/operations/story/index.ts';
-  import { taskCreateConflictReasonOf } from '../../shared/operations/task/task-create.ts';
+  import { taskCreateConflictReasonOf } from '../../shared/operations/task/index.ts';
   import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
   import { callOperation } from '../api.ts';
   import { BacklogDnd } from '../backlog-dnd.svelte.ts';
@@ -315,7 +315,8 @@
       editing.onstale();
       return t('workspaceClosedReadOnly', { workspace: t('workspace') });
     }
-    if (taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+    if (result.status === 409 && taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+      await editing.reload();
       return t('subtaskCannotHaveChildren', { task: t('task') });
     }
     if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
