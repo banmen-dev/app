@@ -369,7 +369,7 @@
           {@render textInput()}
         {:else}
           <div class="input-row">
-            <!-- 印に触れても、編集欄からフォーカスを外さない。 -->
+            <!-- svelte-ignore a11y_no_static_element_interactions (フォーカスを保つだけで、印に操作は無い) -->
             <span onpointerdown={(event) => event.preventDefault()}>{@render inputPrefix()}</span>
             {@render textInput()}
           </div>
