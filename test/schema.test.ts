@@ -10,7 +10,6 @@ import { connectionListOperation } from '../src/server/operations/connection.ts'
 import { myGanttOperation } from '../src/server/operations/my-gantt.ts';
 import { todayOperation } from '../src/server/operations/today.ts';
 import {
-  createCategory,
   createComment,
   createDelegatee,
   createEpic,
