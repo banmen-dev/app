@@ -24,6 +24,7 @@
     multiline = false,
     markdown,
     inputType = 'text',
+    inputPrefix,
     placeholder,
     hint,
     problem,
@@ -41,6 +42,7 @@
     multiline?: boolean;
     markdown?: { slug: string; workspaceId: string };
     inputType?: 'text' | 'url';
+    inputPrefix?: Snippet;
     placeholder?: string;
     hint?: string;
     // 画面の検査。エラーの文か、null
@@ -346,21 +348,32 @@
             .filter((id) => id !== null)
             .join(' ') || undefined}></textarea>
       {:else}
-        <input
-          class="input"
-          id={inputId}
-          type={inputType}
-          bind:this={input}
-          bind:value={draft}
-          oninput={schedule}
-          {onkeydown}
-          {placeholder}
-          autocomplete="off"
-          aria-invalid={error !== null}
-          aria-describedby={[hint !== undefined ? hintId : null, error !== null ? errorId : null]
-            .filter((id) => id !== null)
-            .join(' ') || undefined}
-        />
+        {#snippet textInput()}
+          <input
+            class="input"
+            id={inputId}
+            type={inputType}
+            bind:this={input}
+            bind:value={draft}
+            oninput={schedule}
+            {onkeydown}
+            {placeholder}
+            autocomplete="off"
+            aria-invalid={error !== null}
+            aria-describedby={[hint !== undefined ? hintId : null, error !== null ? errorId : null]
+              .filter((id) => id !== null)
+              .join(' ') || undefined}
+          />
+        {/snippet}
+        {#if inputPrefix === undefined}
+          {@render textInput()}
+        {:else}
+          <div class="input-row">
+            <!-- svelte-ignore a11y_no_static_element_interactions (フォーカスを保つだけで、印に操作は無い) -->
+            <span onpointerdown={(event) => event.preventDefault()}>{@render inputPrefix()}</span>
+            {@render textInput()}
+          </div>
+        {/if}
       {/if}
       {#if hint !== undefined}<span class="field-hint" id={hintId}>{hint}</span>{/if}
       {#if error !== null}

@@ -7,7 +7,7 @@ import type { DictionaryKey, TemplateParams } from '../shared/vocabulary.ts';
 export type Translate = (key: DictionaryKey, params?: TemplateParams) => string;
 
 // 欄ごとの1行。label が null の行は、値を出さずに「何を直したか」だけを text に持つ（本文と、知らない欄）
-export type HistoryLine = { label: string | null; text: string };
+export type HistoryLine = { label: string | null; text: string; issueType?: 'subtask' };
 
 export type HistoryEntryView = {
   id: string;
@@ -137,8 +137,8 @@ function lineOf(change: TaskHistoryEntry['changes'][number], created: boolean, t
   }
   const after = valueText(change.field, change.after, t);
   // 作成は、作ったときの値だけを出す
-  if (created) return { label, text: after };
-  return { label, text: t('historyChange', { before: valueText(change.field, change.before, t), after }) };
+  const text = created ? after : t('historyChange', { before: valueText(change.field, change.before, t), after });
+  return change.field === 'title' ? { label, text, issueType: 'subtask' } : { label, text };
 }
 
 export function historyEntryView(entry: TaskHistoryEntry, timeZone: string, t: Translate): HistoryEntryView {

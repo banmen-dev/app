@@ -510,7 +510,7 @@ describe('sprint-board', () => {
         ['遂行中の札'],
         ['終えた札'],
       ]);
-      expect(body.columns[0]!.tasks[1]!.story).toEqual({ id: story.id, title: '見積もりの整理' });
+      expect(body.columns[0]!.tasks[1]!.story).toEqual({ id: story.id, title: '見積もりの整理', issue_type });
       expect(body.columns[1]!.tasks[0]!.assignee).toMatchObject({ id: target.member.userId });
     },
   );

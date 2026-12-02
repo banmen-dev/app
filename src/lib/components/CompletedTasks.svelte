@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -159,12 +160,22 @@
 >
   {#if expanded}
     {#each list.tasks as task (task.id)}
+      {@const issueTypeId = `${bodyId}-${task.id}-issue-type`}
       <div class="entry" data-row-id={task.id}>
         <span aria-hidden="true"></span>
         <div class="entry-main">
-          <button class="entry-title" type="button" data-task-id={task.id} onclick={() => open(task.id)}>
-            {task.title}
-          </button>
+          <span class="issue-type-title">
+            <IssueTypeIcon id={issueTypeId} type="subtask" />
+            <button
+              class="entry-title"
+              type="button"
+              data-task-id={task.id}
+              aria-describedby={issueTypeId}
+              onclick={() => open(task.id)}
+            >
+              {task.title}
+            </button>
+          </span>
           <span class="entry-meta">
             <time datetime={task.completed_at}>
               {t('completedDate', { done: t('done') })}

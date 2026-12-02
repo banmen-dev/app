@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { issueTypeSchema } from '../../story.ts';
 import { conflictReasonOf } from '../conflict-reason.ts';
 
 // 計画の画面が出すスプリントの項目。作る操作と変える操作が、書いた後の値として返す。
@@ -54,7 +55,7 @@ export const sprintBoardTaskSchema = z.object({
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   completed_at: z.string().nullable(),
   reopenable: z.boolean(),
-  story: z.object({ id: z.string(), title: z.string() }).nullable(),
+  story: z.object({ id: z.string(), title: z.string(), issue_type: issueTypeSchema.optional() }).nullable(),
   epic: z.object({ id: z.string(), title: z.string() }).nullable(),
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   due_on: z.string().nullable(),

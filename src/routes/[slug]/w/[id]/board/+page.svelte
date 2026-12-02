@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from '../../../../../lib/components/IssueTypeIcon.svelte';
   import { tick, untrack } from 'svelte';
   import { useShortcut } from '../../../../../lib/shortcuts.svelte.ts';
   import { ariaKeyshortcuts, NEW_TASK_KEY } from '../../../../../lib/shortcut-keys.ts';
@@ -768,7 +769,10 @@
     // 外れるとき（区分で絞っているときは、引き継ぐ区分を画面で決められないので外れるものとする）だけ、通ってから読み直して消し、
     // フォーカスを道具の帯の「すべてクリア」（無ければ検索の欄）へ移す。外れないときは、先にカードの親の表示を替える。
     // 区分とエピックを読み直すため、どちらも通ったら読み直す
-    const patch = { story: story === null ? null : { id: story.id, title: story.title }, epic: story?.group ?? null };
+    const patch = {
+      story: story === null ? null : { id: story.id, title: story.title, issue_type: story.issue_type },
+      epic: story?.group ?? null,
+    };
     const leaving =
       isBoardFiltering(filter) && (filter.category.length > 0 || !cardMatches({ ...task, ...patch }, filter));
     const message =
@@ -1643,6 +1647,13 @@
               {#each lanes as lane (lane.id)}
                 {@const name = laneName(lane.id, lane.label)}
                 {@const controls = `${laneId}-${filter.group}-${lane.id}`}
+                {@const issueType =
+                  lane.id === BOARD_FILTER_NONE || filter.group === 'assignee'
+                    ? undefined
+                    : filter.group === 'epic'
+                      ? 'epic'
+                      : (lane.columns.find((column) => column.tasks.length > 0)?.tasks[0]?.story?.issue_type ??
+                        'story')}
                 <section class="board-lane" role="group" aria-label={name} data-board-lane={lane.id}>
                   <h2 class="board-lane-head">
                     <button
@@ -1654,6 +1665,9 @@
                     >
                       <span class="board-lane-label">
                         <Icon name="chevron" />
+                        {#if issueType !== undefined}
+                          <IssueTypeIcon type={issueType} />
+                        {/if}
                         <span class="board-lane-name">{name}</span>
                         <span class="board-col-n">{t('boardGroupCount', { count: lane.count })}</span>
                       </span>

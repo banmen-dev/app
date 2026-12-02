@@ -1,4 +1,5 @@
 import { now, todayIn } from '../../shared/clock.ts';
+import { issueTypeSchema } from '../../shared/story.ts';
 import { daysBetween, dueStatus } from '../../shared/due.ts';
 import { today, type TodayTask } from '../../shared/operations/organization/today.ts';
 import type { OrganizationDb, OrganizationTables, QueryCreator } from '../db/index.ts';
@@ -36,6 +37,7 @@ type Row = {
   task_sprint_id: string | null;
   story_id: string | null;
   story_title: string | null;
+  story_issue_type: string | null;
   story_deleted_at: string | null;
   story_completed_at: string | null;
 };
@@ -113,6 +115,7 @@ function todayTaskQuery(
       't.sprint_id as task_sprint_id',
       'st.id as story_id',
       'st.title as story_title',
+      'st.issue_type as story_issue_type',
       'st.deleted_at as story_deleted_at',
       'st.completed_at as story_completed_at',
     ])
@@ -203,8 +206,11 @@ export async function readToday(
           ? null
           : { id: row.sprint_id, name: row.sprint_name, start_on: row.sprint_start_on!, end_on: row.sprint_end_on! },
       story:
-        row.story_id !== null && row.story_title !== null && row.story_deleted_at === null
-          ? { id: row.story_id, title: row.story_title }
+        row.story_id !== null &&
+        row.story_title !== null &&
+        row.story_issue_type !== null &&
+        row.story_deleted_at === null
+          ? { id: row.story_id, title: row.story_title, issue_type: issueTypeSchema.parse(row.story_issue_type) }
           : null,
       // 完了したタスクの印は区分に使わない（docs/data-model.md）ので、持ち越しの日数も出さない
       carry_days: row.completed_at === null ? carryDays(todayDate, row.today_on) : 0,

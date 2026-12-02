@@ -7,15 +7,22 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../design/kit.js', import.meta.url), 'utf8');
 const ast = ts.createSourceFile('kit.js', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-const functions: string[] = [];
+const definitions: string[] = [];
 function visit(node: ts.Node): void {
   if (
     ts.isFunctionDeclaration(node) &&
-    ['storyFilterText', 'boardMatches', 'boardCategoryOf', 'boardToolbar', 'card', 'board'].includes(
+    ['issueTypeIcon', 'storyFilterText', 'boardMatches', 'boardCategoryOf', 'boardToolbar', 'card', 'board'].includes(
       node.name?.text ?? '',
     )
   )
-    functions.push(node.getText(ast));
+    definitions.push(node.getText(ast));
+  else if (
+    ts.isVariableStatement(node) &&
+    node.declarationList.declarations.some((declaration) =>
+      ['issueTypeIcons', 'storyIconType'].includes(declaration.name.getText(ast)),
+    )
+  )
+    definitions.push(node.getText(ast));
   else ts.forEachChild(node, visit);
 }
 visit(ast);
@@ -36,7 +43,7 @@ const context = {
   draftRow: () => '<input class="input">',
   draftAttrs: () => '',
   t: (value: string) => value,
-  icon: () => '',
+  icon: (name: string) => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`,
   user: () => ({ name: '青木' }),
   popover: (text: string, body: string) => `<span class="popover">${text}${body}</span>`,
   dropAttr: () => '',
@@ -55,7 +62,7 @@ const context = {
   cardText: (key: string) => key,
   cardLinkItem: () => ({}),
 };
-const render = vm.runInNewContext(`${functions.join('\n')}; ({card, board, boardToolbar})`, context) as {
+const render = vm.runInNewContext(`${definitions.join('\n')}; ({card, board, boardToolbar})`, context) as {
   card: (task: unknown, order: unknown, opts: unknown) => string;
   board: (id: string, opts?: unknown) => string;
   boardToolbar: (id: string, opts?: unknown) => string;
@@ -63,7 +70,10 @@ const render = vm.runInNewContext(`${functions.join('\n')}; ({card, board, board
 test('カードの親ボタンと、同じ親/別の親の強調状態を描く', () => {
   assert.match(render.card(first, undefined, { highlightStory: 'story' }), /is-story-highlighted/);
   assert.match(render.card(second, undefined, { highlightStory: 'story' }), /is-story-dimmed/);
-  assert.match(render.card(first, undefined, {}), /data-story-filter="story"/);
+  const card = render.card(first, undefined, {});
+  assert.match(card, /data-story-filter="story"/);
+  assert.match(card, /class="card-title-row">.*role="img" aria-label="task".*#i-list-tree/);
+  assert.match(card, /data-story-filter="story"[^>]*>.*aria-hidden="true".*#i-book-open/);
 });
 test('ボードの絞り込みは道具の帯に条件と解除操作を持ち、件数とポイントも可視カードだけになる', () => {
   const toolbar = render.boardToolbar('sprint', { story: 'story' });

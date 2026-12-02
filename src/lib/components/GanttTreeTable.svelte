@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { issueTypeWord } from '../../shared/story.ts';
+  import { displayIssueType, issueIconWord } from '../issue-type-icon.ts';
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
   import { epicGet } from '../../shared/operations/epic/index.ts';
@@ -290,7 +291,7 @@
       items.push({
         key: 'delete',
         label: t(`${row.kind}Delete`, {
-          [row.kind]: row.kind === 'story' ? t(issueTypeWord(row.issue_type ?? 'story')) : t(row.kind),
+          [row.kind]: row.kind === 'story' ? t(issueIconWord(row.issue_type ?? 'story')) : t(row.kind),
         }),
         icon: 'trash',
         danger: true,
@@ -476,13 +477,10 @@
                 {:else}
                   <span class="gantt-caret-gap" aria-hidden="true"></span>
                 {/if}
-                {#if row.issue_type === 'bug' || row.issue_type === 'task'}
-                  <span class="chip">{t(issueTypeWord(row.issue_type))}</span>
-                {:else if row.kind !== 'task'}
-                  <span class="kind is-{row.kind}" title={t(row.kind)}>
-                    <Icon name={row.kind === 'epic' ? 'flag' : 'check'} />
-                  </span>
-                {/if}
+                <IssueTypeIcon
+                  id={`${descriptionId}-${row.id}-issue-type`}
+                  type={displayIssueType(row.kind, row.issue_type)}
+                />
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面で resolve した経路に引き出しのクエリを足す -->
                 <a
                   href={ganttDetailHref(href, row)}
@@ -510,12 +508,10 @@
                 </span>
               {/if}
               <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
-                {row.kind === 'task'
-                  ? row.description
-                  : t('ganttKindAndPeriod', {
-                      kind: t(row.issue_type === undefined ? row.kind : issueTypeWord(row.issue_type)),
-                      period: row.description,
-                    })}
+                {t('ganttKindAndPeriod', {
+                  kind: t(issueIconWord(displayIssueType(row.kind, row.issue_type))),
+                  period: row.description,
+                })}
               </span>
             </th>
             <td class="gantt-who">

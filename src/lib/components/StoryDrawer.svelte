@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { tick, untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
   import {
@@ -1207,7 +1208,8 @@
 
 {#snippet titleView(begin: ((event: Event) => void) | null)}
   <!-- tabindex="-1" は、開いたときに見出しへフォーカスを置くため（キーボードの Tab 順には入らない） -->
-  <h2 class="drawer-title" tabindex="-1" bind:this={heading}>
+  <h2 class="drawer-title issue-type-title" tabindex="-1" bind:this={heading}>
+    <IssueTypeIcon type={story?.issue_type ?? 'story'} />
     {#if begin !== null}
       <button class="edit-trigger" type="button" onclick={begin}>
         <span id={titleLabelId}>{story?.title}</span>
@@ -1282,7 +1284,7 @@
   onrequestclose={() => void requestClose()}
 >
   {#snippet top()}
-    <span class="chip">{issueLabel}</span>
+    <span class="chip" aria-hidden="true">{issueLabel}</span>
     {#if story !== null}
       <FavoriteButton
         targetType="story"
@@ -1300,10 +1302,10 @@
 
   {#if loadState === 'loading'}
     <!-- 読み上げは下の role="status" が伝えるので、見える文字だけにする -->
-    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{t('story')}</span></h2>
+    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{issueLabel}</span></h2>
     <p class="field-hint" aria-hidden="true">{t('loading')}</p>
   {:else if loadState === 'failed'}
-    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{t('story')}</span></h2>
+    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{issueLabel}</span></h2>
     <div class="callout is-danger" role="alert">
       <Icon name="alert" /><span>{t('storyLoadFailed', { story: issueLabel })}</span>
     </div>
@@ -1329,6 +1331,7 @@
         ondirty={(value) => (dirty.title = value)}
         onbegin={(started) => (bases.title = started)}
       >
+        {#snippet inputPrefix()}<IssueTypeIcon type={story?.issue_type ?? 'story'} />{/snippet}
         {#snippet view(begin)}{@render titleView(begin)}{/snippet}
       </AutoSaveEdit>
     {:else}

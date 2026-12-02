@@ -140,7 +140,7 @@ test('スクラムの言葉: 開閉は caret のボタンだけが受け持ち�
   await page.reload();
 
   const subtask = group.getByRole('link', { name: child, exact: true });
-  await expect(group.getByText('バグ', { exact: true })).toBeVisible();
+  await expect(group.getByRole('img', { name: 'バグ', exact: true })).toBeVisible();
   await expect(subtask).toBeVisible();
   await caret.click();
   await expect(subtask).toBeHidden();

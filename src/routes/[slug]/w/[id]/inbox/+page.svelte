@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from '../../../../../lib/components/IssueTypeIcon.svelte';
   import { tick } from 'svelte';
   import { invalidate } from '$app/navigation';
   import { resolve } from '$app/paths';
@@ -290,7 +291,9 @@
               <span aria-hidden="true"></span>
             {/if}
             <div class="entry-main">
-              <span class="entry-title">{task.title}</span>
+              <span class="entry-title issue-type-title">
+                <IssueTypeIcon type="subtask" /><span>{task.title}</span>
+              </span>
               <span class="entry-meta">
                 {#if /^https?:\/\//i.test(task.source_url)}
                   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 取り込み元の絶対 URL（http か https のものだけリンクにする） -->

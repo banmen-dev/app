@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import type { Snippet } from 'svelte';
   import type { BacklogEpic } from '../../shared/operations/task/backlog-tree.ts';
   import type { DropRow } from '../backlog-drop.ts';
@@ -90,6 +91,7 @@
   }
 
   const bodyId = $props.id();
+  const issueTypeId = `${bodyId}-issue-type`;
   let expanded = $state(true);
   const finished = $derived(epic.completed_at !== null);
 
@@ -129,11 +131,13 @@
     >
       <Icon name="chevron" />
     </button>
-    <span class="kind is-epic" title={t('epic')}><Icon name="flag" /></span>
+    <IssueTypeIcon id={issueTypeId} type="epic" />
     <span class="tree-title">
       <!-- 押しても、一覧のスクロールとフォーカスの位置は動かさない（引き出しが閉じたとき、data-epic-id で探してフォーカスを戻す） -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面が resolve した経路に ?epic_id=<ID> を足したもの -->
-      <a class="tree-link" {href} data-epic-id={epic.id} data-sveltekit-reset="false">{epic.title}</a>
+      <a class="tree-link" {href} data-epic-id={epic.id} aria-describedby={issueTypeId} data-sveltekit-reset="false">
+        {epic.title}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
       <!-- 区分はエピックに振ったものを出す（配下のストーリーとタスクは引き継ぐので、繰り返さない） -->
       {#if epic.category !== null}
