@@ -41,47 +41,6 @@ test('組織の画面の表示を待たせず、上の帯の未読件数が既�
   await expect(bell.locator('.pill-count')).toHaveCount(0);
 });
 
-test('通知の文面を種類ごとに表示し、課題名のリンクからタスクの詳細を開ける', async ({ page, context, baseURL }) => {
-  await signIn(context, baseURL, 'admin');
-  const title = 'ポイント付与のバッチを作る';
-  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
-    call.fulfill({
-      notifications: [
-        {
-          id: '019a0000-0000-7000-8000-000000001800',
-          kind: 'comment',
-          payload: {},
-          created_at: warning.created_at,
-          read_at: null,
-          issue: {
-            id: '019a0000-0000-7000-8000-000000000801',
-            workspace_id: '019a0000-0000-7000-8000-000000000401',
-            kind: 'task',
-            title,
-            issue_key: 'SCRUM-1',
-          },
-        },
-        {
-          id: '019a0000-0000-7000-8000-000000001801',
-          kind: 'credential_expiring',
-          payload: { expires_on: '2026-12-31' },
-          created_at: warning.created_at,
-          read_at: null,
-        },
-      ],
-      next: null,
-      unread_count: 2,
-    }),
-  );
-  await page.goto('/aoba/notifications');
-  const link = page.getByRole('link', { name: title });
-  await expect(link).toHaveAccessibleDescription('課題 ID SCRUM-1');
-  await expect(page.getByText('コメントが届きました')).toBeVisible();
-  await expect(page.getByText('取り込みに使う認証情報の有効期限は 2026-12-31 です')).toBeVisible();
-  await link.click();
-  await expect(page.getByRole('dialog', { name: title })).toBeVisible();
-});
-
 test.describe('広いタッチ画面', () => {
   test.use({ hasTouch: true, viewport: { width: 1024, height: 800 } });
   test('上の帯のベルは44ピクセル四方以上で押せる', async ({ page, context, baseURL }) => {
@@ -273,16 +232,45 @@ test('通知の読み込みを再試行でき、絞り込みを変えても既�
 
 test('通知の続きを読み、最後の通知まで読めたら終わりの案内にフォーカスする', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, 'admin');
-  const older = { ...warning, id: '019a0000-0000-7000-8000-000000007402', created_at: '2026-11-09T00:00:00.000Z' };
+  const title = 'ポイント付与のバッチを作る';
+  const older = [
+    {
+      id: '019a0000-0000-7000-8000-000000001801',
+      kind: 'credential_expiring',
+      payload: { expires_on: '2026-12-31' },
+      created_at: '2026-11-09T00:00:00.000Z',
+      read_at: warning.created_at,
+    },
+    {
+      id: '019a0000-0000-7000-8000-000000001800',
+      kind: 'comment',
+      payload: {},
+      created_at: '2026-11-09T00:00:00.000Z',
+      read_at: null,
+      issue: {
+        id: '019a0000-0000-7000-8000-000000000801',
+        workspace_id: '019a0000-0000-7000-8000-000000000401',
+        kind: 'task',
+        title,
+        issue_key: 'SCRUM-1',
+      },
+    },
+  ] satisfies OutputOf<typeof notificationList>['notifications'];
   await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
     call.fulfill({
-      notifications: call.input.before ? [older] : [warning],
+      notifications: call.input.before ? older : [warning],
       next: call.input.before ? null : { id: warning.id, created_at: warning.created_at },
       unread_count: 2,
     }),
   );
   await page.goto('/aoba/notifications');
   await page.getByRole('button', { name: '続きを読む', exact: true }).click();
-  await expect(page.locator('.feed li')).toHaveCount(2);
+  await expect(page.locator('.feed li')).toHaveCount(3);
   await expect(page.getByText('通知をすべて表示しました', { exact: true })).toBeFocused();
+  const link = page.getByRole('link', { name: title });
+  await expect(link).toHaveAccessibleDescription('課題 ID SCRUM-1');
+  await expect(page.getByText('コメントが届きました')).toBeVisible();
+  await expect(page.getByText('取り込みに使う認証情報の有効期限は 2026-12-31 です')).toBeVisible();
+  await link.click();
+  await expect(page.getByRole('dialog', { name: title })).toBeVisible();
 });
