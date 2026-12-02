@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { issueTypeWord } from '../../shared/story.ts';
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
   import { epicGet } from '../../shared/operations/epic/index.ts';
@@ -468,7 +469,7 @@
                   <span class="gantt-caret-gap" aria-hidden="true"></span>
                 {/if}
                 {#if row.issue_type === 'bug' || row.issue_type === 'task'}
-                  <span class="chip">{t(row.issue_type === 'task' ? 'issueTask' : 'bug')}</span>
+                  <span class="chip">{t(issueTypeWord(row.issue_type))}</span>
                 {:else if row.kind !== 'task'}
                   <span class="kind is-{row.kind}" title={t(row.kind)}>
                     <Icon name={row.kind === 'epic' ? 'flag' : 'check'} />
@@ -504,7 +505,7 @@
                 {row.kind === 'task'
                   ? row.description
                   : t('ganttKindAndPeriod', {
-                      kind: t(row.issue_type === 'task' ? 'issueTask' : (row.issue_type ?? row.kind)),
+                      kind: t(row.issue_type === undefined ? row.kind : issueTypeWord(row.issue_type)),
                       period: row.description,
                     })}
               </span>

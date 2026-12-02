@@ -20,6 +20,7 @@
     longTextProblem,
     normalizeLinkUrl,
     normalizeLongText,
+    issueTypeWord,
     storyTitleProblem,
   } from '../../shared/story.ts';
   import { callOperation } from '../api.ts';
@@ -232,7 +233,7 @@
   // 移った先のタイトルの読み上げ。ボタンで移ったときだけ入れる
   let movedStatus = $state('');
 
-  const issueLabel = $derived(t(story?.issue_type === 'task' ? 'issueTask' : (story?.issue_type ?? 'story')));
+  const issueLabel = $derived(t(issueTypeWord(story?.issue_type ?? 'story')));
   const done = $derived(facts?.completedAt != null);
   const parentFinished = $derived(facts?.parentFinished === true);
   const remaining = $derived(facts?.openTasks ?? 0);

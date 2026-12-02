@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { issueTypeWord } from '../../shared/story.ts';
   import type { Snippet } from 'svelte';
   import type { BacklogStory, BacklogTask } from '../../shared/operations/task/backlog-tree.ts';
   import type { DropRow } from '../backlog-drop.ts';
@@ -107,7 +108,12 @@
   const blockedId = `${bodyId}-blocked`;
   let expanded = $state(true);
   const finished = $derived(story.completed_at !== null);
-  const issueLabel = $derived(t(story.issue_type === 'task' ? 'issueTask' : story.issue_type));
+  const issueLabel = $derived(t(issueTypeWord(story.issue_type)));
+
+  // 旧版で付いた配下も表示し、利用者が見つけて別の親へ移せるようにする。
+  const showChildren = $derived(
+    story.issue_type === 'story' || story.open_task_count > 0 || story.completed_task_count > 0 || tasks.length > 0,
+  );
 
   export function expand(): void {
     expanded = true;
@@ -196,7 +202,7 @@
         <Icon name="grip" />
       </span>
     {/if}
-    {#if story.issue_type === 'story'}
+    {#if showChildren}
       <button
         class="tree-caret"
         type="button"
@@ -207,9 +213,12 @@
       >
         <Icon name="chevron" />
       </button>
-      <span class="kind is-story" title={issueLabel}><Icon name="check" /></span>
     {:else}
       <span aria-hidden="true"></span>
+    {/if}
+    {#if story.issue_type === 'story'}
+      <span class="kind is-story" title={issueLabel}><Icon name="check" /></span>
+    {:else}
       <span aria-hidden="true"></span>
     {/if}
     <span class="tree-title">
@@ -227,7 +236,7 @@
       {/if}
     </span>
     <span class="tree-end">
-      {#if story.issue_type === 'story'}
+      {#if showChildren}
         <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
           {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
         </span>
@@ -277,7 +286,7 @@
       {/if}
     </span>
   </div>
-  {#if story.issue_type === 'story'}
+  {#if showChildren}
     <div class="tree-children" id={bodyId} hidden={!expanded}>
       {#each tasks as task (task.id)}
         {@render row(task)}

@@ -233,6 +233,11 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
   // 区分は、同じワークスペースの削除していない区分だけ。読んで名前を履歴に残し、書く文にも同じ条件を入れる
   const category = input.category_id === null ? null : await readCategoryRef(db, workspaceId, input.category_id);
 
+  if (input.issue_type !== 'story' && input.acceptance_criteria_md !== null) {
+    await throwIfClosed(db, workspaceId);
+    throw new ApiError(400, 'invalid_input');
+  }
+
   // 位置は親の配下（親なしなら、親のないストーリー）の末尾。完了したストーリーも並びに残っているので、それも含めた末尾に置く
   const last = await db.first(
     db.statement((q) =>
@@ -252,9 +257,6 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
   const storyId = uuidv7(at);
   const position = generateKeyBetween(last?.position ?? null, null);
 
-  if (input.issue_type !== 'story' && input.acceptance_criteria_md !== null) {
-    throw new ApiError(400, 'invalid_input');
-  }
   const created: Record<string, [null, unknown]> = {
     title: [null, input.title],
     issue_type: [null, input.issue_type],

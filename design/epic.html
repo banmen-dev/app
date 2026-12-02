@@ -47,13 +47,14 @@ SQ.mount("epic", () => {
             ${e.link ? `<div><span class="source-key is-wrap">${icon("link")} ${esc(e.link)}</span> <a class="btn is-sm" href="#" aria-label="リンクを新しいタブで開く">開く</a></div>` : ""}</div>
           <div class="field"><span class="field-label">${icon("clip")} 添付ファイル ${filesOf(ID).length || ""}</span>${attachments(ID)}</div>
         </section>
-        ${section("epic-stories", `配下の${t("story")}`, stories.length, stories.length ? `${stories.map((s) => {
+        ${section("epic-stories", `配下の${t("issue")}`, stories.length, stories.length ? `${stories.map((s) => {
           const st = D.stories[s];
+          const issueType = st.issueType || "story";
           const sp = storyPts(s);
           const list = SQ.tasksWhere((x) => x.story === s);
           const openTasks = list.filter((x) => !x.doneAt).length;
           return `<section class="story-block" aria-labelledby="st-${s}">
-            <div class="story-head"><span class="kind is-story">${icon("check")}</span><h3 class="story-title" id="st-${s}">${esc(st.title)}</h3>${progress(sp.done, sp.all)}</div>
+            <div class="story-head"><span class="kind is-story">${icon("check")}</span><h3 class="story-title" id="st-${s}">${esc(st.title)}</h3><span class="tag">${t(issueType)}</span>${progress(sp.done, sp.all)}</div>
             ${st.body ? `<div class="epic-body">${st.body.map((b) => `<p>${esc(b)}</p>`).join("")}</div>` : ""}
             <div class="ac-box"><b>${t("ac")}</b><ul>${st.ac.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></div>
             ${attachments(s, { button: true })}
@@ -62,7 +63,7 @@ SQ.mount("epic", () => {
               ? `<span class="hanko" role="img" aria-label="${t("done")}">${icon("check")}</span><span>${t("done")} ${esc(st.doneAt)}</span><button class="link-btn" type="button" data-toast="完了を取り消しました">取り消す</button>`
               : `<button class="btn is-sm" type="button" ${openTasks ? "disabled" : ""}>${icon("check")}${t("story")}を${t("complete")}</button>${openTasks ? `<span class="action-note">配下の${t("task")}がすべて${t("done")}すると押せます（残り ${openTasks} 件）</span>` : ""}`}</div>
           </section>`;
-        }).join("")}` : emptyState("flag", `${t("story")}はまだありません`))}
+        }).join("")}` : emptyState("flag", `${t("issue")}はまだありません`))}
       </div>
       <aside class="layout-side is-static">
         <section class="panel">
@@ -76,10 +77,10 @@ SQ.mount("epic", () => {
         <section class="panel" aria-labelledby="epic-clear">
           <div class="panel-title"><b id="epic-clear">${t("epic")}の${t("done")}</b></div>
           <p class="panel-note" id="epic-clear-note">${allDone
-            ? `配下の${t("story")}はすべて${t("done")}になっています。${t("epic")}を${t("done")}にできます。`
+            ? `配下の${t("issue")}はすべて${t("done")}になっています。${t("epic")}を${t("done")}にできます。`
             : stories.length === 0
-              ? `${t("story")}が1件も無い${t("epic")}は、${t("done")}にできません。${t("story")}を足して、すべて${t("done")}にすると押せます。`
-              : `未完了の${t("story")}が ${openStories} 件残っているあいだは、${t("done")}にできません。`}</p>
+              ? `${t("issue")}が1件も無い${t("epic")}は、${t("done")}にできません。${t("issue")}を足して、すべて${t("done")}にすると押せます。`
+              : `未完了の${t("issue")}が ${openStories} 件残っているあいだは、${t("done")}にできません。`}</p>
           <div class="actions-col">
             <button class="btn is-primary" type="button" aria-describedby="epic-clear-note" ${allDone ? "" : `aria-disabled="true"`}>${icon("check")}${t("clear")}</button>
           </div>

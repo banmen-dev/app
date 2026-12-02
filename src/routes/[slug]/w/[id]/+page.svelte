@@ -81,7 +81,7 @@
   import { epicCreate, epicMove } from '../../../../shared/operations/epic/index.ts';
   import { epicTitleProblem } from '../../../../shared/epic.ts';
   import { taskTitleProblem, TASK_TITLE_MAX_LENGTH } from '../../../../shared/task.ts';
-  import { issueTypes, storyTitleProblem, type IssueType } from '../../../../shared/story.ts';
+  import { issueTypes, issueTypeWord, storyTitleProblem, type IssueType } from '../../../../shared/story.ts';
   import { storyComplete, storyCreate, storyMove, storyReopen } from '../../../../shared/operations/story/index.ts';
   import type { BacklogEpic, BacklogStory, BacklogTask } from '../../../../shared/operations/task/backlog-tree.ts';
   import { taskComplete, taskCreate, taskMove } from '../../../../shared/operations/task/index.ts';
@@ -175,7 +175,7 @@
   );
   // 親のない完了の件数。絞っているときは返らない（null）ので 0 として扱い、折りたたみの1行を出さない
   const rootDone = $derived(tree?.completed_count ?? 0);
-  // 絞り込みの結果の読み上げ（出したタスクの行の数か、当たるものが無いこと）。絞っていなければ空
+  // 絞り込みの結果の読み上げ（種類を指定したときは課題の数、それ以外は出したサブタスクの行の数）。絞っていなければ空
   const filterResult = $derived.by(() => {
     if (!filtering || tree === null) return '';
     // 描かれる行だけ数える。親を移した先が木に無いストーリーなら、行は taskLists に入っても描かれない
@@ -208,7 +208,7 @@
     rootDraft.error = null;
     writeDraftKind(kind);
   }
-  const issueLabel = (type: IssueType): string => t(type === 'task' ? 'issueTask' : type);
+  const issueLabel = (type: IssueType): string => t(issueTypeWord(type));
   const rootRowLabel = $derived(
     rootKind === 'epic'
       ? t('treeAddEpic', { epic: t('epic') })

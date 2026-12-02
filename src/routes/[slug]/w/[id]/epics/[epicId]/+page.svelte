@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { issueTypeWord } from '../../../../../../shared/story.ts';
   import { tick } from 'svelte';
   import { invalidate } from '$app/navigation';
   import { navigating, page } from '$app/state';
@@ -249,11 +250,13 @@
                   <span class="kind is-story"><Icon name="check" /></span>
                 {/if}
                 <h3 class="story-title">{story.title}</h3>
-                <span class="tag">{t(story.issue_type === 'task' ? 'issueTask' : story.issue_type)}</span>
+                <span class="tag">{t(issueTypeWord(story.issue_type))}</span>
                 {#if story.completed_at !== null}
                   <span class="chip is-done"><Icon name="check" />{t('done')}</span>
                 {/if}
-                <Progress done={story.points_done} all={story.points_all} />
+                {#if story.issue_type === 'story' || story.points_all > 0}
+                  <Progress done={story.points_done} all={story.points_all} />
+                {/if}
               </div>
             </div>
           {/each}

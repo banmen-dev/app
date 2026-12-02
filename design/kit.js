@@ -573,7 +573,7 @@
     workspace: "ワークスペース", inbox: "受信箱", backlog: "バックログ", board: "ボード", sprint: "スプリント", plan: "計画", ganttTab: "ガント", ganttPrevious: "前の週へ", ganttNext: "次の週へ", ganttToday: "今日", ganttOpen: "未完了", epic: "エピック", story: "ストーリー", taskTemplate: "テンプレート",
     menuCollapse: "メニューを閉じる", menuExpand: "メニューを開く", navResize: "メニューの幅", navResizeTip: "ダブルクリックで閉じる", breadcrumb: "パンくず", organizationMoving: "移っています",
     personalOrganizationName: "自分用", dashboardPersonalHome: "ホーム", createPersonalOrganizationAction: "自分用を作る",
-    bug: "バグ", issueTask: "タスク", issueType: "課題の種類", issueTypeUnder: "「{title}」に足す課題の種類",
+    bug: "バグ", issueTask: "タスク", issue: "課題", issueType: "課題の種類", issueTypeUnder: "「{title}」に足す課題の種類",
     task: "サブタスク", archive: "アーカイブ", connection: "接続", sprintGoal: "スプリントゴール", detail: "詳細", ac: "受け入れ基準", due: "期日",
     points: "ポイント", assignee: "担当", category: "区分", capacity: "作業量と基準", over: "超過", done: "完了", column: "列",
     doneToday: "今日の完了", complete: "完了にする", requester: "作成者",

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { issueTypeWord } from '../../shared/story.ts';
   import { tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -276,9 +277,9 @@
                   <span class="activity-meta">
                     <span class="chip">
                       {t(
-                        entry.target.issue_type === 'task'
-                          ? 'issueTask'
-                          : (entry.target.issue_type ?? entry.target.kind),
+                        entry.target.issue_type === undefined
+                          ? entry.target.kind
+                          : issueTypeWord(entry.target.issue_type),
                       )}
                     </span>
                     {#if entry.organization !== undefined}

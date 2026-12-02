@@ -1,5 +1,5 @@
 // バックログの絞り込みを URL の問い合わせに持つ形（docs/design.md のバックログの画面）。
-// `?assignee=&category=&repository=&epic=&delegatee=&q=` の6つで、どれも無ければ絞らない。値は ID か「なし」（none）、担当だけは「自分」（me）も。
+// `?assignee=&category=&repository=&epic=&delegatee=&issueType=&q=` の7つで、どれも無ければ絞らない。値は ID か「なし」（none）、担当だけは「自分」（me）も。
 // 依頼先（delegatee）は自分用の組織だけが帯に出す。
 // リンクを受け取った人には、me はその人自身になる。引き出しの `?task=` など、ほかの問い合わせはそのまま残す
 import { BACKLOG_QUERY_MAX_LENGTH, BACKLOG_QUERY_MAX_WORDS, searchWordsOf } from '../shared/backlog-filter.ts';

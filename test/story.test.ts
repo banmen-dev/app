@@ -3,7 +3,13 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { setFixedNow } from '../src/shared/clock.ts';
-import { storyCreate, storyGet, storyUpdate } from '../src/shared/operations/story/index.ts';
+import {
+  storyChoices,
+  storyConvert,
+  storyCreate,
+  storyGet,
+  storyUpdate,
+} from '../src/shared/operations/story/index.ts';
 import { backlogTree, taskCreate, taskMove } from '../src/shared/operations/task/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb, verifyWorkspace } from '../src/server/db/index.ts';
@@ -1011,6 +1017,31 @@ describe('story-get', () => {
 });
 
 describe('同じ階層の課題の種類', () => {
+  test('閉じたワークスペースでは受け入れ基準を指定したバグの作成も 409', async () => {
+    const target = await createTarget({ closed: true });
+    const response = await create(target, {
+      title: '表示を直す',
+      issue_type: 'bug',
+      acceptance_criteria_md: '基準',
+    });
+    expect(response.status).toBe(409);
+    expect(await errorCodeOf(response)).toBe('workspace_closed');
+  });
+
+  test('旧版でバグに付いたサブタスクは引き続き読み取れ、親から外せる', async () => {
+    const target = await createTarget();
+    const author = target.admin.userId!;
+    const bug = await createStory(target.organization, target.workspace.id, author, { issue_type: 'bug' });
+    const task = await createTask(target.organization, target.workspace.id, author, { story_id: bug.id });
+    const scoped = { slug: target.slug, token: target.member.token };
+    const context = { workspace_id: target.workspace.id };
+    const tree = await post(app, backlogTree, { ...scoped, body: { ...context, issue_type: 'bug' } });
+    expect(tree.status).toBe(200);
+    expect(backlogTree.output.parse(await tree.json()).stories[0]?.tasks[0]?.id).toBe(task.id);
+    const moved = await post(app, taskMove, { ...scoped, body: { ...context, task_id: task.id, story_id: null } });
+    expect(moved.status).toBe(200);
+  });
+
   test.each(['bug', 'task'] as const)(
     '%s を親の有無にかかわらず作り、読み取りと履歴で種類を返す',
     async (issue_type) => {
@@ -1038,6 +1069,11 @@ describe('同じ階層の課題の種類', () => {
           issue_type: [null, issue_type],
         });
         expect((await update(target, story.id, { acceptance_criteria_md: '基準' })).status).toBe(400);
+        const converted = await post(app, storyConvert, {
+          ...scoped,
+          body: { ...context, story_id: story.id, kind: 'epic' },
+        });
+        expect(converted.status).toBe(404);
         for (const result of [
           await post(app, taskCreate, { ...scoped, body: { ...context, story_id: story.id, title: '子' } }),
           await post(app, taskMove, { ...scoped, body: { ...context, story_id: story.id, task_id: subtask.id } }),
@@ -1074,6 +1110,9 @@ describe('同じ階層の課題の種類', () => {
       expect(filtered.stories.map((row) => [row.id, row.issue_type])).toEqual([[ids[1], issue_type]]);
       expect(filtered.tasks).toEqual([]);
       expect(filtered.choices.stories?.map((row) => row.id)).toEqual([existing.id]);
+      const choices = await post(app, storyChoices, { ...scoped, body: context });
+      expect(choices.status).toBe(200);
+      expect(storyChoices.output.parse(await choices.json()).stories.map((row) => row.id)).toEqual([existing.id]);
       expect((await readTree('story')).stories.map((row) => row.id)).toEqual([existing.id]);
     },
   );

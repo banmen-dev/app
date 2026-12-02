@@ -16,7 +16,7 @@
     searchWordsOf,
   } from '../../shared/backlog-filter.ts';
   import type { BacklogChoices } from '../../shared/operations/task/backlog-tree.ts';
-  import { issueTypes } from '../../shared/story.ts';
+  import { issueTypes, issueTypeWord } from '../../shared/story.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Icon from './Icon.svelte';
   import NarrowDisclosure from './NarrowDisclosure.svelte';
@@ -186,7 +186,7 @@
     {
       key: 'issueType',
       label: t('issueType'),
-      options: issueTypes.map((value) => ({ value, label: t(value === 'task' ? 'issueTask' : value) })),
+      options: issueTypes.map((value) => ({ value, label: t(issueTypeWord(value)) })),
       unloaded: false,
     },
     ...(delegatees === undefined
