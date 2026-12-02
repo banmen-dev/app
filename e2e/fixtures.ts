@@ -11,7 +11,7 @@ import { isDevBuild } from '../scripts/e2e-server.ts';
 
 export { expect } from '@playwright/test';
 
-// 開発モードの build（E2E_DEV_BUILD=1。CI の e2e-dev）で、テストごとに集めた Svelte と SvelteKit の開発時の警告（#375）
+// 開発モードの build（E2E_DEV_BUILD=1。e2e-daily.yml の e2e-dev）で、テストごとに集めた Svelte と SvelteKit の開発時の警告（#375）
 const DEV_BUILD = isDevBuild(process.env);
 const devWarningsOf = new WeakMap<TestInfo, DevWarningAt[]>();
 // 数えずに通した既知の警告（テストの annotation に残し、直った Issue の行を一覧から外し忘れていないかを見られるようにする）

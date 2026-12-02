@@ -50,7 +50,7 @@ Node は `.node-version`（26）、pnpm は `package.json` の `packageManager` 
 - 実装を終えたら、確認を取らずにコミットし、`done-check` を通して PR を作る。`pr` も承認を取らずに作成まで進め、作った後に内容を報告する（作業ブランチのコミットと PR は後から直せるため）。承認を取るのは `pr/create.md` の Step 4 に挙げた場合（直さなかった CRITICAL か HIGH が残る、done-check を省いた、既存の PR を書き換える）だけ。マージはこの決まりと別で、`pr` の確かめを満たせば承認を取らずに行う
 - AI レビューの指摘は全件、対応方針と結果を返信し、インラインのスレッドは解決済みを確認して対応完了とする。修正・検査・必要なベース取り込みを済ませ、ローカルのコミットをまとめて1回で push する。指摘ごと・コミットごとに push しない（詳細は `docs/development.md` の「AI レビューへの対応と push」）
 - PR を作ったら、マージされるか閉じるまで監視する（クラウドは `subscribe_pr_activity`）。指摘は直すかを判断して直し、まとめて1回で push して返事をし、インラインは resolve する。`main` とコンフリクトしたらすぐに `sync-base` で取り込む。CI が落ちたら直して成功するまで続け、原因が `main` にあるときはその旨を伝えて止まる（`docs/development.md` の「PR の監視」）
-- ローカルでもクラウドでも、セッションは e2e を走らせない。実行は PR の CI に任せる。変えた画面を開く e2e のテストは差分に足し、PR の CI（`e2e`、`e2e-repeat`）を通す。落ちたときの直し方は `docs/development.md` の「CI の e2e が落ちたとき」と「開発の流れ」
+- ローカルでもクラウドでも、セッションは e2e を走らせない。変えた画面を開く e2e のテストは差分に足す。通常の検査は PR の CI（`e2e`、`e2e-repeat`）、横断の検査と開発ビルドは定期・手動の `e2e-daily.yml` で確かめる。落ちたときの直し方は `docs/development.md` の「CI の e2e が落ちたとき」と「開発の流れ」
 - 本番に触らない。`wrangler deploy`、`wrangler versions deploy`、`wrangler rollback`、`--remote` を付けた `wrangler d1` は Cloudflare の Workers Builds だけが実行する。本番に出すのは人の Release の publish だけで（`main` へのマージは本番に出ない）、セッションは Release を publish せず、`production` と `v*` のタグを動かさない（`docs/development.md` の「CD」「リリース」）
 - 組織の中の表を読み書きするときは、必ず組織で絞る。共通の表と組織の中の表を結合せず、1回の `batch()` に混ぜない（`docs/data-model.md` の「データベースの分け方」）
 - DB への書き込みは、文を並べて `batch()` で1つのトランザクションとして送る
