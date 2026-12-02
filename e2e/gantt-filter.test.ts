@@ -122,7 +122,7 @@ test('ガントを絞ってまとめ、共有 URL で復元し、日付なしの
   await due.press('Enter');
   await saved;
   await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
-  await expect(link(undated)).toHaveAccessibleDescription(`終了日 ${date}`);
+  await expect(link(undated)).toHaveAccessibleDescription(`サブタスク、終了日 ${date}`);
   await expect(page.locator(`.gantt-mark[title="終了日 ${date}"]`)).toHaveCount(1);
   await expect(undatedLink).toHaveCount(0);
   await expect(details.locator('summary')).toHaveText('日付なし 0 件');

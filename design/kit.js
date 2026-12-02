@@ -620,6 +620,21 @@
   // lead は「最初にやること」の先頭に置く小さい形（.art.is-lead）
   const art = (id, lead) => `<svg class="${lead ? "art is-lead" : "art"}" aria-hidden="true"><use href="#a-${id}"/></svg>`;
   const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+  const issueTypeIcons = {
+    epic: ["zap", "epic"],
+    story: ["book-open", "story"],
+    bug: ["bug", "bug"],
+    task: ["square-check", "issueTask"],
+    subtask: ["list-tree", "task"],
+  };
+  const storyIconType = (story) => story?.issueType === "issueTask" ? "task" : (story?.issueType || "story");
+  function issueTypeIcon(type, label = "accessible") {
+    const [glyph, word] = issueTypeIcons[type];
+    const name = esc(t(word));
+    const attrs = label === "accessible" ? ` role="img" aria-label="${name}" title="${name}"`
+      : label === "hidden" ? ' aria-hidden="true"' : "";
+    return `<span class="issue-type-icon${type === "epic" ? " is-epic" : ""}"${attrs}>${icon(glyph)}${label === "visible" ? `<span>${name}</span>` : ""}</span>`;
+  }
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   const sumPts = (list) => list.reduce((a, x) => a + (x.pts || 0), 0);
 
@@ -902,10 +917,10 @@
     return `<div class="entry ${x.doneAt ? "is-done" : ""}${opts.order ? " has-grip" : ""}${compact ? " has-attrs" : ""}${mark.state ? ` ${mark.state}` : ""}"${dropAttr(mark)}>
       ${opts.order ? gripCell(Boolean(x.doneAt)) : ""}${lead}
       <div class="entry-main">
-        ${title}
+        <span class="issue-type-title">${issueTypeIcon("subtask")}${title}</span>
         <span class="entry-meta">
           ${opts.showWs ? `<span class="tag">${esc(D.workspaces[x.ws].name)}</span>` : ""}
-          ${showParent && parent ? `<span class="props-note"><span class="visually-hidden">${esc(t("taskParentTitle").replace("{title}", () => parent))}</span><span aria-hidden="true">${icon("flag")} ${esc(parent)}</span></span>` : ""}
+          ${showParent && parent ? `<span class="props-note issue-type-title">${issueTypeIcon(storyIconType(D.stories[x.story]))}<span><span class="visually-hidden">${esc(t("taskParentTitle").replace("{title}", () => parent))}</span><span aria-hidden="true">${esc(parent)}</span></span></span>` : ""}
           ${opts.showSprint ? sprintTag(x) : ""}${compact ? "" : repoTag(x)}${!compact && !x.story && opts.showCategory !== false ? categoryTag(x.cat) : ""}${sourceKey(x)}
           ${compact && x.todayOn === D.today ? `<span class="entry-today">${icon("sun")}今日やる</span>` : ""}${opts.showStatus === false ? "" : x.doneAt ? `<span>${t("done")} ${esc(x.doneAt)}</span>` : colName(x) ? `<span class="status-dot">${esc(colName(x))}</span>` : ""}
           ${taskFlags(x, opts.showCarry)}${opts.meta ? opts.meta(x) : ""}
@@ -1036,16 +1051,16 @@
     return `<div class="dashboard"><div class="dashboard-main">${main}</div>${side ? `<div class="dashboard-side">${side}</div>` : ""}</div>`;
   }
   // 最近の更新の面の中身（.activity）。days は { label, rows } の配列（日付ごとの区分。新しい順）。
-  // 行の org は全組織のダッシュボード（/）だけで渡す組織の名前（自分用は「自分用」）。種類の札とワークスペースの名前の間に札で出す。
+  // 行の org は全組織のダッシュボード（/）だけで渡す組織の名前（自分用は「自分用」）。ワークスペースの名前の前に札で出す。
   // rows は { href, title, text, body, truncated, kind, ws, time, at } の配列。text はした人とした内容の文、body はコメントの本文の先頭（あるときだけ）、
   // kind は task、story、epic、at は ISO の日時。more が真なら「さらに読む」を出し、moreFailed が真ならその上に続きを読めなかった案内を出す。
   // 空の案内、読み込み中の骨組み、失敗の案内は呼び出し側が置く（カタログの「面とダッシュボード」）
   function activity(days, { more = false, moreFailed = false } = {}) {
     const row = (r) => `<li><a class="activity-row" href="${esc(r.href)}">
-        <b class="activity-title">${esc(r.title)}</b>
+        <span class="issue-type-title">${issueTypeIcon(r.kind === "task" ? "subtask" : r.kind)}<b class="activity-title">${esc(r.title)}</b></span>
         <span class="activity-text">${esc(r.text)}</span>
         ${r.body ? `<span class="activity-body">${esc(r.body)}${r.truncated ? "…" : ""}</span>` : ""}
-        <span class="activity-meta"><span class="chip">${esc(t(r.kind))}</span>${r.org ? `<span class="tag">${esc(r.org)}</span>` : ""}<span class="tag">${esc(r.ws)}</span><time datetime="${esc(r.at)}">${esc(r.time)}</time></span>
+        <span class="activity-meta">${r.org ? `<span class="tag">${esc(r.org)}</span>` : ""}<span class="tag">${esc(r.ws)}</span><time datetime="${esc(r.at)}">${esc(r.time)}</time></span>
       </a></li>`;
     return `<div class="activity">${days.map((d) => `<section class="activity-day"><h3 class="activity-date">${esc(d.label)}</h3><ul class="activity-list">${d.rows.map(row).join("")}</ul></section>`).join("")}</div>${moreFailed ? `<div class="callout is-warn">${icon("alert")}<span role="alert">${t("activityMoreFailed")}</span></div>` : ""}${more ? `<div class="form-actions activity-actions"><button class="btn" type="button">${t("activityMore")}</button></div>` : ""}`;
   }
@@ -1319,10 +1334,10 @@
     const who = x.who ? user(x.who).name : null;
     const summary = `${x.pts == null ? "未見積もり" : `${t("points")} ${x.pts}`}、${who ? `${t("assignee")}は${esc(who)}` : `${t("assignee")}なし`}${blocked ? `、${t("done")}を戻せません` : ""}`;
     return `<article data-story-id="${esc(x.story || "")}" class="card ${x.doneAt ? "is-done" : ""}${storyState}${blocked ? " is-reopen-blocked" : ""}${mark.state ? ` ${mark.state}` : ""}"${grab ? ` draggable="true"` : ""}${dropAttr(mark)}${selectable ? ` tabindex="0" aria-labelledby="card-${k}${x.id}-title" aria-describedby="card-${k}${x.id}-summary board-key-hint"` : ""}>
-      ${selectable ? `<span class="visually-hidden" id="card-${k}${x.id}-summary">${summary}</span>` : ""}
-      <div class="card-title-row"><a class="card-title" id="card-${k}${x.id}-title" href="#" data-task="${x.id}" draggable="false">${titleOf(x)}</a>${selectable ? cardEdit(x, `card-${k}${x.id}-title`) : ""}</div>
+      ${selectable ? `<span class="visually-hidden" id="card-${k}${x.id}-summary">${t("task")}、${summary}</span>` : ""}
+      <div class="card-title-row">${issueTypeIcon("subtask")}<a class="card-title" id="card-${k}${x.id}-title" href="#" data-task="${x.id}" draggable="false">${titleOf(x)}</a>${selectable ? cardEdit(x, `card-${k}${x.id}-title`) : ""}</div>
       <div class="card-meta">${repoTag(x)}${sourceKey(x)}${taskFlags(x)}${taskDue(x)}</div>
-      <div class="card-foot">${parent ? `<button class="card-parent is-action" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}">${icon("flag")} ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
+      <div class="card-foot">${parent ? `<button class="card-parent is-action" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}" aria-describedby="card-${k}${x.id}-parent-type"><span id="card-${k}${x.id}-parent-type">${issueTypeIcon(storyIconType(D.stories[x.story]))}</span> ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
         { attr: `data-sun="${x.id}"`, label: x.todayOn === D.today ? "今日やるを外す" : "今日やる", icon: "sun" },
         { attr: `data-dialog="cardColumn" data-card-id="${x.id}"`, label: cardText("cardColumnChange"), icon: "columns" },
         ...orderItems(order),
@@ -1412,7 +1427,7 @@
       const key = `board-lane-${opts.key || sprintId}-${opts.group}-${id || "none"}`;
       const open = !boardLaneCollapsed.has(key);
       return `<section class="board-lane" role="group" aria-label="${esc(nameOf(id))}">
-          <h2 class="board-lane-head"><button class="board-lane-toggle" type="button" aria-expanded="${open}" aria-controls="${esc(key)}" data-board-lane-toggle><span class="board-lane-label">${icon("chevron")}<span class="board-lane-name">${esc(nameOf(id))}</span><span class="board-col-n">${t("boardGroupCount").replace("{count}", tasks.length)}</span></span></button></h2>
+          <h2 class="board-lane-head"><button class="board-lane-toggle" type="button" aria-expanded="${open}" aria-controls="${esc(key)}" data-board-lane-toggle><span class="board-lane-label">${icon("chevron")}${id && opts.group !== "assignee" ? issueTypeIcon(opts.group === "epic" ? "epic" : storyIconType(D.stories[id])) : ""}<span class="board-lane-name">${esc(nameOf(id))}</span><span class="board-col-n">${t("boardGroupCount").replace("{count}", tasks.length)}</span></span></button></h2>
           <div class="board-lane-columns" id="${esc(key)}"${open ? "" : " hidden"}>${row(tasks, "lane", id)}</div>
         </section>`;
     }).join("") + row([], "draft");
@@ -1487,7 +1502,7 @@
     const groupName = opts.root ? `親のない${t("done")}した${t("task")}` : `${opts.title}の${t("done")}した${t("task")}`;
     const rows = list.slice().sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)) || b.id.localeCompare(a.id)).map((x) => `<div class="entry">
         <span aria-hidden="true"></span>
-        <div class="entry-main"><button class="entry-title" type="button" data-task="${esc(x.id)}">${esc(x.title)}</button>
+        <div class="entry-main"><span class="issue-type-title">${issueTypeIcon("subtask")}<button class="entry-title" type="button" data-task="${esc(x.id)}">${esc(x.title)}</button></span>
           <span class="entry-meta"><time datetime="${doneDate(x.doneAt)}">${t("done")}した日 <span class="mono">${doneDate(x.doneAt)}</span></time></span></div>
         <div class="entry-end">${pts(x.pts)}${avatarOf(x.who)}</div></div>`).join("");
     const status = {
@@ -1521,8 +1536,8 @@
       <div class="tree-row is-story ${solo ? "is-root" : ""}${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
         ${opts.order ? gripCell(false) : ""}
         ${treeCaret(`tree-${key}`, st.title)}
-        ${issueType === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : '<span aria-hidden="true"></span>'}
-        <span class="tree-title"><a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a><span class="tag">${t(issueType)}</span>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
+        ${issueTypeIcon(storyIconType(st))}
+        <span class="tree-title"><a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
         <span class="tree-end">
           <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
           ${st.doneAt ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
@@ -1563,7 +1578,7 @@
     return `<div data-sample-epic class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
       <div class="tree-row is-epic${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
         ${opts.order ? gripCell(false) : ""}${treeCaret(`tree-${key}`, e.title)}
-        <span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>
+        ${issueTypeIcon("epic")}
         <span class="tree-title"><a class="tree-link" href="?epic_id=${encodeURIComponent(eid)}" data-epic-id="${eid}">${esc(e.title)}</a> ${categoryTag(e.cat)} ${state} ${dueChip(e.due, { done: finished })}</span>
         <span class="tree-end"><span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>${epicOrder ? rowMenu(e.title, [...orderItems({ first: epicOrder.first, last: epicOrder.last }), convertItem("epic", eid)]) : ""}</span>
       </div>
@@ -1850,7 +1865,7 @@
         lanes.push('<div class="gantt-lane gantt-group"></div>');
       }
       const caret = personal ? "" : x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
-      const kind = row.kind === "epic" ? `<span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>` : row.kind === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : "";
+      const kind = issueTypeIcon(row.kind === "task" ? "subtask" : row.kind === "story" ? storyIconType(ref) : "epic");
       const who = () => row.kind === "task"
         ? editing && !x.done ? attrChip({ ...ref, id: row.id }, "who") : avatarOf(ref.who)
         : `<span class="visually-hidden">${t("assignee")}なし</span>`;
@@ -1879,7 +1894,7 @@
         </div>
       </div>
     </div>
-    ${filteredExample ? `<details class="table-details gantt-calendar-details"><summary>日付なし ${undatedRows.length} 件${opts.hideDone ? "（絞り込み後）" : ""}</summary><ul class="wrap-anywhere">${undatedRows.map((ref) => `<li><a ${ganttHref({ id: ref.id, kind: "task" })}>${esc(ref.title)}</a> <span class="field-hint">${t("task")}</span></li>`).join("")}</ul></details>` : `<p class="gantt-undated">${undated ? `<span class="chip">${icon("calendar")}日付のない${t("task")} ${undated} 件</span><span class="field-hint">開始日も${t("due")}も${t("sprint")}も無いため、バーには出ません。</span>` : `<span class="field-hint">日付のない${t("task")}はありません。</span>`}</p>`}`;
+    ${filteredExample ? `<details class="table-details gantt-calendar-details"><summary>日付なし ${undatedRows.length} 件${opts.hideDone ? "（絞り込み後）" : ""}</summary><ul class="wrap-anywhere">${undatedRows.map((ref) => `<li><span class="issue-type-title">${issueTypeIcon("subtask")}<a ${ganttHref({ id: ref.id, kind: "task" })}>${esc(ref.title)}</a></span></li>`).join("")}</ul></details>` : `<p class="gantt-undated">${undated ? `<span class="chip">${icon("calendar")}日付のない${t("task")} ${undated} 件</span><span class="field-hint">開始日も${t("due")}も${t("sprint")}も無いため、バーには出ません。</span>` : `<span class="field-hint">日付のない${t("task")}はありません。</span>`}</p>`}`;
   }
   function ganttToolbar(scale = "week") {
     return `<div class="gantt-toolbar"><div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div><button class="btn is-sm" type="button" data-gantt-today>${icon("clock")}今日</button></div>`;
@@ -2254,12 +2269,13 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   // ページ全体は画面に h1 が無いので題を h1 にする（本番の TaskDrawer と同じ）。横と真ん中は h2
   const drawerTitleTag = () => (renderedDrawerMode() === "page" ? "h1" : "h2");
   function drawerTitleHtml(x) {
-    if (drawerReadOnly()) return `<${drawerTitleTag()} class="drawer-title"><span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}>`;
+    const marker = issueTypeIcon(isEpicDrawer() ? "epic" : isStoryDrawer() ? storyIconType(x) : "subtask");
+    if (drawerReadOnly()) return `<${drawerTitleTag()} class="drawer-title issue-type-title">${marker}<span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}>`;
     // 取り込み元のタイトルは、ここでは変えられない（書けないことを添える）
-    if (x.src) return `<${drawerTitleTag()} class="drawer-title"><span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}><span class="props-note">取り込んだ${t("task")}のタイトルは、ここでは直せません</span>`;
+    if (x.src) return `<${drawerTitleTag()} class="drawer-title issue-type-title">${marker}<span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}><span class="props-note">取り込んだ${t("task")}のタイトルは、ここでは直せません</span>`;
     return `<${drawerTitleTag()} class="visually-hidden"><span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}>
-      <div class="field"><div class="drawer-title"><label class="visually-hidden" for="drawer-edit-title">タイトル</label>
-        <input class="input is-inline" id="drawer-edit-title" data-drawer-input="title" value="${esc(drawer.drafts.title ?? x.title)}" autocomplete="off"></div>
+      <div class="field"><label class="visually-hidden" for="drawer-edit-title">タイトル</label><div class="input-row"><span>${marker}</span>
+        <input class="input" id="drawer-edit-title" data-drawer-input="title" value="${esc(drawer.drafts.title ?? x.title)}" autocomplete="off"></div>
         <span class="field-error" role="alert" data-drawer-error="title"${drawer.errors.title ? "" : " hidden"}>${drawer.errors.title ? `${icon("alert")}${drawer.errors.title}` : ""}</span>${saveStateHtml("title")}</div>`;
   }
   // 完了したタスクのポイントと、閉じたワークスペースは読み取り専用。薄めず（is-readonly）、鍵と理由の文で示す
@@ -2429,7 +2445,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
         ${drawerDelegateeHtml(x)}
         <div><dt>${t("points")}</dt><dd>${drawerPointsHtml(x)}</dd></div>
         <div><dt>${t("due")}</dt><dd>${drawerDueHtml(x)}</dd></div>
-        <div><dt>親</dt><dd>${parent ? `<span>${icon("flag")} ${esc(parent.title)}</span>${epic ? `<span class="props-note">${esc(epic.title)}</span>` : ""}` : "なし"}</dd></div>
+        <div><dt>親</dt><dd>${parent ? `<span class="issue-type-title">${issueTypeIcon(storyIconType(parent))}<span>${esc(parent.title)}</span></span>${epic ? `<span class="props-note issue-type-title">${issueTypeIcon("epic")}<span>${esc(epic.title)}</span></span>` : ""}` : "なし"}</dd></div>
         <div><dt>${t("sprint")}</dt><dd>${x.sprint ? esc(sprintLabel(x.sprint)) : t("backlog")}</dd></div>
         <div><dt>リポジトリ</dt><dd>${repoPicker("drawer-repo", x.repo || null, { for: x.id })}</dd></div>
         <div><dt>${cat && cat.inherited ? t("category") : `<label for="drawer-cat">${t("category")}</label>`}</dt><dd>${cat && cat.inherited
@@ -2471,7 +2487,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
         </div>
         <div class="tab-panel" role="tabpanel" id="drawer-panel-history" aria-labelledby="drawer-tab-history" tabindex="-1"${drawer.tab === "history" ? "" : " hidden"}>
         <ul class="history">${history.map((h) => `<li><span class="mono">${h[0]}</span>${avatarOf(h[1])}<span>${esc(user(h[1]).name)}</span><span class="props-note">${h[2] === "create" ? t("historyCreated") : t("historyUpdated")}</span>
-          ${h[3].length ? `<ul class="history-changes">${h[3].map(([field, text]) => `<li><span class="props-note">${HIST[field]}</span><span>${esc(text)}</span></li>`).join("")}</ul>` : ""}</li>`).join("") || `<li class="props-note">まだ変更はありません。</li>`}</ul>
+          ${h[3].length ? `<ul class="history-changes">${h[3].map(([field, text]) => `<li><span class="props-note">${HIST[field]}</span>${field === "title" ? `<span class="issue-type-title">${issueTypeIcon("subtask")}<span>${esc(text)}</span></span>` : `<span>${esc(text)}</span>`}</li>`).join("")}</ul>` : ""}</li>`).join("") || `<li class="props-note">まだ変更はありません。</li>`}</ul>
         </div>
       </div>
       ${drawerReadOnly() ? "" : `<div class="form-actions">${x.src
@@ -2524,7 +2540,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     if (drawer.view === "loading" || drawer.view === "failed") return drawerStateHtml();
     return `
       <div class="drawer-top">
-        <span class="chip">${t(issueType)}</span>${st.doneAt ? `<span class="chip is-ok">${icon("check")}${t("done")}</span>` : ""}
+        <span class="chip" aria-hidden="true">${t(issueType)}</span>${st.doneAt ? `<span class="chip is-ok">${icon("check")}${t("done")}</span>` : ""}
         ${storyMenuHtml(st)}
         <span class="drawer-tools">
           ${drawerStepButtons()}${drawerModeButtons()}
@@ -2550,7 +2566,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   function epicDrawerHtml() {
     const e = D.epics[drawer.id], ro = drawerReadOnly();
     const menu = !ro && drawer.canDelete ? rowMenu(e.title, [convertItem("epic", drawer.id), { attr: `data-dialog="deleteEpic" data-tree-delete-id="${drawer.id}"`, label: `この${t("epic")}を削除する`, icon: "trash", danger: true }]) : "";
-    return `<div class="drawer-top"><span class="chip">${icon("flag")}${t("epic")}</span>${menu}
+    return `<div class="drawer-top"><span class="chip" aria-hidden="true">${t("epic")}</span>${menu}
       <span class="drawer-tools">${drawerModeButtons()}</span><button class="pill drawer-close" type="button" data-close-drawer aria-label="閉じる">${icon("x")}</button></div>
       ${ro ? `<div class="callout is-info">${icon("shield")}<span>終了した${t("workspace")}の${t("epic")}は、読み取りだけできます</span></div>` : ""}
       ${drawerTitleHtml(e)}
@@ -5881,7 +5897,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     createSheetHtml, mobileTabsHtml, favoriteButtonHtml, favoritesNavHtml, favoriteRetryHtml, favoriteBackgroundHtml,
     formatTrialStopDateTime,
     first, firstHref, firstSteps, emptyState, art,
-    D, t, brandMark, brandSymbol, googleMark, githubMark, THEMES, THEME_LABEL, THEME_NOTE, esc, icon, md, sumPts, cycleTheme, setTheme, applyTheme, mount,
+    D, t, brandMark, brandSymbol, googleMark, githubMark, THEMES, THEME_LABEL, THEME_NOTE, esc, icon, issueTypeIcon, storyIconType, md, sumPts, cycleTheme, setTheme, applyTheme, mount,
     onRedraw: (fn) => extraRedraws.push(fn), openDrawer, drawerHtml, drawerState: drawer, flashRow,
     user, task, tasksWhere, repoTag, categoryTag, sprintTag, repoPicker, sprintLabel, colName, categoryOf, storyPts, epicPts, dueOf,
     attrChipExamples, avatar, avatarOf, SAMPLE_PHOTO, BROKEN_PHOTO, pts, dueChip, taskDue, sourceKey, entry, rowMenu, orderItems, draftRow, draftKindRow, draftAttrs, attrChip, book, section, foldedSection, pane, paneList, newsList, dashboard, activity, activityLoading, activityFailed, activityEmptyNoWorkspace, wikiTree, wikiCrumbs, wikiHit, pageHead, mobilePageHead,

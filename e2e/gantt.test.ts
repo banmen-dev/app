@@ -75,7 +75,7 @@ test('タブから計画の木と期間を読み、引き出しで期日を直�
   await expect(page.locator('.gantt-short-label:not(.is-before)')).toHaveCount(3);
   await expect(page.locator('.gantt-short-label.is-before')).toHaveCount(1);
   await expect(page.locator('.gantt-mark.is-label-before')).toHaveAttribute('title', `終了日 ${rangeEnd}`);
-  await expect(taskLink).toHaveAccessibleDescription(`${today}から${dueOn}`);
+  await expect(taskLink).toHaveAccessibleDescription(`サブタスク、${today}から${dueOn}`);
   await expect(bar).toHaveAttribute('title', `${today}から${dueOn}`);
   await expect(page.locator('.gantt-bar.is-epic.is-start-filled.is-end-filled')).toHaveAttribute(
     'title',

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import { displayIssueType } from '../issue-type-icon.ts';
   import { untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { BOARD_FILTER_NONE } from '../board-filter.ts';
@@ -104,6 +106,7 @@
       rows: rows.map(displayRow),
     }));
   });
+  const undatedIssueTypeId = $props.id();
   const undated = $derived(allRows.filter((row) => row.period === null && (!filtering || ganttMatches(row, filter))));
   const undatedCount = $derived(filtering ? undated.length : view.undated_count);
   const undatedLabel = $derived(
@@ -358,10 +361,15 @@
     {#if showUndated && undated.length > 0}
       <ul class="wrap-anywhere">
         {#each undated as row (row.id)}
+          {@const issueTypeId = `${undatedIssueTypeId}-${row.id}`}
           <li>
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 画面で解決した経路に引き出しのクエリを足す -->
-            <a href={ganttDetailHref(href, row)} data-sveltekit-reset="false">{row.title}</a>
-            <span class="field-hint">{t(row.kind)}</span>
+            <span class="issue-type-title">
+              <IssueTypeIcon id={issueTypeId} type={displayIssueType(row.kind, row.issue_type)} />
+              <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- 画面で解決した経路に引き出しのクエリを足す -->
+              <a href={ganttDetailHref(href, row)} aria-describedby={issueTypeId} data-sveltekit-reset="false">
+                {row.title}
+              </a>
+            </span>
           </li>
         {/each}
       </ul>

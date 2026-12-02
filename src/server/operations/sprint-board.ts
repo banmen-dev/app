@@ -1,4 +1,5 @@
 import { now, todayIn } from '../../shared/clock.ts';
+import { issueTypeSchema } from '../../shared/story.ts';
 import {
   sprintBoard,
   taskColumnMove,
@@ -122,6 +123,7 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
           'tasks.tray',
           'tasks.story_id',
           'stories.title as story_title',
+          'stories.issue_type as story_issue_type',
           'stories.completed_at as story_completed_at',
           'epics.id as epic_id',
           'epics.title as epic_title',
@@ -171,7 +173,10 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
           sprintActive: true,
           parentCompleted: row.story_completed_at !== null,
         }) === null,
-      story: row.story_id === null || row.story_title === null ? null : { id: row.story_id, title: row.story_title },
+      story:
+        row.story_id === null || row.story_title === null || row.story_issue_type === null
+          ? null
+          : { id: row.story_id, title: row.story_title, issue_type: issueTypeSchema.parse(row.story_issue_type) },
       epic: row.story_title === null || row.epic_id === null ? null : { id: row.epic_id, title: row.epic_title ?? '' },
       category: categoryOf(row),
       due_on: row.due_on,

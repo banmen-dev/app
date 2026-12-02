@@ -6,6 +6,9 @@ Playwright で実装と見本の同じ状態を撮り、独立した採点役が
 
 | 画面 | 状態 | 実装の URL | 状態を作る操作 | 見本 |
 | --- | --- | --- | --- | --- |
+| `backlog` | `list` | `/aoba/w/<ID>` | seed のワークスペースにバグとタスクを作る | [バックログの木](../../design/backlog.html) |
+| `backlog-search` | `list` | `/aoba/w/<ID>?q=件数の表示` | seed のワークスペースに題に「件数の表示」を含むバグを作る | [タイトル検索の結果](../../design/backlog.html?q=件数の表示) |
+| `board` | `list` | `/hibari/w/<ID>/board` | seed の `otherOrg` でデザイン相談室の進行中のスプリントを開く | [ボード](../../design/sprint.html) |
 | `today` | `list` | `/aoba` | seed の管理者で開き、既存タスク1件に「今日やる」の印を付けて読み直す | [今日やることの一覧](../../design/today.html) |
 | `gantt` | `list` | `/aoba/w/<ID>/gantt` | seed のワークスペースに期間と片端の日付を持つ行を作る | [ガントチャートの週表示](../../design/gantt.html?view=weekly) |
 | `my-gantt` | `list` | `/aoba/gantt` | seed の管理者の担当を2つのワークスペースに作る | [自分のガント](../../design/gantt.html?view=personal) |

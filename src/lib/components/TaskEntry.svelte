@@ -1,4 +1,6 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import type { IssueType } from '../../shared/story.ts';
   import TodayMarkButton from './TodayMarkButton.svelte';
   import { flashRow } from '../flash-row.ts';
   import { resolve } from '$app/paths';
@@ -90,7 +92,7 @@
     taskQuery = '?task=',
     workspaceId,
     workspaceName,
-    parentTitle,
+    parent,
     organization,
     metaChip,
     metaText,
@@ -120,7 +122,7 @@
     taskQuery?: string;
     workspaceId?: string;
     workspaceName?: string;
-    parentTitle?: string;
+    parent?: { title: string; issue_type?: IssueType } | null;
     // 全組織のダッシュボードでは、この組織のバックログへ移る（操作は渡さない）。
     organization?: { slug: string; name: string };
     metaChip?: string;
@@ -145,6 +147,7 @@
     { value: '', text: t('pointsUnsetTitle') },
     ...TASK_POINT_VALUES.map((value) => ({ value: String(value), text: t('pointsValue', { value }) })),
   ];
+  const issueTypeId = $props.id();
   const editor = $derived(attrs === undefined ? null : taskAttributes(attrs.slug, attrs.workspaceId, task.id));
   $effect(() => editor?.attach({ stale: () => attrs?.onStale(), rejected: reload }));
   $effect(() => {
@@ -590,28 +593,35 @@
     <span aria-hidden="true"></span>
   {/if}
   <div class="entry-main">
-    <!-- 横と真ん中のときは、押しても、フォーカスとスクロールの位置は動かさない（引き出しが閉じたとき、data-task-id で探してフォーカスを戻す）。ページ全体の既定では taskLinkAttrs が reset を外し、先頭から表示する -->
-    <!-- eslint-disable svelte/no-navigation-without-resolve -- href は resolve した経路に ?task=<ID> を足したもの、またはその詳細ページ -->
-    <a
-      class="entry-title"
-      bind:this={titleLink}
-      href={taskDetailHref(
-        `${taskHref}${organization === undefined ? taskQuery : '?task='}${encodeURIComponent(task.id)}`,
-      )}
-      data-task-id={task.id}
-      {...taskLinkAttrs(organization === undefined)}
-    >
-      {task.title}
-    </a>
-    <!-- eslint-enable svelte/no-navigation-without-resolve -->
-    {#if organization !== undefined || workspaceName !== undefined || parentTitle !== undefined || (attrs === undefined && (task.repository !== null || category !== null)) || task.sprint !== null || metaChip !== undefined || metaText !== undefined}
+    <span class="issue-type-title">
+      <IssueTypeIcon id={issueTypeId} type="subtask" />
+      <!-- 横と真ん中のときは、押しても、フォーカスとスクロールの位置は動かさない（引き出しが閉じたとき、data-task-id で探してフォーカスを戻す）。ページ全体の既定では taskLinkAttrs が reset を外し、先頭から表示する -->
+      <!-- eslint-disable svelte/no-navigation-without-resolve -- href は resolve した経路に ?task=<ID> を足したもの、またはその詳細ページ -->
+      <a
+        class="entry-title"
+        bind:this={titleLink}
+        href={taskDetailHref(
+          `${taskHref}${organization === undefined ? taskQuery : '?task='}${encodeURIComponent(task.id)}`,
+        )}
+        data-task-id={task.id}
+        aria-describedby={issueTypeId}
+        {...taskLinkAttrs(organization === undefined)}
+      >
+        {task.title}
+      </a>
+      <!-- eslint-enable svelte/no-navigation-without-resolve -->
+    </span>
+    {#if organization !== undefined || workspaceName !== undefined || parent != null || (attrs === undefined && (task.repository !== null || category !== null)) || task.sprint !== null || metaChip !== undefined || metaText !== undefined}
       <span class="entry-meta">
         {#if organization !== undefined}<span class="tag">{organization.name}</span>{/if}
         {#if workspaceName !== undefined}<span class="tag">{workspaceName}</span>{/if}
-        {#if parentTitle !== undefined}
-          <span class="props-note">
-            <span class="visually-hidden">{t('taskParentTitle', { title: parentTitle })}</span>
-            <span aria-hidden="true"><Icon name="flag" /> {parentTitle}</span>
+        {#if parent != null}
+          <span class="props-note issue-type-title">
+            <IssueTypeIcon type={parent.issue_type ?? 'story'} />
+            <span>
+              <span class="visually-hidden">{t('taskParentTitle', { title: parent.title })}</span>
+              <span aria-hidden="true">{parent.title}</span>
+            </span>
           </span>
         {/if}
         {#if task.sprint !== null}

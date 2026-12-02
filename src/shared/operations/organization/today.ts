@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { issueTypeSchema } from '../../story.ts';
 import { taskPointsSchema } from '../../task.ts';
 import { sprintRefSchema } from '../sprint/sprint.ts';
 import { defineOperation } from '../define.ts';
@@ -24,7 +25,10 @@ export const todayTaskSchema = z.object({
   delegatee: z.object({ id: z.string(), name: z.string() }).nullable(),
   repository: z.object({ id: z.string(), name: z.string() }).nullable(),
   sprint: sprintRefSchema.nullable(),
-  story: z.object({ id: z.string(), title: z.string() }).nullable().default(null),
+  story: z
+    .object({ id: z.string(), title: z.string(), issue_type: issueTypeSchema.optional() })
+    .nullable()
+    .default(null),
 });
 export type TodayTask = z.output<typeof todayTaskSchema>;
 

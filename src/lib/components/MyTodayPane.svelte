@@ -112,7 +112,7 @@
                 canComplete={false}
                 workspaceId={task.workspace_id}
                 workspaceName={task.workspace_name}
-                parentTitle={task.story?.title}
+                parent={task.story}
                 organization={{ slug: task.organization.slug, name: organizationLabel(task.organization) }}
                 metaChip={group.key === 'week' && task.due_on === task.today ? t('dueIsToday') : undefined}
                 metaText={group.key === 'delegated' && task.delegatee !== null

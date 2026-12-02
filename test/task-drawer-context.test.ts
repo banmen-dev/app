@@ -11,7 +11,10 @@ const app = createApp(implementedOperations);
 test('引き出しは列、ストーリー、エピックと持ち越しの印を返す', async () => {
   const t = await createTarget();
   const epic = await createEpic(t.organization, t.workspace.id, t.member.userId!);
-  const story = await createStory(t.organization, t.workspace.id, t.member.userId!, { epic_id: epic.id });
+  const story = await createStory(t.organization, t.workspace.id, t.member.userId!, {
+    epic_id: epic.id,
+    issue_type: 'task',
+  });
   const sprint = await createSprint(t.organization, t.workspace.id);
   const column = await createBoardColumn(t.organization, t.workspace.id);
   const task = await createTask(t.organization, t.workspace.id, t.member.userId!, {
@@ -28,7 +31,7 @@ test('引き出しは列、ストーリー、エピックと持ち越しの印�
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({
     column: { id: column.id, name: column.name, is_done: false },
-    story: { id: story.id, title: story.title },
+    story: { id: story.id, title: story.title, issue_type: 'task' },
     epic: { id: epic.id, title: epic.title },
     today_on: '2026-10-01',
   });

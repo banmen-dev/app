@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { page } from '$app/state';
   import TaskDelegatee from './TaskDelegatee.svelte';
   import { tick, setContext, untrack } from 'svelte';
@@ -1678,7 +1679,8 @@
 
 {#snippet titleView(begin: ((event: Event) => void) | null)}
   <!-- tabindex="-1" は、開いたときに見出しへフォーカスを置くため（キーボードの Tab 順には入らない） -->
-  <svelte:element this={titleTag} class="drawer-title" tabindex="-1" bind:this={heading}>
+  <svelte:element this={titleTag} class="drawer-title issue-type-title" tabindex="-1" bind:this={heading}>
+    <IssueTypeIcon type="subtask" />
     {#if begin !== null}
       <button class="edit-trigger" type="button" onclick={begin}>
         <span id={titleLabelId}>{task?.title}</span>
@@ -1760,6 +1762,7 @@
         ondirty={(value) => (dirty.title = value)}
         onbegin={beginTitle}
       >
+        {#snippet inputPrefix()}<IssueTypeIcon type="subtask" />{/snippet}
         {#snippet view(begin)}{@render titleView(begin)}{/snippet}
       </AutoSaveEdit>
     {:else}
@@ -2025,8 +2028,15 @@
         <dt>{t('drawerParent')}</dt>
         <dd>
           {#if taskContext.story}
-            <span><Icon name="flag" /> {taskContext.story.title}</span>
-            {#if taskContext.epic}<span class="props-note">{taskContext.epic.title}</span>{/if}
+            <span class="issue-type-title">
+              <IssueTypeIcon type={taskContext.story.issue_type ?? 'story'} />
+              <span>{taskContext.story.title}</span>
+            </span>
+            {#if taskContext.epic}
+              <span class="props-note issue-type-title">
+                <IssueTypeIcon type="epic" /><span>{taskContext.epic.title}</span>
+              </span>
+            {/if}
           {:else}
             {t('taskParentNone')}
           {/if}
@@ -2391,7 +2401,10 @@
                     {#each view.lines as line, index (index)}
                       <li>
                         {#if line.label !== null}<span class="props-note">{line.label}</span>{/if}
-                        <span>{line.text}</span>
+                        <span class:issue-type-title={line.issueType !== undefined}>
+                          {#if line.issueType !== undefined}<IssueTypeIcon type={line.issueType} />{/if}
+                          <span>{line.text}</span>
+                        </span>
                       </li>
                     {/each}
                   </ul>

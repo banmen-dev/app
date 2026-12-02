@@ -77,7 +77,7 @@ test('作ったタスクとコメントが日付ごとの見出しの下に新�
   // した人の名前、ワークスペース名、種類、時刻、コメントの本文の先頭
   await expect(comment).toContainText('ミナト');
   await expect(comment).toContainText(`更新のワークスペース ${suffix}`);
-  await expect(comment.locator('.chip')).toHaveText('サブタスク');
+  await expect(comment.getByRole('img', { name: 'サブタスク', exact: true })).toBeVisible();
   await expect(comment.locator('time')).toHaveText(/^\d{2}:\d{2}$/);
   await expect(comment.locator('.activity-body')).toHaveText(body);
 
@@ -121,7 +121,7 @@ test('更新が 20 件を超えると「さらに読む」で続きが足され�
   expect(titles[24]).toBe('更新の見本 25');
 });
 
-test('コメントの本文を切ったときは末尾に「…」を付け、ストーリーとエピックの行は種類の札と文を出す', async ({
+test('コメントの本文を切ったときは末尾に「…」を付け、ストーリーとエピックの行は種類のアイコンと文を出す', async ({
   page,
 }) => {
   await mockOperation(
@@ -140,6 +140,15 @@ test('コメントの本文を切ったときは末尾に「…」を付け、�
           event: { kind: 'reopen' },
           actor: null,
         }),
+        entry(4, {
+          target: {
+            kind: 'story',
+            id: '019a0000-0000-7000-8000-000000000903',
+            title: '注文の件数を直す',
+            issue_type: 'bug',
+          },
+          event: { kind: 'create' },
+        }),
       ],
       next: null,
     },
@@ -148,13 +157,15 @@ test('コメントの本文を切ったときは末尾に「…」を付け、�
   const pane = activityPane(page);
   await expect(pane.locator('.activity-body')).toHaveText(`${'あ'.repeat(200)}…`);
   const story = pane.locator('.activity-row', { hasText: '決済まわりを見直す' });
-  await expect(story.locator('.chip')).toHaveText('ストーリー');
+  await expect(story.getByRole('img', { name: 'ストーリー', exact: true })).toBeVisible();
   await expect(story.locator('.activity-text')).toHaveText('ミナトが完了にした');
   await expect(story).toHaveAttribute('href', /\?story=019a0000-0000-7000-8000-000000000901$/);
   const epic = pane.locator('.activity-row', { hasText: '会員ポイント制度を公開する' });
-  await expect(epic.locator('.chip')).toHaveText('エピック');
+  await expect(epic.getByRole('img', { name: 'エピック', exact: true })).toBeVisible();
   await expect(epic.locator('.activity-text')).toHaveText('定期処理か運用者が完了を戻した');
   await expect(epic).toHaveAttribute('href', /\?epic_id=019a0000-0000-7000-8000-000000000902$/);
+  const bug = pane.locator('.activity-row', { hasText: '注文の件数を直す' });
+  await expect(bug.getByRole('img', { name: 'バグ', exact: true })).toBeVisible();
   await expect(pane.getByRole('button', { name: 'さらに読む' })).toHaveCount(0);
 });
 

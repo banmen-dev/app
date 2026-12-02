@@ -32,10 +32,13 @@ test('ガントチャートの一覧を指定すると画面名と周で撮影�
   assert.deepEqual(options, { screen: 'gantt', state: 'list', round: '3', exclusions: undefined });
   assert.equal(screenReviewOutput('/project', options), resolve('/project', 'screen-review-results/gantt/list/3'));
   assert.throws(() => screenReviewOptions(['gantt', 'empty']));
+  assert.equal(screenReviewOptions(['backlog']).screen, 'backlog');
+  assert.equal(screenReviewOptions(['backlog-search']).screen, 'backlog-search');
+  assert.equal(screenReviewOptions(['board']).screen, 'board');
 });
 
 test('組の無い画面・状態と採点範囲外の周では撮影を始めない', () => {
-  for (const args of [[], ['backlog'], ['today', 'empty'], ['today', 'list', 'list'], ['today', '--round', '4']])
+  for (const args of [[], ['notifications'], ['today', 'empty'], ['today', 'list', 'list'], ['today', '--round', '4']])
     assert.throws(() => screenReviewOptions(args));
 });
 

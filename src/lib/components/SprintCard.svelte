@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { onDestroy, tick, untrack } from 'svelte';
   import type { SprintBoardTask } from '../../shared/operations/sprint/index.ts';
   import { TASK_POINT_VALUES } from '../../shared/task.ts';
@@ -390,6 +391,7 @@
   }
 
   const titleId = $derived(`card-${task.id}-title`);
+  const issueTypeId = $props.id();
   const summaryId = $derived(`card-${task.id}-summary`);
   const pointsText = $derived(
     task.points === null ? t('pointsUnsetTitle') : t('pointsLabel', { points: t('points'), value: task.points }),
@@ -407,7 +409,7 @@
 </script>
 
 <!-- キーは中のリンクとボタンから届く。書き込めるカードは完了カードも選べる（tabindex は 0 か未指定だけ） -->
-<!-- 選んだときは題を名前に、ポイントと担当の要約と動かし方の見えない説明を読む（中の印は role="img" で、選んだだけでは読まれないため） -->
+<!-- 選んだときは題を名前に、種類、ポイントと担当の要約と動かし方の見えない説明を読む（中の印は role="img" で、選んだだけでは読まれないため） -->
 <!-- 同じストーリーの強調は、親の名前の1行だけでなくカードのどこにポインタが乗っても働かせる（狭い行だけでは強調がちらつき、追いにくい）。外すのは盤の側（カードの隙間では保つ） -->
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -431,16 +433,18 @@
   onpointerleave={() => (hovering = false)}
   onkeydown={keydown}
 >
-  {#if selectable}<span class="visually-hidden" id={summaryId}>{summary}</span>{/if}
+  {#if selectable}<span class="visually-hidden" id={summaryId}>{t('task')}、{summary}</span>{/if}
   <!-- 横と真ん中のときは、押しても、フォーカスとスクロールの位置は動かさない（引き出しが閉じたとき、data-task-id で探してフォーカスを戻す）。ページ全体の既定では taskLinkAttrs が reset を外し、先頭から表示する -->
   <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面が resolve した経路に ?task=<ID> を足したもの、またはその詳細ページ -->
   <div class="card-title-row">
+    <IssueTypeIcon id={issueTypeId} type="subtask" />
     <!-- 書き換えている間も題のリンクを残して隠す（カードの名前 aria-labelledby が指す要素を消さない） -->
     <a
       class="card-title"
       id={titleId}
       href={taskDetailHref(href)}
       data-task-id={task.id}
+      aria-describedby={issueTypeId}
       hidden={editingTitle}
       {...taskLinkAttrs()}
       draggable="false"
@@ -492,12 +496,13 @@
         data-story-filter={task.story.id}
         type="button"
         aria-label={t('sprintStoryFilterLabel', { story: t('issue'), title: task.story.title })}
+        aria-describedby={`${issueTypeId}-parent`}
         title={task.story.title}
         onfocus={() => onstoryfocus?.(task.story!.id)}
         onblur={() => onstoryfocus?.(null)}
         onclick={() => onstoryfilter?.(task.story!.id)}
       >
-        <Icon name="flag" />
+        <IssueTypeIcon id={`${issueTypeId}-parent`} type={task.story.issue_type ?? 'story'} />
         {task.story.title}
       </button>
     {/if}

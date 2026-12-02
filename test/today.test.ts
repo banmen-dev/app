@@ -49,7 +49,7 @@ type TodayTaskView = {
   assignee: { id: string; name: string } | null;
   delegatee: { id: string; name: string } | null;
   repository: { id: string; name: string } | null;
-  story: { id: string; title: string } | null;
+  story: { id: string; title: string; issue_type?: 'story' | 'bug' | 'task' } | null;
   sprint: { id: string; name: string | null; start_on: string; end_on: string } | null;
 };
 type TodayView = {
@@ -115,7 +115,7 @@ async function createWorld() {
   };
 }
 
-test('今日やることは3種類の親の題を返し、別ワークスペースの親は返さない', async () => {
+test('今日やることは3種類の親の題と課題タイプを返し、別ワークスペースの親は返さない', async () => {
   const world = await createWorld();
   const ws = await world.workspace({ timezone: TOKYO });
   const other = await world.workspace({ timezone: TOKYO });
@@ -126,7 +126,7 @@ test('今日やることは3種類の親の題を返し、別ワークスペー�
       title: `親の課題 ${issue_type}`,
     });
     const child = await world.task(ws, { story_id: parent.id, today_on: '2026-11-01' });
-    expected.set(child.id, { id: parent.id, title: parent.title });
+    expected.set(child.id, { id: parent.id, title: parent.title, issue_type });
   }
   const foreign = await createStory(world.organization, other.id, world.admin.userId!);
   const child = await world.task(ws, { story_id: foreign.id, today_on: '2026-11-01' });
