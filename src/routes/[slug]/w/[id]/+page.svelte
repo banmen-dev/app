@@ -191,14 +191,16 @@
   const filterResult = $derived.by(() => {
     if (!filtering || tree === null) return '';
     // 描かれる行だけ数える。親を移した先が木に無いストーリーなら、行は taskLists に入っても描かれない
-    const drawn = new Set<string>([ROOT, ...loadedStories.map(({ row: story }) => story.id)]);
+    const drawn = new Set<string>([ROOT, ...allStories.map((story) => story.id)]);
     const taskCount = Object.entries(taskLists).reduce(
       (sum, [key, list]) => sum + (drawn.has(key) ? list.length : 0),
       0,
     );
-    let rows = filter.issueType === '' ? taskCount : allStories.length;
-    if (issueMatchOutsideTree !== null) rows += 1;
-    else if (issueMatch !== null && issueMatch.kind !== 'task') rows += 1;
+    const countedKind = filter.issueType === '' ? 'task' : 'story';
+    const treeCount = countedKind === 'task' ? taskCount : allStories.length;
+    const matchCount =
+      issueMatch !== null && (issueMatchOutsideTree !== null || issueMatch.kind !== countedKind) ? 1 : 0;
+    const rows = treeCount + matchCount;
     const none = epics.length === 0 && tree.stories.length === 0 && rows === 0;
     return none ? t('filterResultNone') : t('filterResultCount', { count: rows });
   });
@@ -597,6 +599,18 @@
       ? null
       : issueMatch;
   });
+  const issueMatchInTreeId = $derived(issueMatchOutsideTree === null ? (issueMatch?.id ?? null) : null);
+  const issueMatchStoryId = $derived(
+    issueMatch?.kind === 'story'
+      ? issueMatch.id
+      : issueMatch?.kind === 'task'
+        ? (taskPlaces[issueMatch.id]?.parentId ?? null)
+        : null,
+  );
+  const issueMatchEpicId = $derived(
+    issueMatchStoryId === null ? null : (storyPlaces[issueMatchStoryId]?.parentId ?? null),
+  );
+  const issueMatchTaskParentId = $derived(issueMatch?.kind === 'task' ? issueMatchStoryId : null);
 
   // 絞り込みに左右されない全体の件数に、画面で起票・完了・見積もりした分を足し引きする。
   const tallies = $derived(
@@ -716,14 +730,26 @@
   // ストーリーとエピックの行。起票した親の行を開く、完了の後にフォーカスを戻すために持つ
   const treeRows = $state<Record<string, ReturnType<typeof TreeStory> | null | undefined>>({});
   const epicRows = $state<Record<string, ReturnType<typeof TreeEpic> | null | undefined>>({});
-  // 課題 ID で見つかった行が折りたたまれていれば、その祖先を開く。
+  // 一致した課題か親の経路が変わったとき、その祖先を開く。再読込で同じ値が返っても開き直さない。
   $effect(() => {
-    if (issueMatch === null || issueMatchOutsideTree !== null || issueMatch.kind === 'epic') return;
-    const storyId = issueMatch.kind === 'story' ? issueMatch.id : taskPlaces[issueMatch.id]?.parentId;
-    if (storyId == null) return;
-    const epicId = storyPlaces[storyId]?.parentId;
-    if (epicId != null) epicRows[epicId]?.expand();
-    if (issueMatch.kind === 'task') treeRows[storyId]?.expand();
+    if (issueMatchInTreeId === null) return;
+    const epicId = issueMatchEpicId;
+    const taskParentId = issueMatchTaskParentId;
+    if (epicId === null && taskParentId === null) return;
+
+    let cancelled = false;
+    void tick().then(async () => {
+      if (cancelled) return;
+      if (epicId !== null) epicRows[epicId]?.expand();
+      if (taskParentId !== null) {
+        // エピックを開いて初めてストーリーの行が組み立てられることがある。
+        await tick();
+        if (!cancelled) treeRows[taskParentId]?.expand();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   });
 
   // ストーリーの行と、その親のエピックの行を開く

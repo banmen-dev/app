@@ -150,7 +150,7 @@
   {#if problem !== null && !problem.field}
     <p class="field-error" role="alert"><Icon name="alert" />{problem.text}</p>
   {/if}
-  <p class="visually-hidden" role="status">{status}</p>
+  <p class="field-hint" class:visually-hidden={status === ''} role="status">{status}</p>
 </Setting>
 
 <ConfirmDialog

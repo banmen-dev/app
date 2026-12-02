@@ -602,6 +602,7 @@
     consentRevisedBoth: "利用規約とプライバシーポリシーが改められました",
     cancel: "やめる",
     issueKeyLabel: "課題 ID",
+    issueKeyExactMatch: "課題 ID の完全一致",
     issueSourceKey: "取り込み元: {key}",
     issuePrefixTitle: "課題 ID",
     issuePrefixDescription: "課題に接頭辞と連番を付けます。設定すると既存の課題にも番号が付きます。",
@@ -613,8 +614,10 @@
     issuePrefixConfirmText: "接頭辞を {prefix} に設定し、既存の課題にも {prefix}-1 から番号を付けます。設定後は変更できません。",
     issuePrefixConfirm: "接頭辞を設定する",
     issuePrefixEmpty: "未設定",
+    issuePrefixSaving: "接頭辞を設定しています。",
     issuePrefixSaved: "課題 ID の接頭辞を設定しました。",
     boardSearchPlaceholder: "タイトル・課題 ID で探す",
+    titleSearchPlaceholder: "タイトルで探す",
     markdownTableRegion: "表", filterLabel: "{backlog}の絞り込み", backlogSearch: "タイトル・課題 ID で探す",
     filterAll: "{label}: すべて", filterMe: "自分", unassigned: "担当なし", leftMember: "（離脱済み）", categoryNone: "{category}なし",
     backlogSummary: "集計", backlogFilters: "絞り込み", backlogFiltersCount: "絞り込み（{count}条件）",
@@ -753,8 +756,8 @@
     const d = dueOf(x);
     return d ? dueChip(d.date, { fromSource: d.fromSource, done: !!x.doneAt }) : "";
   }
-  function issueKey(x) {
-    return `<span class="source-key" data-issue-key="${esc(x.issue_key)}"><span class="visually-hidden">${t("issueKeyLabel")} </span>${esc(x.issue_key)}</span>`;
+  function issueKey(x, id) {
+    return `<span class="source-key"${id ? ` id="${esc(id)}"` : ""} data-issue-key="${esc(x.issue_key)}"><span class="visually-hidden">${t("issueKeyLabel")} </span>${esc(x.issue_key)}</span>`;
   }
   function sourceKey(x) {
     return x.src ? `<span class="source-key">${icon(SRC[x.src.kind].icon)} ${esc(x.src.key)}</span>` : "";
@@ -935,7 +938,7 @@
     return `<div class="entry ${x.doneAt ? "is-done" : ""}${opts.order ? " has-grip" : ""}${compact ? " has-attrs" : ""}${mark.state ? ` ${mark.state}` : ""}"${dropAttr(mark)}>
       ${opts.order ? gripCell(Boolean(x.doneAt)) : ""}${lead}
       <div class="entry-main">
-        <span class="issue-type-title">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}${title}</span>
+        <span class="issue-type-title">${issueTypeIcon("subtask")}${opts.showIssueKey !== false && x.issue_key ? issueKey(x) : ""}${title}</span>
         <span class="entry-meta">
           ${opts.showWs ? `<span class="tag">${esc(D.workspaces[x.ws].name)}</span>` : ""}
           ${showParent && parent ? `<span class="props-note issue-type-title">${issueTypeIcon(storyIconType(D.stories[x.story]))}<span><span class="visually-hidden">${esc(t("taskParentTitle").replace("{title}", () => parent))}</span><span aria-hidden="true">${esc(parent)}</span></span></span>` : ""}
@@ -1238,9 +1241,11 @@
   // ボードの絞り込み（本番の board-filter.ts）。opts.story はストーリー、opts.assignees は担当（"none" は担当なし）。
   function boardMatches(x, opts = {}) {
     const query = (opts.q || "").trim().toLowerCase();
+    const parent = x.story ? D.stories[x.story] : null;
+    const keys = [x.issue_key, parent?.issue_key, parent?.epic ? D.epics[parent.epic]?.issue_key : null];
     return (!opts.story || x.story === opts.story) &&
       (!opts.assignees || !opts.assignees.length || opts.assignees.includes(x.who || "none")) &&
-      (!query || x.title.toLowerCase().includes(query) || x.issue_key?.toLowerCase() === query);
+      (!query || x.title.toLowerCase().includes(query) || (!opts.ganttRows && keys.some((key) => key?.toLowerCase() === query)));
   }
   // カードの区分（本番の sprint-board の category と同じく、親のエピック、親のストーリー、タスク自身の順に引き継ぐ）
   function boardCategoryOf(x) {
@@ -1309,7 +1314,7 @@
     ];
     return `<div class="toolbar board-toolbar">
       <div class="board-filter" role="search" aria-label="${subject}の絞り込み">
-        <label class="search">${icon("search")}<input type="search" placeholder="${ganttRows ? `${subject}を検索` : t("boardSearchPlaceholder")}" aria-label="${subject}を検索" value="${esc(opts.q || "")}"></label>
+        <label class="search">${icon("search")}<input type="search" placeholder="${t(ganttRows ? "titleSearchPlaceholder" : "boardSearchPlaceholder")}" aria-label="${subject}を検索" value="${esc(opts.q || "")}"></label>
         <div class="avatar-filter" role="group" aria-label="${t("assignee")}で絞り込む">${avatars}</div>
         ${filters}
         ${opts.group !== undefined ? `<label class="board-group">${t("boardGroup")} <select class="select" data-board-group>${groupOptions.map(([key, name]) => `<option value="${key}"${opts.group === key ? " selected" : ""}>${name}</option>`).join("")}</select></label>` : ""}
@@ -1347,7 +1352,10 @@
     const grab = opts.grab !== false;
     // 同じ画面に同じ盤を並べる（カタログ）ときの id の重なりを避ける接頭辞
     const k = opts.key ? `${opts.key}-` : "";
-    const parent = x.story ? D.stories[x.story].title : null;
+    const story = x.story ? D.stories[x.story] : null;
+    const parent = story?.title;
+    const parentTypeId = `card-${k}${x.id}-parent-type`;
+    const parentKeyId = `card-${k}${x.id}-parent-key`;
     const storyState = opts.highlightStory ? (x.story === opts.highlightStory ? " is-story-highlighted" : " is-story-dimmed") : "";
     // 選べるカードは、題を名前に、ポイントと担当の要約と見えない動かし方の説明（#board-key-hint）を説明に読む
     const who = x.who ? user(x.who).name : null;
@@ -1356,7 +1364,7 @@
       ${selectable ? `<span class="visually-hidden" id="card-${k}${x.id}-summary">${t("task")}、${summary}</span>` : ""}
       <div class="card-title-row">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}<a class="card-title" id="card-${k}${x.id}-title" href="#" data-task="${x.id}" draggable="false">${titleOf(x)}</a>${selectable ? cardEdit(x, `card-${k}${x.id}-title`) : ""}</div>
       <div class="card-meta">${repoTag(x)}${sourceKey(x)}${taskFlags(x)}${taskDue(x)}</div>
-      <div class="card-foot">${parent ? `<button class="card-parent is-action" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}" aria-describedby="card-${k}${x.id}-parent-type"><span id="card-${k}${x.id}-parent-type">${issueTypeIcon(storyIconType(D.stories[x.story]))}</span> ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
+      <div class="card-foot">${parent ? `<button class="card-parent is-action${story.issue_key ? " is-wrapping" : ""}" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}" aria-describedby="${parentTypeId}${story.issue_key ? ` ${parentKeyId}` : ""}"><span id="${parentTypeId}">${issueTypeIcon(storyIconType(story))}</span>${story.issue_key ? issueKey(story, parentKeyId) : ""} ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
         { attr: `data-sun="${x.id}"`, label: x.todayOn === D.today ? "今日やるを外す" : "今日やる", icon: "sun" },
         { attr: `data-dialog="cardColumn" data-card-id="${x.id}"`, label: cardText("cardColumnChange"), icon: "columns" },
         ...orderItems(order),
@@ -1445,8 +1453,9 @@
     const grouped = () => row(list, "head") + ordered.map(([id, tasks]) => {
       const key = `board-lane-${opts.key || sprintId}-${opts.group}-${id || "none"}`;
       const open = !boardLaneCollapsed.has(key);
+      const parent = opts.group === "story" ? D.stories[id] : opts.group === "epic" ? D.epics[id] : null;
       return `<section class="board-lane" role="group" aria-label="${esc(nameOf(id))}">
-          <h2 class="board-lane-head"><button class="board-lane-toggle" type="button" aria-expanded="${open}" aria-controls="${esc(key)}" data-board-lane-toggle><span class="board-lane-label">${icon("chevron")}${id && opts.group !== "assignee" ? issueTypeIcon(opts.group === "epic" ? "epic" : storyIconType(D.stories[id])) : ""}<span class="board-lane-name">${esc(nameOf(id))}</span><span class="board-col-n">${t("boardGroupCount").replace("{count}", tasks.length)}</span></span></button></h2>
+          <h2 class="board-lane-head"><button class="board-lane-toggle" type="button" aria-expanded="${open}" aria-controls="${esc(key)}" data-board-lane-toggle><span class="board-lane-label">${icon("chevron")}${id && opts.group !== "assignee" ? issueTypeIcon(opts.group === "epic" ? "epic" : storyIconType(D.stories[id])) : ""}${parent?.issue_key ? issueKey(parent) : ""}<span class="board-lane-name">${esc(nameOf(id))}</span><span class="board-col-n">${t("boardGroupCount").replace("{count}", tasks.length)}</span></span></button></h2>
           <div class="board-lane-columns" id="${esc(key)}"${open ? "" : " hidden"}>${row(tasks, "lane", id)}</div>
         </section>`;
     }).join("") + row([], "draft");

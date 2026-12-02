@@ -388,6 +388,7 @@ export const dictionary = defineDictionary({
   notificationComment: 'コメントが届きました',
   notificationSourceReopened: '取り込み元で再開しました',
   notificationSourceMissing: '取り込み元で見つかりません',
+  notificationIssueUnavailable: '課題を表示できません',
   notificationOpenAdmin: '組織の管理を開く',
   notificationBytes: '{size} バイト',
 
@@ -2887,6 +2888,7 @@ export const dictionary = defineDictionary({
   boardFilterLabel: '{board}の絞り込み',
   boardSearch: '{board}を検索',
   boardSearchPlaceholder: 'タイトル・課題 ID で探す',
+  titleSearchPlaceholder: 'タイトルで探す',
   boardAssigneeGroup: '{assignee}で絞り込む',
   // 帯に出しきれない担当の数。見える文字は「+{count}」で、読み上げと title にこの文を使う
   boardAssigneeMore: 'ほか {count} 人はフィルターから選べます',

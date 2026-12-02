@@ -28,6 +28,7 @@ const isAdmin = D.organizations.some((org) => org.slug === D.organization && org
 const query = new URLSearchParams(location.search);
 if (query.get("closed") === "1") workspace.closed = "2026-10-22";
 if (query.get("issue-prefix") === "unset") workspace.issuePrefix = null;
+let issuePrefixStatus = "";
 
 function workspaceStateSetting() {
   if (!isAdmin) return "";
@@ -80,7 +81,8 @@ function issuePrefixSetting() {
       <span class="field-label" id="issue-prefix-label">${t("issuePrefixLabel")}</span>
       <div class="doc-box is-plain" id="issue-prefix-result" role="note" aria-labelledby="issue-prefix-label" tabindex="-1">${esc(workspace.issuePrefix || t("issuePrefixEmpty"))}</div>
     </div>`;
-  return setting(t("issuePrefixTitle"), t("issuePrefixDescription"), body, "issue-id");
+  const status = `<p class="field-hint${issuePrefixStatus ? "" : " visually-hidden"}" id="issue-prefix-status" role="status">${issuePrefixStatus}</p>`;
+  return setting(t("issuePrefixTitle"), t("issuePrefixDescription"), body + status, "issue-id");
 }
 
 function showIssuePrefixProblem(input, invalid) {
@@ -108,11 +110,19 @@ document.addEventListener("submit", (event) => {
     `<button class="btn is-primary" type="button" data-close-dialog>${t("cancel")}</button>
       <button class="btn" type="button" id="issue-prefix-confirm">${t("issuePrefixConfirm")}</button>`);
   document.getElementById("issue-prefix-confirm").addEventListener("click", () => {
-    workspace.issuePrefix = prefix;
     SQ.closeDialog();
-    SQ.redraw();
-    document.getElementById("issue-prefix-result").focus();
-    SQ.toast(`${icon("check")}${t("issuePrefixSaved")}`);
+    issuePrefixStatus = t("issuePrefixSaving");
+    const status = document.getElementById("issue-prefix-status");
+    status.textContent = issuePrefixStatus;
+    status.classList.remove("visually-hidden");
+    input.readOnly = true;
+    event.target.querySelector("button[type=submit]").disabled = true;
+    setTimeout(() => {
+      workspace.issuePrefix = prefix;
+      issuePrefixStatus = t("issuePrefixSaved");
+      SQ.redraw();
+      document.getElementById("issue-prefix-result").focus();
+    }, 300);
   });
 });
 

@@ -46,9 +46,9 @@ test('組織のホームの見本: タスク行とゴールの貼り紙に本番
 
   const imported = rows.filter({ has: page.locator('[data-task="t11"]') });
   await expect(imported.locator('.entry-meta .is-name')).toHaveText(['スプリント：第14回', 'リポジトリ：shop']);
-  await expect(imported.locator('.source-key:not([data-issue-key])')).toHaveText('acme/shop#418');
+  await expect(imported.locator('.source-key')).toHaveText('acme/shop#418');
   const sourceDone = rows.filter({ has: page.locator('[data-task="t12"]') });
-  await expect(sourceDone.locator('.source-key:not([data-issue-key])')).toHaveText('SHOP-131');
+  await expect(sourceDone.locator('.source-key')).toHaveText('SHOP-131');
   await expect(sourceDone.locator('.chip.is-ok')).toHaveText('取り込み元で完了');
   await expect(page.locator('.tally').filter({ hasText: '取り込み元で完了' }).locator('.is-ok dd')).toHaveText('1');
 

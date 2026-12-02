@@ -1392,6 +1392,7 @@
         {choices}
         shown={visibleCount}
         total={totalCount}
+        searchPlaceholder={t('boardSearchPlaceholder')}
         onchange={(next) => void applyFilter(next)}
         onclear={() => void clearFilter()}
       >

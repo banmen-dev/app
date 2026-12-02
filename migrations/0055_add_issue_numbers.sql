@@ -18,6 +18,14 @@ CREATE INDEX stories_issue_number ON stories (workspace_id, issue_number) WHERE 
 ALTER TABLE tasks ADD COLUMN issue_number INTEGER CHECK (issue_number > 0);
 CREATE INDEX tasks_issue_number ON tasks (workspace_id, issue_number) WHERE issue_number IS NOT NULL;
 
+-- 既に使われている ID が変わらないよう、設定済みの接頭辞は変更できない。
+CREATE TRIGGER workspaces_issue_prefix_immutable
+BEFORE UPDATE OF issue_prefix ON workspaces
+WHEN OLD.issue_prefix IS NOT NULL AND NEW.issue_prefix IS NOT OLD.issue_prefix
+BEGIN
+  SELECT RAISE(ABORT, 'workspaces.issue_prefix is immutable');
+END;
+
 -- 3つの保存先に同じ手順で番号だけを書くためのビュー。課題の作成には使わない。
 CREATE VIEW workspace_issue_rows AS
   SELECT 'epic' AS kind, id, workspace_id, created_at, issue_number FROM epics

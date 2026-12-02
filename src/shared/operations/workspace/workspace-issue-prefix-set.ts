@@ -11,6 +11,7 @@ export const workspaceIssuePrefixSet = defineOperation({
   mode: 'write',
   permission: 'leader',
   workspace: true,
+  rateLimit: { max: 30, windowSeconds: 600 },
   input: z.object({ workspace_id: idSchema, issue_prefix: issuePrefixSchema }),
   output: z.object({ issue_prefix: issuePrefixSchema }),
 });

@@ -60,7 +60,10 @@ function findIssueMatch(query) {
     if (matches(story)) return { issue: story, type: SQ.storyIconType(story), id, param: "story", attr: "data-story" };
   }
   const task = [...D.tasks, ...D.inbox, ...D.archive].find((item) => item.ws === D.workspace && matches(item));
-  return task ? { issue: task, type: "subtask", id: task.id, param: "task", attr: "data-task" } : null;
+  return task ? {
+    issue: task, type: "subtask", id: task.id, param: "task", attr: "data-task",
+    outsideTree: Boolean(task.doneAt || !D.tasks.includes(task)),
+  } : null;
 }
 
 function issueMatchHtml({ issue, type, id, param, attr }) {
@@ -98,17 +101,15 @@ document.addEventListener("input", (ev) => {
   const words = query.split(/\s+/).filter(Boolean);
   const result = document.getElementById("issue-match");
   const match = words.length === 1 && count === 0 ? findIssueMatch(query) : null;
-  result.hidden = match === null;
-  result.innerHTML = match ? issueMatchHtml(match) : "";
-  document.getElementById("sample-tree").hidden = match !== null;
-  if (match) document.getElementById("filter-order-note").hidden = true;
+  result.hidden = !match?.outsideTree;
+  result.querySelector(".book").innerHTML = match?.outsideTree ? issueMatchHtml(match) : "";
   const rowTitle = (row) => row?.querySelector(".tree-link")?.textContent ?? "";
   const rowKey = (row) => row?.querySelector(".tree-title > [data-issue-key]")?.dataset.issueKey ?? "";
   const matches = (titles, keys) => words.every((word) => titles.some((title) => fold(title).includes(word)) || keys.some((key) => fold(key) === word));
   document.querySelectorAll(".tree .entry").forEach((entry) => {
     const story = entry.closest("[data-sample-issue-type]");
     const epic = entry.closest("[data-sample-epic]");
-    entry.hidden = !matches(
+    entry.hidden = Boolean(query && entry.closest(".completed-list")) || !matches(
       [entry.querySelector(".entry-title").textContent, rowTitle(story), rowTitle(epic)],
       [entry.querySelector("[data-issue-key]")?.dataset.issueKey ?? "", rowKey(story), rowKey(epic)],
     );
@@ -123,6 +124,16 @@ document.addEventListener("input", (ev) => {
   });
   const rootTasks = document.querySelector(".tree > [data-sample-root-tasks]");
   rootTasks.hidden = Boolean(issueType || (query && !rootTasks.querySelector(".entry:not([hidden])")));
+  const tree = document.getElementById("sample-tree");
+  const treeHasResults = tree.querySelector(":scope > [data-sample-epic]:not([hidden]), :scope > [data-sample-issue-type]:not([hidden]), :scope > [data-sample-root-tasks]:not([hidden])");
+  tree.hidden = Boolean(match?.outsideTree && !treeHasResults);
+  if (tree.hidden) document.getElementById("filter-order-note").hidden = true;
+  if (match && !match.outsideTree && match.param !== "epic_id") {
+    const link = tree.querySelector(`[${match.attr}="${match.id}"]`);
+    const collapsed = ":scope > .tree-row [data-tree-toggle][aria-expanded='false']";
+    link?.closest("[data-sample-epic]")?.querySelector(collapsed)?.click();
+    if (match.param === "task") link?.closest("[data-sample-issue-type]")?.querySelector(collapsed)?.click();
+  }
   // 「上へ」「下へ」を隠す（エピックの行は「親を移す」を持たないので、どちらも隠れる）
   document.querySelectorAll('.row-menu-list [data-order]:not([data-order="swap"])').forEach((b) => (b.closest("li").hidden = filtering));
   // つまみも隠す（ドラッグも隣を使う並べ替えなので、絞っている間は止める）
@@ -170,7 +181,10 @@ SQ.mount("backlog", () => {
     <div class="order-help" id="order-help"><span class="order-priority">${t("backlogPriority")}</span>${narrowDisclosure(t("backlogOrderHelp"), `<p class="action-note" id="order-note">上にあるものほど優先します。${t("epic")}、${t("story")}、${t("task")}は、行の「⋯」のメニューの「上へ」「下へ」か、行の中にフォーカスを置いて Alt と ↑ ↓ で並べ替えます。<span class="drag-note">行の先頭のつまみをドラッグしても並べ替えられます。</span></p>`)}</div>
     <p class="action-note" id="filter-order-note" hidden>${t("backlogFilterOrderNote")}</p>
     <p class="action-note" id="totals-note" hidden>${t("filterTotalsNote").replace("{points}", t("points"))}</p>
-    <div class="book" id="issue-match" hidden></div>
+    <section class="section" id="issue-match" aria-labelledby="issue-match-title" hidden>
+      <h2 class="section-title" id="issue-match-title">${t("issueKeyExactMatch")}</h2>
+      <div class="book"></div>
+    </section>
     <div class="tree" id="sample-tree">
       ${Object.keys(D.epics).map((id, i, ids) => treeEpic(id, { order: { first: i === 0, last: i === ids.length - 1 }, draft: true, storyOpts: () => ({ draft: true }) })).join("")}
       ${Object.keys(D.stories).filter((id) => !D.stories[id].epic).map((id, i, ids) => treeStory(id, true, { order: { first: i === 0, last: i === ids.length - 1, parent: true }, draft: true })).join("")}

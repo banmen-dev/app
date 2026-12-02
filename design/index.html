@@ -109,7 +109,7 @@ const SCREENS = [
   ["operator.html", "運用", "組織の一覧、作成、停止、管理者の指名し直し（運用者）"],
   ["inbox.html", () => t("inbox"), "取り込んだものの仕分け"],
   ["backlog.html", () => t("backlog"), "エピック、ストーリー、サブタスクの木"],
-  ["backlog.html?q=SCRUM-18", "課題 ID の検索", "課題 ID と取り込み元のキーを区別して表示する"],
+  ["backlog.html?q=SCRUM-25", "課題 ID の検索", "課題 ID と取り込み元のキーを区別して表示する"],
   ["sprint.html", () => t("sprint"), "列とカード、ゴール、延長と終了"],
   ["plan.html", () => t("plan"), "ベロシティ、先のスプリント、積載量"],
   ["gantt.html", "ガントチャート", "題の木と時間軸。バー、補った端、片方の日付だけの印、今日の線、スプリントの帯、依存の線、目盛り（日、週、月）"],
@@ -388,7 +388,7 @@ const SECTIONS = [
     ["離脱した人は薄くし、title に「離脱済み」を出す。", "ログインの手段の側の画像（運用者が指名する人を確かめるときの GitHub のアバター）は、頭文字の円の中に重ねる（.avatar > img）。画像の組の右側は、画像が読み込めない例で、頭文字に戻る。"],".avatar .is-lg .is-none .is-left / .avatar > img / .avatar-stack")],
   ["ledger", "台帳", () => block("ledger", "台帳（サブタスクの一覧）", "サブタスクの一覧はすべてこの形。左に今日やるの印、右に期日、ポイント、担当、完了の操作。右端の丸を押すと完了の印が付く。題を押すと詳細が開く。",
     book(SAMPLE, { showAssignee: true }) +
-    `<div class="field cat-compact-book"><h3>組織ホームの台帳</h3>${book(SAMPLE, { compact: true, showWs: true, showSprint: true, showAssignee: { labelled: true }, showParent: false, showStatus: false, showCarry: false, showCategory: false })}</div>` +
+    `<div class="field cat-compact-book"><h3>組織ホームの台帳</h3>${book(SAMPLE, { compact: true, showIssueKey: false, showWs: true, showSprint: true, showAssignee: { labelled: true }, showParent: false, showStatus: false, showCarry: false, showCategory: false })}</div>` +
     `<div class="cat-row"><button class="done-btn" type="button" aria-disabled="true" aria-label="送信中">${icon("check")}</button><span class="field-hint">完了の操作を送っている最中（aria-disabled）</span></div>` +
     `<div class="cat-row"><button class="sun" type="button" aria-pressed="false" aria-disabled="true" aria-label="今日やる: 送信中の見本" title="今日やる">${icon("sun")}</button><button class="sun" type="button" aria-pressed="true" aria-disabled="true" aria-label="今日やる: 送信中の見本（印あり）" title="今日やる">${icon("sun")}</button><span class="field-hint">今日やるの印を送っている最中（aria-disabled）。押された状態（左は印なし、右は印あり）の色は保ち、薄くして押しても何も起きない</span></div>` +
     `<div class="cat-row"><span class="entry-end"><span class="hanko" role="img" aria-label="${t("done")}">${icon("check")}</span><button class="link-btn" type="button" aria-label="${t("done")}を戻す: 見本" aria-disabled="false">戻す</button><button class="link-btn" type="button" aria-label="${t("done")}を戻す: 送信中の見本" aria-disabled="true">戻す</button></span><span class="field-hint">完了の行の「戻す」（.entry-end .link-btn。折り返さず、縮めない）。右は送っている最中（aria-disabled）</span></div>`,

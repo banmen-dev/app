@@ -495,6 +495,7 @@
     {#if task.story !== null}
       <button
         class="card-parent is-action"
+        class:is-wrapping={task.story.issue_key != null}
         data-story-filter={task.story.id}
         type="button"
         aria-label={t('sprintStoryFilterLabel', { story: t('issue'), title: task.story.title })}

@@ -135,13 +135,8 @@
     }
   }
 
-  function text(row: Listing['notifications'][number]): string {
-    switch (row.kind) {
-      case 'attachment_quota_warning':
-        return t('notificationQuotaWarning', {
-          used: t('notificationBytes', { size: formatCount(row.payload.used_bytes) }),
-          quota: t('notificationBytes', { size: formatCount(row.payload.quota_bytes) }),
-        });
+  function issueEventText(kind: string): string | null {
+    switch (kind) {
       case 'assigned':
         return t('notificationAssigned');
       case 'comment':
@@ -153,8 +148,16 @@
       case 'source_missing':
         return t('notificationSourceMissing');
       default:
-        return t('notificationUnknown');
+        return null;
     }
+  }
+
+  function text(row: Listing['notifications'][number]): string {
+    if (row.kind !== 'attachment_quota_warning') return t('notificationUnknown');
+    return t('notificationQuotaWarning', {
+      used: t('notificationBytes', { size: formatCount(row.payload.used_bytes) }),
+      quota: t('notificationBytes', { size: formatCount(row.payload.quota_bytes) }),
+    });
   }
 </script>
 
@@ -206,6 +209,7 @@
 {#if visible.length > 0}
   <ul class="feed">
     {#each visible as row (row.id)}
+      {@const issueEvent = issueEventText(row.kind)}
       <li class:is-unread={row.read_at === null}>
         <span class="feed-icon"><Icon name={row.kind === 'attachment_quota_warning' ? 'clip' : 'bell'} /></span>
         <span class="feed-main">
@@ -229,7 +233,10 @@
               </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             </span>
-            <span class="feed-at">{text(row)}</span>
+            <span class="feed-at">{issueEvent ?? text(row)}</span>
+          {:else if issueEvent !== null}
+            <span class="feed-text">{issueEvent}</span>
+            <span class="feed-at">{t('notificationIssueUnavailable')}</span>
           {:else}
             <span class="feed-text">{text(row)}</span>
           {/if}

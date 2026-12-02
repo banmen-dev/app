@@ -313,10 +313,10 @@ Object.assign(window.SQ_DATA, {
   },
 
   notifications: [
-    { kind: "storage", at: "10/20 11:30", read: false, href: "admin.html", text: "添付ファイルの合計が上限の 80% を超えました（25.1 GB / 30 GB）。上限に達すると新しく添付できなくなります" },
+    { kind: "attachment_quota_warning", at: "10/20 11:30", read: false, href: "admin.html", text: "添付ファイルの合計が上限の 80% を超えました（25.1 GB / 30 GB）。上限に達すると新しく添付できなくなります" },
     { kind: "assigned", at: "10/20 10:00", read: false, text: "担当に設定されました", task: "t12" },
-    { kind: "comment", at: "10/16 09:06", read: false, who: "u3", text: "ソウタさんがコメントしました", task: "t1" },
-    { kind: "error", at: "10/20 10:00", read: true, text: "接続「ミナトの GitHub」の取り込みに失敗しています（503）。次の同期で再試行します" },
+    { kind: "comment", at: "10/16 09:06", read: false, text: "コメントが届きました", task: "t1" },
+    { kind: "source_missing", at: "10/16 08:50", read: true, text: "取り込み元で見つかりません", task: "t11" },
   ],
   receivedInvites: [
     { organization: "ひばり工房", ws: "デザイン相談室", by: "ユイ", role: "member", at: "10/19" },

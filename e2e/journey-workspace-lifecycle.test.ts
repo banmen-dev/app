@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { addTaskRow, signIn, waitForResponses } from './helpers.ts';
+import { addStoryRow, addTaskRow, signIn, waitForResponses } from './helpers.ts';
 
 test('管理者がワークスペースを作成し、終了してから再開する', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, 'admin');
@@ -59,6 +59,7 @@ test('管理者がワークスペースを作成し、終了してから再開�
   await confirm.getByRole('button', { name: '接頭辞を設定する', exact: true }).click();
   expect((await saved).ok()).toBe(true);
   await expect(page.getByRole('note', { name: '接頭辞', exact: true })).toHaveText(prefix);
+  await expect(page.getByText('課題 ID の接頭辞を設定しました。', { exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: '接頭辞', exact: true })).toHaveCount(0);
 
   await page.goto(workspaceUrl);
@@ -85,4 +86,11 @@ test('管理者がワークスペースを作成し、終了してから再開�
   await expect(
     page.getByRole('dialog', { name: existing, exact: true }).locator(`[data-issue-key="${prefix}-1"]`),
   ).toBeVisible();
+
+  await page.goto(workspaceUrl);
+  const story = '利用者が確認手順を読める';
+  await addStoryRow(page, story);
+  await page.goto(`${workspaceUrl}?q=${prefix}-3&issueType=story`);
+  await expect(page.getByRole('link', { name: story, exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '件に絞りました' })).toHaveText('1 件に絞りました');
 });
