@@ -37,12 +37,12 @@ export function listE2eFiles(dir: URL = E2E_DIR): string[] {
   return found.sort();
 }
 
-// 通常ビルドで毎日確かめる横断の検査。ヘルパーの空振り検査も同じ名前で選ぶ。
-export function isDailyE2eFile(file: string): boolean {
+// e2e-repeat でも除く横断の検査。ヘルパーの空振り検査を含む。
+export function isCrossCuttingE2eFile(file: string): boolean {
   return /^(?:design-|a11y-|layout-narrow)/.test(file);
 }
 
-const PASSWORD_NOMINATION = 'password-admin-nomination.test.ts';
+export const PASSWORD_NOMINATION = 'password-admin-nomination.test.ts';
 
 // pnpm e2e に渡す引数。Playwright は引数を絶対パスへの正規表現（大文字小文字を区別しない、前後は固定しない）として当てるので、
 // . を \. にして末尾を固定し、別のファイルの名前（task-test-ts.test.ts など）に当たらないようにする。
@@ -196,17 +196,20 @@ function main(argv: readonly string[]): void {
   ) {
     throw new Error('使い方: node scripts/e2e-shard.ts <ci|daily|dev> <i> <n>');
   }
+  const i = Number(index);
+  const n = Number(total);
+  if (suite === 'ci' && n > 2) {
+    throw new Error('CI の流れのテストは 2 シャードが上限');
+  }
   const files = listE2eFiles();
-  if (!files.includes(PASSWORD_NOMINATION)) {
+  if (suite !== 'ci' && !files.includes(PASSWORD_NOMINATION)) {
     throw new Error(`別実行するテストが見つからない: ${PASSWORD_NOMINATION}`);
   }
   const selected = files.filter((file) => {
     if (file === PASSWORD_NOMINATION) return false; // 機能フラグを有効にしたステップで実行する
     if (suite === 'dev') return true;
-    return isDailyE2eFile(file) === (suite === 'daily');
+    return file.startsWith('journey-') === (suite === 'ci');
   });
-  const i = Number(index);
-  const n = Number(total);
   const shard = shardFor(i, n, selected, readWeights());
   // 標準出力はワークフローが $(...) で受けて pnpm e2e に渡すので、ファイルの一覧だけを書く
   console.error(

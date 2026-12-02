@@ -1,5 +1,5 @@
 // CI（.github/workflows/ci.yml）が使う判定。ワークフローに書かず、ここで node --test にかける。
-import { isDailyE2eFile } from './e2e-shard.ts';
+import { isCrossCuttingE2eFile, PASSWORD_NOMINATION } from './e2e-shard.ts';
 
 // docs/development.md の「文書だけの PR」に書いた範囲。片方を変えるときは両方を直す
 const docsPatterns: RegExp[] = [
@@ -29,7 +29,7 @@ export function isDocsOnly(paths: readonly string[]): boolean {
 const repeatFileName = /^e2e\/[a-z0-9-]+\.test\.ts$/;
 
 // 足したか変えたファイルの一覧（git diff --diff-filter=AM）から、e2e-repeat が繰り返すテストのファイルを選ぶ。
-// 定期実行に移した横断の検査、共通のファイル（e2e/fixtures.ts など）、画面のコードは選ばない（docs/development.md の「CI」）。
+// 流れと変更された既存テストを対象にする。横断の検査と機能フラグが要る指名は定期・手動実行で確かめる。
 // テストのファイルらしい名前（e2e/ で始まり .test.ts で終わる）が形に合わなければ、黙って外さずに例外にして changes を落とす
 export function repeatFiles(paths: readonly string[]): string[] {
   const files = paths.filter((path) => path.startsWith('e2e/') && path.endsWith('.test.ts'));
@@ -37,7 +37,11 @@ export function repeatFiles(paths: readonly string[]): string[] {
   if (bad.length > 0) {
     throw new Error(`e2e のテストのファイルの名前が ${repeatFileName} に合わない: ${JSON.stringify(bad)}`);
   }
-  return [...new Set(files.filter((path) => !isDailyE2eFile(path.slice('e2e/'.length))))].sort();
+  const repeatable = files.filter((path) => {
+    const file = path.slice('e2e/'.length);
+    return !isCrossCuttingE2eFile(file) && file !== PASSWORD_NOMINATION;
+  });
+  return [...new Set(repeatable)].sort();
 }
 
 // e2e-repeat が回すテストの件数の上限。1件を5回で約10秒、3つのシャードで上限いっぱいでも1つ約5分（#451）

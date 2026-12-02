@@ -172,14 +172,15 @@ describe('CI とクラウドで共有する e2e の実行', () => {
         }
       ).jobs;
     const ci = readJobs('ci');
-    const jobs = { ...ci, ...readJobs('e2e-daily') };
-    for (const [job, mode] of [
-      ['e2e', 'normal'],
-      ['e2e-cross-cutting', 'normal'],
-      ['e2e-dev', 'dev'],
-      ['e2e-repeat', 'repeat'],
-    ]) {
-      const steps = jobs[job!]!.steps;
+    const daily = readJobs('e2e-daily');
+    for (const [jobs, job, mode] of [
+      [ci, 'e2e', 'normal'],
+      [ci, 'e2e-dev', 'dev'],
+      [ci, 'e2e-repeat', 'repeat'],
+      [daily, 'e2e-legacy', 'normal'],
+      [daily, 'e2e-dev', 'dev'],
+    ] as const) {
+      const steps = jobs[job]!.steps;
       const command = `node scripts/e2e-run.ts ${mode}`;
       const run = steps.findIndex((step) => step.run?.includes(mode === 'repeat' ? command : `${command} $FILES`));
       assert.ok(run >= 0);
@@ -188,9 +189,9 @@ describe('CI とクラウドで共有する e2e の実行', () => {
       assert.ok(tmpfs >= 0 && tmpfs < run, `${job} に local-d1-tmpfs が e2e の前に無い`);
       assert.equal(steps[tmpfs]!.if, steps[run]!.if, `${job} の local-d1-tmpfs の条件が e2e の実行と違う`);
     }
-    const nomination = jobs['e2e-dev-password-nomination']!.steps;
+    const nomination = daily['e2e-password-nomination']!.steps;
     const nominationRun = nomination.findIndex((step) =>
-      step.run?.includes('node scripts/e2e-run.ts dev --require-executed'),
+      step.run?.includes('node scripts/e2e-run.ts "$MODE" --require-executed'),
     );
     const nominationTmpfs = nomination.findIndex((step) => step.uses === './.github/actions/local-d1-tmpfs');
     assert.ok(nominationTmpfs >= 0 && nominationTmpfs < nominationRun);

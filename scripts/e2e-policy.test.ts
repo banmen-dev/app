@@ -15,10 +15,14 @@ const maxTotalSeconds = 600;
 const playwright = fileURLToPath(new URL('./cli.js', import.meta.resolve('@playwright/test/package.json')));
 
 type Counts = Record<string, number>;
-type Suite = { file: string; specs?: unknown[]; suites?: Suite[] };
+type Suite = { file: string; specs?: { tests: { expectedStatus: string }[] }[]; suites?: Suite[] };
 
-function countSpecs(suite: Suite): number {
-  return (suite.specs?.length ?? 0) + (suite.suites?.reduce((sum, child) => sum + countSpecs(child), 0) ?? 0);
+function countSpecs(suite: Suite, runnableOnly: boolean): number {
+  const specs = suite.specs ?? [];
+  const count = runnableOnly
+    ? specs.filter((spec) => spec.tests.some((test) => test.expectedStatus === 'passed')).length
+    : specs.length;
+  return count + (suite.suites?.reduce((sum, child) => sum + countSpecs(child, runnableOnly), 0) ?? 0);
 }
 
 function listTestCounts(config: string): Counts {
@@ -42,7 +46,10 @@ function listTestCounts(config: string): Counts {
       },
     ),
   ) as { suites: Suite[] };
-  return Object.fromEntries(report.suites.map((suite) => [suite.file, countSpecs(suite)]));
+  // 既存の E2E は条件付き skip も上限に数える。流れは実行して成功を求めるテストが必要。
+  return Object.fromEntries(
+    report.suites.map((suite) => [suite.file, countSpecs(suite, suite.file.startsWith('journey-'))]),
+  );
 }
 
 function checkPolicy(
@@ -102,7 +109,11 @@ test('現在の e2e は、流れの一覧・重みの予算・既存テストの
   const config = fileURLToPath(new URL('../playwright.config.ts', import.meta.url));
   const approved = Object.keys(JSON.parse(readFileSync(journeys, 'utf8')));
   const baseline = JSON.parse(readFileSync(legacy, 'utf8')) as Counts;
-  checkPolicy(listE2eFiles(), listTestCounts(config), approved, baseline, readWeights());
+  const counts = listTestCounts(config);
+  for (const file of approved) {
+    assert.ok((counts[file] ?? 0) > 0, `実行できる承認済みの流れのテストが見つからない: ${file}`);
+  }
+  checkPolicy(listE2eFiles(), counts, approved, baseline, readWeights());
 });
 
 test('一時ファイルで一覧外の流れ、既存テストの増加、新しい既存枠のファイルを止める', (t) => {
@@ -119,10 +130,14 @@ test('一時ファイルで一覧外の流れ、既存テストの増加、新�
       test.skip('条件付きの場面', () => {});
     });`,
   );
-  writeFileSync(join(dir, 'journey-unapproved.test.ts'), '');
+  writeFileSync(
+    join(dir, 'journey-unapproved.test.ts'),
+    `import { test } from ${JSON.stringify(testImport)}; test.skip('実行しない流れ', () => {});`,
+  );
   writeFileSync(join(dir, 'legacy-new.test.ts'), '');
   const counts = listTestCounts(config);
   assert.equal(counts['legacy.test.ts'], 3);
+  assert.equal(counts['journey-unapproved.test.ts'], 0);
   const files = listE2eFiles(new URL('./', pathToFileURL(config)));
   assert.throws(() => checkPolicy(files, counts, [], { 'legacy.test.ts': 2 }, {}), {
     message:
