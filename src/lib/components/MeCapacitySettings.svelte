@@ -111,6 +111,7 @@
     status: DictionaryKey = 'meCapacitySaved',
   ): Promise<void> {
     if (busy !== null) return;
+    const focused = document.activeElement;
     busy = section;
     feedback = null;
     const result = await operation();
@@ -121,10 +122,15 @@
         section,
         error: result.status === 409 ? 'meCapacityMonthChanged' : 'meCapacityWriteFailed',
       };
-      return;
+    } else {
+      apply(result.data);
+      feedback = { section, status };
     }
-    apply(result.data);
-    feedback = { section, status };
+    // 入力欄から Enter で保存すると、送信中に欄が無効になってフォーカスが外れる。
+    if (focused instanceof HTMLInputElement) {
+      await tick();
+      if (active && focused.isConnected && document.activeElement === document.body) focused.focus();
+    }
   }
 
   function saveDaily(event: SubmitEvent): void {
