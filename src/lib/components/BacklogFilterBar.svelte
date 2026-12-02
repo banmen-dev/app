@@ -16,6 +16,7 @@
     searchWordsOf,
   } from '../../shared/backlog-filter.ts';
   import type { BacklogChoices } from '../../shared/operations/task/backlog-tree.ts';
+  import { issueTypes } from '../../shared/story.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Icon from './Icon.svelte';
   import NarrowDisclosure from './NarrowDisclosure.svelte';
@@ -66,6 +67,7 @@
     repository: initial.repository,
     epic: initial.epic,
     delegatee: initial.delegatee,
+    issueType: initial.issueType,
   });
   let text = $state(initial.q);
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -84,6 +86,7 @@
         repository: loaded.repository,
         epic: loaded.epic,
         delegatee: loaded.delegatee,
+        issueType: loaded.issueType,
       };
       text = loaded.q;
     });
@@ -142,7 +145,8 @@
   function clear(): void {
     clearTimeout(timer);
     timer = undefined;
-    selected = { assignee: '', category: '', repository: '', epic: '', delegatee: '' };
+    const { q: _, ...defaults } = emptyFilter;
+    selected = defaults;
     text = '';
     lastSent = { ...emptyFilter };
     onchange(lastSent);
@@ -191,6 +195,12 @@
     { key: 'category', label: t('category'), options: categoryOptions, unloaded: definitionsFailed },
     { key: 'repository', label: t('repository'), options: repositoryOptions, unloaded: definitionsFailed },
     { key: 'epic', label: t('epic'), options: epicOptions, unloaded: false },
+    {
+      key: 'issueType',
+      label: t('issueType'),
+      options: issueTypes.map((value) => ({ value, label: t(value === 'task' ? 'issueTask' : value) })),
+      unloaded: false,
+    },
     ...(delegatees === undefined
       ? []
       : [{ key: 'delegatee' as const, label: t('delegatee'), options: delegateeOptions, unloaded: delegateesFailed }]),

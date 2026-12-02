@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { addEpicRow, addStoryRow, addTaskRow, chooseRowAction, waitForResponses } from './helpers.ts';
+import { addEpicRow, addStoryRow, addTaskRow, chooseRowAction, chooseTreeKind, waitForResponses } from './helpers.ts';
 import { journeyTitle, openMemberBacklog } from './task-journey-fixture.ts';
 
 test('エピック・ストーリー・タスクを起票し、並べ替えと親の移動が読み直しても残る', async ({ page, baseURL }) => {
@@ -43,4 +43,38 @@ test('エピック・ストーリー・タスクを起票し、並べ替えと�
   await page.reload();
   await expect(children).toHaveText([review, draft, publish]);
   await expect(rootTasks).toHaveCount(0);
+});
+
+test('バグとタスクを起票し、種類で絞り込む', async ({ page, baseURL }) => {
+  await openMemberBacklog(page, baseURL, '課題の種類');
+  const epic = journeyTitle('注文の検索');
+  const story = journeyTitle('注文を検索できる');
+  await addEpicRow(page, epic);
+  await addStoryRow(page, story, epic);
+
+  for (const [kind, rootTitle, nestedTitle] of [
+    ['バグ', '注文の件数を直す', '注文日の表示を直す'],
+    ['タスク', '依存ライブラリを更新する', '開発環境を整える'],
+  ] as const) {
+    const root = await chooseTreeKind(page, kind);
+    await root.fill(journeyTitle(rootTitle));
+    await root.press('Enter');
+    await expect(page.getByRole('link', { name: journeyTitle(rootTitle), exact: true })).toBeVisible();
+    await page.getByRole('combobox', { name: `「${epic}」に足す課題の種類` }).selectOption({ label: kind });
+    const nested = page.getByRole('textbox', { name: `${kind}を足す: ${epic}`, exact: true });
+    await nested.fill(journeyTitle(nestedTitle));
+    await nested.press('Enter');
+    const row = page.locator('.tree-row.is-story', {
+      has: page.getByRole('link', { name: journeyTitle(nestedTitle), exact: true }),
+    });
+    await expect(row.getByText(kind, { exact: true })).toBeVisible();
+  }
+
+  const filter = page.getByRole('combobox', { name: '課題の種類', exact: true });
+  if (!(await filter.isVisible())) await page.getByRole('button', { name: '絞り込み', exact: true }).click();
+  await filter.selectOption('bug');
+  await expect(page.getByRole('link', { name: epic, exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: story, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: journeyTitle('注文の件数を直す'), exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: journeyTitle('開発環境を整える'), exact: true })).toHaveCount(0);
 });

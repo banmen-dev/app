@@ -110,7 +110,7 @@ test('バックログの先頭2行が390×844pxに入り、補助情報を各1�
     }
     // 開いた集計にも「詳細 未記入」は出さない（#1263）
     await expect(header.getByText('詳細 未記入', { exact: true })).toHaveCount(0);
-    await expect(bar.getByRole('combobox')).toHaveCount(4);
+    await expect(bar.getByRole('combobox')).toHaveCount(5);
     await expect(page.locator('.order-help .action-note')).toBeVisible();
     expect(await findOverflowViolations(page), theme).toEqual([]);
     expect(await findTargetSizeViolations(page), theme).toEqual([]);
@@ -143,7 +143,7 @@ test('390pxで閉じた絞り込みにも条件数と解除を残し、広い幅
   await expect(bar.getByRole('button', { name: '絞り込みを外す', exact: true })).toHaveCount(0);
   for (const width of [761, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    await expect(bar.getByRole('combobox')).toHaveCount(4);
+    await expect(bar.getByRole('combobox')).toHaveCount(5);
     // ワークスペースの名前は見出しの小見出しではなく、見出しの上のパンくずに出す（#1509）
     await expect(page.getByRole('navigation', { name: 'パンくず' })).toBeVisible();
     await expect(page.locator('.page-head .page-eyebrow')).toHaveCount(0);

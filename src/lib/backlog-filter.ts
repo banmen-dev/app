@@ -4,6 +4,7 @@
 // リンクを受け取った人には、me はその人自身になる。引き出しの `?task=` など、ほかの問い合わせはそのまま残す
 import { BACKLOG_QUERY_MAX_LENGTH, BACKLOG_QUERY_MAX_WORDS, searchWordsOf } from '../shared/backlog-filter.ts';
 import { ID_MAX_LENGTH } from '../shared/id.ts';
+import { issueTypeSchema, type IssueType } from '../shared/story.ts';
 
 export const FILTER_NONE = 'none';
 export const FILTER_ME = 'me';
@@ -15,6 +16,7 @@ export type BacklogFilter = {
   repository: string;
   epic: string;
   delegatee: string;
+  issueType: string;
   q: string;
 };
 
@@ -24,10 +26,11 @@ export const emptyFilter: BacklogFilter = {
   repository: '',
   epic: '',
   delegatee: '',
+  issueType: '',
   q: '',
 };
 
-const selectKeys = ['assignee', 'category', 'repository', 'epic', 'delegatee'] as const;
+const selectKeys = ['assignee', 'category', 'repository', 'epic', 'delegatee', 'issueType'] as const;
 
 export type FilterSelectKey = (typeof selectKeys)[number];
 
@@ -48,6 +51,7 @@ export function filterFromParams(params: URLSearchParams): BacklogFilter {
     repository: value('repository'),
     epic: value('epic'),
     delegatee: value('delegatee'),
+    issueType: issueTypeSchema.safeParse(params.get('issueType')).data ?? '',
     q: cleanQuery(params.get('q') ?? ''),
   };
 }
@@ -79,7 +83,9 @@ export function filterInput(filter: BacklogFilter): {
   epic_id?: string | null;
   delegatee_id?: string | null;
   query?: string;
+  issue_type?: IssueType;
 } {
+  const issueType = issueTypeSchema.safeParse(filter.issueType).data;
   const ref = (value: string) => (value === FILTER_NONE ? null : value);
   return {
     ...(filter.assignee === '' ? {} : { assignee_user_id: ref(filter.assignee) }),
@@ -87,6 +93,7 @@ export function filterInput(filter: BacklogFilter): {
     ...(filter.repository === '' ? {} : { repository_id: ref(filter.repository) }),
     ...(filter.epic === '' ? {} : { epic_id: ref(filter.epic) }),
     ...(filter.delegatee === '' ? {} : { delegatee_id: ref(filter.delegatee) }),
+    ...(issueType === undefined ? {} : { issue_type: issueType }),
     ...(filter.q === '' ? {} : { query: filter.q }),
   };
 }

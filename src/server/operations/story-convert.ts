@@ -61,6 +61,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, storyId: stri
             .as('has_children'),
         ])
         .where('stories.id', '=', storyId)
+        .where('stories.issue_type', '=', 'story')
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null),
     ),

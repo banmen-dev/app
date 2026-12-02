@@ -107,6 +107,7 @@
   const blockedId = `${bodyId}-blocked`;
   let expanded = $state(true);
   const finished = $derived(story.completed_at !== null);
+  const issueLabel = $derived(t(story.issue_type === 'task' ? 'issueTask' : story.issue_type));
 
   export function expand(): void {
     expanded = true;
@@ -195,22 +196,28 @@
         <Icon name="grip" />
       </span>
     {/if}
-    <button
-      class="tree-caret"
-      type="button"
-      aria-expanded={expanded}
-      aria-controls={bodyId}
-      aria-label={expanded ? t('treeClose', { title: story.title }) : t('treeOpen', { title: story.title })}
-      onclick={() => (expanded = !expanded)}
-    >
-      <Icon name="chevron" />
-    </button>
-    <span class="kind is-story" title={t('story')}><Icon name="check" /></span>
+    {#if story.issue_type === 'story'}
+      <button
+        class="tree-caret"
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={bodyId}
+        aria-label={expanded ? t('treeClose', { title: story.title }) : t('treeOpen', { title: story.title })}
+        onclick={() => (expanded = !expanded)}
+      >
+        <Icon name="chevron" />
+      </button>
+      <span class="kind is-story" title={issueLabel}><Icon name="check" /></span>
+    {:else}
+      <span aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
+    {/if}
     <span class="tree-title">
       <!-- 押しても、一覧のスクロールとフォーカスの位置は動かさない（引き出しが閉じたとき、data-story-id で探してフォーカスを戻す） -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面が resolve した経路に ?story=<ID> を足したもの -->
       <a class="tree-link" {href} data-story-id={story.id} data-sveltekit-reset="false">{story.title}</a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
+      <span class="tag">{issueLabel}</span>
       <!-- 区分は親のないストーリーにだけ出す（エピックの下では、エピックの行に出ている区分を引き継ぐ） -->
       {#if !nested && story.category !== null}
         <DefinitionChip kind="category" name={story.category.name} />
@@ -220,9 +227,11 @@
       {/if}
     </span>
     <span class="tree-end">
-      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
-        {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
-      </span>
+      {#if story.issue_type === 'story'}
+        <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
+          {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
+        </span>
+      {/if}
       {#if finished}
         <!-- tabindex="-1" は、取り消せないとき（閉じたワークスペース）に、完了にした後のフォーカスを置くため -->
         <span
@@ -237,7 +246,7 @@
         {#if onReopen !== undefined}
           {#if parentFinished}
             <span class="tree-note" id={blockedId}>
-              {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+              {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
             </span>
           {/if}
           <button
@@ -257,7 +266,7 @@
       {:else if onComplete !== undefined}
         {#if parentFinished}
           <span class="tree-note" id={blockedId}>
-            {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+            {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
           </span>
         {:else if remaining > 0}
           <span class="tree-note" id={remainingId}>{t('storyRemaining', { count: remaining, task: t('task') })}</span>
@@ -268,31 +277,33 @@
       {/if}
     </span>
   </div>
-  <div class="tree-children" id={bodyId} hidden={!expanded}>
-    {#each tasks as task (task.id)}
-      {@render row(task)}
-    {/each}
-    {#if story.completed_task_count > 0}
-      {#if completedContext !== undefined}
-        <CompletedTasks
-          {...completedContext}
-          storyId={story.id}
-          storyTitle={story.title}
-          count={story.completed_task_count}
-          {dnd}
-          {tailRow}
-        />
-      {:else}
-        <!-- 絞り込み中は開く操作を出さず、件数の1行だけにする -->
+  {#if story.issue_type === 'story'}
+    <div class="tree-children" id={bodyId} hidden={!expanded}>
+      {#each tasks as task (task.id)}
+        {@render row(task)}
+      {/each}
+      {#if story.completed_task_count > 0}
+        {#if completedContext !== undefined}
+          <CompletedTasks
+            {...completedContext}
+            storyId={story.id}
+            storyTitle={story.title}
+            count={story.completed_task_count}
+            {dnd}
+            {tailRow}
+          />
+        {:else}
+          <!-- 絞り込み中は開く操作を出さず、件数の1行だけにする -->
+          <p class="tree-folded" data-drop={dnd?.markOf(tailRow)} {@attach dnd?.target(tailRow)}>
+            {t('storyFolded', { done: t('done'), count: story.completed_task_count })}
+          </p>
+        {/if}
+      {:else if tasks.length === 0}
         <p class="tree-folded" data-drop={dnd?.markOf(tailRow)} {@attach dnd?.target(tailRow)}>
-          {t('storyFolded', { done: t('done'), count: story.completed_task_count })}
+          {t('storyNoTasks', { task: t('task') })}
         </p>
       {/if}
-    {:else if tasks.length === 0}
-      <p class="tree-folded" data-drop={dnd?.markOf(tailRow)} {@attach dnd?.target(tailRow)}>
-        {t('storyNoTasks', { task: t('task') })}
-      </p>
-    {/if}
-    {@render addRow?.()}
-  </div>
+      {@render addRow?.()}
+    </div>
+  {/if}
 </div>

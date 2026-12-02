@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { issueTypeSchema } from '../../story.ts';
 import { resolvedCategorySchema } from '../definition/definition.ts';
 
 // ストーリーの引き出し（読む、直す）と、作るダイアログが出す項目。作る操作と変える操作が、書いた後の値として返す
 export const storyDetailSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_type: issueTypeSchema,
   acceptance_criteria_md: z.string().nullable(),
   body_md: z.string().nullable(),
   due_on: z.string().nullable(),

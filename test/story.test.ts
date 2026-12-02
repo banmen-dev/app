@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { setFixedNow } from '../src/shared/clock.ts';
 import { storyCreate, storyGet, storyUpdate } from '../src/shared/operations/story/index.ts';
+import { backlogTree, taskCreate, taskMove } from '../src/shared/operations/task/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb, verifyWorkspace } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
@@ -18,6 +19,7 @@ const app = createApp(implementedOperations);
 type StoryBody = {
   story: {
     id: string;
+    issue_type: string;
     title: string;
     acceptance_criteria_md: string | null;
     body_md: string | null;
@@ -146,6 +148,7 @@ describe('story-create', () => {
     });
     expect(JSON.parse(logs[0]!.changes_json)).toEqual({
       title: [null, 'ポイント制度を公開する'],
+      issue_type: [null, 'story'],
       acceptance_criteria_md: [null, '- 残高が見える\n- 失効日が見える'],
       body_md: [null, '  本文'],
       due_on: [null, '2026-10-30'],
@@ -235,6 +238,7 @@ describe('story-create', () => {
     expect((await rowOf(target, next.id))!.position > root.position).toBe(true);
     expect(JSON.parse((await logsOf(target, firstStory.id))[0]!.changes_json)).toEqual({
       title: [null, '一つ目'],
+      issue_type: [null, 'story'],
       epic: [null, { id: epic.id, title: epic.title }],
     });
   });
@@ -892,6 +896,7 @@ describe('story-get', () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as StoryBody).story).toEqual({
       id: story.id,
+      issue_type: 'story',
       title: '読む',
       acceptance_criteria_md: '- 基準',
       body_md: '本文',
@@ -1003,4 +1008,73 @@ describe('story-get', () => {
       expect(await errorCodeOf(res)).toBe('not_found');
     }
   });
+});
+
+describe('同じ階層の課題の種類', () => {
+  test.each(['bug', 'task'] as const)(
+    '%s を親の有無にかかわらず作り、読み取りと履歴で種類を返す',
+    async (issue_type) => {
+      const target = await createTarget();
+      const author = target.admin.userId!;
+      const epic = await createEpic(target.organization, target.workspace.id, author);
+      const existing = await createStory(target.organization, target.workspace.id, author);
+      const subtask = await createTask(target.organization, target.workspace.id, author);
+      const other = await createTarget();
+      const otherEpic = await createEpic(other.organization, other.workspace.id, other.admin.userId!);
+
+      const scoped = { slug: target.slug, token: target.member.token };
+      const context = { workspace_id: target.workspace.id };
+      const ids = [];
+      for (const epic_id of [epic.id, null]) {
+        const made = await create(target, { title: '課題を直す', issue_type, epic_id });
+        expect(made.status).toBe(200);
+        const { story } = storyCreate.output.parse(await made.json());
+        ids.push(story.id);
+        expect(story).toMatchObject({ issue_type, epic_id, acceptance_criteria_md: null });
+        const read = await post(app, storyGet, { ...scoped, body: { ...context, story_id: story.id } });
+        expect(read.status).toBe(200);
+        expect(storyGet.output.parse(await read.json()).story).toEqual(story);
+        expect(JSON.parse((await logsOf(target, story.id))[0]!.changes_json)).toMatchObject({
+          issue_type: [null, issue_type],
+        });
+        expect((await update(target, story.id, { acceptance_criteria_md: '基準' })).status).toBe(400);
+        for (const result of [
+          await post(app, taskCreate, { ...scoped, body: { ...context, story_id: story.id, title: '子' } }),
+          await post(app, taskMove, { ...scoped, body: { ...context, story_id: story.id, task_id: subtask.id } }),
+        ]) {
+          expect(result.status).toBe(404);
+          expect(await errorCodeOf(result)).toBe('not_found');
+        }
+        const foreign = await post(app, storyGet, {
+          slug: other.slug,
+          token: other.member.token,
+          body: { workspace_id: other.workspace.id, story_id: story.id },
+        });
+        expect(foreign.status).toBe(404);
+        expect(await errorCodeOf(foreign)).toBe('not_found');
+      }
+
+      expect((await create(target, { title: '課題', issue_type, acceptance_criteria_md: '基準' })).status).toBe(400);
+      const outside = await create(target, { title: '課題', issue_type, epic_id: otherEpic.id });
+      expect(outside.status).toBe(404);
+      expect(await errorCodeOf(outside)).toBe('not_found');
+
+      async function readTree(type?: string, query?: string) {
+        const response = await post(app, backlogTree, { ...scoped, body: { ...context, issue_type: type, query } });
+        expect(response.status).toBe(200);
+        return backlogTree.output.parse(await response.json());
+      }
+      const all = await readTree();
+      expect(all.stories).toEqual(
+        expect.arrayContaining([expect.objectContaining({ id: existing.id, issue_type: 'story' })]),
+      );
+      const filtered = await readTree(issue_type, '課題');
+      expect(filtered.epics.map((row) => row.id)).toEqual([epic.id]);
+      expect(filtered.epics[0]!.stories.map((row) => [row.id, row.issue_type])).toEqual([[ids[0], issue_type]]);
+      expect(filtered.stories.map((row) => [row.id, row.issue_type])).toEqual([[ids[1], issue_type]]);
+      expect(filtered.tasks).toEqual([]);
+      expect(filtered.choices.stories?.map((row) => row.id)).toEqual([existing.id]);
+      expect((await readTree('story')).stories.map((row) => row.id)).toEqual([existing.id]);
+    },
+  );
 });

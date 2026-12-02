@@ -184,7 +184,7 @@ test('タスクの空の行が断られたら、理由を出して題を残す�
 });
 
 // 木の末尾の空の行は1つで、種類（エピック、ストーリー、タスク）を行の中で選ぶ（#1645）
-test('木の末尾の空の行は1つ。種類を選んで3種類を作れ、書きかけは種類を替えても残り、選んだ種類は読み直しても残る', async ({
+test('木の末尾の空の行は1つ。種類を選んで作れ、書きかけは種類を替えても残り、選んだ種類は読み直しても残る', async ({
   page,
 }) => {
   await createWorkspace(page, '種類を選ぶ空の行');
@@ -192,7 +192,10 @@ test('木の末尾の空の行は1つ。種類を選んで3種類を作れ、書
   // 空の行は1つだけで、初めて開いたときはタスクが選ばれている
   await expect(treeTail(page)).toHaveCount(1);
   const kinds = treeTail(page).getByRole('radiogroup', { name: '足す種類' });
-  await expect(kinds.getByRole('radio')).toHaveCount(3);
+  await expect(kinds.getByRole('radio')).toHaveCount(5);
+  for (const kind of ['エピック', 'ストーリー', 'バグ', 'タスク', 'サブタスク']) {
+    await expect(kinds.getByRole('radio', { name: kind, exact: true })).toBeVisible();
+  }
   await expect(kinds.getByRole('radio', { name: 'サブタスク', exact: true })).toBeChecked();
   const input = treeTail(page).getByRole('textbox', { name: 'サブタスクを足す', exact: true });
   await expect(input).toHaveAttribute('placeholder', 'サブタスクを足す（題を打って Enter）');

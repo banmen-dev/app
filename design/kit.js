@@ -573,6 +573,7 @@
     workspace: "ワークスペース", inbox: "受信箱", backlog: "バックログ", board: "ボード", sprint: "スプリント", plan: "計画", ganttTab: "ガント", ganttPrevious: "前の週へ", ganttNext: "次の週へ", ganttToday: "今日", ganttOpen: "未完了", epic: "エピック", story: "ストーリー", taskTemplate: "テンプレート",
     menuCollapse: "メニューを閉じる", menuExpand: "メニューを開く", navResize: "メニューの幅", navResizeTip: "ダブルクリックで閉じる", breadcrumb: "パンくず", organizationMoving: "移っています",
     personalOrganizationName: "自分用", dashboardPersonalHome: "ホーム", createPersonalOrganizationAction: "自分用を作る",
+    bug: "バグ", issueTask: "タスク", issueType: "課題の種類", issueTypeUnder: "「{title}」に足す課題の種類",
     task: "サブタスク", archive: "アーカイブ", connection: "接続", sprintGoal: "スプリントゴール", detail: "詳細", ac: "受け入れ基準", due: "期日",
     points: "ポイント", assignee: "担当", category: "区分", capacity: "作業量と基準", over: "超過", done: "完了", column: "列",
     doneToday: "今日の完了", complete: "完了にする", requester: "作成者",
@@ -803,15 +804,20 @@
   // バックログの木の末尾の、種類（エピック、ストーリー、タスク）を選べる1つの空の行（本番の木の末尾の DraftRow。#1645）。
   // 選んだ種類で欄の案内文と読み上げの名前が変わり、題の書きかけは残る。既定はタスク
   let draftKind = "task";
-  const draftKindWords = () => ({ epic: t("epic"), story: t("story"), task: t("task") });
+  const draftKindWords = (backlog) => ({
+    epic: t("epic"), story: t("story"),
+    ...(backlog ? { bug: t("bug"), issueTask: t("issueTask") } : {}), task: t("task"),
+  });
   function draftKindRow(key = "root") {
-    const kinds = Object.entries(draftKindWords());
+    const words = draftKindWords(key === "root");
+    const selected = words[draftKind] ? draftKind : "task";
+    const kinds = Object.entries(words);
     const name = key === "root" ? "draft-kind" : `draft-kind-${key}`;
     const radios = `<div class="segmented" role="radiogroup" aria-label="足す種類">${kinds.map(([k, label]) =>
-      `<label><input type="radio" name="${name}" value="${k}" data-draft-kind${k === draftKind ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div>`;
+      `<label><input type="radio" name="${name}" value="${k}" data-draft-kind${k === selected ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div>`;
     const select = key === "root" ? "" : `<select class="select gantt-sample-kind" aria-label="足す種類" data-draft-kind>${kinds.map(([k, label]) =>
-      `<option value="${k}"${k === draftKind ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
-    return draftRow("kind", key, `${draftKindWords()[draftKind]}を足す`, undefined, radios + select);
+      `<option value="${k}"${k === selected ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
+    return draftRow("kind", key, `${words[selected]}を足す`, undefined, radios + select);
   }
   // ボードの列の末尾の空の行の下に並べる、作る前に選ぶ担当と期日のチップ（.draft-attrs。本番の DraftAttrs。#1501）。
   // 選んだ値は見本の中の draftChoices に列ごとに持ち、題を打って Enter で作ると、そのタスクに付けて空に戻す
@@ -1498,6 +1504,7 @@
   function treeStory(sid, solo, opts = {}) {
     const key = opts.key || sid;
     const st = opts.doneAt ? { ...D.stories[sid], doneAt: opts.doneAt } : D.stories[sid];
+    const issueType = st.issueType || "story";
     const list = tasksWhere((x) => x.story === sid);
     const open = opts.doneAt ? [] : list.filter((x) => !x.doneAt);
     const done = list.length - open.length;
@@ -1509,19 +1516,20 @@
     const into = mark.drop === "into";
     // 題はリンク（a.tree-link。?story=<ID>）で、押すとタスクと同じ引き出しをストーリーの形で開く（本番の TreeStory と StoryDrawer）。
     // 行の「⋯」は並べ替えと親を移すと種類を変えるだけで、削除は引き出しの帯の「⋯」にある
-    return `<div class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
+    return `<div data-sample-issue-type="${issueType}" class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
       <div class="tree-row is-story ${solo ? "is-root" : ""}${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
-        ${opts.order ? gripCell(false) : ""}${treeCaret(`tree-${key}`, st.title)}
-        <span class="kind is-story" title="${t("story")}">${icon("check")}</span>
-        <span class="tree-title"><a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
+        ${opts.order ? gripCell(false) : ""}${issueType === "story"
+          ? `${treeCaret(`tree-${key}`, st.title)}<span class="kind is-story" title="${t("story")}">${icon("check")}</span>`
+          : '<span aria-hidden="true"></span><span aria-hidden="true"></span>'}
+        <span class="tree-title"><a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a><span class="tag">${t(issueType)}</span>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
         <span class="tree-end">
-          <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
-          ${st.doneAt ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
+          ${issueType === "story" ? `<span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>` : ""}
+          ${st.doneAt || issueType !== "story" ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
           ${storyDoneControl(key, st, open.length, Boolean(opts.blocked))}
-          ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), convertItem("story", sid)]) : ""}
+          ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), ...(issueType === "story" ? [convertItem("story", sid)] : [])]) : ""}
         </span>
       </div>
-      <div class="tree-children" id="tree-${key}">${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
+      <div class="tree-children" id="tree-${key}"${issueType === "story" ? "" : " hidden"}>${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
         mark: opts.entryMarks ? opts.entryMarks(x, i) : undefined,
         order: opts.order ? { first: i === 0, last: i === open.length - 1, parent: true } : undefined })).join("")}
         ${done ? completedTasks(key, list.filter(x => x.doneAt), { title: st.title, tail }) : ""}${!list.length ? `<p class="tree-folded"${dropAttr(tail)}>${t("task")}はまだありません</p>` : ""}${opts.draft && !st.doneAt ? draftRow("story", sid, `${t("task")}を足す: ${st.title}`) : ""}</div>
@@ -1551,7 +1559,7 @@
     const mark = opts.mark || {};
     const into = mark.drop === "into";
     const epicOrder = opts.order && typeof opts.order === "object" ? opts.order : null;
-    return `<div class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
+    return `<div data-sample-epic class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
       <div class="tree-row is-epic${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
         ${opts.order ? gripCell(false) : ""}${treeCaret(`tree-${key}`, e.title)}
         <span class="kind is-epic" title="${t("epic")}">${icon("flag")}</span>
@@ -1564,7 +1572,9 @@
         blocked: finished,
         ...(opts.storyOpts ? opts.storyOpts(s, i) : {}),
         ...(opts.order ? { order: { first: i === 0, last: i === stories.length - 1, parent: true } } : {}) })).join("")}
-        ${stories.length ? "" : `<p class="tree-folded"${dropAttr(opts.tailMark || {})}>${t("story")}はまだありません</p>`}${opts.draft && !finished ? draftRow("new-story", eid, `${t("story")}を足す: ${e.title}`) : ""}</div>
+        ${stories.length ? "" : `<p class="tree-folded"${dropAttr(opts.tailMark || {})}>${t("story")}はまだありません</p>`}${opts.draft && !finished ? draftRow("new-story", eid, `${t("story")}を足す: ${e.title}`, undefined,
+          `<select class="select" data-epic-issue-type data-epic-title="${esc(e.title)}" aria-label="${esc(t("issueTypeUnder").replace("{title}", e.title))}">
+            ${["story", "bug", "issueTask"].map((type) => `<option value="${type}">${t(type)}</option>`).join("")}</select>`) : ""}</div>
     </div>`;
   }
 
@@ -2475,8 +2485,8 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   const storyAcText = (st) => st.acMd ?? (st.ac || []).map((a) => `- ${a}`).join("\n");
   function storyMenuHtml(st) {
     const items = [{ attr: `data-dialog="moveStory" data-story-id="${drawer.id}"`, label: "親を移す", icon: "swap" },
-      ...(drawer.canDelete ? [convertItem("story", drawer.id)] : []),
-      ...(drawer.canDelete ? [{ attr: `data-dialog="deleteStory" data-tree-delete-id="${drawer.id}"`, label: `この${t("story")}を削除する`, icon: "trash", danger: true }] : [])];
+      ...(drawer.canDelete && (st.issueType || "story") === "story" ? [convertItem("story", drawer.id)] : []),
+      ...(drawer.canDelete ? [{ attr: `data-dialog="deleteStory" data-tree-delete-id="${drawer.id}"`, label: `この${t(st.issueType || "story")}を削除する`, icon: "trash", danger: true }] : [])];
     return drawerReadOnly() || !items.length ? "" : rowMenu(st.title, items);
   }
   function storyDueHtml(st) {
@@ -2508,18 +2518,19 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const st = D.stories[drawer.id];
     const ro = drawerReadOnly();
     const remaining = drawer.remaining ?? tasksWhere((x) => x.story === drawer.id && !x.doneAt).length;
+    const issueType = st.issueType || "story";
     const epic = st.epic ? D.epics[st.epic] : null;
     if (drawer.view === "loading" || drawer.view === "failed") return drawerStateHtml();
     return `
       <div class="drawer-top">
-        <span class="chip">${icon("check")}${t("story")}</span>${st.doneAt ? `<span class="chip is-ok">${icon("check")}${t("done")}</span>` : ""}
+        <span class="chip">${t(issueType)}</span>${st.doneAt ? `<span class="chip is-ok">${icon("check")}${t("done")}</span>` : ""}
         ${storyMenuHtml(st)}
         <span class="drawer-tools">
           ${drawerStepButtons()}${drawerModeButtons()}
         </span>
         <button class="pill drawer-close" type="button" data-close-drawer aria-label="閉じる">${icon("x")}</button>
       </div>
-      ${ro ? `<div class="callout is-info">${icon("shield")}<span>終了した${t("workspace")}の${t("story")}は、読み取りだけできます</span></div>` : ""}
+      ${ro ? `<div class="callout is-info">${icon("shield")}<span>終了した${t("workspace")}の${t(issueType)}は、読み取りだけできます</span></div>` : ""}
       ${drawerTitleHtml(st)}
       <dl class="props">
         <div><dt>${t("due")}</dt><dd>${storyDueHtml(st)}</dd></div>
@@ -2528,9 +2539,9 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
           : categorySelect("drawer-cat", st.cat || null, ro)}</dd></div>
         <div><dt>リンク</dt><dd>${drawerLinkHtml(st)}</dd></div>
       </dl>
-      ${storyAcHtml(st)}
+      ${issueType === "story" ? storyAcHtml(st) : ""}
       ${drawerBodyHtml(st)}
-      ${!ro && !st.doneAt && !drawer.parentFinished && page?.current === "backlog" && window.SQTaskTemplates?.canApply() ? `<div class="form-actions"><button class="btn" type="button" data-template-apply="${esc(drawer.id)}">${t("taskTemplate")}から${t("task")}を足す</button></div>` : ""}
+      ${issueType === "story" && !ro && !st.doneAt && !drawer.parentFinished && page?.current === "backlog" && window.SQTaskTemplates?.canApply() ? `<div class="form-actions"><button class="btn" type="button" data-template-apply="${esc(drawer.id)}">${t("taskTemplate")}から${t("task")}を足す</button></div>` : ""}
       ${storyDoneBarHtml(st, remaining)}
       ${!ro && !drawer.canDelete ? `<div class="form-actions"><span class="field-hint">削除できるのは作った人と${t("leader")}です。</span></div>` : ""}`;
   }
@@ -2939,11 +2950,18 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   let draftSeq = 0;
   // 種類を替えると、欄の案内文と読み上げの名前だけが替わり、題の書きかけは残る
   document.addEventListener("change", (ev) => {
+    if (ev.target.matches?.("[data-epic-issue-type]")) {
+      const input = ev.target.closest("[data-draft-row]").querySelector("input[data-draft]");
+      const label = `${t(ev.target.value)}を足す: ${ev.target.dataset.epicTitle}`;
+      input.placeholder = `${label}（題を打って Enter）`;
+      document.querySelector(`label[for="${input.id}"]`).textContent = label;
+      return;
+    }
     const radio = ev.target.matches && ev.target.matches("[data-draft-kind]") ? ev.target : null;
     if (!radio) return;
     draftKind = radio.value;
     const input = radio.closest("[data-draft-row]").querySelector("input[data-draft]");
-    const label = `${draftKindWords()[draftKind]}を足す`;
+    const label = `${t(draftKind)}を足す`;
     input.placeholder = `${label}（題を打って Enter）`;
     document.querySelector(`label[for="${input.id}"]`).textContent = label;
   });
@@ -2953,16 +2971,19 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     if (!title) return;
     let [kind, key] = input.dataset.draft.split(":");
     // 木の末尾の、種類を選べる行は、選んだ種類の親のない項目を作る
-    if (kind === "kind") { kind = draftKind === "epic" ? "new-epic" : draftKind === "story" ? "new-story" : "root"; key = "root"; }
+    const issueType = kind === "kind"
+      ? (draftKind === "bug" || draftKind === "issueTask" ? draftKind : "story")
+      : (input.closest("[data-draft-row]").querySelector("[data-epic-issue-type]")?.value || "story");
+    if (kind === "kind") { kind = draftKind === "epic" ? "new-epic" : draftKind === "task" ? "root" : "new-story"; key = "root"; }
     // エピックとストーリーも題だけで作り、同じ空の行へ戻る
     if (kind === "new-epic" || kind === "new-story") {
       const id = `sample-${++draftSeq}`;
       if (kind === "new-epic") D.epics[id] = { title, cat: null, body: null, due: null, link: null, requester: D.me };
-      else D.stories[id] = { title, epic: key === "root" ? null : key, cat: null, ac: [], body: null, due: null, link: null };
+      else D.stories[id] = { title, issueType, epic: key === "root" ? null : key, cat: null, ac: [], body: null, due: null, link: null };
       input.value = "";
       redrawAll();
       document.getElementById(input.id)?.focus();
-      toast(`${icon("check")}${t(kind === "new-epic" ? "epic" : "story")}を足しました: ${esc(title)}`);
+      toast(`${icon("check")}${t(kind === "new-epic" ? "epic" : issueType)}を足しました: ${esc(title)}`);
       return;
     }
     // ボードの列では、作る前に選んだ担当と期日を付け、選択を空に戻す（#1501）
@@ -3429,7 +3450,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     createTask: () => openDialog(`${t("create")}`,
       `<label class="field" for="d-title"><span class="field-label">タイトル</span><input class="input" id="d-title" placeholder="何をするか"></label>
        <div class="form-row is-start">
-         <label class="field" for="d-parent"><span class="field-label">親の${t("story")}</span><select class="select" id="d-parent"><option>なし</option>${storyOptions(Object.keys(D.stories).filter((sid) => !D.stories[sid].doneAt))}</select></label>
+         <label class="field" for="d-parent"><span class="field-label">親の${t("story")}</span><select class="select" id="d-parent"><option>なし</option>${storyOptions(Object.keys(D.stories).filter((sid) => (D.stories[sid].issueType || "story") === "story" && !D.stories[sid].doneAt))}</select></label>
          <label class="field" for="d-who"><span class="field-label">${t("assignee")}</span><select class="select" id="d-who"><option>担当なし</option>${Object.values(D.users).filter((u) => !u.left).map((u) => `<option>${esc(u.name)}</option>`).join("")}</select></label>
        </div>
        <div class="field"><span class="field-label">リポジトリ</span>${repoPicker("d-repo")}
@@ -3463,7 +3484,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     // タスクの親を移す（本番の MoveParentDialog）。移す先は親なしと、完了していないストーリー（今の親を除く）。移す先の末尾に置く
     moveTask: () => {
       const x = tasksWhere((task) => task.story === "s4" && !task.doneAt)[0];
-      const others = Object.keys(D.stories).filter((sid) => sid !== "s4" && !D.stories[sid].doneAt);
+      const others = Object.keys(D.stories).filter((sid) => sid !== "s4" && (D.stories[sid].issueType || "story") === "story" && !D.stories[sid].doneAt);
       openDialog(`「${esc(x ? x.title : "")}」の親を移す`,
         `<label class="field" for="d-move"><span class="field-label">移す先</span><select class="select" id="d-move" aria-describedby="d-move-hint"><option>親なし</option>${storyOptions(others)}</select>
            <span class="field-hint" id="d-move-hint">移す先の末尾に置きます。</span></label>`,
@@ -3483,7 +3504,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     // ボードのカードの「親を変更」（本番は MoveParentDialog を、story-choices で読んだ候補で開く。#1500）
     cardParent: (el) => {
       const x = task(el?.dataset?.cardId) || tasksWhere((item) => item.sprint && !item.doneAt)[0];
-      const others = Object.keys(D.stories).filter((sid) => sid !== x.story && !D.stories[sid].doneAt);
+      const others = Object.keys(D.stories).filter((sid) => sid !== x.story && (D.stories[sid].issueType || "story") === "story" && !D.stories[sid].doneAt);
       openDialog(`「${esc(x.title)}」の親を移す`,
         `<label class="field" for="d-card-parent"><span class="field-label">移す先</span><select class="select" id="d-card-parent" aria-describedby="d-card-parent-hint">${x.story ? `<option value="">親なし</option>` : ""}${storyOptions(others)}</select>
            <span class="field-hint" id="d-card-parent-hint">移す先の末尾に置きます。</span></label>`,

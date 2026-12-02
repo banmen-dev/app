@@ -1,3 +1,4 @@
+import { issueTypeSchema } from '../../shared/story.ts';
 import {
   RECENT_ACTIVITY_BODY_LENGTH,
   RECENT_ACTIVITY_PAGE_SIZE,
@@ -42,6 +43,7 @@ type ChangeRow = {
   actor_name: string | null;
   title: string | null;
   fields_json: string | null;
+  issue_type: string | null;
 };
 type CommentRow = {
   id: string;
@@ -118,6 +120,7 @@ export function recentChangesStatement(db: OrganizationDb, workspace: MemberWork
         'cl.actor_user_id',
         'actor.name as actor_name',
         eb.fn.coalesce('t.title', 's.title', 'e.title').as('title'),
+        's.issue_type',
         changedColumnsSql('cl').as('fields_json'),
       ])
       .where('cl.organization_id', '=', organizationId)
@@ -270,7 +273,14 @@ export async function readRecentActivityEntries(
         created_at: row.created_at,
         actor: actorOf(row.actor_user_id, row.actor_name),
         workspace: workspaceRef,
-        target: { kind: row.entity_type as 'task' | 'story' | 'epic', id: row.entity_id, title: row.title ?? '' },
+        target: {
+          kind: row.entity_type as 'task' | 'story' | 'epic',
+          id: row.entity_id,
+          title: row.title ?? '',
+          ...(row.issue_type === null || row.issue_type === 'story'
+            ? {}
+            : { issue_type: issueTypeSchema.parse(row.issue_type) }),
+        },
         event: changeEvent(row.action, row.fields_json),
       });
     }

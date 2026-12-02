@@ -274,7 +274,13 @@
                     <span class="activity-body">{entry.event.body}{entry.event.truncated ? '…' : ''}</span>
                   {/if}
                   <span class="activity-meta">
-                    <span class="chip">{t(entry.target.kind)}</span>
+                    <span class="chip">
+                      {t(
+                        entry.target.issue_type === 'task'
+                          ? 'issueTask'
+                          : (entry.target.issue_type ?? entry.target.kind),
+                      )}
+                    </span>
                     {#if entry.organization !== undefined}
                       <span class="tag">{organizationLabel(entry.organization)}</span>
                     {/if}

@@ -25,7 +25,12 @@
   import PageHead from '../../../../lib/components/PageHead.svelte';
   import TaskEntry from '../../../../lib/components/TaskEntry.svelte';
   import DraftRow, { DraftRowState } from '../../../../lib/components/DraftRow.svelte';
-  import { draftKinds, readDraftKind, writeDraftKind, type DraftKind } from '../../../../lib/draft-kind.ts';
+  import {
+    backlogDraftKinds,
+    readBacklogDraftKind,
+    writeDraftKind,
+    type BacklogDraftKind,
+  } from '../../../../lib/draft-kind.ts';
   import TreeEpic from '../../../../lib/components/TreeEpic.svelte';
   import TreeStory from '../../../../lib/components/TreeStory.svelte';
   import { callOperation, type ApiResult } from '../../../../lib/api.ts';
@@ -76,7 +81,7 @@
   import { epicCreate, epicMove } from '../../../../shared/operations/epic/index.ts';
   import { epicTitleProblem } from '../../../../shared/epic.ts';
   import { taskTitleProblem, TASK_TITLE_MAX_LENGTH } from '../../../../shared/task.ts';
-  import { storyTitleProblem } from '../../../../shared/story.ts';
+  import { issueTypes, storyTitleProblem, type IssueType } from '../../../../shared/story.ts';
   import { storyComplete, storyCreate, storyMove, storyReopen } from '../../../../shared/operations/story/index.ts';
   import type { BacklogEpic, BacklogStory, BacklogTask } from '../../../../shared/operations/task/backlog-tree.ts';
   import { taskComplete, taskCreate, taskMove } from '../../../../shared/operations/task/index.ts';
@@ -175,45 +180,51 @@
     if (!filtering || tree === null) return '';
     // 描かれる行だけ数える。親を移した先が木に無いストーリーなら、行は taskLists に入っても描かれない
     const drawn = new Set<string>([ROOT, ...loadedStories.map(({ row: story }) => story.id)]);
-    const rows = Object.entries(taskLists).reduce((sum, [key, list]) => sum + (drawn.has(key) ? list.length : 0), 0);
+    const taskCount = Object.entries(taskLists).reduce(
+      (sum, [key, list]) => sum + (drawn.has(key) ? list.length : 0),
+      0,
+    );
+    const rows = filter.issueType === '' ? taskCount : allStories.length;
     const none = epics.length === 0 && tree.stories.length === 0 && rows === 0;
     return none ? t('filterResultNone') : t('filterResultCount', { count: rows });
   });
   const canWrite = $derived(workspace !== null && workspace.closedAt === null);
   // 木の末尾の空の行は1つで、足す種類（エピック、ストーリー、タスク）を行の中で選ぶ。最後に選んだ種類を覚える（#1645）。
   // 題の書きかけは、種類を替えても残す（DraftRowState を替えない）
-  let rootKind = $state<DraftKind>(readDraftKind());
+  let rootKind = $state<BacklogDraftKind>(readBacklogDraftKind());
+  let epicDraftTypes = $state<Record<string, IssueType>>({});
   const rootDraft = new DraftRowState();
   // ワークスペースが替わったら、前のワークスペースの書きかけと失敗の文を持ち越さない
   // workspace は読み直しのたびに新しいオブジェクトになるので、id の文字列だけを見る（同じ id なら走り直さず、打ちかけの題を残す）
   const workspaceId = $derived(workspace?.id);
   $effect(() => {
     void workspaceId;
+    epicDraftTypes = {};
     rootDraft.value = '';
     rootDraft.error = null;
   });
-  function chooseRootKind(kind: DraftKind): void {
+  function chooseRootKind(kind: BacklogDraftKind): void {
     rootKind = kind;
     rootDraft.error = null;
     writeDraftKind(kind);
   }
-  const rootKindLabel = (kind: DraftKind): string => t(kind);
+  const issueLabel = (type: IssueType): string => t(type === 'task' ? 'issueTask' : type);
   const rootRowLabel = $derived(
     rootKind === 'epic'
       ? t('treeAddEpic', { epic: t('epic') })
-      : rootKind === 'story'
-        ? t('treeAddStory', { story: t('story') })
-        : t('treeAddTask', { task: t('task') }),
+      : rootKind === 'task'
+        ? t('treeAddTask', { task: t('task') })
+        : t('treeAddStory', { story: t(rootKind) }),
   );
   function rootRowProblem(title: string): string | null {
-    return rootKind === 'task' ? taskRowProblem(title) : rowTitleProblem(rootKind, title);
+    return rootKind === 'task' ? taskRowProblem(title) : rowTitleProblem(rootKind === 'epic' ? 'epic' : 'story', title);
   }
   function addRootRow(title: string): Promise<string | null> {
     return rootKind === 'epic'
       ? addEpicRow(title)
-      : rootKind === 'story'
-        ? addStoryRow(null, title)
-        : addTaskRow(null, title);
+      : rootKind === 'task'
+        ? addTaskRow(null, title)
+        : addStoryRow(null, title, rootKind === 'issueTask' ? 'task' : rootKind);
   }
   // `c` で、木の末尾の空の行へ、種類をタスクに戻してフォーカスを移す。行が無い（書き込めない、木を読み込み中）間は働かない
   // bind:this は、部品が外れると null に戻る
@@ -509,7 +520,7 @@
     const choices = tree?.choices.stories;
     if (choices == null) {
       return allStories
-        .filter((story) => story.completed_at === null)
+        .filter((story) => story.issue_type === 'story' && story.completed_at === null)
         .map((story) => {
           const epic = parentEpicOf(story.id);
           return {
@@ -580,7 +591,7 @@
       storyLists: Object.fromEntries(
         Object.entries(storyLists).map(([key, list]) => [
           key,
-          list.map((story) => ({ id: story.id, open: story.completed_at === null })),
+          list.map((story) => ({ id: story.id, open: story.issue_type === 'story' && story.completed_at === null })),
         ]),
       ),
       taskLists: Object.fromEntries(Object.entries(taskLists).map(([key, list]) => [key, list.map((task) => task.id)])),
@@ -789,8 +800,8 @@
       if (result.ok) {
         showToast(
           action === 'complete'
-            ? t('storyCompleted', { story: t('story'), done: t('done') })
-            : t('storyReopened', { story: t('story'), done: t('done') }),
+            ? t('storyCompleted', { story: issueLabel(story.issue_type), done: t('done') })
+            : t('storyReopened', { story: issueLabel(story.issue_type), done: t('done') }),
           'check',
         );
       } else {
@@ -872,11 +883,12 @@
   }
 
   // エピックかストーリーを作った。木を読み直し、絞っているときに作ったものを知らせる
-  async function saved(kind: 'story' | 'epic', createdId: string | null): Promise<void> {
+  async function saved(kind: 'story' | 'epic', createdId: string | null, type: IssueType = 'story'): Promise<void> {
     const wasFiltering = filtering;
     await invalidateAll();
     if (createdId === null) return;
-    const message = kind === 'story' ? t('storyCreated', { story: t('story') }) : t('epicCreated', { epic: t('epic') });
+    const message =
+      kind === 'story' ? t('storyCreated', { story: issueLabel(type) }) : t('epicCreated', { epic: t('epic') });
     if (!wasFiltering || (await revealOrNotice(kind, createdId, message))) createdFlash.show({ kind, id: createdId });
   }
 
@@ -942,12 +954,12 @@
   }
 
   // 空の行でストーリーを作る。epicId が null なら親のないストーリー。作れたら読み直さずに配下の末尾へ足す
-  async function addStoryRow(epicId: string | null, title: string): Promise<string | null> {
+  async function addStoryRow(epicId: string | null, title: string, type: IssueType): Promise<string | null> {
     if (workspace === null) return t('storyCreateFailed');
     const sentFor = page.params.id;
     const result = await callOperation(
       storyCreate,
-      { workspace_id: workspace.id, title, epic_id: epicId },
+      { workspace_id: workspace.id, title, epic_id: epicId, issue_type: type },
       { slug: page.params.slug ?? '' },
     );
     // 送っている間に別のワークスペースへ移っていたら、成功も失敗も、古い応答で状態を触らない
@@ -963,7 +975,7 @@
       }
       if (epicId !== null && result.status === 409 && result.error?.code === 'conflict') {
         // 親のエピックが完了した。木を読み直すと空の行ごと消えるので、知らせはトーストに出し、フォーカスは見出しへ移す
-        const message = t('treeAddParentDone', { epic: t('epic'), done: t('done'), story: t('story') });
+        const message = t('treeAddParentDone', { epic: t('epic'), done: t('done'), story: issueLabel(type) });
         showToast(message, 'alert');
         await rowGone();
         return message;
@@ -978,7 +990,7 @@
     }
     const made = result.data.story;
     if (filtering) {
-      await saved('story', made.id);
+      await saved('story', made.id, made.issue_type);
       return null;
     }
     addedStories = [
@@ -986,6 +998,7 @@
       {
         story: {
           id: made.id,
+          issue_type: made.issue_type,
           title: made.title,
           due_on: made.due_on,
           start_on: made.start_on,
@@ -1003,7 +1016,7 @@
       },
     ];
     if (epicId !== null) epicRows[epicId]?.expand();
-    showToast(t('storyCreated', { story: t('story') }), 'check');
+    showToast(t('storyCreated', { story: issueLabel(made.issue_type) }), 'check');
     createdFlash.show({ kind: 'story', id: made.id });
     return null;
   }
@@ -1498,11 +1511,11 @@
     canMoveDown={place !== undefined && place.index < place.count - 1}
     onMove={canWrite && !filtering ? reorderStory : undefined}
     onMoveParent={canWrite && (place?.parentId != null || openEpics.length > 0) ? openStoryMoveDialog : undefined}
-    onConvert={canWrite ? openStoryConvert : undefined}
+    onConvert={canWrite && story.issue_type === 'story' ? openStoryConvert : undefined}
     dnd={rowDnd}
   >
     {#snippet addRow()}
-      {#if canWrite && story.completed_at === null}
+      {#if canWrite && story.issue_type === 'story' && story.completed_at === null}
         <DraftRow
           label={t('treeAddTask', { task: t('task') })}
           name={t('treeAddTaskUnder', { title: story.title, task: t('task') })}
@@ -1642,12 +1655,30 @@
           {/each}
           {#snippet addRow()}
             {#if canWrite}
+              {@const type = epicDraftTypes[epic.id] ?? 'story'}
               <DraftRow
-                label={t('treeAddStory', { story: t('story') })}
-                name={t('treeAddStoryUnder', { title: epic.title, story: t('story') })}
+                label={t('treeAddStory', { story: issueLabel(type) })}
+                name={t('treeAddStoryUnder', { title: epic.title, story: issueLabel(type) })}
                 problem={(title) => rowTitleProblem('story', title)}
-                create={(title) => addStoryRow(epic.id, title)}
-              />
+                create={(title) => addStoryRow(epic.id, title, type)}
+              >
+                {#snippet lead(sending)}
+                  <select
+                    class="select"
+                    aria-label={t('issueTypeUnder', { title: epic.title })}
+                    disabled={sending}
+                    value={type}
+                    onchange={(event) => {
+                      const selected = issueTypes.find((option) => option === event.currentTarget.value);
+                      if (selected !== undefined) epicDraftTypes[epic.id] = selected;
+                    }}
+                  >
+                    {#each issueTypes as option (option)}
+                      <option value={option}>{issueLabel(option)}</option>
+                    {/each}
+                  </select>
+                {/snippet}
+              </DraftRow>
             {/if}
           {/snippet}
         </TreeEpic>
@@ -1702,7 +1733,7 @@
         >
           {#snippet lead(sending)}
             <div class="segmented" role="radiogroup" aria-label={t('treeAddKind')}>
-              {#each draftKinds as kind (kind)}
+              {#each backlogDraftKinds as kind (kind)}
                 <label>
                   <input
                     type="radio"
@@ -1712,7 +1743,7 @@
                     disabled={sending}
                     onchange={() => chooseRootKind(kind)}
                   />
-                  <span>{rootKindLabel(kind)}</span>
+                  <span>{t(kind)}</span>
                 </label>
               {/each}
             </div>

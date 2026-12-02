@@ -24,7 +24,14 @@ type DetailBody = {
     completed_at: string | null;
   };
   requester: Person_;
-  stories: { id: string; title: string; completed_at: string | null; points_done: number; points_all: number }[];
+  stories: {
+    id: string;
+    title: string;
+    issue_type: string;
+    completed_at: string | null;
+    points_done: number;
+    points_all: number;
+  }[];
   can_manage: boolean;
 };
 
@@ -145,6 +152,7 @@ describe('epic-detail', () => {
     const empty = await createStory(target.organization, target.workspace.id, adminId, {
       epic_id: epic.id,
       title: 'タスクの無いストーリー',
+      issue_type: 'bug',
       position: 'a2',
     });
     // 数えないストーリー: 削除済み、別のエピック、親なし
@@ -174,15 +182,23 @@ describe('epic-detail', () => {
     const body = await read(target, epic.id);
 
     expect(body.stories).toEqual([
-      { id: first.id, title: '先のストーリー', completed_at: null, points_done: 5, points_all: 8 },
+      { id: first.id, title: '先のストーリー', issue_type: 'story', completed_at: null, points_done: 5, points_all: 8 },
       {
         id: second.id,
         title: '次のストーリー',
+        issue_type: 'story',
         completed_at: '2026-10-22T00:00:00.000Z',
         points_done: 3,
         points_all: 3,
       },
-      { id: empty.id, title: 'タスクの無いストーリー', completed_at: null, points_done: 0, points_all: 0 },
+      {
+        id: empty.id,
+        title: 'タスクの無いストーリー',
+        issue_type: 'bug',
+        completed_at: null,
+        points_done: 0,
+        points_all: 0,
+      },
     ]);
   });
 

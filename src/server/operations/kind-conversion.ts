@@ -154,6 +154,7 @@ export function conversionStatements(db: OrganizationDb, write: ConversionWrite)
                 .val(
                   JSON.stringify({
                     ...write.created,
+                    ...(to.kind === 'story' ? { issue_type: [null, 'story'] } : {}),
                     converted_from: [null, { id: from.id, kind: from.kind, title: from.title }],
                   }),
                 )

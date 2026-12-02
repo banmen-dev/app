@@ -232,6 +232,7 @@
   // 移った先のタイトルの読み上げ。ボタンで移ったときだけ入れる
   let movedStatus = $state('');
 
+  const issueLabel = $derived(t(story?.issue_type === 'task' ? 'issueTask' : (story?.issue_type ?? 'story')));
   const done = $derived(facts?.completedAt != null);
   const parentFinished = $derived(facts?.parentFinished === true);
   const remaining = $derived(facts?.openTasks ?? 0);
@@ -363,7 +364,7 @@
       const active = document.activeElement;
       const idle = active === document.body || active?.classList.contains('drawer-close');
       if (wantedStepFocus !== null) {
-        movedStatus = t('drawerMoved', { task: t('story'), title: result.data.story.title });
+        movedStatus = t('drawerMoved', { task: issueLabel, title: result.data.story.title });
         const button = document.querySelector<HTMLElement>(`.drawer [data-drawer-step="${wantedStepFocus}"]`);
         if (button !== null && button.getAttribute('aria-disabled') !== 'true') {
           if (idle || active === button) button.focus();
@@ -400,7 +401,7 @@
   function gone(): void {
     leaving = true;
     storyGone = true;
-    showToast(t('storyGone', { story: t('story') }), 'alert');
+    showToast(t('storyGone', { story: issueLabel }), 'alert');
     onremoved();
   }
 
@@ -574,7 +575,7 @@
       storyGone = true;
       if (alive) gone();
       else {
-        showToast(t('storyGone', { story: t('story') }), 'alert');
+        showToast(t('storyGone', { story: issueLabel }), 'alert');
         void onchanged();
       }
       return null;
@@ -629,7 +630,7 @@
       }
     }
     if (categoryConflictReasonOf(details) === 'has_parent') {
-      return t('categoryHasParent', { task: t('story'), category: t('category') });
+      return t('categoryHasParent', { task: issueLabel, category: t('category') });
     }
     return t('taskSaveRaced');
   }
@@ -1020,8 +1021,8 @@
       if (result.ok) {
         showToast(
           action === 'complete'
-            ? t('storyCompleted', { story: t('story'), done: t('done') })
-            : t('storyReopened', { story: t('story'), done: t('done') }),
+            ? t('storyCompleted', { story: issueLabel, done: t('done') })
+            : t('storyReopened', { story: issueLabel, done: t('done') }),
           'check',
         );
         // 通った結果で帯を先に更新し（読み直しが失敗しても食い違わない）、story-get から読み直し、木も読み直す。閉じた後に返った応答も、木は読み直す
@@ -1040,7 +1041,7 @@
       } else if (result.status === 404) {
         if (alive) gone();
         else {
-          showToast(t('storyGone', { story: t('story') }), 'alert');
+          showToast(t('storyGone', { story: issueLabel }), 'alert');
           void onchanged();
         }
         return;
@@ -1074,7 +1075,7 @@
       { slug },
     );
     if (result.ok) {
-      showToast(t('storyParentMoved', { story: t('story') }), 'check');
+      showToast(t('storyParentMoved', { story: issueLabel }), 'check');
       await refresh();
       // 親なしへ移すと、区分を選べるようになる。選択肢は、まだ読んでいなければ読む
       if (alive && canWrite && story?.epic_id === null && definitions === null && !definitionsLoading) {
@@ -1091,7 +1092,7 @@
     if (result.status === 404) {
       if (alive) gone();
       else {
-        showToast(t('storyGone', { story: t('story') }), 'alert');
+        showToast(t('storyGone', { story: issueLabel }), 'alert');
         void onchanged();
       }
       return;
@@ -1135,7 +1136,7 @@
     // 消えたので、書きかけがあっても確かめずに閉じる
     leaving = true;
     showToast(
-      outcome === 'deleted' ? t('storyDeleted', { story: t('story') }) : t('storyGone', { story: t('story') }),
+      outcome === 'deleted' ? t('storyDeleted', { story: issueLabel }) : t('storyGone', { story: issueLabel }),
       outcome === 'deleted' ? 'check' : 'alert',
     );
     // 引き出しが外れた後（別のストーリーへ移った後）に届いたときは、今開いている引き出しを閉じず、木だけを読み直す
@@ -1171,16 +1172,18 @@
       });
     }
     // 削除できない人には、項目を出さず、理由を本文の下に出す（タスクの引き出しと同じ。項目に添えると、メニューの押せない項目の薄さで読みにくい）
-    if (canDelete) {
+    if (canDelete && story?.issue_type === 'story') {
       items.push({
         key: 'convert',
         label: t('convertKind'),
         icon: 'refresh' as const,
         onselect: askConvert,
       });
+    }
+    if (canDelete) {
       items.push({
         key: 'delete',
-        label: t('storyDelete', { story: t('story') }),
+        label: t('storyDelete', { story: issueLabel }),
         icon: 'trash' as const,
         danger: true,
         onselect: askDelete,
@@ -1207,7 +1210,7 @@
       <button class="edit-trigger" type="button" onclick={begin}>
         <span id={titleLabelId}>{story?.title}</span>
         <Icon name="pen" />
-        <span class="visually-hidden">{t('taskTitleEditHint', { task: t('story') })}</span>
+        <span class="visually-hidden">{t('taskTitleEditHint', { task: issueLabel })}</span>
       </button>
     {:else}
       <span id={titleLabelId}>{story?.title}</span>
@@ -1267,7 +1270,7 @@
 <Drawer
   {mode}
   modes={['side', 'center']}
-  noun={t('story')}
+  noun={issueLabel}
   onmode={(next, shown) => void requestMode(next, shown)}
   adjacent={adjacent === undefined ? undefined : { hasPrev: adjacent.prev !== null, hasNext: adjacent.next !== null }}
   onstep={(delta, source) => void requestStep(delta, source)}
@@ -1277,7 +1280,7 @@
   onrequestclose={() => void requestClose()}
 >
   {#snippet top()}
-    <span class="chip"><Icon name="check" />{t('story')}</span>
+    <span class="chip">{issueLabel}</span>
     {#if story !== null}
       <FavoriteButton
         targetType="story"
@@ -1300,7 +1303,7 @@
   {:else if loadState === 'failed'}
     <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{t('story')}</span></h2>
     <div class="callout is-danger" role="alert">
-      <Icon name="alert" /><span>{t('storyLoadFailed', { story: t('story') })}</span>
+      <Icon name="alert" /><span>{t('storyLoadFailed', { story: issueLabel })}</span>
     </div>
     <div class="form-actions">
       <button class="btn" type="button" bind:this={retryButton} onclick={() => void load()}>{t('retry')}</button>
@@ -1308,7 +1311,7 @@
   {:else if story !== null}
     {#if !canWrite}
       <div class="callout is-info" id={readOnlyId}>
-        <Icon name="shield" /><span>{t('storyReadOnly', { workspace: t('workspace'), story: t('story') })}</span>
+        <Icon name="shield" /><span>{t('storyReadOnly', { workspace: t('workspace'), story: issueLabel })}</span>
       </div>
     {/if}
 
@@ -1515,14 +1518,16 @@
       </div>
     </dl>
 
-    {@render textField(
-      t('ac'),
-      story.acceptance_criteria_md ?? '',
-      (raw) => textProblem(raw, t('ac')),
-      saveAcceptance,
-      (value) => (dirty.acceptance = value),
-      (started) => (bases.acceptance_criteria_md = started),
-    )}
+    {#if story.issue_type === 'story'}
+      {@render textField(
+        t('ac'),
+        story.acceptance_criteria_md ?? '',
+        (raw) => textProblem(raw, t('ac')),
+        saveAcceptance,
+        (value) => (dirty.acceptance = value),
+        (started) => (bases.acceptance_criteria_md = started),
+      )}
+    {/if}
     {@render textField(
       t('fieldBody'),
       story.body_md ?? '',
@@ -1547,7 +1552,7 @@
             {#if canWrite}
               {#if parentFinished}
                 <span class="props-note" id={blockedId}>
-                  {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+                  {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
                 </span>
               {/if}
               <button
@@ -1567,7 +1572,7 @@
         {:else}
           {#if parentFinished}
             <span class="props-note" id={blockedId}>
-              {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: t('story') })}
+              {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
             </span>
           {:else if remaining > 0}
             <span class="props-note" id={remainingId}>
