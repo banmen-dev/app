@@ -1302,10 +1302,10 @@
 
   {#if loadState === 'loading'}
     <!-- 読み上げは下の role="status" が伝えるので、見える文字だけにする -->
-    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{t('story')}</span></h2>
+    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{issueLabel}</span></h2>
     <p class="field-hint" aria-hidden="true">{t('loading')}</p>
   {:else if loadState === 'failed'}
-    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{t('story')}</span></h2>
+    <h2 class="drawer-title" tabindex="-1" bind:this={heading}><span id={titleLabelId}>{issueLabel}</span></h2>
     <div class="callout is-danger" role="alert">
       <Icon name="alert" /><span>{t('storyLoadFailed', { story: issueLabel })}</span>
     </div>

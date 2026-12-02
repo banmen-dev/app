@@ -1337,7 +1337,7 @@
       ${selectable ? `<span class="visually-hidden" id="card-${k}${x.id}-summary">${t("task")}、${summary}</span>` : ""}
       <div class="card-title-row">${issueTypeIcon("subtask")}<a class="card-title" id="card-${k}${x.id}-title" href="#" data-task="${x.id}" draggable="false">${titleOf(x)}</a>${selectable ? cardEdit(x, `card-${k}${x.id}-title`) : ""}</div>
       <div class="card-meta">${repoTag(x)}${sourceKey(x)}${taskFlags(x)}${taskDue(x)}</div>
-      <div class="card-foot">${parent ? `<button class="card-parent is-action" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}">${issueTypeIcon(storyIconType(D.stories[x.story]), "hidden")} ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
+      <div class="card-foot">${parent ? `<button class="card-parent is-action" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}" aria-describedby="card-${k}${x.id}-parent-type"><span id="card-${k}${x.id}-parent-type">${issueTypeIcon(storyIconType(D.stories[x.story]))}</span> ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
         { attr: `data-sun="${x.id}"`, label: x.todayOn === D.today ? "今日やるを外す" : "今日やる", icon: "sun" },
         { attr: `data-dialog="cardColumn" data-card-id="${x.id}"`, label: cardText("cardColumnChange"), icon: "columns" },
         ...orderItems(order),
@@ -2274,8 +2274,8 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     // 取り込み元のタイトルは、ここでは変えられない（書けないことを添える）
     if (x.src) return `<${drawerTitleTag()} class="drawer-title issue-type-title">${marker}<span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}><span class="props-note">取り込んだ${t("task")}のタイトルは、ここでは直せません</span>`;
     return `<${drawerTitleTag()} class="visually-hidden"><span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}>
-      <div class="field"><div class="drawer-title issue-type-title">${marker}<label class="visually-hidden" for="drawer-edit-title">タイトル</label>
-        <input class="input is-inline" id="drawer-edit-title" data-drawer-input="title" value="${esc(drawer.drafts.title ?? x.title)}" autocomplete="off"></div>
+      <div class="field"><label class="visually-hidden" for="drawer-edit-title">タイトル</label><div class="input-row"><span>${marker}</span>
+        <input class="input" id="drawer-edit-title" data-drawer-input="title" value="${esc(drawer.drafts.title ?? x.title)}" autocomplete="off"></div>
         <span class="field-error" role="alert" data-drawer-error="title"${drawer.errors.title ? "" : " hidden"}>${drawer.errors.title ? `${icon("alert")}${drawer.errors.title}` : ""}</span>${saveStateHtml("title")}</div>`;
   }
   // 完了したタスクのポイントと、閉じたワークスペースは読み取り専用。薄めず（is-readonly）、鍵と理由の文で示す
@@ -2540,7 +2540,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     if (drawer.view === "loading" || drawer.view === "failed") return drawerStateHtml();
     return `
       <div class="drawer-top">
-        <span class="chip">${t(issueType)}</span>${st.doneAt ? `<span class="chip is-ok">${icon("check")}${t("done")}</span>` : ""}
+        <span class="chip" aria-hidden="true">${t(issueType)}</span>${st.doneAt ? `<span class="chip is-ok">${icon("check")}${t("done")}</span>` : ""}
         ${storyMenuHtml(st)}
         <span class="drawer-tools">
           ${drawerStepButtons()}${drawerModeButtons()}
@@ -2566,7 +2566,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   function epicDrawerHtml() {
     const e = D.epics[drawer.id], ro = drawerReadOnly();
     const menu = !ro && drawer.canDelete ? rowMenu(e.title, [convertItem("epic", drawer.id), { attr: `data-dialog="deleteEpic" data-tree-delete-id="${drawer.id}"`, label: `この${t("epic")}を削除する`, icon: "trash", danger: true }]) : "";
-    return `<div class="drawer-top"><span class="chip">${t("epic")}</span>${menu}
+    return `<div class="drawer-top"><span class="chip" aria-hidden="true">${t("epic")}</span>${menu}
       <span class="drawer-tools">${drawerModeButtons()}</span><button class="pill drawer-close" type="button" data-close-drawer aria-label="閉じる">${icon("x")}</button></div>
       ${ro ? `<div class="callout is-info">${icon("shield")}<span>終了した${t("workspace")}の${t("epic")}は、読み取りだけできます</span></div>` : ""}
       ${drawerTitleHtml(e)}

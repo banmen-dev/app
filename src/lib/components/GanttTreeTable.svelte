@@ -291,7 +291,7 @@
       items.push({
         key: 'delete',
         label: t(`${row.kind}Delete`, {
-          [row.kind]: row.kind === 'story' ? t(issueTypeWord(row.issue_type ?? 'story')) : t(row.kind),
+          [row.kind]: row.kind === 'story' ? t(issueIconWord(row.issue_type ?? 'story')) : t(row.kind),
         }),
         icon: 'trash',
         danger: true,

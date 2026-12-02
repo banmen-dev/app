@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { issueIconWord } from '../issue-type-icon.ts';
   import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { onDestroy, tick, untrack } from 'svelte';
   import type { SprintBoardTask } from '../../shared/operations/sprint/index.ts';
@@ -497,13 +496,13 @@
         data-story-filter={task.story.id}
         type="button"
         aria-label={t('sprintStoryFilterLabel', { story: t('issue'), title: task.story.title })}
-        aria-description={t(issueIconWord(task.story.issue_type ?? 'story'))}
+        aria-describedby={`${issueTypeId}-parent`}
         title={task.story.title}
         onfocus={() => onstoryfocus?.(task.story!.id)}
         onblur={() => onstoryfocus?.(null)}
         onclick={() => onstoryfilter?.(task.story!.id)}
       >
-        <IssueTypeIcon type={task.story.issue_type ?? 'story'} label="hidden" />
+        <IssueTypeIcon id={`${issueTypeId}-parent`} type={task.story.issue_type ?? 'story'} />
         {task.story.title}
       </button>
     {/if}

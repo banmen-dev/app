@@ -369,7 +369,8 @@
           {@render textInput()}
         {:else}
           <div class="input-row">
-            {@render inputPrefix()}
+            <!-- 印に触れても、編集欄からフォーカスを外さない。 -->
+            <span onpointerdown={(event) => event.preventDefault()}>{@render inputPrefix()}</span>
             {@render textInput()}
           </div>
         {/if}

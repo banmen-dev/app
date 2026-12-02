@@ -140,6 +140,15 @@ test('コメントの本文を切ったときは末尾に「…」を付け、�
           event: { kind: 'reopen' },
           actor: null,
         }),
+        entry(4, {
+          target: {
+            kind: 'story',
+            id: '019a0000-0000-7000-8000-000000000903',
+            title: '注文の件数を直す',
+            issue_type: 'bug',
+          },
+          event: { kind: 'create' },
+        }),
       ],
       next: null,
     },
@@ -155,6 +164,8 @@ test('コメントの本文を切ったときは末尾に「…」を付け、�
   await expect(epic.getByRole('img', { name: 'エピック', exact: true })).toBeVisible();
   await expect(epic.locator('.activity-text')).toHaveText('定期処理か運用者が完了を戻した');
   await expect(epic).toHaveAttribute('href', /\?epic_id=019a0000-0000-7000-8000-000000000902$/);
+  const bug = pane.locator('.activity-row', { hasText: '注文の件数を直す' });
+  await expect(bug.getByRole('img', { name: 'バグ', exact: true })).toBeVisible();
   await expect(pane.getByRole('button', { name: 'さらに読む' })).toHaveCount(0);
 });
 

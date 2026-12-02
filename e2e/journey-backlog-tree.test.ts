@@ -96,6 +96,18 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
     );
   }
 
+  for (const [title, kind] of [
+    [epic, 'エピック'],
+    [journeyTitle('注文の件数を直す'), 'バグ'],
+  ]) {
+    await tree.getByRole('link', { name: title, exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: title, exact: true });
+    await drawer.getByRole('heading', { level: 2 }).getByRole('button', { name: title }).click();
+    const field = drawer.getByRole('group', { name: 'タイトル', exact: true });
+    await expect(field.getByRole('img', { name: kind, exact: true })).toBeVisible();
+    await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  }
+
   const filter = page.getByRole('combobox', { name: '課題の種類', exact: true });
   if (!(await filter.isVisible())) await page.getByRole('button', { name: '絞り込み', exact: true }).click();
   await filter.focus();
