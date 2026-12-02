@@ -31,12 +31,12 @@ export function failedTests(log: string): string[] {
   for (const raw of stripVTControlCharacters(log).split('\n')) {
     const line = raw.replace(/^\d{4}-\d\d-\d\dT\S+ /, '').trimEnd();
     // Playwright の集計から読む。実行中の進捗行や再試行・期待された失敗は拾わない。
-    const summary = /^  (\d+) (?:failed|interrupted)$/.exec(line);
+    const summary = /^ {2}(\d+) (?:failed|interrupted)$/.exec(line);
     if (summary) {
       remaining = Number(summary[1]);
       continue;
     }
-    const title = /^    (\[[^\]]+\] › e2e\/.+?:\d+:\d+ › .+)$/.exec(line);
+    const title = /^ {4}(\[[^\]]+\] › e2e\/.+?:\d+:\d+ › .+)$/.exec(line);
     if (!title || remaining === 0) {
       remaining = 0;
       continue;
