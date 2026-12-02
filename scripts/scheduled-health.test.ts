@@ -31,10 +31,15 @@ function fixture() {
     runs: [run],
     labels: ['bug', 'main-broken'],
     issues: [] as Issue[],
+    issuePages: [] as number[],
     comments: [] as Entry[],
     writes: [] as Mutation[],
     logIds: [] as number[],
     failClose: false,
+    jobs: [
+      { name: 'e2e-dev (1)', id: 11, conclusion: 'failure', html_url: `${run.html_url}/job/11` },
+      { name: 'e2e-dev (2)', id: 12, conclusion: 'success', html_url: `${run.html_url}/job/12` },
+    ],
     readLog: () => failureLog,
   };
   const api: Api = async <T>(path: string, method = 'GET', body?: unknown) => {
@@ -43,18 +48,17 @@ function fixture() {
       return { workflow_runs: state.runs } as T;
     }
     if (path === `/actions/runs/${run.id}/attempts/${run.run_attempt}`) return run as T;
-    if (path === `/actions/runs/${state.runs[0]!.id}`) return state.runs[0] as T;
+    const current = state.runs.find((run) => path === `/actions/runs/${run.id}`);
+    if (current) return current as T;
     if (/^\/actions\/runs\/\d+\/attempts\/\d+\/jobs\?/.test(path)) {
       assert.ok([...state.runs, run].some((run) => path.includes(`/runs/${run.id}/attempts/${run.run_attempt}/jobs`)));
-      return {
-        jobs: [
-          { name: 'e2e-dev (1)', id: 11, conclusion: 'failure', html_url: `${run.html_url}/job/11` },
-          { name: 'e2e-dev (2)', id: 12, conclusion: 'success', html_url: `${run.html_url}/job/12` },
-        ],
-      } as T;
+      return { jobs: state.jobs } as T;
     }
     if (path.startsWith('/issues?state=all&labels=scheduled-check-failed&')) {
-      return state.issues.filter((issue) => issue.labels.includes('scheduled-check-failed')) as T;
+      const page = Number(new URLSearchParams(path.split('?')[1]).get('page'));
+      state.issuePages.push(page);
+      const matching = state.issues.filter((issue) => issue.labels.includes('scheduled-check-failed'));
+      return matching.slice(100 * (page - 1), 100 * page) as T;
     }
     if (path.startsWith('/labels?')) return state.labels.map((name) => ({ name })) as T;
     if (path === '/labels' && method === 'POST') {
@@ -206,6 +210,88 @@ test('通知前に同じ run を再試行しても、起動した失敗の試行
   assert.equal(state.issues[0]!.state, 'closed');
 });
 
+test('別の障害の成功を記録した後に古い通知を再実行しても起票しない', async () => {
+  const { state, runMonitor } = fixture();
+  state.issues.push({
+    number: 100,
+    body: '<!-- scheduled-health:v1 -->\n<!-- scheduled-health:run=30:attempt=1 -->',
+    user: bot,
+    state: 'closed',
+    labels: ['scheduled-check-failed'],
+  });
+  state.comments.push({ body: '<!-- scheduled-health:run=40:attempt=1 -->', user: bot });
+  state.runs = [
+    { ...run, id: 40, conclusion: 'success' },
+    { ...run, id: 30 },
+    { ...run, id: 20, conclusion: 'success' },
+    run,
+  ];
+  await runMonitor({ id: 10, attempt: 1 });
+  assert.deepEqual(state.writes, []);
+});
+
+test('テスト名に印と同じ文字列があっても次の失敗を追記する', async () => {
+  const { state, runMonitor } = fixture();
+  state.readLog = () => failureLog.replace(title, `${title} <!-- scheduled-health:run=20:attempt=1 -->`);
+  await runMonitor();
+  state.runs = [{ ...run, id: 20 }, run];
+  await runMonitor();
+  assert.equal(state.comments.length, 1);
+  assert.match(state.comments[0]!.body, /^<!-- scheduled-health:run=20:attempt=1 -->$/m);
+});
+
+test('ログの最初の取得に失敗すると取り直す', async () => {
+  const { state, runMonitor } = fixture();
+  state.readLog = () => {
+    if (state.logIds.length === 1) throw new Error('一時エラー');
+    return failureLog;
+  };
+  await runMonitor();
+  assert.deepEqual(state.logIds, [11, 11]);
+  assert.ok(state.issues[0]!.body.includes(title));
+});
+
+test('中止されたジョブにテスト名が無くても失敗を通知する', async () => {
+  const { state, runMonitor } = fixture();
+  state.runs = [{ ...run, conclusion: 'cancelled' }];
+  state.jobs[0]!.conclusion = 'cancelled';
+  state.readLog = () => 'セットアップ中に中止';
+  await runMonitor();
+  assert.match(state.issues[0]!.body, /cancelled/);
+  assert.match(state.issues[0]!.body, /ログに失敗したテスト名の記録がありません/);
+});
+
+test('本文を切り詰めても後に続く失敗ジョブを載せる', async () => {
+  const { state, runMonitor } = fixture();
+  state.jobs[1]!.conclusion = 'timed_out';
+  state.readLog = () => failureLog.replace(title, title.repeat(2_000));
+  await runMonitor();
+  const body = state.issues[0]!.body;
+  assert.ok(body.length < 65_536);
+  assert.match(body, /残りのテスト名はジョブのログを確認してください/);
+  assert.match(body, /e2e-dev \(2\).*timed_out/);
+});
+
+test('最新の bot Issue が見つかるまでページを読み、古いページは取得しない', async () => {
+  const { state, runMonitor } = fixture();
+  const unrelated: Issue = {
+    number: 99,
+    body: '<!-- scheduled-health:v1 -->',
+    user: { login: 'someone', type: 'User' },
+    state: 'open',
+    labels: ['scheduled-check-failed'],
+  };
+  state.issues.push(
+    ...Array<Issue>(100).fill(unrelated),
+    { ...unrelated, number: 100, user: bot },
+    ...Array<Issue>(100).fill(unrelated),
+  );
+  await runMonitor();
+  assert.deepEqual(state.issuePages, [1, 2]);
+  assert.equal(state.comments.length, 1);
+  assert.equal(state.issues.length, 201);
+});
+
 test('監視は main の e2e-daily だけを扱い、書き込み権限で main のコードを使う', () => {
   const workflow = load(readFileSync('.github/workflows/scheduled-health.yml', 'utf8')) as {
     on: Record<string, unknown>;
@@ -219,6 +305,10 @@ test('監視は main の e2e-daily だけを扱い、書き込み権限で main 
   const { notify } = workflow.jobs;
   assert.match(notify.if, /github\.ref == 'refs\/heads\/main'/);
   assert.match(notify.if, /event\.workflow_run\.head_repository\.full_name == github\.repository/);
+  assert.ok(notify.if.includes("github.event.workflow_run.path == '.github/workflows/e2e-daily.yml'"));
+  assert.ok(
+    notify.if.includes('contains(fromJSON(\'["schedule", "workflow_dispatch"]\'), github.event.workflow_run.event)'),
+  );
   assert.deepEqual(notify.steps[0]!.with, { ref: 'main', 'persist-credentials': false });
   assert.equal(notify.steps[2]!.run, 'node scripts/scheduled-health.ts');
 });

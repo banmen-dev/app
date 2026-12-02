@@ -5,6 +5,9 @@ import type { Api, Job, Run } from './main-health.ts';
 const LABEL = 'scheduled-check-failed';
 const ISSUE_MARKER = '<!-- scheduled-health:v1 -->';
 const RUNS = '/actions/workflows/e2e-daily.yml/runs?branch=main';
+// GitHub の本文上限 65,536 文字から実行情報と対応手順の分を残す。
+const DETAILS_BUDGET = 55_000;
+const OMITTED_TESTS = '  - 残りのテスト名はジョブのログを確認してください。';
 const RUN_MARKER = /^<!-- scheduled-health:run=(\d+):attempt=(\d+) -->$/gm;
 type Author = { login: string; type: string };
 type Comment = { body: string | null; user: Author | null };
@@ -65,7 +68,9 @@ async function failureDetails(api: Api, readLog: (id: number) => Promise<string>
     failed.map(async (job) => {
       const heading = `- ${code(job.name)}: ${code(job.conclusion ?? '未完了')}（${job.html_url}）`;
       try {
-        const tests = failedTests(await readLog(job.id));
+        // 一時エラーや署名付き URL の期限切れに備え、同じ API からログを取り直す。
+        const output = await readLog(job.id).catch(() => readLog(job.id));
+        const tests = failedTests(output);
         return {
           heading,
           lines: tests.length
@@ -79,13 +84,14 @@ async function failureDetails(api: Api, readLog: (id: number) => Promise<string>
   );
 
   // GitHub の本文の長さ制限を超えても、すべてのジョブとリンクは載せる。
-  let budget = 55_000 - details.reduce((length, { heading }) => length + heading.length + 80, 0);
+  let budget =
+    DETAILS_BUDGET - details.reduce((length, { heading }) => length + heading.length + OMITTED_TESTS.length + 2, 0);
   return details
     .map(({ heading, lines }) => {
       const result = [heading];
       for (const line of lines) {
         if (line.length + 1 > budget) {
-          result.push('  - 残りのテスト名はジョブのログを確認してください。');
+          result.push(OMITTED_TESTS);
           break;
         }
         budget -= line.length + 1;
@@ -100,8 +106,21 @@ function runMarker(run: Pick<Run, 'id' | 'run_attempt'>): string {
   return `<!-- scheduled-health:run=${run.id}:attempt=${run.run_attempt} -->`;
 }
 
-async function incidentRuns(api: Api, records: string[], triggeredRunId?: number): Promise<Run[]> {
-  const recordedIds = new Set(records.flatMap((body) => [...body.matchAll(RUN_MARKER)].map(([, id]) => Number(id))));
+async function latestIssue(api: Api): Promise<Issue | undefined> {
+  for (let page = 1; ; page++) {
+    const issues = await api<Issue[]>(
+      `/issues?state=all&labels=${LABEL}&sort=created&direction=desc&per_page=100&page=${page}`,
+    );
+    const issue = issues.find((item) => !item.pull_request && fromActions(item) && item.body?.includes(ISSUE_MARKER));
+    if (issue || issues.length < 100) return issue;
+  }
+}
+
+async function incidentRuns(
+  api: Api,
+  recordedRuns: ReadonlyMap<number, Set<number>> | undefined,
+  triggeredRunId: number | undefined,
+): Promise<Run[]> {
   const runs: Run[] = [];
   for (let page = 1; ; page++) {
     const { workflow_runs: batch } = await api<{ workflow_runs: Run[] }>(`${RUNS}&per_page=100&page=${page}`);
@@ -109,7 +128,7 @@ async function incidentRuns(api: Api, records: string[], triggeredRunId?: number
       if (run.head_branch !== 'main' || !['schedule', 'workflow_dispatch'].includes(run.event)) continue;
       runs.push(run);
       // 最新の記録も含める。同じ run の再試行と、コメントを付けた後に失敗したクローズを拾い直せる。
-      if (recordedIds.has(run.id) || (!recordedIds.size && (!triggeredRunId || triggeredRunId === run.id))) {
+      if (recordedRuns?.has(run.id) || triggeredRunId === run.id || (!recordedRuns?.size && !triggeredRunId)) {
         return runs.reverse();
       }
     }
@@ -126,21 +145,29 @@ export async function reconcile(
   log: (message: string) => void = console.log,
   trigger?: Trigger,
 ): Promise<void> {
-  const issues = await pages((query) =>
-    api<Issue[]>(`/issues?state=all&labels=${LABEL}&sort=created&direction=desc&${query}`),
-  );
-  const previous = issues.find((item) => !item.pull_request && fromActions(item) && item.body?.includes(ISSUE_MARKER));
+  const previous = await latestIssue(api);
   const comments = previous
     ? await pages((query) => api<Comment[]>(`/issues/${previous.number}/comments?${query}`))
     : [];
   const records = [previous?.body ?? '', ...comments.filter(fromActions).map((comment) => comment.body ?? '')];
+  const recordedRuns = new Map<number, Set<number>>();
+  for (const record of records) {
+    for (const [, id, attempt] of record.matchAll(RUN_MARKER)) {
+      const attempts = recordedRuns.get(Number(id)) ?? new Set<number>();
+      attempts.add(Number(attempt));
+      recordedRuns.set(Number(id), attempts);
+    }
+  }
   let issue = previous?.state === 'open' ? previous : undefined;
-  // 復旧後の定期監視で、最後に障害があった日まで履歴を取り直さない。
-  const runs = await incidentRuns(api, issue ? records : [], trigger?.id);
+  // 障害中は最後の記録から補う。復旧済みの記録より古いイベントは重複起票しない。
+  const runs = await incidentRuns(
+    api,
+    issue || trigger ? recordedRuns : undefined,
+    issue && recordedRuns.size ? undefined : trigger?.id,
+  );
   if (trigger) {
     const index = runs.findIndex((run) => run.id === trigger.id && run.run_attempt > trigger.attempt);
-    const marker = runMarker({ id: trigger.id, run_attempt: trigger.attempt });
-    if (index >= 0 && !records.some((record) => record.includes(marker))) {
+    if (index >= 0 && !recordedRuns.get(trigger.id)?.has(trigger.attempt)) {
       const attempt = await api<Run>(`/actions/runs/${trigger.id}/attempts/${trigger.attempt}`);
       // 完了イベントの後に同じ run が再試行されたときも、先に失敗した試行を記録する。
       if (attempt.status === 'completed' && attempt.conclusion && attempt.conclusion !== 'success') {
@@ -157,7 +184,7 @@ export async function reconcile(
     // 最新実行の再試行中も、その前の成功を新しい復旧として扱わない。
     if (run.status !== 'completed' || !run.conclusion) break;
     const marker = runMarker(run);
-    const recorded = records.some((record) => record.includes(marker));
+    const recorded = recordedRuns.get(run.id)?.has(run.run_attempt);
     const summary = `${marker}\nコミット: ${run.head_sha}\n実行: ${run.html_url}（試行 ${run.run_attempt}、${run.conclusion}）`;
     if (run.conclusion === 'success') {
       if (!issue) continue;
@@ -222,15 +249,7 @@ if (import.meta.main) {
     const response = await request(path, method, body);
     return (response.status === 204 ? undefined : await response.json()) as T;
   };
-  const readLog = async (id: number) => {
-    const path = `/actions/jobs/${id}/logs`;
-    try {
-      return await (await request(path)).text();
-    } catch {
-      // 署名付きのログ URL や一時的な応答の失敗に備え、URL を取り直す。
-      return (await request(path)).text();
-    }
-  };
+  const readLog = async (id: number) => (await request(`/actions/jobs/${id}/logs`)).text();
   const id = Number(process.env.DAILY_RUN_ID);
   const attempt = Number(process.env.DAILY_RUN_ATTEMPT);
   const trigger =

@@ -930,9 +930,9 @@ CI は既存のものを使う。
 
 ## CI
 
-[`ci.yml`](../.github/workflows/ci.yml) は PR ごと、main への push、毎日 06:43 JST、手動実行で動く。main は文書だけの変更でも型・lint・整形・ユニットテスト・マイグレーション・通常ビルドの E2E を検査する。`ci.yml` の定期実行は、push が無い日もこれらの検査を再実行して main の状態を確かめるために残す。`e2e-repeat` は PR の変更テスト用。下の表の cache、accepting、ready、e2e-daily は別のワークフローで、setup と playwright は各ジョブが使う composite action。
+[`ci.yml`](../.github/workflows/ci.yml) は PR ごと、main への push、毎日 06:43 JST、手動実行で動く。main は文書だけの変更でも型・lint・整形・ユニットテスト・マイグレーション・通常ビルドの E2E を検査する。`ci.yml` の定期実行は、push が無い日もこれらの検査を再実行して main の状態を確かめるために残す。`e2e-repeat` は PR の変更テスト用。cache、accepting、ready、e2e-daily、scheduled-health は別のワークフローで、setup と playwright は各ジョブが使う composite action。
 
-[`e2e-daily.yml`](../.github/workflows/e2e-daily.yml) は毎日 06:43 JST と手動実行で動く。見本・axe・390px 幅の検査を通常ビルドで、全件を開発ビルドで確かめる。結果は `ci-ok` と `main-health.yml` の判定の対象外。枠やデザインシステムを変える PR で先に確かめる場合は、Actions で `e2e-daily` のブランチを指定するか、`gh workflow run e2e-daily.yml --ref <ブランチ>` を使う。新規ワークフローの手動実行は、既定ブランチに登録された後に利用できる。
+[`e2e-daily.yml`](../.github/workflows/e2e-daily.yml) は毎日 06:43 JST と手動実行で動く。見本・axe・390px 幅の検査を通常ビルドで、全件を開発ビルドで確かめる。結果は [定期 E2E の失敗通知と復旧](#定期-e2e-の失敗通知と復旧) で扱う。枠やデザインシステムを変える PR で先に確かめる場合は、Actions で `e2e-daily` のブランチを指定するか、`gh workflow run e2e-daily.yml --ref <ブランチ>` を使う。新規ワークフローの手動実行は、既定ブランチに登録された後に利用できる。
 
 | ジョブ | 中身 |
 | --- | --- |
@@ -1057,9 +1057,9 @@ ai-review は Claude のサブスクリプションで動かす。手元で `cla
 - 何もしない実行（ジョブがすべて skipped で終わる実行）を、マージの判定に使う `ci.yml` と `label.yml` では作らない。助言の `ai-review.yml`（`review`）は、ほかのラベルを付けたときに skipped の実行を作るが、判定に使わないので対象にしない。同じワークフローの実行が同じ head に後からできると、マージの欄はその新しい方の結果だけを出す。タイトルや本文の編集で skipped の実行ができ、本来の CI の失敗が「All checks have passed」の下に隠れたことがある（#252）。そのため `ci.yml` は `edited` で動かさず、`label.yml` はどのイベントでもジョブを飛ばさずに、そのときの状態で成功か失敗かを出す
 - ワークフローの `paths-ignore` は使わない。飛ばすとワークフローごと動かず、`ci-ok` そのものが出なくなるため
 
-同じ PR の古い実行は `concurrency` で止める。`ci.yml` の `permissions` は `contents: read` だけにし、action はすべてコミットの SHA で固定する。`label.yml` は、ラベルを付ける `pull-requests: write` と、付け替えの判定で PR の履歴と `ci.yml` の実行を読む `issues: read`、`actions: read` を持つ（PR のコードはチェックアウトしない）。`accepting.yml` は、ラベルを付け外しする `issues: write` だけを持つ（PR のコードはチェックアウトしない）。`ready.yml` は、ラベルを付け外しする `issues: write` と、既定のブランチのスクリプトをチェックアウトする `contents: read` を持つ。
+同じ PR の古い実行は `concurrency` で止める。`ci.yml` の `permissions` は `contents: read` だけにし、action はすべてコミットの SHA で固定する。`label.yml` は、ラベルを付ける `pull-requests: write` と、付け替えの判定で PR の履歴と `ci.yml` の実行を読む `issues: read`、`actions: read` を持つ（PR のコードはチェックアウトしない）。`accepting.yml` は、ラベルを付け外しする `issues: write` だけを持つ（PR のコードはチェックアウトしない）。`ready.yml` は、ラベルを付け外しする `issues: write` と、既定のブランチのスクリプトをチェックアウトする `contents: read` を持つ。`scheduled-health.yml` は `contents: read`、`actions: read`、`issues: write` を持つ。
 
-GitHub Actions の無料枠は、private のリポジトリで月 2,000 分（public のあいだは、標準のランナーに上限が無い）。private に戻したときは、`ready` の定期の実行（1時間ごとで、1回を1分に切り上げて数えるので月約 720 分）も枠に数える。e2e と AI レビューで足りなくなりそうなら、上と同じく対象の PR を絞る。e2e のシャードは、それぞれが準備、Playwright の導入、build を繰り返す（1つあたり約1分）ので、分ける前との差は、5つに分けた4つ分の約4分（PR の `e2e` と、別ワークフローの定期・手動 `e2e-dev` で、それぞれ1回あたり）。
+GitHub Actions の無料枠は、private のリポジトリで月 2,000 分（public のあいだは、標準のランナーに上限が無い）。private に戻したときは、`ready` と `scheduled-health` の定期実行（それぞれ1時間ごとで、1回を1分に切り上げると1ワークフローあたり月約 720 分）も枠に数える。e2e と AI レビューで足りなくなりそうなら、上と同じく対象の PR を絞る。e2e のシャードは、それぞれが準備、Playwright の導入、build を繰り返す（1つあたり約1分）ので、分ける前との差は、5つに分けた4つ分の約4分（PR の `e2e` と、別ワークフローの定期・手動 `e2e-dev` で、それぞれ1回あたり）。
 
 本番 Worker の preview builds と `preview_urls` は無効のままにする。本番と別の Worker・D1 を使う PR ごとの環境は、下の「プレビュー」に従う。
 
@@ -1078,9 +1078,9 @@ GitHub の通知を受け取る人は、リポジトリの **Watch → Custom �
 
 ### 定期 E2E の失敗通知と復旧
 
-[`scheduled-health.yml`](../.github/workflows/scheduled-health.yml) は、main の `e2e-daily` が完了したとき、毎時38分、手動実行時に結果を確認する。対象は main の定期実行と手動実行。通知が遅れた場合は、前回の記録か通知を起動した実行から順に確認する。ブランチを指定して試した結果では Issue を開閉しない。
+[`scheduled-health.yml`](../.github/workflows/scheduled-health.yml) は、main の `e2e-daily` が完了したとき、毎時38分、手動実行時に結果を確認する。対象は main の定期実行と手動実行。通知が遅れた場合は、未復旧の Issue の記録か通知を起動した実行から順に確認する。どちらも無いときは最新の対象実行を確認する。最新の結果が成功していて以前の失敗を記録する必要があるときは、該当する失敗で起動した通知を Actions から再実行する。ブランチを指定して試した結果では Issue を開閉しない。
 
-失敗・タイムアウト・キャンセルなどで正常を確認できないときは、`scheduled-check-failed` と `bug` を付けた「[定期 E2E] 検査の失敗を調べる」Issue を1件作る。実行と失敗したジョブへのリンク、Playwright の集計に出る失敗・中断テスト名を記録する。テストが始まる前にジョブが落ちた場合やログを取得できない場合は、ジョブと実行へのリンクから調べる。未復旧の間は新しい失敗を実行・試行ごとに同じ Issue に追記し、次の成功で復旧コメントを付けて閉じる。この通知は `ci-ok` の条件に含まれず、マージを止めない。
+失敗・タイムアウト・キャンセルなどで正常を確認できないときは、`scheduled-check-failed` と `bug` を付けた「[定期 E2E] 検査の失敗を調べる」Issue を1件作る。実行と失敗したジョブへのリンク、Playwright の集計に出る失敗・中断テスト名を記録する。テストが始まる前にジョブが落ちた場合やログを取得できない場合は、ジョブと実行へのリンクから調べる。未復旧の間は新しい失敗を実行・試行ごとに同じ Issue に追記し、次の成功で復旧コメントを付けて閉じる。この通知は `ci-ok` の条件に含まれず、マージを止めない。人が Issue を閉じると、その記録は同じ試行の再通知に使われる。以後の失敗には新しい Issue が立つ。
 
 1. Issue の実行・ジョブからログと成果物を開き、コードの不具合か、テストが細部まで決めすぎているかを調べる。
 2. コードの不具合なら修正する。テストの決めすぎなら、その確認を消すか、API のふるまいなら `test/`、画面やロジックなら `src/` のテストへ移す。既存の定期 E2E は増やさず、落ちた検査から見直す。

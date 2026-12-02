@@ -5,7 +5,7 @@ on:
     workflows: [e2e-daily]
     branches: [main]
     types: [completed]
-  # 通知が失敗した場合も、次の監視で拾い直す。
+  # 通知が失敗した場合も、次の監視で最新の結果を確認する。
   schedule:
     - cron: "38 * * * *"
   workflow_dispatch:
