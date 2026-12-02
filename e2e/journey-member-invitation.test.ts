@@ -45,6 +45,7 @@ test('リーダーが Google の招待を発行し、招待された人が承諾
     await invitee.goto(inviteUrl.href);
     await expect(invitee.getByRole('button', { name: 'Google でログイン' })).toBeVisible();
 
+    // Google のコールバックは test/invite-google.test.ts で検証し、ここではその直後から承諾を続ける。
     await prepareSignedInInvitee(workspaceId, invitation_id, JOURNEY_MEMBER, inviteUrl);
     await signIn(invited, baseURL, 'journeyMember');
     await invitee.goto(`/${JOURNEY_ORG}/invitations`);
