@@ -46,23 +46,6 @@ test('タスクをストーリーに変える: 引き継がれないものが出
   await createWorkspace(page, '種類を変えるワークスペース');
   await addTaskRow(page, '見積もりを出す');
 
-  const unroute = await failOperation(page, taskConvert, AOBA, 409, 'conflict', {
-    details: { reason: 'parent_completed' },
-  });
-  const blocked = await openConvert(page, '見積もりを出す');
-  await blocked.getByRole('radio', { name: 'ストーリー', exact: true }).check();
-  const blockedSubmit = blocked.getByRole('button', { name: '変える', exact: true });
-  await blockedSubmit.click();
-  await expect(blocked.getByRole('alert')).toContainText('置く先のエピック');
-  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'true');
-  await expect(blockedSubmit).toHaveAccessibleDescription(/変える先を選び直してください/);
-  await expect(blocked.getByRole('radio', { name: 'エピック', exact: true })).not.toBeChecked();
-  await blocked.getByRole('radio', { name: 'エピック', exact: true }).check();
-  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'false');
-  await blocked.getByRole('button', { name: 'やめる' }).click();
-  await expect(blocked).toBeHidden();
-  await unroute();
-
   const dialog = await openConvert(page, '見積もりを出す');
   // 変える先は元の種類を除く4つで、先頭のストーリーが既定
   const group = dialog.getByRole('radiogroup', { name: '変える先' });
@@ -161,7 +144,7 @@ test('子のあるストーリーは、理由が添えられて変える先を�
   await expect(page.getByRole('button', { name: '操作: 決済を整える', exact: true })).toBeFocused();
 });
 
-test('コメントのあるタスクは、送ると理由が出て変えられない', async ({ page, baseURL }) => {
+test('変換を断られた理由を出し、使える行き先は選び直せる', async ({ page, baseURL }) => {
   await createWorkspace(page, 'コメントのあるサブタスクのワークスペース');
   await addTaskRow(page, '仕様を確かめる');
   const taskId = await page.locator('a[data-task-id]', { hasText: '仕様を確かめる' }).getAttribute('data-task-id');
@@ -180,6 +163,24 @@ test('コメントのあるタスクは、送ると理由が出て変えられ�
   await expect(dialog.getByRole('radio').first()).toBeDisabled();
   await dialog.getByRole('button', { name: 'やめる' }).click();
   await expect(page.locator('a[data-task-id]', { hasText: '仕様を確かめる' })).toBeVisible();
+  await expect(dialog).toBeHidden();
+
+  const unroute = await failOperation(page, taskConvert, AOBA, 409, 'conflict', {
+    details: { reason: 'parent_completed' },
+  });
+  const blocked = await openConvert(page, '仕様を確かめる');
+  await blocked.getByRole('radio', { name: 'ストーリー', exact: true }).check();
+  const blockedSubmit = blocked.getByRole('button', { name: '変える', exact: true });
+  await blockedSubmit.click();
+  await expect(blocked.getByRole('alert')).toContainText('置く先のエピック');
+  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'true');
+  await expect(blockedSubmit).toHaveAccessibleDescription(/変える先を選び直してください/);
+  await expect(blocked.getByRole('radio', { name: 'エピック', exact: true })).not.toBeChecked();
+  await blocked.getByRole('radio', { name: 'エピック', exact: true }).check();
+  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'false');
+  await blocked.getByRole('button', { name: 'やめる' }).click();
+  await expect(blocked).toBeHidden();
+  await unroute();
 });
 
 test('変える前のタスクの URL を開くと、変えた先のストーリーの引き出しが開く', async ({ page }) => {
