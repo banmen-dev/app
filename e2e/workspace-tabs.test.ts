@@ -13,12 +13,13 @@ const tabsOf = (page: Page) => page.getByRole('navigation', { name: 'ワーク�
 
 // seed の行数に依存せず、本文を送れるようにする。
 async function scrollContent(page: Page, title = 'バックログ') {
+  const offset = 400;
   await page.getByRole('heading', { level: 1, name: title }).waitFor();
-  await page.locator('main').evaluate((main) => {
-    main.style.minHeight = '200vh';
-    window.scrollTo(0, 400);
-  });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+  await page.locator('main').evaluate((main, distance) => {
+    main.style.minHeight = `calc(100vh + ${distance}px)`;
+    window.scrollTo(0, distance);
+  }, offset);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(offset);
 }
 
 test.describe('リーダー（あおば開発のミナト）', () => {
