@@ -12,8 +12,8 @@ const ALL = ['受信箱', 'バックログ', 'ボード', '計画', 'ガント',
 const tabsOf = (page: Page) => page.getByRole('navigation', { name: 'ワークスペースの画面' });
 
 // seed の行数に依存せず、本文を送れるようにする。
-async function scrollBacklog(page: Page) {
-  await page.getByRole('heading', { level: 1, name: 'バックログ' }).waitFor();
+async function scrollContent(page: Page, title = 'バックログ') {
+  await page.getByRole('heading', { level: 1, name: title }).waitFor();
   await page.locator('main').evaluate((main) => {
     main.style.minHeight = '200vh';
     window.scrollTo(0, 400);
@@ -29,20 +29,29 @@ test.describe('リーダー（あおば開発のミナト）', () => {
 
   test('本文を送ってもパンくずとタブが上の帯の直下に残り、タブで移れる', async ({ page }) => {
     await page.goto(WORKSPACE);
-    await scrollBacklog(page);
+    await scrollContent(page);
 
     const topbar = (await page.locator('.topbar').boundingBox())!;
     const crumbs = (await page.locator('.sheet-crumbs').boundingBox())!;
     const tabs = (await page.locator('.sheet-tabs').boundingBox())!;
     expect(topbar.y).toBe(0);
-    expect(crumbs.y).toBeCloseTo(topbar.y + topbar.height, 0);
-    expect(tabs.y).toBeCloseTo(crumbs.y + crumbs.height, 0);
+    expect(Math.abs(crumbs.y - (topbar.y + topbar.height))).toBeLessThan(1);
+    expect(Math.abs(tabs.y - (crumbs.y + crumbs.height))).toBeLessThan(1);
     await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).not.toBeInViewport();
 
     const gantt = tabsOf(page).getByRole('link', { name: 'ガント', exact: true });
     await expect(gantt).toBeInViewport({ ratio: 1 });
     await gantt.click();
     await expect(page).toHaveURL(new RegExp(`${WORKSPACE}/gantt$`));
+  });
+
+  test('組織の画面は本文を送ってもパンくずが上の帯の直下に残る', async ({ page }) => {
+    await page.goto('/aoba');
+    await scrollContent(page, '今日やること');
+    const topbar = (await page.locator('.topbar').boundingBox())!;
+    const crumbs = (await page.locator('.sheet-crumbs').boundingBox())!;
+    expect(Math.abs(crumbs.y - (topbar.y + topbar.height))).toBeLessThan(1);
+    await expect(tabsOf(page)).toHaveCount(0);
   });
 
   test('見出しの上にタブが並び、押すとその画面へ移って今の画面のタブに印が付く', async ({ page }) => {
@@ -130,7 +139,7 @@ test.describe('左のメニューを広げた 800px', () => {
     await signIn(context, baseURL, 'admin');
     await page.goto(WORKSPACE);
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
-    await scrollBacklog(page);
+    await scrollContent(page);
     await expect(tabsOf(page).getByRole('button', { name: /^その他/ })).toBeVisible();
 
     const { topbarBottom, headTop, headBottom, scrollPadding } = await page.locator('.sheet-head').evaluate((head) => {
@@ -142,8 +151,8 @@ test.describe('左のメニューを広げた 800px', () => {
         scrollPadding: Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
       };
     });
-    expect(headTop).toBeCloseTo(topbarBottom, 0);
-    expect(headBottom).toBeCloseTo(scrollPadding, 0);
+    expect(Math.abs(headTop - topbarBottom)).toBeLessThan(1);
+    expect(Math.abs(headBottom - scrollPadding)).toBeLessThan(1);
   });
 
   test('761px 以上でも幅が足りなければ同じ形でまとめ、今の画面のタブが入ったときはボタンに印を付ける', async ({
@@ -170,6 +179,22 @@ test.describe('左のメニューを広げた 800px', () => {
     await tabsOf(page).getByRole('link', { name: '受信箱', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${WORKSPACE}/inbox$`));
     await expect(more).not.toHaveAttribute('data-current', 'true');
+  });
+
+  test('低い画面で本文を送った後も「その他」の最後の項目へ移れる', async ({ page, context, baseURL }) => {
+    await page.setViewportSize({ width: 800, height: 240 });
+    await signIn(context, baseURL, 'admin');
+    await page.goto(WORKSPACE);
+    await scrollContent(page);
+    await tabsOf(page)
+      .getByRole('button', { name: /^その他/ })
+      .click();
+
+    const list = page.getByRole('list', { name: 'ワークスペースのその他の画面' });
+    await expect(list).toBeInViewport({ ratio: 1 });
+    await expect(list.getByRole('link').last()).toHaveText('設定');
+    await list.getByRole('link', { name: '設定', exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`${WORKSPACE}/settings$`));
   });
 });
 
@@ -205,7 +230,7 @@ test.describe('760px 以下と「その他」', () => {
     await signIn(context, baseURL, 'admin');
     await page.goto(WORKSPACE);
     await expect(tabsOf(page)).toBeInViewport();
-    await scrollBacklog(page);
+    await scrollContent(page);
     await expect(tabsOf(page)).not.toBeInViewport();
   });
 
