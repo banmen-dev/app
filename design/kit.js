@@ -644,18 +644,19 @@
   const icon = (id) => `<svg class="ico" aria-hidden="true"><use href="#i-${id}"/></svg>`;
   const issueTypeIcons = {
     epic: ["zap", "epic"],
-    story: ["book-open", "story"],
+    story: ["bookmark", "story"],
     bug: ["bug", "bug"],
     task: ["square-check", "issueTask"],
-    subtask: ["list-tree", "task"],
+    subtask: ["corner-down-right", "task"],
   };
   const storyIconType = (story) => story?.issueType === "issueTask" ? "task" : (story?.issueType || "story");
-  function issueTypeIcon(type, label = "accessible") {
+  function issueTypeIcon(type, label = "accessible", id) {
     const [glyph, word] = issueTypeIcons[type];
     const name = esc(t(word));
     const attrs = label === "accessible" ? ` role="img" aria-label="${name}" title="${name}"`
       : label === "hidden" ? ' aria-hidden="true"' : "";
-    return `<span class="issue-type-icon${type === "epic" ? " is-epic" : ""}"${attrs}>${icon(glyph)}${label === "visible" ? `<span>${name}</span>` : ""}</span>`;
+    const idAttr = id ? ` id="${esc(id)}"` : "";
+    return `<span class="issue-type-icon is-${type}"${idAttr}${attrs}>${icon(glyph)}${label === "visible" ? `<span>${name}</span>` : ""}</span>`;
   }
   const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   const sumPts = (list) => list.reduce((a, x) => a + (x.pts || 0), 0);

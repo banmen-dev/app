@@ -1,4 +1,4 @@
-// 色のコントラストを、トークンの値から計算して守る（操作部品の枠、お気に入りの星）。
+// 色のコントラストを、トークンの値から計算して守る（操作部品の枠、お気に入りの星、課題タイプ）。
 // 地になりうる色の組をすべて、描画に頼らずここで確かめる。
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -175,5 +175,49 @@ describe('お気に入りの星の色', () => {
     assert.equal(rules.length, 1);
     const colors = [...rules[0][2].matchAll(/(?:^|[;\s])color:\s*([^;]+?)\s*(?:;|$)/g)].map(([, value]) => value);
     assert.deepEqual(colors, ['var(--color-favorite)']);
+  });
+});
+
+describe('課題タイプの色', () => {
+  const typeNames = ['type-epic', 'type-story', 'type-bug', 'type-task', 'type-subtask'] as const;
+  const all = { ...blocks, 'シンプル（自動）のダークの側': autoDarkBlock };
+  for (const [theme, block] of Object.entries(all)) {
+    test(`${theme}: 課題タイプの5色と地5色が3:1以上`, () => {
+      for (const name of typeNames) {
+        const color = readColor(block, theme, name);
+        for (const ground of groundNames) {
+          const ratio = contrast(color, readColor(block, theme, ground));
+          assert.ok(ratio >= 3, `${theme} の --color-${name} と --color-${ground} は ${ratio.toFixed(2)}:1`);
+        }
+      }
+    });
+
+    test(`${theme}: エピックの文字色と専用の地が4.5:1以上`, () => {
+      const ratio = contrast(readColor(block, theme, 'type-epic'), readColor(block, theme, 'type-epic-soft'));
+      assert.ok(ratio >= 4.5, `${theme} のエピックの文字と地は ${ratio.toFixed(2)}:1`);
+    });
+  }
+
+  test('課題タイプごとの線画に対応する色を使う', () => {
+    const rules = [...components.matchAll(/([^{}]+)\{([^{}]*)\}/g)];
+    for (const name of typeNames) {
+      const selector = `.issue-type-icon.is-${name.slice('type-'.length)} > .ico`;
+      const matchingRules = rules.filter(([, ruleSelector]) => ruleSelector.trim() === selector);
+      assert.equal(matchingRules.length, 1, selector);
+      const colors = [...matchingRules[0][2].matchAll(/(?:^|[;\s])color:\s*([^;]+?)\s*(?:;|$)/g)].map(
+        ([, value]) => value,
+      );
+      assert.deepEqual(colors, [`var(--color-${name})`], selector);
+    }
+  });
+
+  test('シンプル（自動）のダークの側は、simple_dark と同じ課題タイプの色', () => {
+    for (const name of [...typeNames, 'type-epic-soft']) {
+      assert.equal(
+        readColor(autoDarkBlock, 'シンプル（自動）のダークの側', name),
+        readColor(blocks['シンプル（ダーク）'], 'シンプル（ダーク）', name),
+        `--color-${name} が simple_dark と食い違う`,
+      );
+    }
   });
 });

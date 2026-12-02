@@ -18,8 +18,7 @@
 
 <span
   {id}
-  class="issue-type-icon"
-  class:is-epic={type === 'epic'}
+  class="issue-type-icon is-{type}"
   role={label === 'accessible' ? 'img' : undefined}
   aria-label={label === 'accessible' ? name : undefined}
   aria-hidden={label === 'hidden' ? 'true' : undefined}

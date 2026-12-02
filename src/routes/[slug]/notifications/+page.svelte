@@ -8,10 +8,12 @@
   import EmptyState from '../../../lib/components/EmptyState.svelte';
   import Icon from '../../../lib/components/Icon.svelte';
   import IssueKey from '../../../lib/components/IssueKey.svelte';
+  import IssueTypeIcon from '../../../lib/components/IssueTypeIcon.svelte';
   import PageHead from '../../../lib/components/PageHead.svelte';
   import { taskDetailHref, taskLinkAttrs } from '../../../lib/drawer.svelte.ts';
   import { formatCount } from '../../../lib/format.ts';
   import { formatDateTime } from '../../../lib/format-datetime.ts';
+  import { displayIssueType } from '../../../lib/issue-type-icon.ts';
   import { isUnauthenticated, loginUrl } from '../../../lib/login-redirect.ts';
   import { getNotificationCount } from '../../../lib/notification-count.svelte.ts';
   import { t } from '../../../lib/vocabulary.svelte.ts';
@@ -217,13 +219,15 @@
             {@const href = resolve('/[slug]/w/[id]', { slug, id: row.issue.workspace_id })}
             {@const id = encodeURIComponent(row.issue.id)}
             {@const kind = row.issue.kind}
+            {@const issueTypeId = `${row.id}-issue-type`}
             {@const issueKeyId = `${row.id}-issue-key`}
             <span class="feed-text issue-type-title">
+              <IssueTypeIcon id={issueTypeId} type={displayIssueType(kind, row.issue.issue_type)} />
               <IssueKey id={issueKeyId} value={row.issue.issue_key} />
               <!-- eslint-disable svelte/no-navigation-without-resolve -- resolve した経路に課題を開く問い合わせを足す -->
               <a
                 class="entry-title"
-                aria-describedby={row.issue.issue_key == null ? undefined : issueKeyId}
+                aria-describedby={row.issue.issue_key == null ? issueTypeId : `${issueTypeId} ${issueKeyId}`}
                 href={kind === 'task'
                   ? taskDetailHref(`${href}?task=${id}`)
                   : `${href}?${kind === 'epic' ? 'epic_id' : 'story'}=${id}`}
