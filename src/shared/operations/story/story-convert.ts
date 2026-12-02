@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { issueTypeSchema } from '../../story.ts';
 import { idSchema } from '../../id.ts';
 import { conflictReasonOf } from '../conflict-reason.ts';
 import { defineOperation } from '../define.ts';
 
-// 変えた先の種類。ストーリーはタスクかエピックに変えられる
-export const storyConvertKinds = ['task', 'epic'] as const;
+// API の task はサブタスク、issue_task はストーリーと同じ階層のタスク。
+export const storyConvertKinds = ['task', 'epic', 'story', 'bug', 'issue_task'] as const;
 export type StoryConvertKind = (typeof storyConvertKinds)[number];
 
 // ストーリーの種類の変更を 409 の conflict で断った理由（details.reason）。
@@ -25,23 +26,23 @@ export function storyConvertConflictReasonOf(details: unknown): StoryConvertConf
   return conflictReasonOf(details, storyConvertConflictReasons);
 }
 
-// ストーリーを、タスクかエピックに変える。行き先の表に作り直し、元のストーリーは論理削除する（ID と URL が変わる）。
-// 引き継ぐのは、題、本文、期日、リンク、作った人、区分（親のエピックから引き継いでいた値）。受け入れ基準は、先の本文の末尾に
-// 見出し（## 受け入れ基準）つきで写す（本文が空なら見出しから始める）。先のタスクは未着手で、担当とポイントは空。
-// 位置は最上段（親なし）の末尾（タスクなら親のないタスクの末尾、エピックならエピックの末尾）。
-// 元と先の対応（kind_conversions）、お気に入りの付け替え、変更の履歴（元に delete、先に create）を同時に書く。
-// 変えられるのは、作った人とリーダー（管理者を含む）。それ以外は 403 の forbidden。
-// 無いストーリー（別の組織・別のワークスペース・削除済みを含む）は 404。権限より先に、存在で決める。
-// 変えた後の再送は 404 のまま、details に先の種類と ID（converted_to: { kind, id }）を添える。
-// 同時に届いて負けた側は 409（reason は changed）で、同じ converted_to を添える。
-// 断る理由は storyConvertConflictReasons。何も書かれない
+// 種類間の変更、引き継ぐ値、エラーの詳細は docs/requirements.md の「種類の変更」。
 export const storyConvert = defineOperation({
   name: 'story-convert',
   description:
-    'ストーリーをタスクかエピックに変える（行き先に作り直し、元は削除する。受け入れ基準は本文の末尾に写す）。作った人とリーダー（管理者を含む）だけが変えられる。配下にタスクがある、完了している、親のエピックが完了している、写すと本文が上限を超えるストーリーは変えられない',
+    'ストーリー・バグ・タスクの種類を変える。同じ階層（kind: story、bug、issue_task）は ID を保ち、エピック・サブタスク（kind: epic、task）へは作り直す。expected_issue_type を渡すと、想定した元の種類と同じ場合だけ変更する。既に先の種類なら同じ ID を返す。作った人かリーダー（管理者を含む）が変えられる。完了済み、配下あり、親のエピックが完了済み、受け入れ基準を写した本文が上限を超えると断る',
   mode: 'write',
   permission: 'member',
   workspace: true,
-  input: z.object({ workspace_id: idSchema, story_id: idSchema, kind: z.enum(storyConvertKinds) }),
-  output: z.object({ story_id: z.string(), kind: z.enum(storyConvertKinds), id: z.string() }),
+  input: z.object({
+    workspace_id: idSchema,
+    story_id: idSchema,
+    kind: z.enum(storyConvertKinds),
+    expected_issue_type: issueTypeSchema.optional(),
+  }),
+  output: z.object({
+    story_id: z.string(),
+    kind: z.enum(storyConvertKinds),
+    id: z.string(),
+  }),
 });

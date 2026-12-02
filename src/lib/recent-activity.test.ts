@@ -45,6 +45,16 @@ describe('activitySentence', () => {
     expect(fieldLabels(['__proto__', 'constructor'], t)).toEqual(['そのほかの欄']);
   });
 
+  test('種類の変更は前後の種類を表示する', () => {
+    const event = { kind: 'update', fields: ['issue_type'], issue_type_change: ['bug', 'task'] } as const;
+    expect(
+      activitySentence(
+        entry({ event: { ...event, fields: [...event.fields], issue_type_change: [...event.issue_type_change] } }),
+        t,
+      ),
+    ).toBe('若葉 湊がバグをタスクに変えた');
+  });
+
   test('した人が分からない行は、定期処理か運用者として出す', () => {
     expect(activitySentence(entry({ actor: null }), t)).toBe('定期処理か運用者が作成した');
   });

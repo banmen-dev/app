@@ -10,7 +10,12 @@
     setTaskOpenMode,
     type TaskOpenMode,
   } from '../../../../../../lib/drawer.svelte.ts';
-  import { convertedHref, type ConvertOutcome, type ConvertTo } from '../../../../../../lib/convert-kind.ts';
+  import {
+    convertedHref,
+    convertWord,
+    type ConvertOutcome,
+    type ConvertTo,
+  } from '../../../../../../lib/convert-kind.ts';
   import { finishConvert } from '../../../../../../lib/convert-finish.ts';
   import { focusFirstTaskRow, focusIsFree, focusPageHeading } from '../../../../../../lib/focus-heading.ts';
   import { focusToastAction, resumeToast, showToast } from '../../../../../../lib/toast.svelte.ts';
@@ -105,7 +110,10 @@
       showToast(
         outcome.already
           ? t('convertKindChanged')
-          : t('convertKindDone', { from: t(outcome.from.kind), to: t(outcome.to.kind) }),
+          : t('convertKindDone', {
+              from: t(convertWord(outcome.from.kind, outcome.from.issueType)),
+              to: t(convertWord(outcome.to.kind, outcome.to.issueType)),
+            }),
         'check',
       );
       await redirectTo(outcome.to);

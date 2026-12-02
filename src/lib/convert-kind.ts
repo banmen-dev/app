@@ -1,6 +1,7 @@
 import { epicConvert, epicConvertConflictReasonOf, epicGet } from '../shared/operations/epic/index.ts';
 import { storyConvert, storyConvertConflictReasonOf, storyGet } from '../shared/operations/story/index.ts';
 import { taskConvert, taskConvertConflictReasonOf, taskDetail } from '../shared/operations/task/index.ts';
+import { issueTypeWord, type IssueType } from '../shared/story.ts';
 import type { DictionaryKey, TemplateParams } from '../shared/vocabulary.ts';
 import { callOperation, type ApiResult } from './api.ts';
 import { convertedToOf, convertedHref, type ConvertTo, type ItemKind } from './convert-redirect.ts';
@@ -14,16 +15,33 @@ export type { ConvertTo, ItemKind };
 
 // ダイアログが親に渡す結果。converted の already は、別の人が先に変えていた（この操作で変えたのではない）
 export type ConvertOutcome =
-  | { type: 'converted'; from: { kind: ItemKind; id: string }; to: ConvertTo; already: boolean }
+  | {
+      type: 'converted';
+      from: { kind: ItemKind; id: string; issueType?: IssueType };
+      to: ConvertTo & { issueType?: IssueType };
+      already: boolean;
+    }
   | { type: 'gone' }
   | { type: 'closed' };
 
 // 変える先に選べる種類。元の種類は含まない（先頭が既定）
-export const convertTargets: Record<ItemKind, readonly [ItemKind, ItemKind]> = {
-  task: ['story', 'epic'],
-  story: ['task', 'epic'],
-  epic: ['story', 'task'],
+export type ConvertChoice = ItemKind | 'bug' | 'issueTask';
+
+export const convertTargets: Record<ConvertChoice, readonly [ConvertChoice, ...ConvertChoice[]]> = {
+  task: ['story', 'epic', 'bug', 'issueTask'],
+  story: ['task', 'epic', 'bug', 'issueTask'],
+  bug: ['story', 'issueTask', 'task', 'epic'],
+  issueTask: ['story', 'bug', 'task', 'epic'],
+  epic: ['story', 'task', 'bug', 'issueTask'],
 };
+
+export function convertWord(kind: ItemKind, issueType?: IssueType): ConvertChoice {
+  return kind === 'story' && issueType !== undefined ? issueTypeWord(issueType) : kind;
+}
+
+export function isMiddleKind(choice: ConvertChoice): boolean {
+  return choice === 'story' || choice === 'bug' || choice === 'issueTask';
+}
 
 // 変えられない理由。送る前に詳細から分かるものと、サーバーが 409 の details.reason で断るもの
 export type ConvertBlock =
@@ -57,6 +75,8 @@ export function blockText(block: ConvertBlock, kind: ItemKind): string {
     done: t('done'),
     task: t('task'),
     story: t('story'),
+    bug: t('bug'),
+    issueTask: t('issueTask'),
     epic: t('epic'),
     sprint: t('sprint'),
     children: kind === 'epic' ? t('story') : t('task'),
@@ -67,7 +87,7 @@ export function blockText(block: ConvertBlock, kind: ItemKind): string {
 }
 
 // 引き継がれないものの文（元の種類と先の種類ごとの1行ずつ）。空なら、引き継がれないものは無い
-export function lostLines(from: ItemKind, to: ItemKind): string[] {
+export function lostLines(from: ConvertChoice, to: ConvertChoice): string[] {
   const lines: string[] = [];
   if (from === 'task') {
     lines.push(
@@ -103,6 +123,7 @@ export type ConvertFacts = {
   title: string;
   // 呼んだ人が変えられるか（作った人かリーダー。削除できる人と同じ）
   allowed: boolean;
+  issueType?: IssueType;
   // 送る前に分かる、変えられない理由。無ければ null
   block: ConvertBlock | null;
 };
@@ -138,7 +159,15 @@ export async function readConvertFacts(
           : result.data.parent_finished
             ? 'parent_completed'
             : null;
-    return { ok: true, data: { title: result.data.story.title, allowed: result.data.can_delete, block } };
+    return {
+      ok: true,
+      data: {
+        title: result.data.story.title,
+        allowed: result.data.can_delete,
+        block,
+        issueType: result.data.story.issue_type,
+      },
+    };
   }
   const result = await callOperation(epicGet, { workspace_id: workspaceId, epic_id: id }, { slug });
   if (!result.ok) return result;
@@ -153,30 +182,38 @@ export async function sendConvert(
   slug: string,
   workspaceId: string,
   id: string,
-  to: ItemKind,
-): Promise<ApiResult<ConvertTo>> {
-  if (from === 'task') {
-    const result = await callOperation(
-      taskConvert,
-      { workspace_id: workspaceId, task_id: id, kind: to as 'story' | 'epic' },
-      { slug },
-    );
-    return result.ok ? { ok: true, data: { kind: result.data.kind, id: result.data.id } } : result;
-  }
-  if (from === 'story') {
-    const result = await callOperation(
+  to: ConvertChoice,
+  expectedIssueType?: IssueType,
+): Promise<ApiResult<ConvertTo & { issueType?: IssueType }>> {
+  const kind = to === 'issueTask' ? 'issue_task' : to;
+  const target = { workspace_id: workspaceId, kind } as const;
+  let result: ApiResult<{ kind: typeof kind; id: string }>;
+  if (from === 'task' && kind !== 'task') {
+    result = await callOperation(taskConvert, { ...target, task_id: id, kind }, { slug });
+  } else if (from === 'story') {
+    result = await callOperation(
       storyConvert,
-      { workspace_id: workspaceId, story_id: id, kind: to as 'task' | 'epic' },
+      {
+        ...target,
+        story_id: id,
+        ...(expectedIssueType === undefined ? {} : { expected_issue_type: expectedIssueType }),
+      },
       { slug },
     );
-    return result.ok ? { ok: true, data: { kind: result.data.kind, id: result.data.id } } : result;
+  } else if (from === 'epic' && kind !== 'epic') {
+    result = await callOperation(epicConvert, { ...target, epic_id: id, kind }, { slug });
+  } else {
+    throw new RangeError('Invalid conversion target');
   }
-  const result = await callOperation(
-    epicConvert,
-    { workspace_id: workspaceId, epic_id: id, kind: to as 'story' | 'task' },
-    { slug },
-  );
-  return result.ok ? { ok: true, data: { kind: result.data.kind, id: result.data.id } } : result;
+  if (!result.ok) return result;
+  const destination = result.data;
+  if (destination.kind === 'bug' || destination.kind === 'issue_task') {
+    return {
+      ok: true,
+      data: { kind: 'story', id: destination.id, issueType: destination.kind === 'bug' ? 'bug' : 'task' },
+    };
+  }
+  return { ok: true, data: { kind: destination.kind, id: destination.id } };
 }
 
 // 409 の details.reason を、変えられない理由に直す。changed（読んでから書くまでに別の要求が変えた）は理由にしない

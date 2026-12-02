@@ -497,9 +497,13 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
               ...mergeTargetConditions(eb, organizationId, entity, mergeTarget),
               // 書く欄が、読んだときの値のまま
               ...(values.title === undefined ? [] : [eb('title', 'is', current.title)]),
+              // 種類の変更と重なったとき、バグやタスクに受け入れ基準を書き込まない
               ...(values.acceptance_criteria_md === undefined
                 ? []
-                : [eb('acceptance_criteria_md', 'is', current.acceptance_criteria_md)]),
+                : [
+                    eb('acceptance_criteria_md', 'is', current.acceptance_criteria_md),
+                    eb('issue_type', '=', current.issue_type),
+                  ]),
               ...(values.body_md === undefined ? [] : [eb('body_md', 'is', current.body_md)]),
               // 開始日と期日は、どちらかを書くなら両方が読んだときの値のまま（開始日が期日以前であることを、書く文の条件にも入れる）
               ...(!expectedDates && values.due_on === undefined && values.start_on === undefined

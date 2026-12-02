@@ -23,8 +23,14 @@ function respond(status: number, body: unknown): void {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('変える先', () => {
-  test('元の種類を除いた2つで、操作の定義の行き先と同じ', () => {
-    expect(convertTargets).toEqual({ task: ['story', 'epic'], story: ['task', 'epic'], epic: ['story', 'task'] });
+  test('すべての元の種類で、自分以外の4種類を選べる', () => {
+    for (const [source, targets] of Object.entries(convertTargets)) {
+      expect([...targets].sort()).toEqual(
+        Object.keys(convertTargets)
+          .filter((choice) => choice !== source)
+          .sort(),
+      );
+    }
   });
 
   test('先の項目を開く問い合わせの名前は、引き出しの URL と同じ', () => {
@@ -150,9 +156,11 @@ describe('送る前に分かる理由', () => {
   });
 
   test('ストーリーは配下のタスクがあれば has_children、完了していれば completed', async () => {
-    const story = { id: 's1', title: 'ス' };
+    const story = { id: 's1', title: 'ス', issue_type: 'bug' };
     respond(200, { story, can_delete: true, children: { tasks: 2 }, completed_at: null });
-    expect(await readConvertFacts('story', 'aoba', 'w1', 's1')).toMatchObject({ data: { block: 'has_children' } });
+    expect(await readConvertFacts('story', 'aoba', 'w1', 's1')).toMatchObject({
+      data: { block: 'has_children', issueType: 'bug' },
+    });
     respond(200, { story, can_delete: true, children: { tasks: 2 }, completed_at: '2026-01-01T00:00:00Z' });
     expect(await readConvertFacts('story', 'aoba', 'w1', 's1')).toMatchObject({ data: { block: 'completed' } });
     respond(200, { story, can_delete: true, children: { tasks: 0 }, completed_at: null });
@@ -189,6 +197,21 @@ describe('送る前に分かる理由', () => {
 });
 
 describe('変える', () => {
+  test('中段のタスクとサブタスクを別の行き先として送る', async () => {
+    respond(200, { story_id: 's1', kind: 'issue_task', id: 's1' });
+    expect(await sendConvert('story', 'aoba', 'w1', 's1', 'issueTask', 'bug')).toEqual({
+      ok: true,
+      data: { kind: 'story', id: 's1', issueType: 'task' },
+    });
+    const [, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual({
+      workspace_id: 'w1',
+      story_id: 's1',
+      kind: 'issue_task',
+      expected_issue_type: 'bug',
+    });
+  });
+
   test('元の種類の操作を呼び、先の種類と ID に揃えて返す', async () => {
     respond(200, { task_id: 't1', kind: 'story', id: 's9' });
     expect(await sendConvert('task', 'aoba', 'w1', 't1', 'story')).toEqual({

@@ -6,7 +6,6 @@ import { setFixedNow } from '../src/shared/clock.ts';
 import {
   storyChoices,
   storyComplete,
-  storyConvert,
   storyDelete,
   storyCreate,
   storyGet,
@@ -1151,11 +1150,6 @@ describe('同じ階層の課題の種類', () => {
           issue_type: [null, issue_type],
         });
         expect((await update(target, story.id, { acceptance_criteria_md: '基準' })).status).toBe(400);
-        const converted = await post(app, storyConvert, {
-          ...scoped,
-          body: { ...context, story_id: story.id, kind: 'epic' },
-        });
-        expect(converted.status).toBe(404);
         const foreign = await post(app, storyGet, {
           slug: other.slug,
           token: other.member.token,

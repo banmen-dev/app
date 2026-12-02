@@ -5,10 +5,10 @@
 // seed のセッション（seed/sessions.ts）の Cookie で開く。あおば開発の管理者はミナト。書き換える確かめは、作ったワークスペースで行う
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { commentCreate } from '../src/shared/operations/task/index.ts';
+import { commentCreate, taskConvert } from '../src/shared/operations/task/index.ts';
 import { backlogTree } from '../src/shared/operations/task/backlog-tree.ts';
 import { taskDetail } from '../src/shared/operations/task/task-detail.ts';
-import { rewriteOperation } from './operations.ts';
+import { rewriteOperation, routeOperation } from './operations.ts';
 import {
   addEpicRow,
   addStoryRow,
@@ -47,9 +47,9 @@ test('タスクをストーリーに変える: 引き継がれないものが出
   await addTaskRow(page, '見積もりを出す');
 
   const dialog = await openConvert(page, '見積もりを出す');
-  // 変える先は元の種類を除く2つで、先頭のストーリーが既定
+  // 変える先は元の種類を除く4つで、先頭のストーリーが既定
   const group = dialog.getByRole('radiogroup', { name: '変える先' });
-  await expect(group.getByRole('radio')).toHaveCount(2);
+  await expect(group.getByRole('radio')).toHaveCount(4);
   await expect(group.getByRole('radio', { name: 'ストーリー' })).toBeChecked();
   await expect(group.getByRole('radio', { name: 'エピック' })).not.toBeChecked();
   // 引き継がれないもの（タスクのポイント、担当、依頼先、リポジトリ、今日やるの印）
@@ -68,20 +68,56 @@ test('タスクをストーリーに変える: 引き継がれないものが出
   expect(await collect()).toEqual([]);
 });
 
-test('ストーリーをエピックに変える（行の「⋯」。エピックの題のリンクにフォーカスが移る）', async ({ page }) => {
-  await createWorkspace(page, 'ストーリーを変えるワークスペース');
-  await addStoryRow(page, '会員の登録を簡単にする');
+test('同じ階層では URL とお気に入りを保ち、階層を変えると先の行を開ける', async ({ page }) => {
+  const title = `種類を直す課題 ${crypto.randomUUID()}`;
+  await createWorkspace(page, '同じ ID で種類を直すワークスペース');
+  await addStoryRow(page, title);
 
-  const dialog = await openConvert(page, '会員の登録を簡単にする');
-  const group = dialog.getByRole('radiogroup', { name: '変える先' });
-  await expect(group.getByRole('radio', { name: 'サブタスク' })).toBeChecked();
-  await group.getByRole('radio', { name: 'エピック' }).check();
+  const row = page.locator('a[data-story-id]', { hasText: title });
+  const href = await row.getAttribute('href');
+  await row.click();
+  const drawer = page.getByRole('dialog', { name: title, exact: true });
+  const star = drawer.getByRole('button', { name: 'お気に入りにする', exact: true });
+  await star.click();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+  await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
+
+  for (const [from, to] of [
+    ['ストーリー', 'バグ'],
+    ['バグ', 'タスク'],
+  ] as const) {
+    const dialog = await openConvert(page, title);
+    await dialog.getByRole('radio', { name: to, exact: true }).check();
+    await expect(dialog.getByText('ID、URL、お気に入りはそのままです。', { exact: false })).toBeVisible();
+    await dialog.getByRole('button', { name: '変える', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.locator('.toasts:visible .toast', { hasText: `${from}を${to}に変えました` })).toBeVisible();
+    await expect(row).toBeFocused();
+    await expect(row).toHaveAttribute('href', href!);
+    await expect(row).toHaveAccessibleDescription(to);
+  }
+
+  await page.locator('.nav-favorites').getByRole('link', { name: title, exact: true }).click();
+  await expect(drawer).toBeVisible();
+  await expect(star).toHaveAttribute('aria-pressed', 'true');
+
+  await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
+
+  const toEpic = '会員の登録を簡単にする';
+  await addStoryRow(page, toEpic);
+  const dialog = await openConvert(page, toEpic);
+  await expect(dialog.getByRole('radio', { name: 'サブタスク', exact: true })).toBeChecked();
+  await dialog.getByRole('radio', { name: 'エピック', exact: true }).check();
   await dialog.getByRole('button', { name: '変える', exact: true }).click();
-
   await expect(page.locator('.toasts:visible .toast', { hasText: 'ストーリーをエピックに変えました' })).toBeVisible();
-  const epic = page.locator('a[data-epic-id]', { hasText: '会員の登録を簡単にする' });
-  await expect(epic).toBeVisible();
-  await expect(epic).toBeFocused();
+  await expect(page.locator('a[data-epic-id]', { hasText: toEpic })).toBeFocused();
+
+  await page.goto('/aoba');
+  const activity = page.locator('.activity-row', { hasText: title });
+  await expect(activity.filter({ hasText: 'がストーリーをバグに変えた' })).toBeVisible();
+  await expect(activity.filter({ hasText: 'がバグをタスクに変えた' })).toBeVisible();
 });
 
 test('子のあるストーリーは、理由が添えられて変える先を選べず、主ボタンも押せない', async ({ page }) => {
@@ -108,7 +144,7 @@ test('子のあるストーリーは、理由が添えられて変える先を�
   await expect(page.getByRole('button', { name: '操作: 決済を整える', exact: true })).toBeFocused();
 });
 
-test('コメントのあるタスクは、送ると理由が出て変えられない', async ({ page, baseURL }) => {
+test('変換を断られた理由を出し、使える行き先は選び直せる', async ({ page, baseURL }) => {
   await createWorkspace(page, 'コメントのあるサブタスクのワークスペース');
   await addTaskRow(page, '仕様を確かめる');
   const taskId = await page.locator('a[data-task-id]', { hasText: '仕様を確かめる' }).getAttribute('data-task-id');
@@ -127,6 +163,38 @@ test('コメントのあるタスクは、送ると理由が出て変えられ�
   await expect(dialog.getByRole('radio').first()).toBeDisabled();
   await dialog.getByRole('button', { name: 'やめる' }).click();
   await expect(page.locator('a[data-task-id]', { hasText: '仕様を確かめる' })).toBeVisible();
+  await expect(dialog).toBeHidden();
+
+  const pendingTitle = '置く先が完了したときに選び直す';
+  await addTaskRow(page, pendingTitle);
+  // サブタスクの読み取り後、書き込みまでにエピックが完了した応答を再現する
+  let requests = 0;
+  const unroute = await routeOperation(page, taskConvert, AOBA, (call) => {
+    requests++;
+    return call.fail(409, 'conflict', { details: { reason: 'parent_completed' } });
+  });
+  const blocked = await openConvert(page, pendingTitle);
+  const blockedSubmit = blocked.getByRole('button', { name: '変える', exact: true });
+  await blockedSubmit.click();
+  await expect(blocked.getByRole('alert')).toContainText('置く先のエピック');
+  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'true');
+  await expect(blockedSubmit).toHaveAccessibleDescription(/変える先を選び直してください/);
+  await expect(blocked.getByText('引き継がれないもの', { exact: true })).toHaveCount(0);
+  for (const name of ['ストーリー', 'バグ', 'タスク']) {
+    await expect(blocked.getByRole('radio', { name, exact: true })).toBeDisabled();
+  }
+  const epicTarget = blocked.getByRole('radio', { name: 'エピック', exact: true });
+  await expect(epicTarget).not.toBeChecked();
+  await blockedSubmit.click({ force: true });
+  await expect(blocked).toBeVisible();
+  expect(requests).toBe(1);
+
+  await unroute();
+  await epicTarget.check();
+  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'false');
+  await blockedSubmit.click();
+  await expect(blocked).toBeHidden();
+  await expect(page.locator('a[data-epic-id]', { hasText: pendingTitle })).toBeFocused();
 });
 
 test('変える前のタスクの URL を開くと、変えた先のストーリーの引き出しが開く', async ({ page }) => {

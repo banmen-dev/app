@@ -1542,7 +1542,7 @@
           <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
           ${st.doneAt ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
           ${storyDoneControl(key, st, open.length, Boolean(opts.blocked))}
-          ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), ...(issueType === "story" ? [convertItem("story", sid)] : [])]) : ""}
+          ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), convertItem("story", sid)]) : ""}
         </span>
       </div>
       <div class="tree-children" id="tree-${key}">${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
@@ -2502,7 +2502,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   const storyAcText = (st) => st.acMd ?? (st.ac || []).map((a) => `- ${a}`).join("\n");
   function storyMenuHtml(st) {
     const items = [{ attr: `data-dialog="moveStory" data-story-id="${drawer.id}"`, label: "親を移す", icon: "swap" },
-      ...(drawer.canDelete && (st.issueType || "story") === "story" ? [convertItem("story", drawer.id)] : []),
+      ...(drawer.canDelete ? [convertItem("story", drawer.id)] : []),
       ...(drawer.canDelete ? [{ attr: `data-dialog="deleteStory" data-tree-delete-id="${drawer.id}"`, label: `この${t(st.issueType || "story")}を削除する`, icon: "trash", danger: true }] : [])];
     return drawerReadOnly() || !items.length ? "" : rowMenu(st.title, items);
   }
@@ -3233,35 +3233,81 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     document.querySelector(".dialog-sheet").classList.add("is-danger");
   }
   // 種類を変える確認（本番の ConvertKindDialog。#1649）。引き出しの「⋯」と行の「⋯」から開く。変える先をラジオで選び（元の種類は除く）、
-  // 引き継ぐものと引き継がれないものを出す。作り直すので URL が変わる。変えられないとき（配下がある、完了している）は、選択肢を選べなくして理由を添える。
+  // 引き継ぐものと URL の扱いを出す。変えられないとき（配下がある、完了している）は、選択肢を選べなくして理由を添える。
   // opts.block は送る前に分かる理由（completed、has_children）、opts.alert は送って断られた理由（コメントがある）
   function convertItem(kind, id) {
     return { attr: `data-dialog="convertKind" data-convert-kind="${kind}" data-convert-id="${id}"`, label: "種類を変える", icon: "refresh" };
   }
   function convertKindDialog(kind, id, opts = {}) {
     const item = kind === "task" ? task(id) : kind === "story" ? D.stories[id] : D.epics[id];
-    const targets = { task: ["story", "epic"], story: ["task", "epic"], epic: ["story", "task"] }[kind];
-    const lost = [
-      ...(kind === "task" ? [`${t("points")}、${t("assignee")}、${t("delegatee")}、${t("repository")}、${t("todayMark")}の印`] : []),
-      ...(kind === "story" ? ["受け入れ基準の欄（本文の末尾に写すので、内容は残ります）"] : []),
-      ...(kind === "epic" ? ["報酬の段階と依頼主"] : []),
-      ...(kind !== "task" && targets[0] === "task" ? [`${t("task")}は未着手で、${t("points")}と${t("assignee")}は空になります`] : []),
+    const source = kind === "story" ? (item.issueType === "task" ? "issueTask" : item.issueType || "story") : kind;
+    const targets = {
+      task: ["story", "epic", "bug", "issueTask"],
+      story: ["task", "epic", "bug", "issueTask"],
+      bug: ["story", "issueTask", "task", "epic"],
+      issueTask: ["story", "bug", "task", "epic"],
+      epic: ["story", "task", "bug", "issueTask"],
+    }[source];
+    const lost = (target) => [
+      ...(source === "task" ? [`${t("points")}、${t("assignee")}、${t("delegatee")}、${t("repository")}、${t("todayMark")}の印`] : []),
+      ...(source === "story" ? ["受け入れ基準の欄（本文の末尾に写すので、内容は残ります）"] : []),
+      ...(source === "epic" ? ["報酬の段階と依頼主"] : []),
+      ...(target === "task" ? [`${t("task")}は未着手で、${t("points")}と${t("assignee")}は空になります`] : []),
     ];
+    const lostMarkup = (target) => {
+      const lines = lost(target);
+      return `<span class="field-label">引き継がれないもの</span>${(lines.length ? lines : ["ありません"])
+        .map((line) => `<span class="field-hint">${line}</span>`).join("")}`;
+    };
+    const urlHint = (target) => kind === "story" && ["story", "bug", "issueTask"].includes(target)
+      ? "ID、URL、お気に入りはそのままです。変更履歴に種類が残ります。"
+      : "作り直すので、URL が変わります。変える前の URL を開くと、変えた先へ案内します。";
+    const message = (target) => `${t(source)}を${t(target)}に変えました`;
     const children = kind === "epic" ? t("story") : t("task");
     const reason = opts.block === "completed" ? `${t("done")}しているため、種類を変えられません。先に${t("done")}を取り消してください`
       : opts.block === "has_children" ? `配下に${children}があるため、種類を変えられません。先に配下を別の親へ移すか、削除してください` : "";
+    const chooseAgain = Boolean(opts.chooseAgain);
+    const canChoose = !reason && (!opts.alert || chooseAgain);
+    const initial = canChoose && !chooseAgain ? (targets.includes(opts.to) ? opts.to : targets[0]) : null;
+    const alert = opts.alert ?? (chooseAgain
+      ? `置く先の${t("epic")}が${t("done")}しているため、${t("story")}・${t("bug")}・${t("issueTask")}には変えられません` : "");
+    const reasonId = reason ? "d-conv-reason" : "d-conv-alert";
+    const hintId = chooseAgain ? "d-conv-again" : initial ? "d-conv-hint" : reasonId;
     openDialog(`「${esc(item.title)}」の種類を変える`,
       `<div class="field"><span class="field-label" id="d-conv-label">変える先</span>
-         <div class="choice-list" role="radiogroup" aria-labelledby="d-conv-label">
-           ${targets.map((k, i) => `<label class="choice"><input type="radio" name="d-conv"${i === 0 && !reason ? " checked" : ""}${reason ? ` disabled aria-describedby="d-conv-reason"` : ""}><div><b>${t(k)}</b></div></label>`).join("")}
-         </div>${reason ? `<span class="field-hint" id="d-conv-reason">${reason}</span>` : ""}</div>
+         <div class="choice-list" role="radiogroup" aria-labelledby="d-conv-label"${chooseAgain ? ' aria-describedby="d-conv-again"' : ""}>
+           ${targets.map((k) => {
+             const disabled = !canChoose || (chooseAgain && k !== "epic");
+             return `<label class="choice"><input type="radio" name="d-conv" value="${k}"${k === initial ? " checked" : ""}${disabled ? ` disabled aria-describedby="${reasonId}"` : ""}><div><b>${t(k)}</b></div></label>`;
+           }).join("")}
+         </div>
+         ${reason ? `<span class="field-hint" id="d-conv-reason">${reason}</span>` : ""}
+         ${chooseAgain ? '<span class="field-hint" id="d-conv-again">変える先を選び直してください。</span>' : ""}</div>
        <div class="field"><span class="field-label">引き継ぐもの</span><span class="field-hint">題、本文、${t("due")}、リンク、${t("requester")}、${t("category")}</span></div>
-       <div class="field"><span class="field-label">引き継がれないもの</span>${lost.map((line) => `<span class="field-hint">${line}</span>`).join("") || `<span class="field-hint">ありません</span>`}</div>
-       <p class="field-hint">作り直すので、URL が変わります。変える前の URL を開くと、変えた先へ案内します。</p>
-       ${opts.alert ? `<div class="callout is-danger" role="alert">${icon("alert")}<span>${opts.alert}</span></div>` : ""}`,
-      `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button>${reason
-        ? `<button class="btn is-primary" type="button" aria-disabled="true" aria-describedby="d-conv-reason">変える</button>`
-        : `<button class="btn is-primary" type="button" data-close-dialog data-toast="${t(kind)}を${t(targets[0])}に変えました">変える</button>`}`);
+       <div class="field" id="d-conv-lost"${initial ? "" : " hidden"}>${initial ? lostMarkup(initial) : ""}</div>
+       <p class="field-hint" id="d-conv-hint"${initial ? "" : " hidden"}>${initial ? urlHint(initial) : ""}</p>
+       ${alert ? `<div class="callout is-danger" role="alert" id="d-conv-alert">${icon("alert")}<span>${alert}</span></div>` : ""}`,
+      `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button>
+       <button class="btn is-primary" type="button" id="d-conv-submit" aria-describedby="${hintId}"${initial ? ` data-close-dialog data-toast="${message(initial)}"` : ' aria-disabled="true"'}>変える</button>`);
+    if (!canChoose) return;
+    const lostField = document.getElementById("d-conv-lost");
+    const hint = document.getElementById("d-conv-hint");
+    const submit = document.getElementById("d-conv-submit");
+    for (const input of document.querySelectorAll('input[name="d-conv"]:enabled')) {
+      input.addEventListener("change", () => {
+        lostField.innerHTML = lostMarkup(input.value);
+        lostField.hidden = false;
+        hint.textContent = urlHint(input.value);
+        hint.hidden = false;
+        const again = document.getElementById("d-conv-again");
+        if (again) again.hidden = true;
+        input.closest('[role="radiogroup"]').removeAttribute("aria-describedby");
+        submit.setAttribute("aria-describedby", hint.id);
+        submit.removeAttribute("aria-disabled");
+        submit.dataset.closeDialog = "";
+        submit.dataset.toast = message(input.value);
+      });
+    }
   }
   // 実データを変えず、検索で候補を絞ったときと、循環で断られたときのダイアログを見せる。
   function taskDependencyDialog(trigger) {
@@ -3544,9 +3590,10 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     },
     // エピックとストーリーの削除（本番の TreeDeleteDialog）。それぞれのダイアログの下の「この<エピック>を削除する」から開く。
     // 配下の件数と、配下の扱い（既定は残す）を選ばせる。配下が無ければ選ばせず、その旨だけを出す。長いタイトルは折り返す
-    convertKind: (el) => convertKindDialog(el?.dataset?.convertKind || "task", el?.dataset?.convertId || "t1"),
+    convertKind: (el) => convertKindDialog(el?.dataset?.convertKind || "task", el?.dataset?.convertId || "t1", { to: el?.dataset?.convertTo }),
     convertStoryHasChildren: () => convertKindDialog("story", "s4", { block: "has_children" }),
     convertEpicCompleted: () => convertKindDialog("epic", "e1", { block: "completed" }),
+    convertChooseAgain: () => convertKindDialog("task", "t1", { chooseAgain: true }),
     convertTaskComments: () => convertKindDialog("task", tasksWhere((x) => x.story && !x.doneAt)[0].id,
       { alert: `コメントがある${t("task")}は、種類を変えられません。コメントは変えた先へ移せないためです` }),
     deleteEpic: (el) => treeDeleteDialog("epic", el?.dataset?.treeDeleteId || "e1"),

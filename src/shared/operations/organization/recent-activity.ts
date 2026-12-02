@@ -22,11 +22,18 @@ export const recentActivityTargetSchema = z.object({
   issue_type: issueTypeSchema.optional(),
 });
 
-// 内容。change_logs の action と changes_json の欄の名前から決め、changes_json の値そのものは返さない（task-history と同じ）。
+// 内容。change_logs の action と changes_json の欄の名前から決め、種類の変更では変更前後の種類も返す。
 // update の fields は、変えた欄の名前（保存した順）。知らない欄の名前もそのまま返し、画面が「そのほかの欄」にする
+export const activityConversionKindSchema = z.enum(['epic', 'story', 'bug', 'task', 'subtask']);
+const activityConversionSchema = z.tuple([activityConversionKindSchema, activityConversionKindSchema]);
+
 const eventSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('create') }),
-  z.object({ kind: z.literal('update'), fields: z.array(z.string()) }),
+  z.object({ kind: z.literal('create'), issue_type_change: activityConversionSchema.optional() }),
+  z.object({
+    kind: z.literal('update'),
+    fields: z.array(z.string()),
+    issue_type_change: activityConversionSchema.optional(),
+  }),
   z.object({ kind: z.literal('complete') }),
   z.object({ kind: z.literal('reopen') }),
   // コメント。本文は先頭の RECENT_ACTIVITY_BODY_LENGTH コードポイント以内（書記素を割らない）の平文（Markdown のまま）で、切ったときは truncated が真
@@ -53,7 +60,7 @@ export const recentActivityEntrySchema = z.object({
 // 権限や配分など、リーダーと管理者だけが見られる履歴（entity_type が task、story、epic 以外）とコメントの編集と削除の履歴は返さない
 export const recentActivity = defineOperation({
   name: 'recent-activity',
-  description: `所属する閉じていないワークスペースのタスク、ストーリー、エピックの変更とコメントを新しい順に ${RECENT_ACTIVITY_PAGE_SIZE} 件ずつ返す。変更の値は返さず、コメントは先頭 ${RECENT_ACTIVITY_BODY_LENGTH} コードポイント以内だけ返す`,
+  description: `所属する閉じていないワークスペースのタスク、ストーリー、エピックの変更とコメントを新しい順に ${RECENT_ACTIVITY_PAGE_SIZE} 件ずつ返す。種類の変更では変更前後の種類を返す。コメントは先頭 ${RECENT_ACTIVITY_BODY_LENGTH} コードポイント以内だけ返す`,
   mode: 'read',
   permission: 'organization',
   input: z.object({ before: cursorSchema.optional() }),

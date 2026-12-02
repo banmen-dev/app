@@ -1,5 +1,6 @@
 import { issueTypeSchema } from '../../shared/story.ts';
 import {
+  activityConversionKindSchema,
   RECENT_ACTIVITY_BODY_LENGTH,
   RECENT_ACTIVITY_PAGE_SIZE,
   RECENT_ACTIVITY_WORKSPACE_LIMIT,
@@ -44,6 +45,10 @@ type ChangeRow = {
   title: string | null;
   fields_json: string | null;
   issue_type: string | null;
+  converted_from_kind: unknown;
+  converted_from_type: unknown;
+  issue_type_before: unknown;
+  issue_type_after: unknown;
 };
 type CommentRow = {
   id: string;
@@ -83,7 +88,7 @@ export async function readMemberWorkspaces(db: OrganizationDb, userId: string): 
 // 「今日やる」の印だけを付け外しした行は出さない。
 // 対象の行が無いもの、消した対象の行は出さない（押した先が 404 になるため）。この絞り込みは索引の範囲の中で行ごとに捨てるので、
 // 消した対象の行が続くと、その分だけ長く読む（読む量は消した量に比例する）。題は対象の今の題。
-// 変えた欄の名前は SQLite が changes_json のキーから取り出し、値は運ばない（本文の値は長い）。changes_json は json_valid の CHECK がある。
+// 変えた欄の名前は SQLite が changes_json のキーから取り出し、種類だけは変更前後の値も読む。changes_json は json_valid の CHECK がある。
 // 続きは (created_at, id) < before。created_at <= を OR の外に AND で足し、索引の範囲に付ける
 export function recentChangesStatement(db: OrganizationDb, workspace: MemberWorkspace, before: Cursor | undefined) {
   const organizationId = db.organizationId;
@@ -121,6 +126,14 @@ export function recentChangesStatement(db: OrganizationDb, workspace: MemberWork
         'actor.name as actor_name',
         eb.fn.coalesce('t.title', 's.title', 'e.title').as('title'),
         's.issue_type',
+        eb
+          .fn<unknown>('json_extract', ['cl.changes_json', eb.val('$.converted_from[1].kind')])
+          .as('converted_from_kind'),
+        eb
+          .fn<unknown>('json_extract', ['cl.changes_json', eb.val('$.converted_from[1].issue_type')])
+          .as('converted_from_type'),
+        eb.fn<unknown>('json_extract', ['cl.changes_json', eb.val('$.issue_type[0]')]).as('issue_type_before'),
+        eb.fn<unknown>('json_extract', ['cl.changes_json', eb.val('$.issue_type[1]')]).as('issue_type_after'),
         changedColumnsSql('cl').as('fields_json'),
       ])
       .where('cl.organization_id', '=', organizationId)
@@ -225,12 +238,28 @@ function fieldsOf(json: string | null): string[] {
   }
 }
 
-function changeEvent(action: string, fieldsJson: string | null): RecentActivityEvent {
-  switch (action) {
-    case 'create':
-      return { kind: 'create' };
-    case 'update':
-      return { kind: 'update', fields: fieldsOf(fieldsJson) };
+function activityKindOf(kind: unknown, issueType: unknown) {
+  if (kind === 'story') return issueTypeSchema.safeParse(issueType).data ?? 'story';
+  return activityConversionKindSchema.safeParse(kind === 'task' ? 'subtask' : kind).data;
+}
+
+function changeEvent(row: ChangeRow): RecentActivityEvent {
+  switch (row.action) {
+    case 'create': {
+      const from = activityKindOf(row.converted_from_kind, row.converted_from_type);
+      const to = activityKindOf(row.entity_type, row.issue_type_after);
+      return from === undefined || to === undefined
+        ? { kind: 'create' }
+        : { kind: 'create', issue_type_change: [from, to] };
+    }
+    case 'update': {
+      const fields = fieldsOf(row.fields_json);
+      const before = issueTypeSchema.safeParse(row.issue_type_before);
+      const after = issueTypeSchema.safeParse(row.issue_type_after);
+      return row.entity_type === 'story' && before.success && after.success
+        ? { kind: 'update', fields, issue_type_change: [before.data, after.data] }
+        : { kind: 'update', fields };
+    }
     case 'complete':
       return { kind: 'complete' };
     case 'reopen':
@@ -281,7 +310,7 @@ export async function readRecentActivityEntries(
             ? {}
             : { issue_type: issueTypeSchema.parse(row.issue_type) }),
         },
-        event: changeEvent(row.action, row.fields_json),
+        event: changeEvent(row),
       });
     }
     for (const row of results[workspaces.length + index]!.rows as CommentRow[]) {
