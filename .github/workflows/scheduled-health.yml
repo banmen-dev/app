@@ -1,0 +1,47 @@
+name: scheduled-health
+
+on:
+  workflow_run:
+    workflows: [e2e-daily]
+    branches: [main]
+    types: [completed]
+  # 通知が失敗した場合も、次の監視で最新の結果を確認する。
+  schedule:
+    - cron: "38 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: scheduled-health
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  notify:
+    if: >-
+      github.ref == 'refs/heads/main'
+      && (github.event_name != 'workflow_run'
+        || (github.event.workflow_run.path == '.github/workflows/e2e-daily.yml'
+          && github.event.workflow_run.head_repository.full_name == github.repository
+          && contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event.workflow_run.event)))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Issue を書けるトークンで実行するのは main の通知処理だけ。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      - name: 定期検査の失敗と復旧を Issue に記録する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAILY_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          DAILY_RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: node scripts/scheduled-health.ts
