@@ -52,11 +52,15 @@ test('今日やることから一般のメンバーが一覧で所属先へ移�
 
   await signIn(context, baseURL, 'member');
   const collect = await watchViolations(page);
-  await page.goto('/aoba');
+  // ほかのテストが足した所属の並び順に頼らず、最初に使うワークスペースを開いておく。
+  const nav = page.locator('#app-nav');
+  await page.goto(backlog);
+  await expect(nav.getByRole('link', { name: '受託開発チーム', exact: true })).toHaveAttribute('aria-current', 'page');
+  const todayLink = nav.getByRole('link', { name: '今日やること', exact: true });
+  await todayLink.click();
   await expect(page.getByRole('heading', { level: 1, name: '今日やること', exact: true })).toBeVisible();
   const todayTasks = await page.locator('.content .entry-title').allTextContents();
-  const nav = page.locator('#app-nav');
-  await expect(nav.getByRole('link', { name: '今日やること', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(todayLink).toHaveAttribute('aria-current', 'page');
   // ワークスペースの機能は、ワークスペースの画面のタブにあり、組織の画面の左のメニューにもタブにも出さない（#1514）
   for (const label of ['バックログ', 'ボード', '計画', 'Wiki', 'メンバー', '設定'])
     await expect(nav.getByRole('link', { name: label, exact: true })).toHaveCount(0);
@@ -74,7 +78,7 @@ test('今日やることから一般のメンバーが一覧で所属先へ移�
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ', exact: true })).toBeVisible();
   await expect(page.getByText(/に終了しました。読み取り専用です。/).first()).toBeVisible();
   await expect(listOf(page).getByRole('link', { name, exact: true })).toHaveAttribute('aria-current', 'page');
-  await nav.getByRole('link', { name: '今日やること', exact: true }).click();
+  await todayLink.click();
   await expect(page).toHaveURL(/\/aoba$/);
   await expect(listOf(page).getByRole('link', { name, exact: true })).not.toHaveAttribute('aria-current');
   await expect(listOf(page).getByRole('link', { name, exact: true }).locator('use')).toHaveAttribute(

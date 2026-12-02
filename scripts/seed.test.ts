@@ -100,10 +100,10 @@ describe('seed の同意', () => {
     }
   });
 
-  test('unconsented 以外のセッションのアカウントは同意済みで、unconsented は同意の行を持たない', () => {
+  test('未同意のテスト用アカウント以外は今の版に同意済み', () => {
     const consented = new Set(seedConsentRows().map((row) => row.accountId));
     for (const [name, session] of Object.entries(SEED_SESSIONS)) {
-      assert.equal(consented.has(session.accountId), name !== 'unconsented', name);
+      assert.equal(consented.has(session.accountId), name !== 'unconsented' && name !== 'journeyFirstVisit', name);
     }
   });
 });
@@ -168,7 +168,7 @@ describe('seedSql', () => {
 
 // 空の D1 に流して中身を数える。wrangler の手元の D1 を使うので数秒かかる
 describe('pnpm db:seed', () => {
-  test('2回流しても通り、組織9つと依頼先つきのタスク、全セッション、運用者と請求管理者が入る', () => {
+  test('2回流しても通り、組織10個と依頼先つきのタスク、全セッション、運用者と請求管理者が入る', () => {
     const persistTo = mkdtempSync(path.join(tmpdir(), 'banmen-seed-test-'));
     const root = fileURLToPath(new URL('..', import.meta.url));
     const wrangler = path.join(root, 'node_modules', '.bin', 'wrangler');
@@ -218,7 +218,7 @@ describe('pnpm db:seed', () => {
       assert.equal(result.status, 0, result.stderr);
       const [row] = (JSON.parse(result.stdout) as { results: Record<string, number>[] }[])[0].results;
       assert.deepEqual(row, {
-        organizations: 9,
+        organizations: 10,
         personal_organizations: 1,
         personal_delegatees: 2,
         delegated_tasks: 1,
