@@ -100,10 +100,10 @@ describe('seed の同意', () => {
     }
   });
 
-  test('unconsented 以外のセッションのアカウントは同意済みで、unconsented は同意の行を持たない', () => {
+  test('未同意のテスト用アカウント以外は今の版に同意済み', () => {
     const consented = new Set(seedConsentRows().map((row) => row.accountId));
     for (const [name, session] of Object.entries(SEED_SESSIONS)) {
-      assert.equal(consented.has(session.accountId), name !== 'unconsented', name);
+      assert.equal(consented.has(session.accountId), name !== 'unconsented' && name !== 'journeyFirstVisit', name);
     }
   });
 });

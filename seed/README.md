@@ -48,7 +48,9 @@ pnpm db:seed
 | `billingAdmin` | 担当組織の招待を承諾済みの請求管理者（アカネ）。`pnpm dev:open billingAdmin /auth/billing` で、あおば開発（利用中）、かえで製作所（一時停止中）、すみれ商会（解約で停止）、かぜラボ（お試し中）の契約と使用量を確認できる。一覧ではかぜラボも「利用中」と表示され、お試しの期限はかぜラボを選ぶと見られる。すみれ商会の消去予定日とかぜラボのお試しの期限は、seed を流した UTC の日付の30日後 |
 | `leftAll` | あおば開発に `users` の行だけを持ち、すべてのワークスペースから外れた人（ツバサ）。管理者でなく、招待も無い。入れる組織が無くてもログインでき、`/` に「入れる組織がありません」が出る（`e2e/organizations.test.ts`） |
 | `unconsented` | 今の版の規約に同意していない人（ミオ）。アカウントとログインだけを持ち、どの組織にもワークスペースにも入らず、`account_consents` の行を持たない。どの画面を開いても同意の画面（`/consent`）へ移り、API は 403 の `terms_required`（`e2e/consent.test.ts`） |
+| `journeyFirstVisit` | まだ同意していない人（サク）。どの組織にも属さず、同意して自分用の組織を作る流れが使う |
 | `adminLogout` | `admin` と同じアカウント（ミナト）の2本目。e2e のログアウトが消す行 |
+| `journeyLogout` | `admin` と同じアカウント（ミナト）。組織を選択・切り替えしてログアウトする流れが使う専用セッション |
 | `operatorLogout` | `operator` と同じアカウントの2本目。e2e のログアウトが消す行 |
 | `lookAdmin` | くもラボの管理者で、テーマを選んでいない（カイ）。組織の管理の画面に「既定のテーマ」の節が無いことを e2e が確かめる |
 | `lookMember` | くもラボの一般のユーザーで、テーマを選んでいない（ソウタ） |
@@ -57,9 +59,9 @@ pnpm db:seed
 
 `billingAdmin` の担当は承諾済みの状態から始まる。請求画面で契約と使用量を確認するための seed で、招待・承諾の履歴（`billing_admin_events`）は入れていない。
 
-同意の行（`account_consents`）は、`unconsented` 以外のセッションのアカウントすべてに、今の版（`src/lib/legal/versions.ts` の `TERMS_VERSION` と `PRIVACY_VERSION`）で `data.sql` に置く。同意の門（`docs/development.md` の「操作の定義」）を通って、同意済みの人が今までどおり操作できるようにするため。版を改めたときは、`data.sql` の行も同じ値に直す（`scripts/seed.test.ts` が照合する）。パスワードの2人（下の「パスワード」）はアカウントを持たず、初めてのログインで作られるので、同意の行も無い。ログインの直後に同意の画面へ移る。
+同意の行（`account_consents`）は、`unconsented` と `journeyFirstVisit` 以外のセッションのアカウントすべてに、今の版（`src/lib/legal/versions.ts` の `TERMS_VERSION` と `PRIVACY_VERSION`）で `data.sql` に置く。同意の門（`docs/development.md` の「操作の定義」）を通って、同意済みの人が今までどおり操作できるようにするため。版を改めたときは、`data.sql` の行も同じ値に直す（`scripts/seed.test.ts` が照合する）。パスワードの2人（下の「パスワード」）はアカウントを持たず、初めてのログインで作られるので、同意の行も無い。ログインの直後に同意の画面へ移る。
 
-e2e は seed のセッションを全ファイルで共有し、ファイルを並列に走らせる。共有の `admin` や `operator` をログアウトすると、ほかのテストが 401 で落ちるので、ログアウトの e2e（`e2e/logout.test.ts`）は専用の2本だけを消す。ログアウトは今のセッションだけを消すので、同じアカウントの `admin` と `operator` は残る。消えた行は `pnpm db:seed` で戻る（`pnpm e2e` は毎回流し直す）。繰り返し（`--repeat-each`）の間は seed を流し直さないので、ログアウトの e2e は消す前に専用の行を手元の D1 へ入れ直す（`e2e/local-d1.ts`）。
+e2e は seed のセッションを全ファイルで共有し、ファイルを並列に走らせる。共有の `admin` や `operator` をログアウトすると、ほかのテストが 401 で落ちるので、`e2e/logout.test.ts` と `e2e/journey-organization-session.test.ts` はそれぞれの専用セッションだけを消す。ログアウトは今のセッションだけを消すので、同じアカウントの `admin` と `operator` は残る。消えた行は `pnpm db:seed` で戻る（`pnpm e2e` は毎回流し直す）。繰り返し（`--repeat-each`）の間は seed を流し直さないので、ログアウトの e2e は消す前に専用の行を手元の D1 へ入れ直す（`e2e/local-d1.ts`）。
 
 ## パスワード
 

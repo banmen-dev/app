@@ -63,6 +63,13 @@ INSERT INTO accounts (id, last_login_at, created_at, updated_at) VALUES
 INSERT INTO account_logins (login_provider, login_subject, account_id, login_name, display_name, avatar_url, created_at, updated_at) VALUES
   ('github', '9000000000000111', '019a0000-0000-7000-8000-000000000111', 'mio--seed', 'ミオ', NULL, '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
 
+-- 同意して自分用の組織を作る流れ専用の、未同意でどの組織にも属さない会員（サク）。
+INSERT INTO accounts (id, last_login_at, created_at, updated_at) VALUES
+  ('019a0000-0000-7000-8000-000000000118', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
+
+INSERT INTO account_logins (login_provider, login_subject, account_id, login_name, display_name, avatar_url, created_at, updated_at) VALUES
+  ('github', '9000000000000118', '019a0000-0000-7000-8000-000000000118', 'saku--seed', 'サク', NULL, '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
+
 -- 自分の組織を作る e2e 用の、どの組織にも属さない会員（ナギ）。
 INSERT INTO accounts (id, last_login_at, created_at, updated_at) VALUES
   ('019a0000-0000-7000-8000-000000000112', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
@@ -319,7 +326,7 @@ INSERT INTO account_logins (login_provider, login_subject, account_id, login_nam
   ('github', '9000000000000116', '019a0000-0000-7000-8000-000000000116', 'shion--seed', 'シオン', NULL, '2026-10-01T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
 
 -- セッションを持つアカウントすべての、今の版（src/lib/legal/versions.ts の TERMS_VERSION と PRIVACY_VERSION）への同意。
--- 持たないのは unconsented（ミオ）だけ。版を改めたら、ここも同じ値に直す（scripts/seed.test.ts が照合する）
+-- unconsented（ミオ）と journeyFirstVisit（サク）は同意の行を持たない。版を改めたら、ここも同じ値に直す（scripts/seed.test.ts が照合する）
 INSERT INTO account_consents (account_id, terms_version, privacy_version, consented_at) VALUES
   ('019a0000-0000-7000-8000-000000000101', '2026-11-02', '2026-11-28', '2026-10-20T00:00:00.000Z'),
   ('019a0000-0000-7000-8000-000000000102', '2026-11-02', '2026-11-28', '2026-10-20T00:00:00.000Z'),
