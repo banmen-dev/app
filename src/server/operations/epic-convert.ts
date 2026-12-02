@@ -1,4 +1,4 @@
-// エピックをストーリーかタスクに変える（epic-convert）。書き方は task-convert と同じ（docs/data-model.md の「書き込みの単位」の「種類の変更」）
+// エピックを別の階層に変える（epic-convert）。書き方は task-convert と同じ（docs/data-model.md の「書き込みの単位」の「種類の変更」）
 import { now } from '../../shared/clock.ts';
 import { epicConvert, type EpicConvertConflictReason } from '../../shared/operations/epic/index.ts';
 import { sameValue, type OrganizationDb } from '../db/index.ts';

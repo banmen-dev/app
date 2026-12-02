@@ -184,7 +184,7 @@ export async function sendConvert(
   expectedIssueType?: IssueType,
 ): Promise<ApiResult<ConvertTo & { issueType?: IssueType }>> {
   const kind = to === 'issueTask' ? 'issue_task' : to;
-  const target = { workspace_id: workspaceId, kind };
+  const target = { workspace_id: workspaceId, kind } as const;
   let result: ApiResult<{ kind: typeof kind; id: string }>;
   if (from === 'task' && kind !== 'task') {
     result = await callOperation(taskConvert, { ...target, task_id: id, kind }, { slug });

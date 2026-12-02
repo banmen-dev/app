@@ -94,7 +94,7 @@ test('同じ階層では URL とお気に入りを保ち、階層を変えると
     await expect(page.locator('.toasts:visible .toast', { hasText: `${from}を${to}に変えました` })).toBeVisible();
     await expect(row).toBeFocused();
     await expect(row).toHaveAttribute('href', href!);
-    await expect(page.locator('.tree-title', { has: row }).locator('.tag')).toHaveText(to);
+    await expect(row).toHaveAccessibleDescription(to);
   }
 
   await page.locator('.nav-favorites').getByRole('link', { name: title, exact: true }).click();

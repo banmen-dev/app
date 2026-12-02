@@ -1,4 +1,4 @@
-// ストーリーをタスクかエピックに変える（story-convert）。書き方は task-convert と同じ（docs/data-model.md の「書き込みの単位」の「種類の変更」）
+// ストーリー・バグ・タスクの種類を変える（story-convert）（docs/data-model.md の「書き込みの単位」の「種類の変更」）
 import { now } from '../../shared/clock.ts';
 import { storyConvert, type StoryConvertConflictReason } from '../../shared/operations/story/index.ts';
 import { issueTypeSchema, STORY_TEXT_MAX_LENGTH } from '../../shared/story.ts';
@@ -75,7 +75,7 @@ export function convertedBodyOf(source: Pick<Source, 'body_md' | 'acceptance_cri
   return source.body_md === null ? section : `${source.body_md}\n\n${section}`;
 }
 
-// 変えられない理由。変えられるなら null。行き先が何でも、置く先は最上段なので、親のエピックの完了は行き先によらず見る
+// 変えられない理由。変えられるなら null。親のエピックの完了は行き先によらず見る
 export function convertBlockOf(source: Source): StoryConvertConflictReason | null {
   if (source.completed_at !== null) return 'completed';
   if (source.has_children) return 'has_children';
@@ -120,24 +120,9 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
       ? null
       : ((await db.first(db.statement((q) => categoryRow(q, workspaceId, inheritedCategoryId).select('categories.id'))))
           ?.id ?? null);
-  const category =
-    categoryId === null
-      ? null
-      : await db.first(
-          db.statement((q) => categoryRow(q, workspaceId, categoryId).select(['categories.id', 'categories.name'])),
-        );
-
   const body = convertedBodyOf(source);
   const at = now();
   const convertedAt = at.toISOString();
-
-  // 先の作成の履歴。作成と同じ形（欄ごとの [前, 後]）
-  const created: Record<string, [null, unknown]> = { title: [null, source.title] };
-  if (body !== null) created.body_md = [null, body];
-  if (source.due_on !== null) created.due_on = [null, source.due_on];
-  if (source.start_on !== null) created.start_on = [null, source.start_on];
-  if (source.link_url !== null) created.link_url = [null, source.link_url];
-  if (category !== null && category !== undefined) created.category = [null, { id: category.id, name: category.name }];
 
   const update = db.statement((q) =>
     q
@@ -226,6 +211,19 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
   } else {
     const position = await tailPositionOf(db, workspaceId, kind);
     const newId = uuidv7(at);
+    const category =
+      categoryId === null
+        ? null
+        : await db.first(
+            db.statement((q) => categoryRow(q, workspaceId, categoryId).select(['categories.id', 'categories.name'])),
+          );
+    const created: Record<string, [null, unknown]> = { title: [null, source.title] };
+    if (body !== null) created.body_md = [null, body];
+    if (source.due_on !== null) created.due_on = [null, source.due_on];
+    if (source.start_on !== null) created.start_on = [null, source.start_on];
+    if (source.link_url !== null) created.link_url = [null, source.link_url];
+    if (category != null) created.category = [null, { id: category.id, name: category.name }];
+
     const results = await db.batch([
       update,
       // 2. 先の行を作る。1 が元を削除したときだけ。作った人は元の作った人

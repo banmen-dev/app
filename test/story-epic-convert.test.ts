@@ -6,7 +6,7 @@ import { epicConvert, epicDetail, epicGet } from '../src/shared/operations/epic/
 import { recentActivity } from '../src/shared/operations/organization/recent-activity.ts';
 import { taskConvert } from '../src/shared/operations/task/index.ts';
 import type { IssueType } from '../src/shared/story.ts';
-import { storyConvert, storyGet } from '../src/shared/operations/story/index.ts';
+import { storyConvert, storyGet, storyUpdate } from '../src/shared/operations/story/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
@@ -157,7 +157,7 @@ describe('ストーリー・バグ・タスクの種類の変更', () => {
     expect(await conversionsOf(target)).toEqual([]);
     const logs = await logsOf(target, 'story', story.id);
     expect(logs).toHaveLength(6);
-    expect(logs).toEqual(expect.arrayContaining([expect.objectContaining({ action: 'update' })]));
+    expect(logs.map((log) => log.action)).toEqual(Array(6).fill('update'));
     expect(logs.map((log) => JSON.parse(log.changes_json).issue_type)).toEqual(
       expect.arrayContaining([
         ['story', 'bug'],
@@ -222,6 +222,29 @@ describe('ストーリー・バグ・タスクの種類の変更', () => {
     expect(await logsOf(target, 'story', parent.id)).toEqual([]);
   });
 
+  test('同時に変換されたバグにはストーリーの受け入れ基準を書き込めない', async () => {
+    const target = await createTarget();
+    const workspaceId = target.workspace.id;
+    const story = await createStory(target.organization, workspaceId, target.member.userId!);
+    let raced = false;
+    const racing = envWithD1Hooks(testEnv, {
+      afterQuery: async (sql) => {
+        if (raced || !sql.includes('from "stories"') || !sql.includes('"stories"."acceptance_criteria_md"')) return;
+        raced = true;
+        expect((await changeType(target, story.id, 'story', 'bug')).status).toBe(200);
+      },
+    });
+    const response = await post(app, storyUpdate, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: workspaceId, story_id: story.id, acceptance_criteria_md: '基準' },
+      env: racing,
+    });
+    expect(raced).toBe(true);
+    expect(response.status).toBe(400);
+    expect((await rowsOf(target, 'stories'))[0]).toMatchObject({ issue_type: 'bug', acceptance_criteria_md: null });
+  });
+
   test('同じ変換を再送しても履歴は1件で、古い種類で別の変換を頼むと断る', async () => {
     const target = await createTarget();
     const story = await createStory(target.organization, target.workspace.id, target.member.userId!);
@@ -248,6 +271,7 @@ describe('ストーリー・バグ・タスクの種類の変更', () => {
     });
     expect(upgraded.status).toBe(200);
     const bug = (await upgraded.json()) as { id: string };
+    expect(bug).toMatchObject({ task_id: subtask.id, kind: 'bug' });
     expect(bug.id).not.toBe(subtask.id);
     expect((await rowsOf(target, 'stories'))[0]).toMatchObject({ id: bug.id, issue_type: 'bug' });
 
@@ -257,8 +281,18 @@ describe('ストーリー・バグ・タスクの種類の変更', () => {
     expect(id).not.toBe(bug.id);
     expect(JSON.parse((await logsOf(target, 'task', id))[0]!.changes_json).converted_from).toEqual([
       null,
-      expect.objectContaining({ id: bug.id, kind: 'bug' }),
+      expect.objectContaining({ id: bug.id, kind: 'story', issue_type: 'bug' }),
     ]);
+    const history = await post(app, recentActivity, { slug: target.slug, token: target.member.token, body: {} });
+    expect(history.status).toBe(200);
+    expect(await history.json()).toMatchObject({
+      entries: expect.arrayContaining([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: 'task', id }),
+          event: { kind: 'create', issue_type_change: ['bug', 'subtask'] },
+        }),
+      ]),
+    });
   });
 
   test('エピックからタスクに変えると stories に作り直す', async () => {
@@ -272,8 +306,9 @@ describe('ストーリー・バグ・タスクの種類の変更', () => {
       env: testEnv,
     });
     expect(result.status).toBe(200);
-    const { id } = (await result.json()) as { id: string };
-    expect((await rowsOf(target, 'stories'))[0]).toMatchObject({ id, issue_type: 'task' });
+    const created = (await result.json()) as { id: string };
+    expect(created).toMatchObject({ epic_id: epic.id, kind: 'issue_task' });
+    expect((await rowsOf(target, 'stories'))[0]).toMatchObject({ id: created.id, issue_type: 'task' });
     expect(await rowsOf(target, 'tasks')).toEqual([]);
   });
 });

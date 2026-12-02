@@ -1,4 +1,4 @@
-// タスクをストーリーかエピックに変える（task-convert）。docs/data-model.md の「書き込みの単位」の「種類の変更」
+// サブタスクを別の階層に変える（task-convert）。docs/data-model.md の「書き込みの単位」の「種類の変更」
 import { now } from '../../shared/clock.ts';
 import { taskConvert, type TaskConvertConflictReason } from '../../shared/operations/task/index.ts';
 import { sameValue, type OrganizationDb } from '../db/index.ts';
