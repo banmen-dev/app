@@ -211,6 +211,15 @@ describe('課題タイプの色', () => {
     }
   });
 
+  test('見本の色一覧に課題タイプの色を載せる', () => {
+    const catalog = read('index.html');
+    const palette = catalog.match(/const COLORS = \[([\s\S]*?)\n\];/)?.[1];
+    assert.ok(palette, '見本の色一覧が見つからない');
+    for (const name of [...typeNames, 'type-epic-soft']) {
+      assert.ok(palette.includes(`"--color-${name}"`), `見本の色一覧に --color-${name} が無い`);
+    }
+  });
+
   test('シンプル（自動）のダークの側は、simple_dark と同じ課題タイプの色', () => {
     for (const name of [...typeNames, 'type-epic-soft']) {
       assert.equal(
