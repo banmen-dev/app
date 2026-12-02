@@ -540,3 +540,7 @@ INSERT INTO board_columns (id, workspace_id, name, is_done, position, created_at
 
 INSERT INTO detail_fields (id, workspace_id, name, position, created_at, updated_at) VALUES
   ('019a0000-0000-7000-8000-000000000618', '019a0000-0000-7000-8000-000000000418', '受け入れ基準', 'a0', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
+
+-- 通知の流れ用。あおば開発の画面を使う検査に影響しないよう、くもラボの管理者に置く。
+INSERT INTO notifications (id, user_id, kind, payload_json, created_at) VALUES
+  ('019a0000-0000-7000-8000-000000007581', '019a0000-0000-7000-8000-000000000305', 'attachment_quota_warning', '{"used_bytes":81,"quota_bytes":100}', '2026-10-20T00:00:00.000Z');
