@@ -198,6 +198,7 @@ function main(argv: readonly string[]): void {
   }
   const i = Number(index);
   const n = Number(total);
+  // #1837 の上限。ワークフローの行列を増やしても、この上限で止める。
   if (suite === 'ci' && n > 2) {
     throw new Error('CI の流れのテストは 2 シャードが上限');
   }
