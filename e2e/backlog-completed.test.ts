@@ -149,7 +149,7 @@ test('絞り込み中は、完了だけを持つストーリーに「まだあ�
   );
 
   const bar = page.getByRole('search', { name: 'バックログの絞り込み' });
-  await bar.getByRole('searchbox', { name: 'タイトルで探す' }).fill(story);
+  await bar.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' }).fill(story);
   const folded = page.locator('p.tree-folded', { hasText: '完了 1 件を折りたたんでいます' });
   await expect(folded).toBeVisible();
   await expect(page.getByText('サブタスクはまだありません')).toHaveCount(0);

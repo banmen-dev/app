@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from '../../../../../lib/components/IssueTypeIcon.svelte';
+  import IssueKey from '../../../../../lib/components/IssueKey.svelte';
   import { tick } from 'svelte';
   import { invalidate } from '$app/navigation';
   import { page } from '$app/state';
@@ -111,7 +112,7 @@
           <span aria-hidden="true"></span>
           <div class="entry-main">
             <span class="entry-title issue-type-title">
-              <IssueTypeIcon type="subtask" /><span>{task.title}</span>
+              <IssueTypeIcon type="subtask" /><IssueKey value={task.issue_key} /><span>{task.title}</span>
             </span>
             <span class="entry-meta">
               {#if /^https?:\/\//i.test(task.source_url)}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from '../id.ts';
+import { issueTypeSchema } from '../story.ts';
 import { defineOperation } from './define.ts';
 
 const cursor = z.object({ created_at: z.iso.datetime({ precision: 3 }), id: idSchema });
@@ -26,6 +27,16 @@ export const notificationList = defineOperation({
         id: z.string(),
         kind: z.string(),
         payload: z.object({ used_bytes: z.number().nonnegative(), quota_bytes: z.number().positive() }),
+        issue: z
+          .object({
+            id: z.string(),
+            kind: z.enum(['task', 'epic', 'story']),
+            issue_type: issueTypeSchema.optional(),
+            workspace_id: z.string(),
+            title: z.string(),
+            issue_key: z.string().nullable().optional(),
+          })
+          .optional(),
         read_at: z.string().nullable(),
         created_at: z.string(),
       }),

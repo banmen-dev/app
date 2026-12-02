@@ -8,7 +8,7 @@ import {
   backlogTasksUnderStories,
   previousStatementChanged,
   sprintLeftLogSql,
-  titleContainsAll,
+  titleOrIssueKeyContainsAll,
   unindexed,
   type ExpressionBuilder,
   type OrganizationDb,
@@ -26,6 +26,7 @@ import {
   repositoryRow,
 } from './definition-refs.ts';
 import { implement } from './implement.ts';
+import { findIssueByKey, issueKeyFields, issueKeyOf, issueKeyStatement } from './issue-key.ts';
 import { sprintRefColumns, sprintRefOf, type SprintRefRow } from './sprint-refs.ts';
 import { openSprint } from './sprint.ts';
 import { assertStartNotAfterDueOpen } from './start-on.ts';
@@ -196,7 +197,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
   const taskId = uuidv7(at);
   const position = generateKeyBetween(last?.position ?? null, null);
 
-  const results = await db.batch([
+  const [inserted, , keyResult] = await db.batch([
     db.statement((q) =>
       q
         .insertInto('tasks')
@@ -335,6 +336,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
             ),
         ),
     ),
+    issueKeyStatement(db, workspaceId, 'tasks', taskId),
     // スプリントの列に作ったら、入った行を足す（作った行がある = 入れ先の条件を通ったときだけ）。入れ込みと作成は同じ batch() で書く
     ...(target === null
       ? []
@@ -371,7 +373,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
   ]);
 
   // 読んでから書くまでに、ワークスペースが閉じたか、担当が所属を外れたか、親が消えたか完了したか、区分かリポジトリが削除されたら何も入らない
-  if ((results[0]?.changes ?? 0) === 0) {
+  if (inserted.changes === 0) {
     await throwIfClosed(db, workspaceId);
     // 親が消えていれば 404、完了していれば 409。親は無事なら、担当が外れたか区分かリポジトリが消えたので 404
     if (parent !== null) await readParentStory(db, workspaceId, parent.id);
@@ -379,10 +381,12 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
     if (input.sprint !== null) await readSprintTarget(db, workspaceId, input.sprint);
     throw new ApiError(404, 'not_found');
   }
+  const key = keyResult.rows[0];
   return {
     task: {
       id: taskId,
       title: input.title,
+      issue_key: issueKeyOf(key?.issue_prefix ?? null, key?.issue_number ?? null),
       points: input.points,
       due_on: input.due_on,
       start_on: input.start_on,
@@ -461,6 +465,7 @@ export type BacklogTreeFilter = {
 export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string, filter: BacklogTreeFilter) {
   const { assignee, delegatee, category, repository, epic, issueType, words } = filter;
   const organizationId = db.organizationId;
+  const searchWorkspace = { id: workspaceId, organizationId };
   return db.statement((q) =>
     backlogTasksUnderStories(q, workspaceId, 'open')
       .leftJoin('users', (join) =>
@@ -486,6 +491,7 @@ export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string,
         'tasks.story_id',
         'tasks.id',
         'tasks.title',
+        'tasks.issue_number',
         'tasks.points',
         'tasks.due_on',
         'tasks.start_on',
@@ -536,15 +542,15 @@ export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string,
       .$if(words.length > 0, (qb) =>
         qb.where((eb) =>
           eb.or([
-            titleContainsAll('tasks.title', words),
-            titleContainsAll('stories.title', words),
+            titleOrIssueKeyContainsAll('tasks.title', words, searchWorkspace),
+            titleOrIssueKeyContainsAll('stories.title', words, searchWorkspace),
             eb.exists(
               eb
                 .selectFrom('epics as hit_epic')
                 .select('hit_epic.id')
                 .whereRef('hit_epic.id', '=', 'stories.epic_id')
                 .where('hit_epic.workspace_id', '=', workspaceId)
-                .where(titleContainsAll('hit_epic.title', words)),
+                .where(titleOrIssueKeyContainsAll('hit_epic.title', words, searchWorkspace)),
             ),
           ]),
         ),
@@ -557,6 +563,7 @@ export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string,
 export function rootOpenTasksStatement(db: OrganizationDb, workspaceId: string, filter: BacklogTreeFilter) {
   const { assignee, delegatee, category, repository, epic, issueType, words } = filter;
   const organizationId = db.organizationId;
+  const searchWorkspace = { id: workspaceId, organizationId };
   return db.statement((q) =>
     backlogTasksUnder(q, workspaceId, null)
       .leftJoin('users', (join) =>
@@ -586,6 +593,7 @@ export function rootOpenTasksStatement(db: OrganizationDb, workspaceId: string, 
       .select([
         'tasks.id',
         'tasks.title',
+        'tasks.issue_number',
         'tasks.points',
         'tasks.due_on',
         'tasks.start_on',
@@ -614,7 +622,7 @@ export function rootOpenTasksStatement(db: OrganizationDb, workspaceId: string, 
       .$if(category !== undefined, (qb) => qb.where('categories.id', category === null ? 'is' : '=', category!))
       // 親のないサブタスクは、課題の種類や特定のエピックで絞るとどれも当たらない
       .$if(issueType !== undefined || typeof epic === 'string', (qb) => qb.limit(0))
-      .$if(words.length > 0, (qb) => qb.where(titleContainsAll('tasks.title', words)))
+      .$if(words.length > 0, (qb) => qb.where(titleOrIssueKeyContainsAll('tasks.title', words, searchWorkspace)))
       .orderBy('tasks.position')
       .orderBy('tasks.id'),
   );
@@ -669,7 +677,7 @@ export function backlogCountsStatement(db: OrganizationDb, workspaceId: string) 
 // ストーリーは親のないものとエピックの下のものを1つの文で読み、epic_id で分ける。削除したエピックの下のストーリーも
 // （その配下のタスクも）読むが、エピックの一覧に親が無いので、どこにも並べずに捨てる。
 // 絞り込み（定義の backlog-tree.ts）は、タスクの2つの文の WHERE で絞る。ストーリーとエピックは全部読み（ポイントの合計を全体の値で返し、
-// 親そのものが当たるかを決めるため）、検索の語がそろうかの印（title_hit）だけを足して、どれを残すかをここで決める
+// 親そのものが当たるかを決めるため）、検索の語がそろうかの印（search_hit）だけを足して、どれを残すかをここで決める
 export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, workspace, input }) => {
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
@@ -686,6 +694,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
   const taskOnly = assignee !== undefined || delegatee !== undefined || repository !== undefined;
   const filtering = taskOnly || category !== undefined || epic !== undefined || issueType !== undefined || searching;
   const filter: BacklogTreeFilter = { assignee, delegatee, category, repository, epic, issueType, words };
+  const searchWorkspace = { id: workspaceId, organizationId };
   const [
     workspaceResult,
     epicsResult,
@@ -700,7 +709,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     db.statement((q) =>
       q
         .selectFrom('workspaces')
-        .select(['workspaces.timezone', 'workspaces.week_start'])
+        .select(['workspaces.timezone', 'workspaces.week_start', 'workspaces.issue_prefix'])
         .where('workspaces.id', '=', workspaceId)
         .where('workspaces.organization_id', '=', organizationId),
     ),
@@ -717,6 +726,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
         .select([
           'epics.id',
           'epics.title',
+          'epics.issue_number',
           'epics.due_on',
           'epics.start_on',
           'epics.link_url',
@@ -724,8 +734,10 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
           'categories.id as category_ref_id',
           'categories.name as category_name',
         ])
-        // 検索しているときだけ、エピックの題が語をそろえて含むかを足す（1 か 0）
-        .$if(searching, (qb) => qb.select(titleContainsAll('epics.title', words).as('title_hit')))
+        // 検索しているときだけ、エピックの題と課題 ID が検索の語に当たるかを足す（1 か 0）
+        .$if(searching, (qb) =>
+          qb.select(titleOrIssueKeyContainsAll('epics.title', words, searchWorkspace).as('search_hit')),
+        )
         .where('epics.workspace_id', '=', workspaceId)
         .where('epics.deleted_at', 'is', null)
         .orderBy('epics.position')
@@ -744,6 +756,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
           'stories.id',
           'stories.epic_id',
           'stories.title',
+          'stories.issue_number',
           'stories.issue_type',
           'stories.due_on',
           'stories.start_on',
@@ -752,7 +765,9 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
           'categories.id as category_ref_id',
           'categories.name as category_name',
         ])
-        .$if(searching, (qb) => qb.select(titleContainsAll('stories.title', words).as('title_hit')))
+        .$if(searching, (qb) =>
+          qb.select(titleOrIssueKeyContainsAll('stories.title', words, searchWorkspace).as('search_hit')),
+        )
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
         .orderBy('stories.position')
@@ -795,6 +810,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
   type Row = {
     id: string;
     title: string;
+    issue_number: number | null;
     points: number | null;
     due_on: string | null;
     start_on: string | null;
@@ -812,6 +828,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
   const taskOf = (row: Row, category: Ref) => ({
     id: row.id,
     title: row.title,
+    ...issueKeyFields(settings.issue_prefix, row.issue_number),
     points: row.points as TaskPoints,
     due_on: row.due_on,
     start_on: row.start_on,
@@ -852,6 +869,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     return {
       id: story.id,
       title: story.title,
+      ...issueKeyFields(settings.issue_prefix, story.issue_number),
       issue_type: issueTypeSchema.parse(story.issue_type),
       due_on: story.due_on,
       start_on: story.start_on,
@@ -865,20 +883,20 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       points_all: Number(totals?.points_all ?? 0),
     };
   };
-  // 親そのものが、区分、エピック、検索の絞り込みのすべてに当たるか。検索は、自身か親のエピックの題が語をそろえて含めば当たり
+  // 親そのものが、区分、エピック、検索の絞り込みのすべてに当たるか。検索は、自身か親のエピックの題・課題 ID が検索の語に当たれば残す
   type EpicRow = (typeof epicsResult.rows)[number];
-  const titleHit = (row: { title_hit?: unknown }) => !searching || Number(row.title_hit) === 1;
+  const searchHit = (row: { search_hit?: unknown }) => !searching || Number(row.search_hit) === 1;
   const epicsById = new Map(epicsResult.rows.map((row) => [row.id, row]));
   const epicSelfHit = (row: EpicRow) =>
     (category === undefined || (epicCategories.get(row.id)?.id ?? null) === category) &&
     (epic === undefined || row.id === epic) &&
-    titleHit(row);
+    searchHit(row);
   const storySelfHit = (row: StoryRow) => {
     const parent = row.epic_id === null ? undefined : epicsById.get(row.epic_id);
     return (
       (category === undefined || (storyCategories.get(row.id)?.id ?? null) === category) &&
       (epic === undefined || row.epic_id === epic) &&
-      (titleHit(row) || (parent !== undefined && Number(parent.title_hit) === 1))
+      (searchHit(row) || (parent !== undefined && Number(parent.search_hit) === 1))
     );
   };
 
@@ -921,10 +939,14 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     ];
   };
 
+  // 完全な課題 ID は木の絞り込みとは別に、その課題への直接参照として扱う。
+  const issueMatch = words.length === 1 ? await findIssueByKey(db, workspaceId, words[0]!) : null;
+
   return {
     today: todayIn(settings.timezone),
     week_start: settings.week_start,
-    // 区分を結んだ列（category_ref_id、category_name）と検索の印（title_hit）は、出力のスキーマに無いので応答から落ちる。
+    ...(issueMatch === null ? {} : { issue_match: issueMatch }),
+    // 区分を結んだ列（category_ref_id、category_name）と検索の印（search_hit）は、出力のスキーマに無いので応答から落ちる。
     // 絞っているときは、残したストーリーを持つエピックと、（担当とリポジトリで絞っていなければ）そのものが当たるエピックだけを残す
     epics: epicsResult.rows
       .filter(
@@ -932,6 +954,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       )
       .map((row) => ({
         ...row,
+        ...issueKeyFields(settings.issue_prefix, row.issue_number),
         category: epicCategories.get(row.id) ?? null,
         stories: storiesByEpic.get(row.id) ?? [],
         points_done: epicTotals.get(row.id)?.done ?? 0,

@@ -37,7 +37,7 @@ test('タスクの題を打つと、バックログの ?q= へ送れる', async 
   await expect(option).toBeVisible();
   await option.click();
   await expect(page).toHaveURL(/\/aoba\/w\/[0-9a-f-]{36}\?q=%E8%AB%8B%E6%B1%82%E6%9B%B8$/);
-  await expect(page.getByRole('searchbox', { name: 'タイトルで探す' })).toHaveValue('請求書');
+  await expect(page.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' })).toHaveValue('請求書');
 });
 
 test('矢印キーで候補を選べ、Esc で閉じて元の場所へフォーカスが戻る', async ({ page }) => {

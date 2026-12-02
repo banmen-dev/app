@@ -18,6 +18,7 @@ import {
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { implement } from './implement.ts';
+import { issueKeyFields } from './issue-key.ts';
 import { MAX_TIES, placeAfter, placeFirst, placeLast, type MovePlan, type Positioned } from './move-position.ts';
 import { activeSprint, firstColumn, summaryOf } from './sprint.ts';
 import { reopenBlockOf } from './task-reopen.ts';
@@ -40,7 +41,7 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
     db.statement((q) =>
       q
         .selectFrom('workspaces')
-        .select(['workspaces.timezone', 'workspaces.week_start'])
+        .select(['workspaces.timezone', 'workspaces.week_start', 'workspaces.issue_prefix'])
         .where('workspaces.id', '=', workspaceId)
         .where('workspaces.organization_id', '=', organizationId),
     ),
@@ -114,6 +115,7 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
         .select([
           'tasks.id',
           'tasks.title',
+          'tasks.issue_number',
           'tasks.points',
           'tasks.due_on',
           'repositories.id as repository_id',
@@ -123,10 +125,12 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
           'tasks.tray',
           'tasks.story_id',
           'stories.title as story_title',
+          'stories.issue_number as story_issue_number',
           'stories.issue_type as story_issue_type',
           'stories.completed_at as story_completed_at',
           'epics.id as epic_id',
           'epics.title as epic_title',
+          'epics.issue_number as epic_issue_number',
           'ec.id as epic_category_id',
           'ec.name as epic_category_name',
           'sc.id as story_category_id',
@@ -161,6 +165,7 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
     const card: SprintBoardTask = {
       id: row.id,
       title: row.title,
+      ...issueKeyFields(settings.issue_prefix, row.issue_number),
       points: row.points,
       assignee: row.assignee_user_id === null ? null : { id: row.assignee_user_id, name: row.assignee_name ?? '' },
       completed_at: row.completed_at,
@@ -176,8 +181,20 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
       story:
         row.story_id === null || row.story_title === null || row.story_issue_type === null
           ? null
-          : { id: row.story_id, title: row.story_title, issue_type: issueTypeSchema.parse(row.story_issue_type) },
-      epic: row.story_title === null || row.epic_id === null ? null : { id: row.epic_id, title: row.epic_title ?? '' },
+          : {
+              id: row.story_id,
+              title: row.story_title,
+              issue_type: issueTypeSchema.parse(row.story_issue_type),
+              ...issueKeyFields(settings.issue_prefix, row.story_issue_number),
+            },
+      epic:
+        row.story_title === null || row.epic_id === null
+          ? null
+          : {
+              id: row.epic_id,
+              title: row.epic_title ?? '',
+              ...issueKeyFields(settings.issue_prefix, row.epic_issue_number),
+            },
       category: categoryOf(row),
       due_on: row.due_on,
       repository:

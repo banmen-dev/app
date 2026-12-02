@@ -8,6 +8,7 @@ import {
   type ExpressionBuilder,
   type OrganizationDb,
   type OrganizationTables,
+  type QueryCreator,
 } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
@@ -228,6 +229,7 @@ export async function tailPositionOf(
 }
 
 export type ConvertedItem = {
+  from: { kind: ItemKind; id: string };
   id: string;
   workspaceId: string;
   title: string;
@@ -249,6 +251,15 @@ export type ConvertedItem = {
 export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, item: ConvertedItem) {
   const { id, workspaceId, title, bodyMd, dueOn, startOn, linkUrl, categoryId, createdBy, position, convertedAt } =
     item;
+  const sourceTable = ({ epic: 'epics', story: 'stories', task: 'tasks' } as const)[item.from.kind];
+  // 作成前の読み取りと同時に接頭辞が設定されても、その設定で付いた番号を引き継ぐ。
+  const sourceNumber = (q: Pick<QueryCreator<OrganizationTables>, 'selectFrom'>) =>
+    q
+      .selectFrom(sourceTable)
+      .select('issue_number')
+      .where('workspace_id', '=', workspaceId)
+      .where('id', '=', item.from.id)
+      .as('issue_number');
   if (kind === 'story') {
     return db.statement((q) =>
       q
@@ -256,6 +267,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
         .columns([
           'id',
           'workspace_id',
+          'issue_number',
           'epic_id',
           'issue_type',
           'title',
@@ -275,6 +287,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
             .selectNoFrom((eb) => [
               eb.val(id).as('id'),
               eb.val(workspaceId).as('workspace_id'),
+              sourceNumber(q),
               eb.val(item.epicId ?? null).as('epic_id'),
               eb.val(item.issueType ?? 'story').as('issue_type'),
               eb.val(title).as('title'),
@@ -300,6 +313,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
         .columns([
           'id',
           'workspace_id',
+          'issue_number',
           'title',
           'body_md',
           'due_on',
@@ -317,6 +331,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
             .selectNoFrom((eb) => [
               eb.val(id).as('id'),
               eb.val(workspaceId).as('workspace_id'),
+              sourceNumber(q),
               eb.val(title).as('title'),
               eb.val(bodyMd).as('body_md'),
               eb.val(dueOn).as('due_on'),
@@ -339,6 +354,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
       .columns([
         'id',
         'workspace_id',
+        'issue_number',
         'is_imported',
         'tray',
         'title',
@@ -358,6 +374,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
           .selectNoFrom((eb) => [
             eb.val(id).as('id'),
             eb.val(workspaceId).as('workspace_id'),
+            sourceNumber(q),
             eb.val(0).as('is_imported'),
             eb.val('backlog').as('tray'),
             eb.val(title).as('title'),

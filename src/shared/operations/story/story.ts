@@ -6,6 +6,7 @@ import { resolvedCategorySchema } from '../definition/definition.ts';
 export const storyDetailSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   issue_type: issueTypeSchema,
   acceptance_criteria_md: z.string().nullable(),
   body_md: z.string().nullable(),

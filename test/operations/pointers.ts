@@ -442,6 +442,10 @@ export const pointers: Pointers = {
     sprint_name_template: 'スプリント{n}',
     sprint_number_next: 1,
   }),
+  'workspace-issue-prefix-set': async (target) => ({
+    workspace_id: target.workspace.id,
+    issue_prefix: 'SCRUM',
+  }),
   'workspace-dod-update': async (target) => ({
     workspace_id: target.workspace.id,
     definition_of_done_md: '- レビューを通した',

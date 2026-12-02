@@ -557,3 +557,9 @@ INSERT INTO detail_fields (id, workspace_id, name, position, created_at, updated
 -- 通知の流れ用。あおば開発の画面を使う検査に影響しないよう、くもラボの管理者に置く。
 INSERT INTO notifications (id, user_id, kind, payload_json, created_at) VALUES
   ('019a0000-0000-7000-8000-000000007581', '019a0000-0000-7000-8000-000000000305', 'attachment_quota_warning', '{"used_bytes":81,"quota_bytes":100}', '2026-10-20T00:00:00.000Z');
+
+-- 社内ツールの既存課題に後から採番する例。先に全課題を入れてから設定する。
+UPDATE workspaces SET issue_prefix = 'SCRUM' WHERE id = '019a0000-0000-7000-8000-000000000402';
+
+INSERT INTO notifications (id, user_id, workspace_id, kind, task_id, actor_user_id, read_at, created_at) VALUES
+  ('019a0000-0000-7000-8000-000000007582', '019a0000-0000-7000-8000-000000000303', '019a0000-0000-7000-8000-000000000402', 'assigned', '019a0000-0000-7000-8000-000000000812', '019a0000-0000-7000-8000-000000000304', '2026-10-21T00:00:00.000Z', '2026-10-20T00:00:00.000Z');

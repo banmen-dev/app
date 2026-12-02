@@ -11,6 +11,7 @@ export const INBOX_MOVE_LIMIT = 100;
 export const inboxTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   // 取り込み元のキー（owner/repo#12）と URL、取り込み元のリポジトリの名前、取り込んだ接続の名前
   source_key: z.string(),
   is_source_done: z.boolean(),

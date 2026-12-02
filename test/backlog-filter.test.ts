@@ -21,12 +21,14 @@ import { deleteStatements } from '../src/server/operations/tree-delete.ts';
 import {
   AT,
   createCategory,
+  createConnection,
   createDelegatee,
   createEpic,
   createMembership,
   createRepository,
   createStory,
   createTask,
+  createTaskSource,
   createUser,
 } from './factories.ts';
 import { errorCodeOf, post } from './operations/harness.ts';
@@ -419,6 +421,67 @@ describe('backlog-tree の絞り込み', () => {
       stories: [],
       tasks: [],
     });
+  });
+
+  test('完全な課題 ID で、通常の木に載らない完了済みと受信箱の課題も見つかる', async () => {
+    const target = await createTarget();
+    const { organization, workspace } = target;
+    const author = target.member.userId!;
+    const completed = await createTask(organization, workspace.id, author, {
+      title: '完了した課題',
+      completed_at: AT,
+      completed_by: author,
+    });
+    const inbox = await createTask(organization, workspace.id, author, {
+      title: '取り込んだ課題',
+      is_imported: 1,
+      tray: 'inbox',
+      created_at: '2026-10-21T00:00:00.000Z',
+    });
+    const connection = await createConnection(organization, workspace.id, author);
+    const source = await createTaskSource(organization, workspace.id, inbox.id, connection.id, {
+      source_key: 'TRACKER-10',
+    });
+    const db = orgDb(env, organization.verified);
+    await db.batch([
+      db.statement((q) =>
+        q
+          .updateTable('workspaces')
+          .set({ issue_prefix: 'SCRUM' })
+          .where('id', '=', workspace.id)
+          .where('organization_id', '=', organization.id),
+      ),
+    ]);
+
+    const expected = [
+      { key: 'SCRUM-1', task: completed, source_key: null },
+      { key: 'SCRUM-2', task: inbox, source_key: source.source_key },
+    ];
+    for (const { key, task, source_key } of expected) {
+      const result = await tree(target, { query: key.toLowerCase() });
+      expect(result.status).toBe(200);
+      const body = backlogTree.output.parse(await result.json());
+      expect(body.tasks).toEqual([]);
+      expect(body.issue_match).toEqual({
+        id: task.id,
+        kind: 'task',
+        title: task.title,
+        issue_key: key,
+        source_key,
+      });
+    }
+
+    const filtered = await tree(target, { query: 'SCRUM-2', assignee_user_id: author });
+    expect(filtered.status).toBe(200);
+    expect(backlogTree.output.parse(await filtered.json()).issue_match).toMatchObject({
+      id: inbox.id,
+      issue_key: 'SCRUM-2',
+      source_key: source.source_key,
+    });
+
+    const result = await tree(target, { query: source.source_key });
+    expect(result.status).toBe(200);
+    expect(backlogTree.output.parse(await result.json()).issue_match).toBeUndefined();
   });
 
   test('検索の %、_、\\ は普通の文字として探す', async () => {

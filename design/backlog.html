@@ -22,18 +22,18 @@
 // バックログ: エピック、ストーリー、タスクの木。並びが優先順位
 const { D, t, icon, pageHead, treeEpic, treeStory, entry, narrowDisclosure } = SQ;
 if (D.stories.s1) Object.assign(D.stories, {
-      b1: { epic: "e1", issueType: "bug", title: "付与履歴で件数の表示がずれる", ac: [] },
-      it1: { epic: null, issueType: "issueTask", title: "運用ツールの依存ライブラリを更新する", ac: [] },
+      b1: { issue_key: "SCRUM-27", epic: "e1", issueType: "bug", title: "付与履歴で件数の表示がずれる", ac: [] },
+      it1: { issue_key: "SCRUM-29", epic: null, issueType: "issueTask", title: "運用ツールの依存ライブラリを更新する", ac: [] },
 });
 if (D.stories.b1 && D.stories.it1) D.tasks.push(
-  { id: "sub-b1", ws: "wa", story: "b1", title: "件数の集計条件を直す", who: "u1", pts: 2, creator: "u1" },
-  { id: "sub-it1", ws: "wa", story: "it1", title: "更新後の動作を確かめる", who: "u3", pts: 1, creator: "u3" },
+  { id: "sub-b1", issue_key: "SCRUM-28", ws: "wa", story: "b1", title: "件数の集計条件を直す", who: "u1", pts: 2, creator: "u1" },
+  { id: "sub-it1", issue_key: "SCRUM-30", ws: "wa", story: "it1", title: "更新後の動作を確かめる", who: "u3", pts: 1, creator: "u3" },
 );
 
 // 絞り込みの帯。選択欄は1つだけ選ぶ select で、先頭が「すべて」、末尾が「なし」。担当は先頭に「自分」を置き、
 // 今所属している人の後に、離脱した人のうち未完了のタスクの担当に残っている人を「（離脱済み）」を添えて並べる。
 // 接続と取り込み元のプロジェクトやリポジトリの選択欄は、取り込み（#67）で同じ形に足す。
-// 課題の種類と題で行を絞る。ほかの選択欄は、絞り込み中の操作だけを見せる
+// 課題の種類、題、課題 ID で行を絞る。ほかの選択欄は、絞り込み中の操作だけを見せる
 function filterBar(open) {
   const all = (label) => opt("", t("filterAll").replace("{label}", label));
   const opt = (value, label) => `<option value="${SQ.esc(value)}">${SQ.esc(label)}</option>`;
@@ -49,6 +49,28 @@ function filterBar(open) {
 `)}
       <span class="toolbar-end" id="f-clear" hidden><button class="btn is-sm is-quiet" type="button">${icon("x")}${t("filterClear")}</button></span>
     </div>`;
+}
+
+function findIssueMatch(query) {
+  const matches = (issue) => issue.issue_key?.toLowerCase() === query;
+  for (const [id, epic] of Object.entries(D.epics)) {
+    if (matches(epic)) return { issue: epic, type: "epic", id, param: "epic_id", attr: "data-epic-id" };
+  }
+  for (const [id, story] of Object.entries(D.stories)) {
+    if (matches(story)) return { issue: story, type: SQ.storyIconType(story), id, param: "story", attr: "data-story" };
+  }
+  const task = [...D.tasks, ...D.inbox, ...D.archive].find((item) => item.ws === D.workspace && matches(item));
+  return task ? { issue: task, type: "subtask", id: task.id, param: "task", attr: "data-task" } : null;
+}
+
+function issueMatchHtml({ issue, type, id, param, attr }) {
+  return `<div class="entry">
+    ${SQ.issueTypeIcon(type)}
+    <div class="entry-main">
+      <span class="issue-type-title">${SQ.issueKey(issue)}<a class="entry-title" href="?${param}=${encodeURIComponent(id)}" ${attr}="${SQ.esc(id)}">${SQ.esc(issue.title)}</a></span>
+      ${issue.src ? `<span class="entry-meta"><span class="source-key is-wrap">${SQ.esc(t("issueSourceKey").replace("{key}", issue.src.key))}</span></span>` : ""}
+    </div>
+  </div>`;
 }
 
 // 値を選ぶか探すと、帯の端に「絞り込みを外す」を出し、並べ替えの案内を替えて、行の「上へ」「下へ」とつまみを隠す（親を移すは残す）
@@ -74,19 +96,30 @@ document.addEventListener("input", (ev) => {
   const fold = (value) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
   const query = fold(bar.querySelector("#q").value.trim());
   const words = query.split(/\s+/).filter(Boolean);
-  const titleOf = (row) => row?.querySelector(".tree-link")?.textContent ?? "";
-  const matches = (...titles) => words.every((word) => titles.some((title) => fold(title).includes(word)));
+  const result = document.getElementById("issue-match");
+  const match = words.length === 1 && count === 0 ? findIssueMatch(query) : null;
+  result.hidden = match === null;
+  result.innerHTML = match ? issueMatchHtml(match) : "";
+  document.getElementById("sample-tree").hidden = match !== null;
+  if (match) document.getElementById("filter-order-note").hidden = true;
+  const rowTitle = (row) => row?.querySelector(".tree-link")?.textContent ?? "";
+  const rowKey = (row) => row?.querySelector(".tree-title > [data-issue-key]")?.dataset.issueKey ?? "";
+  const matches = (titles, keys) => words.every((word) => titles.some((title) => fold(title).includes(word)) || keys.some((key) => fold(key) === word));
   document.querySelectorAll(".tree .entry").forEach((entry) => {
-    const story = titleOf(entry.closest("[data-sample-issue-type]"));
-    const epic = titleOf(entry.closest("[data-sample-epic]"));
-    entry.hidden = !matches(entry.querySelector(".entry-title").textContent, story, epic);
+    const story = entry.closest("[data-sample-issue-type]");
+    const epic = entry.closest("[data-sample-epic]");
+    entry.hidden = !matches(
+      [entry.querySelector(".entry-title").textContent, rowTitle(story), rowTitle(epic)],
+      [entry.querySelector("[data-issue-key]")?.dataset.issueKey ?? "", rowKey(story), rowKey(epic)],
+    );
   });
   document.querySelectorAll(".tree [data-sample-issue-type]").forEach((row) => {
-    const found = matches(titleOf(row), titleOf(row.closest("[data-sample-epic]"))) || row.querySelector(".entry:not([hidden])");
+    const epic = row.closest("[data-sample-epic]");
+    const found = matches([rowTitle(row), rowTitle(epic)], [rowKey(row), rowKey(epic)]) || row.querySelector(".entry:not([hidden])");
     row.hidden = !found || Boolean(issueType && row.dataset.sampleIssueType !== issueType);
   });
   document.querySelectorAll(".tree > [data-sample-epic]").forEach((epic) => {
-    epic.hidden = !epic.querySelector("[data-sample-issue-type]:not([hidden])") && (Boolean(issueType) || !matches(titleOf(epic)));
+    epic.hidden = !epic.querySelector("[data-sample-issue-type]:not([hidden])") && (Boolean(issueType) || !matches([rowTitle(epic)], [rowKey(epic)]));
   });
   const rootTasks = document.querySelector(".tree > [data-sample-root-tasks]");
   rootTasks.hidden = Boolean(issueType || (query && !rootTasks.querySelector(".entry:not([hidden])")));
@@ -137,7 +170,8 @@ SQ.mount("backlog", () => {
     <div class="order-help" id="order-help"><span class="order-priority">${t("backlogPriority")}</span>${narrowDisclosure(t("backlogOrderHelp"), `<p class="action-note" id="order-note">上にあるものほど優先します。${t("epic")}、${t("story")}、${t("task")}は、行の「⋯」のメニューの「上へ」「下へ」か、行の中にフォーカスを置いて Alt と ↑ ↓ で並べ替えます。<span class="drag-note">行の先頭のつまみをドラッグしても並べ替えられます。</span></p>`)}</div>
     <p class="action-note" id="filter-order-note" hidden>${t("backlogFilterOrderNote")}</p>
     <p class="action-note" id="totals-note" hidden>${t("filterTotalsNote").replace("{points}", t("points"))}</p>
-    <div class="tree">
+    <div class="book" id="issue-match" hidden></div>
+    <div class="tree" id="sample-tree">
       ${Object.keys(D.epics).map((id, i, ids) => treeEpic(id, { order: { first: i === 0, last: i === ids.length - 1 }, draft: true, storyOpts: () => ({ draft: true }) })).join("")}
       ${Object.keys(D.stories).filter((id) => !D.stories[id].epic).map((id, i, ids) => treeStory(id, true, { order: { first: i === 0, last: i === ids.length - 1, parent: true }, draft: true })).join("")}
       <div data-sample-root-tasks>${rootTasks.map((x, i) => entry(x, { showAssignee: true, showSprint: true, order: { first: i === 0, last: i === rootTasks.length - 1, parent: true } })).join("")}

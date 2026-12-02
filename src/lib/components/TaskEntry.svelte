@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import IssueKey from './IssueKey.svelte';
   import type { IssueType } from '../../shared/story.ts';
   import TodayMarkButton from './TodayMarkButton.svelte';
   import { flashRow } from '../flash-row.ts';
@@ -595,6 +596,7 @@
   <div class="entry-main">
     <span class="issue-type-title">
       <IssueTypeIcon id={issueTypeId} type="subtask" />
+      <IssueKey id="{issueTypeId}-key" value={task.issue_key} />
       <!-- 横と真ん中のときは、押しても、フォーカスとスクロールの位置は動かさない（引き出しが閉じたとき、data-task-id で探してフォーカスを戻す）。ページ全体の既定では taskLinkAttrs が reset を外し、先頭から表示する -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -- href は resolve した経路に ?task=<ID> を足したもの、またはその詳細ページ -->
       <a
@@ -604,7 +606,7 @@
           `${taskHref}${organization === undefined ? taskQuery : '?task='}${encodeURIComponent(task.id)}`,
         )}
         data-task-id={task.id}
-        aria-describedby={issueTypeId}
+        aria-describedby={task.issue_key == null ? issueTypeId : `${issueTypeId} ${issueTypeId}-key`}
         {...taskLinkAttrs(organization === undefined)}
       >
         {task.title}

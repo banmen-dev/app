@@ -29,6 +29,7 @@ export const load: LayoutLoad = async ({ params, fetch, url, depends }) => {
         closedAt: result.data.closed_at,
         deleteEnabled: result.data.workspace_delete_enabled === true,
         definitionOfDone: result.data.definition_of_done_md,
+        issuePrefix: result.data.issue_prefix ?? null,
         role: result.data.role,
       }
     : null;

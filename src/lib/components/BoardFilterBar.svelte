@@ -167,7 +167,7 @@
         bind:this={searchInputEl}
         bind:value={text}
         maxlength={BOARD_QUERY_MAX_LENGTH}
-        placeholder={t('boardSearch', { board: subject })}
+        placeholder={t('boardSearchPlaceholder')}
         aria-label={t('boardSearch', { board: subject })}
         oninput={searchInput}
         oncompositionstart={() => {

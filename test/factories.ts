@@ -239,6 +239,8 @@ export async function createWorkspace(
     created_by: createdBy,
     created_at: AT,
     updated_at: AT,
+    issue_prefix: null,
+    issue_number_next: 1,
     ...overrides,
   };
   const db = orgDb(env, organization.verified);
@@ -387,6 +389,7 @@ export async function createEpic(
   const row: Row<OrganizationTables, 'epics'> = {
     id: uuidv7(),
     workspace_id: workspaceId,
+    issue_number: null,
     title: '会員ポイント制度を公開する',
     body_md: null,
     category_id: null,
@@ -418,6 +421,7 @@ export async function createStory(
   const row: Row<OrganizationTables, 'stories'> = {
     id: uuidv7(),
     workspace_id: workspaceId,
+    issue_number: null,
     epic_id: null,
     issue_type: 'story',
     title: '見積もりを整える',
@@ -451,6 +455,7 @@ export async function createTask(
   const row: Row<OrganizationTables, 'tasks'> = {
     id: uuidv7(),
     workspace_id: workspaceId,
+    issue_number: null,
     is_imported: 0,
     tray: 'backlog',
     title: '見積もりを送る',

@@ -600,7 +600,22 @@
     consentLoadFailed: "同意の状態を読み込めませんでした。もう一度試してください。", consentSubmitting: "同意を記録しています", consentRecordFailed: "同意を記録できませんでした。もう一度試してください。",
     legalRevised: "改定日: {date}", consentRevisedTerms: "利用規約が改められました", consentRevisedPrivacy: "プライバシーポリシーが改められました",
     consentRevisedBoth: "利用規約とプライバシーポリシーが改められました",
-    markdownTableRegion: "表", filterLabel: "{backlog}の絞り込み", backlogSearch: "タイトルで探す",
+    cancel: "やめる",
+    issueKeyLabel: "課題 ID",
+    issueSourceKey: "取り込み元: {key}",
+    issuePrefixTitle: "課題 ID",
+    issuePrefixDescription: "課題に接頭辞と連番を付けます。設定すると既存の課題にも番号が付きます。",
+    issuePrefixLabel: "接頭辞",
+    issuePrefixHint: "英大文字 2〜10 字。例: SCRUM。設定後は変更できません。",
+    issuePrefixInvalid: "英大文字 2〜10 字で入力してください。",
+    issuePrefixReview: "設定を確認する",
+    issuePrefixConfirmTitle: "課題 ID の接頭辞を設定しますか？",
+    issuePrefixConfirmText: "接頭辞を {prefix} に設定し、既存の課題にも {prefix}-1 から番号を付けます。設定後は変更できません。",
+    issuePrefixConfirm: "接頭辞を設定する",
+    issuePrefixEmpty: "未設定",
+    issuePrefixSaved: "課題 ID の接頭辞を設定しました。",
+    boardSearchPlaceholder: "タイトル・課題 ID で探す",
+    markdownTableRegion: "表", filterLabel: "{backlog}の絞り込み", backlogSearch: "タイトル・課題 ID で探す",
     filterAll: "{label}: すべて", filterMe: "自分", unassigned: "担当なし", leftMember: "（離脱済み）", categoryNone: "{category}なし",
     backlogSummary: "集計", backlogFilters: "絞り込み", backlogFiltersCount: "絞り込み（{count}条件）",
     backlogPriority: "上ほど優先", backlogOrderHelp: "並べ替えの使い方",
@@ -640,7 +655,7 @@
 
   // ---- データの引き方 ----
   const user = (id) => D.users[id];
-  const task = (id) => D.tasks.find((x) => x.id === id);
+  const task = (id) => D.tasks.find((x) => x.id === id) ?? D.inbox.find((x) => x.id === id) ?? D.archive.find((x) => x.id === id);
   const tasksWhere = (pred) => D.tasks.filter(pred);
   function sprintLabel(id) {
     const s = D.sprints[id];
@@ -737,6 +752,9 @@
   function taskDue(x) {
     const d = dueOf(x);
     return d ? dueChip(d.date, { fromSource: d.fromSource, done: !!x.doneAt }) : "";
+  }
+  function issueKey(x) {
+    return `<span class="source-key" data-issue-key="${esc(x.issue_key)}"><span class="visually-hidden">${t("issueKeyLabel")} </span>${esc(x.issue_key)}</span>`;
   }
   function sourceKey(x) {
     return x.src ? `<span class="source-key">${icon(SRC[x.src.kind].icon)} ${esc(x.src.key)}</span>` : "";
@@ -917,7 +935,7 @@
     return `<div class="entry ${x.doneAt ? "is-done" : ""}${opts.order ? " has-grip" : ""}${compact ? " has-attrs" : ""}${mark.state ? ` ${mark.state}` : ""}"${dropAttr(mark)}>
       ${opts.order ? gripCell(Boolean(x.doneAt)) : ""}${lead}
       <div class="entry-main">
-        <span class="issue-type-title">${issueTypeIcon("subtask")}${title}</span>
+        <span class="issue-type-title">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}${title}</span>
         <span class="entry-meta">
           ${opts.showWs ? `<span class="tag">${esc(D.workspaces[x.ws].name)}</span>` : ""}
           ${showParent && parent ? `<span class="props-note issue-type-title">${issueTypeIcon(storyIconType(D.stories[x.story]))}<span><span class="visually-hidden">${esc(t("taskParentTitle").replace("{title}", () => parent))}</span><span aria-hidden="true">${esc(parent)}</span></span></span>` : ""}
@@ -1217,11 +1235,12 @@
   // キーボードでは、選んで Alt と ← → で隣の列、Alt と ↑ ↓ で列の中を動かす（本番の SprintBoard）。完了の列のカードは Alt と ← と「⋯」で戻す
   // ドラッグ（本番の SprintCard）: つかめるカードは draggable="true" を持ち、カード全体をつかむ（opts.grab を false にするとつかめないカード）。
   // opts.mark はドラッグの状態: { drop: "before" | "after", state: "is-dragging" | "is-dropped" }（dropAttr と同じ形。into は列に付ける）
-  // ボードの絞り込み（本番の board-filter.ts。#1502）。opts.story はストーリー、opts.assignees は担当（"none" は担当なし）、opts.q は題の部分一致
+  // ボードの絞り込み（本番の board-filter.ts）。opts.story はストーリー、opts.assignees は担当（"none" は担当なし）。
   function boardMatches(x, opts = {}) {
+    const query = (opts.q || "").trim().toLowerCase();
     return (!opts.story || x.story === opts.story) &&
       (!opts.assignees || !opts.assignees.length || opts.assignees.includes(x.who || "none")) &&
-      (!opts.q || x.title.toLowerCase().includes(opts.q.toLowerCase()));
+      (!query || x.title.toLowerCase().includes(query) || x.issue_key?.toLowerCase() === query);
   }
   // カードの区分（本番の sprint-board の category と同じく、親のエピック、親のストーリー、タスク自身の順に引き継ぐ）
   function boardCategoryOf(x) {
@@ -1290,7 +1309,7 @@
     ];
     return `<div class="toolbar board-toolbar">
       <div class="board-filter" role="search" aria-label="${subject}の絞り込み">
-        <label class="search">${icon("search")}<input type="search" placeholder="${subject}を検索" aria-label="${subject}を検索" value="${esc(opts.q || "")}"></label>
+        <label class="search">${icon("search")}<input type="search" placeholder="${ganttRows ? `${subject}を検索` : t("boardSearchPlaceholder")}" aria-label="${subject}を検索" value="${esc(opts.q || "")}"></label>
         <div class="avatar-filter" role="group" aria-label="${t("assignee")}で絞り込む">${avatars}</div>
         ${filters}
         ${opts.group !== undefined ? `<label class="board-group">${t("boardGroup")} <select class="select" data-board-group>${groupOptions.map(([key, name]) => `<option value="${key}"${opts.group === key ? " selected" : ""}>${name}</option>`).join("")}</select></label>` : ""}
@@ -1335,7 +1354,7 @@
     const summary = `${x.pts == null ? "未見積もり" : `${t("points")} ${x.pts}`}、${who ? `${t("assignee")}は${esc(who)}` : `${t("assignee")}なし`}${blocked ? `、${t("done")}を戻せません` : ""}`;
     return `<article data-story-id="${esc(x.story || "")}" class="card ${x.doneAt ? "is-done" : ""}${storyState}${blocked ? " is-reopen-blocked" : ""}${mark.state ? ` ${mark.state}` : ""}"${grab ? ` draggable="true"` : ""}${dropAttr(mark)}${selectable ? ` tabindex="0" aria-labelledby="card-${k}${x.id}-title" aria-describedby="card-${k}${x.id}-summary board-key-hint"` : ""}>
       ${selectable ? `<span class="visually-hidden" id="card-${k}${x.id}-summary">${t("task")}、${summary}</span>` : ""}
-      <div class="card-title-row">${issueTypeIcon("subtask")}<a class="card-title" id="card-${k}${x.id}-title" href="#" data-task="${x.id}" draggable="false">${titleOf(x)}</a>${selectable ? cardEdit(x, `card-${k}${x.id}-title`) : ""}</div>
+      <div class="card-title-row">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}<a class="card-title" id="card-${k}${x.id}-title" href="#" data-task="${x.id}" draggable="false">${titleOf(x)}</a>${selectable ? cardEdit(x, `card-${k}${x.id}-title`) : ""}</div>
       <div class="card-meta">${repoTag(x)}${sourceKey(x)}${taskFlags(x)}${taskDue(x)}</div>
       <div class="card-foot">${parent ? `<button class="card-parent is-action" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}" aria-describedby="card-${k}${x.id}-parent-type"><span id="card-${k}${x.id}-parent-type">${issueTypeIcon(storyIconType(D.stories[x.story]))}</span> ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
         { attr: `data-sun="${x.id}"`, label: x.todayOn === D.today ? "今日やるを外す" : "今日やる", icon: "sun" },
@@ -1502,7 +1521,7 @@
     const groupName = opts.root ? `親のない${t("done")}した${t("task")}` : `${opts.title}の${t("done")}した${t("task")}`;
     const rows = list.slice().sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt)) || b.id.localeCompare(a.id)).map((x) => `<div class="entry">
         <span aria-hidden="true"></span>
-        <div class="entry-main"><span class="issue-type-title">${issueTypeIcon("subtask")}<button class="entry-title" type="button" data-task="${esc(x.id)}">${esc(x.title)}</button></span>
+        <div class="entry-main"><span class="issue-type-title">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}<button class="entry-title" type="button" data-task="${esc(x.id)}">${esc(x.title)}</button></span>
           <span class="entry-meta"><time datetime="${doneDate(x.doneAt)}">${t("done")}した日 <span class="mono">${doneDate(x.doneAt)}</span></time></span></div>
         <div class="entry-end">${pts(x.pts)}${avatarOf(x.who)}</div></div>`).join("");
     const status = {
@@ -1537,7 +1556,7 @@
         ${opts.order ? gripCell(false) : ""}
         ${treeCaret(`tree-${key}`, st.title)}
         ${issueTypeIcon(storyIconType(st))}
-        <span class="tree-title"><a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
+        <span class="tree-title">${st.issue_key ? issueKey(st) : ""}<a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
         <span class="tree-end">
           <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
           ${st.doneAt ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
@@ -1579,7 +1598,7 @@
       <div class="tree-row is-epic${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
         ${opts.order ? gripCell(false) : ""}${treeCaret(`tree-${key}`, e.title)}
         ${issueTypeIcon("epic")}
-        <span class="tree-title"><a class="tree-link" href="?epic_id=${encodeURIComponent(eid)}" data-epic-id="${eid}">${esc(e.title)}</a> ${categoryTag(e.cat)} ${state} ${dueChip(e.due, { done: finished })}</span>
+        <span class="tree-title">${e.issue_key ? issueKey(e) : ""}<a class="tree-link" href="?epic_id=${encodeURIComponent(eid)}" data-epic-id="${eid}">${esc(e.title)}</a> ${categoryTag(e.cat)} ${state} ${dueChip(e.due, { done: finished })}</span>
         <span class="tree-end"><span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>${epicOrder ? rowMenu(e.title, [...orderItems({ first: epicOrder.first, last: epicOrder.last }), convertItem("epic", eid)]) : ""}</span>
       </div>
       <div class="tree-children" id="tree-${key}">${stories.map((s, i) => treeStory(s, false, {
@@ -2270,11 +2289,11 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   const drawerTitleTag = () => (renderedDrawerMode() === "page" ? "h1" : "h2");
   function drawerTitleHtml(x) {
     const marker = issueTypeIcon(isEpicDrawer() ? "epic" : isStoryDrawer() ? storyIconType(x) : "subtask");
-    if (drawerReadOnly()) return `<${drawerTitleTag()} class="drawer-title issue-type-title">${marker}<span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}>`;
+    if (drawerReadOnly()) return `<${drawerTitleTag()} class="drawer-title issue-type-title">${marker}${x.issue_key ? issueKey(x) : ""}<span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}>`;
     // 取り込み元のタイトルは、ここでは変えられない（書けないことを添える）
-    if (x.src) return `<${drawerTitleTag()} class="drawer-title issue-type-title">${marker}<span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}><span class="props-note">取り込んだ${t("task")}のタイトルは、ここでは直せません</span>`;
+    if (x.src) return `<${drawerTitleTag()} class="drawer-title issue-type-title">${marker}${x.issue_key ? issueKey(x) : ""}<span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}><span class="props-note">取り込んだ${t("task")}のタイトルは、ここでは直せません</span>`;
     return `<${drawerTitleTag()} class="visually-hidden"><span id="drawer-title">${titleOf(x)}</span></${drawerTitleTag()}>
-      <div class="field"><label class="visually-hidden" for="drawer-edit-title">タイトル</label><div class="input-row"><span>${marker}</span>
+      <div class="field"><label class="visually-hidden" for="drawer-edit-title">タイトル</label><div class="input-row"><span>${marker}</span>${x.issue_key ? issueKey(x) : ""}
         <input class="input" id="drawer-edit-title" data-drawer-input="title" value="${esc(drawer.drafts.title ?? x.title)}" autocomplete="off"></div>
         <span class="field-error" role="alert" data-drawer-error="title"${drawer.errors.title ? "" : " hidden"}>${drawer.errors.title ? `${icon("alert")}${drawer.errors.title}` : ""}</span>${saveStateHtml("title")}</div>`;
   }
@@ -5947,7 +5966,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     D, t, brandMark, brandSymbol, googleMark, githubMark, THEMES, THEME_LABEL, THEME_NOTE, esc, icon, issueTypeIcon, storyIconType, md, sumPts, cycleTheme, setTheme, applyTheme, mount,
     onRedraw: (fn) => extraRedraws.push(fn), openDrawer, drawerHtml, drawerState: drawer, flashRow,
     user, task, tasksWhere, repoTag, categoryTag, sprintTag, repoPicker, sprintLabel, colName, categoryOf, storyPts, epicPts, dueOf,
-    attrChipExamples, avatar, avatarOf, SAMPLE_PHOTO, BROKEN_PHOTO, pts, dueChip, taskDue, sourceKey, entry, rowMenu, orderItems, draftRow, draftKindRow, draftAttrs, attrChip, book, section, foldedSection, pane, paneList, newsList, dashboard, activity, activityLoading, activityFailed, activityEmptyNoWorkspace, wikiTree, wikiCrumbs, wikiHit, pageHead, mobilePageHead,
+    attrChipExamples, avatar, avatarOf, SAMPLE_PHOTO, BROKEN_PHOTO, pts, dueChip, taskDue, sourceKey, issueKey, entry, rowMenu, orderItems, draftRow, draftKindRow, draftAttrs, attrChip, book, section, foldedSection, pane, paneList, newsList, dashboard, activity, activityLoading, activityFailed, activityEmptyNoWorkspace, wikiTree, wikiCrumbs, wikiHit, pageHead, mobilePageHead,
     narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttToolbar, ganttFilterToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
     openDialog, closeDialog, toast, miniCap, redraw: () => redrawAll(), DIALOGS, loginTarget, orgMenuHtml, workspaceListHtml, accountMenuHtml, breadcrumbHtml,
     filesOf, fileThumb, fileRow, dropzone, attachments, markdownEditor, markdownToolbarHtml, mdBody, markdownSample, meter, storageBytes,

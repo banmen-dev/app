@@ -8,6 +8,7 @@ import { sprintRefSchema } from '../sprint/sprint.ts';
 export const taskDetailSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   body_md: z.string().nullable(),
   points: taskPointsSchema.nullable(),
   due_on: z.string().nullable(),

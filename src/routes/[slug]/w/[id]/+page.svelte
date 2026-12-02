@@ -18,6 +18,8 @@
   import CompletedTasks from '../../../../lib/components/CompletedTasks.svelte';
   import EmptyState from '../../../../lib/components/EmptyState.svelte';
   import Icon from '../../../../lib/components/Icon.svelte';
+  import IssueKey from '../../../../lib/components/IssueKey.svelte';
+  import IssueTypeIcon from '../../../../lib/components/IssueTypeIcon.svelte';
   import LoadFailed from '../../../../lib/components/LoadFailed.svelte';
   import Markdown from '../../../../lib/components/Markdown.svelte';
   import ConvertKindDialog from '../../../../lib/components/ConvertKindDialog.svelte';
@@ -34,6 +36,8 @@
   import TreeEpic from '../../../../lib/components/TreeEpic.svelte';
   import TreeStory from '../../../../lib/components/TreeStory.svelte';
   import { callOperation, type ApiResult } from '../../../../lib/api.ts';
+  import { taskDetailHref, taskLinkAttrs } from '../../../../lib/drawer.svelte.ts';
+  import { displayIssueType } from '../../../../lib/issue-type-icon.ts';
   import { delegateeList } from '../../../../shared/operations/organization/index.ts';
   import type { DefinitionRef } from '../../../../shared/operations/definition/definition.ts';
   import { BacklogDnd } from '../../../../lib/backlog-dnd.svelte.ts';
@@ -145,6 +149,7 @@
     };
   });
   const tree = $derived(data.tree);
+  const issueMatch = $derived(tree?.issue_match ?? null);
   // 行の「⋯」から消した（戻した）後の読み直しの失敗の印（#979。task-reload-failure.svelte.ts）。木が読めたら下ろす
   $effect(() => {
     if (tree !== null) untrack(clearReloadFailure);
@@ -178,6 +183,8 @@
   const epicHrefBase = $derived(
     `${resolve('/[slug]/w/[id]', { slug: page.params.slug ?? '', id: page.params.id ?? '' })}${queryBase('epic_id')}`,
   );
+  const workspaceHref = $derived(resolve('/[slug]/w/[id]', { slug: page.params.slug ?? '', id: page.params.id ?? '' }));
+  const issueMatchTypeId = $props.id();
   // 親のない完了の件数。絞っているときは返らない（null）ので 0 として扱い、折りたたみの1行を出さない
   const rootDone = $derived(tree?.completed_count ?? 0);
   // 絞り込みの結果の読み上げ（種類を指定したときは課題の数、それ以外は出したサブタスクの行の数）。絞っていなければ空
@@ -189,7 +196,9 @@
       (sum, [key, list]) => sum + (drawn.has(key) ? list.length : 0),
       0,
     );
-    const rows = filter.issueType === '' ? taskCount : allStories.length;
+    let rows = filter.issueType === '' ? taskCount : allStories.length;
+    if (issueMatchOutsideTree !== null) rows += 1;
+    else if (issueMatch !== null && issueMatch.kind !== 'task') rows += 1;
     const none = epics.length === 0 && tree.stories.length === 0 && rows === 0;
     return none ? t('filterResultNone') : t('filterResultCount', { count: rows });
   });
@@ -578,6 +587,16 @@
   );
   const taskPlaces = $derived(placesOf(taskLists));
   const rootRows = $derived(taskLists[ROOT] ?? []);
+  // 完了済みや受信箱にある課題は木に出ないので、課題 ID による一致を結果に補う。
+  const issueMatchOutsideTree = $derived.by(() => {
+    if (issueMatch === null) return null;
+    if (issueMatch.kind === 'epic') return epicIds.includes(issueMatch.id) ? null : issueMatch;
+    if (issueMatch.kind === 'story') return allStories.some((story) => story.id === issueMatch.id) ? null : issueMatch;
+    const place = taskPlaces[issueMatch.id];
+    return place !== undefined && (place.parentId === null || allStories.some((story) => story.id === place.parentId))
+      ? null
+      : issueMatch;
+  });
 
   // 絞り込みに左右されない全体の件数に、画面で起票・完了・見積もりした分を足し引きする。
   const tallies = $derived(
@@ -697,6 +716,15 @@
   // ストーリーとエピックの行。起票した親の行を開く、完了の後にフォーカスを戻すために持つ
   const treeRows = $state<Record<string, ReturnType<typeof TreeStory> | null | undefined>>({});
   const epicRows = $state<Record<string, ReturnType<typeof TreeEpic> | null | undefined>>({});
+  // 課題 ID で見つかった行が折りたたまれていれば、その祖先を開く。
+  $effect(() => {
+    if (issueMatch === null || issueMatchOutsideTree !== null || issueMatch.kind === 'epic') return;
+    const storyId = issueMatch.kind === 'story' ? issueMatch.id : taskPlaces[issueMatch.id]?.parentId;
+    if (storyId == null) return;
+    const epicId = storyPlaces[storyId]?.parentId;
+    if (epicId != null) epicRows[epicId]?.expand();
+    if (issueMatch.kind === 'task') treeRows[storyId]?.expand();
+  });
 
   // ストーリーの行と、その親のエピックの行を開く
   function expandStory(storyId: string): void {
@@ -943,6 +971,7 @@
         epic: {
           id: made.id,
           title: made.title,
+          issue_key: made.issue_key,
           due_on: made.due_on,
           start_on: made.start_on,
           link_url: made.link_url,
@@ -1007,6 +1036,7 @@
           id: made.id,
           issue_type: made.issue_type,
           title: made.title,
+          issue_key: made.issue_key,
           due_on: made.due_on,
           start_on: made.start_on,
           link_url: made.link_url,
@@ -1479,6 +1509,9 @@
     addedFlash={wasAdded('task', task.id)}
     bind:this={entries[task.id]}
     task={savedRow(task)}
+    metaText={issueMatch?.id === task.id && issueMatch.source_key !== null
+      ? t('issueSourceKey', { key: issueMatch.source_key })
+      : undefined}
     {clock}
     done={completedIds.includes(task.id)}
     justDone={completedIds.includes(task.id)}
@@ -1625,15 +1658,56 @@
         <!-- 当たる行が0件でも、見出しの集計は絞る前の全体の値 -->
         <p class="action-note">{t('filterTotalsNote', { points: t('points') })}</p>
       {/if}
+      {#if issueMatchOutsideTree !== null}
+        {@const match = issueMatchOutsideTree}
+        {@const id = encodeURIComponent(match.id)}
+        {@const href =
+          match.kind === 'task'
+            ? taskDetailHref(`${workspaceHref}${taskQueryBase}${id}`)
+            : `${match.kind === 'epic' ? epicHrefBase : storyHrefBase}${id}`}
+        <section class="section" aria-labelledby="{issueMatchTypeId}-heading">
+          <h2 class="section-title" id="{issueMatchTypeId}-heading">{t('issueKeyExactMatch')}</h2>
+          <div class="book" aria-busy={reloading}>
+            <div class="entry">
+              <IssueTypeIcon id={issueMatchTypeId} type={displayIssueType(match.kind, match.issue_type)} />
+              <div class="entry-main">
+                <span class="issue-type-title">
+                  <IssueKey id="{issueMatchTypeId}-key" value={match.issue_key} />
+                  <!-- eslint-disable svelte/no-navigation-without-resolve -- href は resolve した経路に引き出しの問い合わせを足したもの -->
+                  <a
+                    class="entry-title"
+                    {href}
+                    aria-describedby="{issueMatchTypeId} {issueMatchTypeId}-key"
+                    data-task-id={match.kind === 'task' ? match.id : undefined}
+                    data-story-id={match.kind === 'story' ? match.id : undefined}
+                    data-epic-id={match.kind === 'epic' ? match.id : undefined}
+                    {...match.kind === 'task' ? taskLinkAttrs() : { 'data-sveltekit-reset': 'false' }}
+                  >
+                    {match.title}
+                  </a>
+                  <!-- eslint-enable svelte/no-navigation-without-resolve -->
+                </span>
+                {#if match.source_key !== null}
+                  <span class="entry-meta">
+                    <span class="source-key is-wrap">{t('issueSourceKey', { key: match.source_key })}</span>
+                  </span>
+                {/if}
+              </div>
+            </div>
+          </div>
+        </section>
+      {/if}
       {#if !firstStep && filtering && epics.length === 0 && tree.stories.length === 0 && rootRows.length === 0}
         <!-- 絞り込みに当たるものが無い。木の代わりに、無いことと、絞り込みを外す操作を出す -->
-        <EmptyState icon="search" title={t('backlogNoMatchTitle')} text={t('backlogNoMatchText')}>
-          {#snippet actions()}
-            <button class="btn is-sm" type="button" onclick={() => void clearFilter()}>
-              <Icon name="x" />{t('filterClear')}
-            </button>
-          {/snippet}
-        </EmptyState>
+        {#if issueMatchOutsideTree === null}
+          <EmptyState icon="search" title={t('backlogNoMatchTitle')} text={t('backlogNoMatchText')}>
+            {#snippet actions()}
+              <button class="btn is-sm" type="button" onclick={() => void clearFilter()}>
+                <Icon name="x" />{t('filterClear')}
+              </button>
+            {/snippet}
+          </EmptyState>
+        {/if}
       {:else}
         {#if canWrite && !firstStep}
           <!-- 絞っている間は並べ替えを出さないので、外すと並べ替えられることを案内する -->

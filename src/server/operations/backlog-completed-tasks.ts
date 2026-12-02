@@ -6,6 +6,7 @@ import type {
 import { backlogCompletedTasks } from '../../shared/operations/task/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
+import { issueKeyFields } from './issue-key.ts';
 
 // 完了したバックログのタスクを、新しい順（completed_at、同じなら id の降順）に limit + 1 件まで引く。
 // storyId が null なら親のないタスク。tasks_story は story_id が NULL の行を全組織のぶん持ち、ANALYZE の後は
@@ -29,6 +30,8 @@ export function completedTasksStatement(
       .select([
         'tasks.id',
         'tasks.title',
+        'tasks.issue_number',
+        'w.issue_prefix',
         'tasks.points',
         'tasks.completed_at',
         'u.id as assignee_id',
@@ -78,6 +81,7 @@ export const backlogCompletedTasksOperation = implement(backlogCompletedTasks, a
   const tasks = rows.slice(0, input.limit).map((row) => ({
     id: row.id,
     title: row.title,
+    ...issueKeyFields(row.issue_prefix, row.issue_number),
     points: row.points as CompletedBacklogTask['points'],
     completed_at: row.completed_at!,
     assignee: row.assignee_id === null ? null : { id: row.assignee_id, name: row.assignee_name! },

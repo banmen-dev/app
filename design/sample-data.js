@@ -40,7 +40,7 @@ window.SQ_DATA = (function () {
     },
     workspaces: {
       // role は自分（D.me）のロール。組織のホームのワークスペースの面に出る
-      wa: { name: "受託開発チーム", role: "leader" },
+      wa: { name: "受託開発チーム", role: "leader", issuePrefix: "SCRUM" },
       wb: { name: "社内ツール", role: "member" },
     },
     columns: [
@@ -76,7 +76,7 @@ window.SQ_DATA = (function () {
 
     epics: {
       e1: {
-        title: "会員ポイント制度を公開する", cat: "k1", due: "2026-11-20",
+        issue_key: "SCRUM-1", title: "会員ポイント制度を公開する", cat: "k1", due: "2026-11-20",
         requester: "u2", creator: "u2",
         body: [
           "購入額に応じてポイントを付け、次の購入で使えるようにする。年内の公開が先方との約束。",
@@ -85,45 +85,45 @@ window.SQ_DATA = (function () {
         link: "https://example.com/spec/points",
       },
       e2: {
-        title: "決済まわりの障害を減らす", cat: "k2", due: "2026-10-24",
+        issue_key: "SCRUM-9", title: "決済まわりの障害を減らす", cat: "k2", due: "2026-10-24",
         requester: "u1", creator: "u1",
         body: ["9月に2回あった決済の取りこぼしを受けて、検知と連絡の流れを整える。"],
       },
     },
     stories: {
-      s1: { epic: "e1", title: "ポイントの付与と失効を管理画面で確かめられる",
+      s1: { issue_key: "SCRUM-2", epic: "e1", title: "ポイントの付与と失効を管理画面で確かめられる",
             body: ["先方の運用担当が、問い合わせを受けたときに会員ごとの付与と失効を自分で追えるようにする。"],
             ac: ["購入の確定でポイントが付く", "失効日を過ぎたポイントが残高から消える", "管理画面で会員ごとの履歴が見られる"] },
-      s2: { epic: "e1", title: "購入時にポイントを使える",
+      s2: { issue_key: "SCRUM-6", epic: "e1", title: "購入時にポイントを使える",
             ac: ["残高の範囲で1ポイント単位で使える", "使ったポイントが注文の明細に出る"] },
-      s3: { epic: "e2", title: "決済の失敗をすぐ検知できる",
+      s3: { issue_key: "SCRUM-10", epic: "e2", title: "決済の失敗をすぐ検知できる",
             ac: ["Webhook の再送が3回失敗したら通知が届く", "障害時の連絡先と手順が1か所にまとまっている"] },
-      s4: { epic: null, cat: "k2", due: "2026-10-23", title: "問い合わせの一次回答を早くする",
+      s4: { issue_key: "SCRUM-14", epic: null, cat: "k2", due: "2026-10-23", title: "問い合わせの一次回答を早くする",
             ac: ["よくある問い合わせ10件にテンプレートがある"] },
     },
 
     // src.kind: backlog（Backlog の課題）、issue、pr、review（レビュー依頼）
     tasks: [
-      { id: "t1", ws: "wa", repo: "r1", title: "ポイント付与のバッチを作る", story: "s1", sprint: "sp14", col: "c2", who: "u1", pts: 5, todayOn: today, creator: "u1", link: "https://example.com/notes/42",
+      { id: "t1", ws: "wa", issue_key: "SCRUM-3", repo: "r1", title: "ポイント付与のバッチを作る", story: "s1", sprint: "sp14", col: "c2", who: "u1", pts: 5, todayOn: today, creator: "u1", link: "https://example.com/notes/42",
         body: ["確定とキャンセルのイベントを夜間にまとめて処理する。付与率は会員ランクごとの設定値を使う。", "![付与率の設定画面](f1)", "参考: 管理画面の設計メモ https://example.com/notes/42"] },
-      { id: "t2", ws: "wa", repo: "r1", title: "失効日の計算に月末の扱いを足す", story: "s1", sprint: "sp14", col: "c3", who: "u3", pts: 3,
+      { id: "t2", ws: "wa", issue_key: "SCRUM-4", repo: "r1", title: "失効日の計算に月末の扱いを足す", story: "s1", sprint: "sp14", col: "c3", who: "u3", pts: 3,
         src: { kind: "pr", key: "acme/shop#412", status: "open" } },
-      { id: "t3", ws: "wa", repo: "r2", title: "管理画面にポイント履歴の一覧を出す", story: "s1", sprint: "sp14", col: "c1", who: "u2", pts: 5, fieldsEmpty: true, creator: "u2" },
-      { id: "t4", ws: "wa", repo: "r1", title: "購入画面でポイント残高を出す", story: "s2", sprint: "sp15", who: "u3", pts: 3, creator: "u3" },
-      { id: "t5", ws: "wa", repo: "r1", title: "ポイント利用の API を設計する", story: "s2", sprint: "sp15", who: "u1", pts: 8, due: "2026-10-18", fieldsEmpty: true, creator: "u1" },
-      { id: "t6", ws: "wa", repo: "r1", title: "決済 Webhook の再送を監視する", story: "s3", sprint: "sp14", col: "c2", who: "u4", pts: 3,
+      { id: "t3", ws: "wa", issue_key: "SCRUM-5", repo: "r2", title: "管理画面にポイント履歴の一覧を出す", story: "s1", sprint: "sp14", col: "c1", who: "u2", pts: 5, fieldsEmpty: true, creator: "u2" },
+      { id: "t4", ws: "wa", issue_key: "SCRUM-7", repo: "r1", title: "購入画面でポイント残高を出す", story: "s2", sprint: "sp15", who: "u3", pts: 3, creator: "u3" },
+      { id: "t5", ws: "wa", issue_key: "SCRUM-8", repo: "r1", title: "ポイント利用の API を設計する", story: "s2", sprint: "sp15", who: "u1", pts: 8, due: "2026-10-18", fieldsEmpty: true, creator: "u1" },
+      { id: "t6", ws: "wa", issue_key: "SCRUM-11", repo: "r1", title: "決済 Webhook の再送を監視する", story: "s3", sprint: "sp14", col: "c2", who: "u4", pts: 3,
         src: { kind: "backlog", key: "SHOP-128", status: "処理中", due: today } },
-      { id: "t7", ws: "wa", repo: "r1", title: "タイムアウトの閾値を見直す", story: "s3", sprint: "sp14", col: "done", who: "u4", pts: 2, doneAt: "10/16 15:20", creator: "u4" },
-      { id: "t8", ws: "wa", title: "障害時の連絡手順を書く", story: "s3", sprint: "sp14", col: "c1", who: "u1", pts: 1, due: "2026-10-17", todayOn: "2026-10-19", creator: "u1" },
-      { id: "t9", ws: "wa", title: "問い合わせテンプレートを整える", story: "s4", who: null, pts: null, fieldsEmpty: true, creator: "u4" },
-      { id: "t10", ws: "wa", repo: "r1", title: "依存パッケージを更新する", cat: "k2", sprint: "sp14", col: "done", who: "u3", pts: 2, doneAt: "10/15 11:02",
+      { id: "t7", ws: "wa", issue_key: "SCRUM-12", repo: "r1", title: "タイムアウトの閾値を見直す", story: "s3", sprint: "sp14", col: "done", who: "u4", pts: 2, doneAt: "10/16 15:20", creator: "u4" },
+      { id: "t8", ws: "wa", issue_key: "SCRUM-13", title: "障害時の連絡手順を書く", story: "s3", sprint: "sp14", col: "c1", who: "u1", pts: 1, due: "2026-10-17", todayOn: "2026-10-19", creator: "u1" },
+      { id: "t9", ws: "wa", issue_key: "SCRUM-15", title: "問い合わせテンプレートを整える", story: "s4", who: null, pts: null, fieldsEmpty: true, creator: "u4" },
+      { id: "t10", ws: "wa", issue_key: "SCRUM-16", repo: "r1", title: "依存パッケージを更新する", cat: "k2", sprint: "sp14", col: "done", who: "u3", pts: 2, doneAt: "10/15 11:02",
         src: { kind: "issue", key: "acme/shop#398", status: "closed" } },
-      { id: "t11", ws: "wa", repo: "r1", title: "クーポンの併用制限", cat: "k1", sprint: "sp14", col: "c1", who: "u1", pts: 1, todayOn: today,
+      { id: "t11", ws: "wa", issue_key: "SCRUM-17", repo: "r1", title: "クーポンの併用制限", cat: "k1", sprint: "sp14", col: "c1", who: "u1", pts: 1, todayOn: today,
         src: { kind: "review", key: "acme/shop#418", status: "レビュー待ち" } },
-      { id: "t12", ws: "wa", repo: "r2", title: "請求書 PDF の文字化けを直す", cat: "k2", sprint: "sp14", col: "c3", who: "u1", pts: 2,
+      { id: "t12", ws: "wa", issue_key: "SCRUM-18", repo: "r2", title: "請求書 PDF の文字化けを直す", cat: "k2", sprint: "sp14", col: "c3", who: "u1", pts: 2,
         src: { kind: "backlog", key: "SHOP-131", status: "完了" }, srcDone: true },
-      { id: "t13", ws: "wa", repo: "r2", title: "ポイント失効の通知メールを作る", story: "s1", sprint: "sp15", who: null, pts: null, fieldsEmpty: true, creator: "u2" },
-      { id: "t14", ws: "wa", repo: "r1", title: "決済通知のメール文面を直す", story: "s3", sprint: "sp14", col: "done", who: "u1", pts: 1, doneAt: "10/20 09:40",
+      { id: "t13", ws: "wa", issue_key: "SCRUM-19", repo: "r2", title: "ポイント失効の通知メールを作る", story: "s1", sprint: "sp15", who: null, pts: null, fieldsEmpty: true, creator: "u2" },
+      { id: "t14", ws: "wa", issue_key: "SCRUM-20", repo: "r1", title: "決済通知のメール文面を直す", story: "s3", sprint: "sp14", col: "done", who: "u1", pts: 1, doneAt: "10/20 09:40",
         src: { kind: "backlog", key: "SHOP-126", status: "完了" } },
       { id: "t15", ws: "wb", title: "勤怠の CSV 出力で締め日を選べるようにする", sprint: "spb", colName: "作業中", who: "u1", pts: 3, due: "2026-10-22", todayOn: "2026-10-18", creator: "u1" },
       { id: "t16", ws: "wb", title: "有給の残日数を一覧に出す", sprint: "spb", colName: "未着手", who: "u1", pts: null, due: today, fieldsEmpty: true, creator: "u1" },
@@ -235,18 +235,18 @@ window.SQ_DATA = (function () {
 Object.assign(window.SQ_DATA, {
   // 受信箱とアーカイブ（取り込んだが、まだバックログに入れていないもの）
   inbox: [
-    { id: "i1", ws: "wa", title: "管理者のパスワード再設定メールが届かない", who: "u1", pts: null,
+    { id: "i1", ws: "wa", issue_key: "SCRUM-21", title: "管理者のパスワード再設定メールが届かない", who: "u1", pts: null,
       src: { kind: "backlog", key: "SHOP-133", status: "未対応", due: "2026-10-23" }, conn: "c1", arrivedAt: "10/20 08:15" },
-    { id: "i2", ws: "wa", repo: "r1", title: "Node 22 に上げる", who: "u1", pts: null,
+    { id: "i2", ws: "wa", issue_key: "SCRUM-22", repo: "r1", title: "Node 22 に上げる", who: "u1", pts: null,
       src: { kind: "issue", key: "acme/shop#420", status: "open" }, conn: "c2", arrivedAt: "10/20 08:15" },
-    { id: "i3", ws: "wa", repo: "r1", title: "商品画像の遅延読み込み", who: "u1", pts: null, review: true,
+    { id: "i3", ws: "wa", issue_key: "SCRUM-23", repo: "r1", title: "商品画像の遅延読み込み", who: "u1", pts: null, review: true,
       src: { kind: "review", key: "acme/shop#421", status: "レビュー待ち" }, conn: "c2", arrivedAt: "10/19 17:30" },
-    { id: "i4", ws: "wa", title: "請求先住所の郵便番号が7桁で切れる", who: "u4", pts: null,
+    { id: "i4", ws: "wa", issue_key: "SCRUM-24", title: "請求先住所の郵便番号が7桁で切れる", who: "u4", pts: null,
       src: { kind: "backlog", key: "SHOP-129", status: "完了" }, srcDone: true, conn: "c3", arrivedAt: "10/18 09:00" },
   ],
   archive: [
-    { id: "a1", ws: "wa", title: "社内勉強会の資料置き場を作る", who: "u1", pts: null, src: { kind: "issue", key: "acme/handbook#33", status: "open" }, archivedAt: "10/14", archivedBy: "u2" },
-    { id: "a2", ws: "wa", title: "デザインの古いトークンを消す", who: "u3", pts: 2, src: { kind: "pr", key: "acme/web#88", status: "closed" }, archivedAt: "10/02", archivedBy: "u3", missing: "10/18" },
+    { id: "a1", ws: "wa", issue_key: "SCRUM-25", title: "社内勉強会の資料置き場を作る", who: "u1", pts: null, src: { kind: "issue", key: "acme/handbook#33", status: "open" }, archivedAt: "10/14", archivedBy: "u2" },
+    { id: "a2", ws: "wa", issue_key: "SCRUM-26", title: "デザインの古いトークンを消す", who: "u3", pts: 2, src: { kind: "pr", key: "acme/web#88", status: "closed" }, archivedAt: "10/02", archivedBy: "u3", missing: "10/18" },
   ],
 
   connections: [
@@ -314,8 +314,8 @@ Object.assign(window.SQ_DATA, {
 
   notifications: [
     { kind: "storage", at: "10/20 11:30", read: false, href: "admin.html", text: "添付ファイルの合計が上限の 80% を超えました（25.1 GB / 30 GB）。上限に達すると新しく添付できなくなります" },
-    { kind: "srcDone", at: "10/20 10:00", read: false, text: "SHOP-131「請求書 PDF の文字化けを直す」が取り込み元で完了になりました", task: "t12" },
-    { kind: "comment", at: "10/16 09:06", read: false, who: "u3", text: "ソウタさんが「ポイント付与のバッチを作る」にコメントしました", task: "t1" },
+    { kind: "assigned", at: "10/20 10:00", read: false, text: "担当に設定されました", task: "t12" },
+    { kind: "comment", at: "10/16 09:06", read: false, who: "u3", text: "ソウタさんがコメントしました", task: "t1" },
     { kind: "error", at: "10/20 10:00", read: true, text: "接続「ミナトの GitHub」の取り込みに失敗しています（503）。次の同期で再試行します" },
   ],
   receivedInvites: [

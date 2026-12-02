@@ -11,6 +11,7 @@ export const ARCHIVE_MOVE_LIMIT = 100;
 export const archiveTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   source_key: z.string(),
   is_source_done: z.boolean(),
   source_url: z.string(),

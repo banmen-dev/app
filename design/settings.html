@@ -27,6 +27,7 @@ const workspace = D.workspaces[D.workspace];
 const isAdmin = D.organizations.some((org) => org.slug === D.organization && org.admin);
 const query = new URLSearchParams(location.search);
 if (query.get("closed") === "1") workspace.closed = "2026-10-22";
+if (query.get("issue-prefix") === "unset") workspace.issuePrefix = null;
 
 function workspaceStateSetting() {
   if (!isAdmin) return "";
@@ -59,9 +60,61 @@ function orderList(items, opts = {}) {
     ${opts.fixed ? `<li><span class="grip is-off" aria-hidden="true"></span><span class="fixed">${opts.fixed}</span><span class="props-note">常に末尾</span></li>` : ""}
   </ol>`;
 }
-function setting(title, desc, body) {
-  return `<section class="setting"><div class="setting-head"><h2 class="setting-title">${title}</h2><p class="setting-desc">${desc}</p></div><div class="setting-body">${body}</div></section>`;
+function setting(title, desc, body, id) {
+  return `<section class="setting"${id ? ` id="${id}"` : ""}><div class="setting-head"><h2 class="setting-title">${title}</h2><p class="setting-desc">${desc}</p></div><div class="setting-body">${body}</div></section>`;
 }
+
+function issuePrefixSetting() {
+  const canSet = !workspace.closed && (isAdmin || workspace.role === "leader");
+  const body = canSet && !workspace.issuePrefix ? `
+    <form class="form" id="issue-prefix-form" novalidate>
+      <div class="field">
+        <label class="field-label" for="issue-prefix">${t("issuePrefixLabel")}</label>
+        <input class="input" id="issue-prefix" maxlength="10" autocomplete="off" spellcheck="false" autocapitalize="characters" aria-describedby="issue-prefix-hint" aria-invalid="false">
+        <p class="field-hint" id="issue-prefix-hint">${t("issuePrefixHint")}</p>
+        <span class="field-error" id="issue-prefix-error" role="alert" hidden>${icon("alert")}${t("issuePrefixInvalid")}</span>
+      </div>
+      <div class="form-actions"><button class="btn is-primary" type="submit">${t("issuePrefixReview")}</button></div>
+    </form>` : `
+    <div class="field">
+      <span class="field-label" id="issue-prefix-label">${t("issuePrefixLabel")}</span>
+      <div class="doc-box is-plain" id="issue-prefix-result" role="note" aria-labelledby="issue-prefix-label" tabindex="-1">${esc(workspace.issuePrefix || t("issuePrefixEmpty"))}</div>
+    </div>`;
+  return setting(t("issuePrefixTitle"), t("issuePrefixDescription"), body, "issue-id");
+}
+
+function showIssuePrefixProblem(input, invalid) {
+  input.closest(".field").classList.toggle("is-invalid", invalid);
+  document.getElementById("issue-prefix-error").hidden = !invalid;
+  input.setAttribute("aria-invalid", String(invalid));
+  input.setAttribute("aria-describedby", invalid ? "issue-prefix-hint issue-prefix-error" : "issue-prefix-hint");
+}
+
+document.addEventListener("input", (event) => {
+  if (event.target.id === "issue-prefix") showIssuePrefixProblem(event.target, false);
+});
+
+document.addEventListener("submit", (event) => {
+  if (event.target.id !== "issue-prefix-form") return;
+  event.preventDefault();
+  const input = document.getElementById("issue-prefix");
+  const prefix = input.value;
+  if (!/^[A-Z]{2,10}$/.test(prefix)) {
+    showIssuePrefixProblem(input, true);
+    input.focus();
+    return;
+  }
+  SQ.openDialog(t("issuePrefixConfirmTitle"), `<p class="dialog-text">${esc(t("issuePrefixConfirmText").replaceAll("{prefix}", prefix))}</p>`,
+    `<button class="btn is-primary" type="button" data-close-dialog>${t("cancel")}</button>
+      <button class="btn" type="button" id="issue-prefix-confirm">${t("issuePrefixConfirm")}</button>`);
+  document.getElementById("issue-prefix-confirm").addEventListener("click", () => {
+    workspace.issuePrefix = prefix;
+    SQ.closeDialog();
+    SQ.redraw();
+    document.getElementById("issue-prefix-result").focus();
+    SQ.toast(`${icon("check")}${t("issuePrefixSaved")}`);
+  });
+});
 
 function readOnlySettings() {
   const list = (values) => `<ol class="order-list">${values.map((value) => `<li><span>${esc(value)}</span></li>`).join("")}</ol>`;
@@ -164,6 +217,7 @@ SQ.mount("settings", () => `
   ${pageHead({ narrow: workspace.name }, "設定", [], workspace.closed ? "" : `<button class="btn is-primary" type="button" data-toast="保存しました">保存する</button>`)}
   <div class="settings">
     ${workspaceStateSetting()}
+    ${issuePrefixSetting()}
     ${workspace.closed ? readOnlySettings() : `
     ${setting("一般", `今日、今週、完了した月は、ここのタイムゾーンで決めます。`, `
       <div class="form-row">

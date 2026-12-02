@@ -14,6 +14,7 @@ import {
 } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
+import { issueKeyFields } from './issue-key.ts';
 import { lastTaskPosition } from './tree-delete.ts';
 import { actorUserIdOf, changeLogColumns, openWorkspace, throwIfClosed } from './write-guards.ts';
 
@@ -54,6 +55,8 @@ export const archiveListOperation = implement(archiveList, async ({ db, workspac
           .select([
             'tasks.id',
             'tasks.title',
+            'tasks.issue_number',
+            'w.issue_prefix',
             's.source_key',
             's.is_source_done',
             's.source_url',
@@ -103,6 +106,7 @@ export const archiveListOperation = implement(archiveList, async ({ db, workspac
       return {
         id: row.id,
         title: row.title,
+        ...issueKeyFields(row.issue_prefix, row.issue_number),
         source_key: row.source_key,
         is_source_done: row.is_source_done === 1,
         source_url: row.source_url,

@@ -143,6 +143,7 @@ export const epicConvertOperation = implement(epicConvert, async ({ db, actor, w
     // 2. 先の行を作る。1 が元を削除したときだけ。作った人は元の作った人
     insertConvertedStatement(db, kind, {
       id: newId,
+      from: { kind: 'epic', id: epicId },
       issueType,
       workspaceId,
       title: source.title,

@@ -119,11 +119,11 @@ test('担当、エピック、検索で絞り、URL に残る。絞っている�
   await bar.getByRole('button', { name: '絞り込みを外す' }).click();
   await expect(page).toHaveURL(/\/w\/[0-9a-f-]{36}$/);
   await expect(taskTitles(page)).toHaveCount(4);
-  await expect(bar.getByRole('searchbox', { name: 'タイトルで探す' })).toBeFocused();
+  await expect(bar.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' })).toBeFocused();
   await expect(rowMenuItem(page, '請求書を出す', '上へ')).toHaveCount(1);
 
   // 検索は入力が止まってから読み直す。英字の大文字と小文字は区別しない
-  const search = bar.getByRole('searchbox', { name: 'タイトルで探す' });
+  const search = bar.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' });
   await search.fill('api');
   await expect(page).toHaveURL(/\?q=api$/);
   await expect(taskTitles(page)).toHaveText(['ポイント表示の API を作る']);
@@ -148,7 +148,7 @@ test('担当、エピック、検索で絞り、URL に残る。絞っている�
   expect((await openedTree).ok()).toBe(true);
   await expect(other.locator('.tree .entry-title')).toHaveText(['請求書を出す']);
   await expect(other.getByRole('combobox', { name: '担当' })).toHaveValue('none');
-  await expect(other.getByRole('searchbox', { name: 'タイトルで探す' })).toHaveValue('請求');
+  await expect(other.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' })).toHaveValue('請求');
   await other.close();
 
   // 上限を超えた検索の文字は送らず、理由を出す。ほかの欄を変えて木を読み直しても、欄の文字は巻き戻さない
@@ -192,7 +192,7 @@ test('絞っているときに作ったタスクやストーリーが当たら�
   await addTaskRow(page, '自分のサブタスク');
   const bar = filterBar(page);
   // 空の行は題だけを送る（担当は付かない）ので、題の検索で絞る
-  await bar.getByRole('searchbox', { name: 'タイトルで探す' }).fill('自分');
+  await bar.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' }).fill('自分');
   await expect(page).toHaveURL(/\?q=%E8%87%AA%E5%88%86$/);
 
   // 当たるものは、読み直した木に出し、作ったことだけを知らせる（絞る前に作った知らせを消すため読み直す）

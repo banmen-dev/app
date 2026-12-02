@@ -4,6 +4,7 @@ import { epicDetail } from '../../shared/operations/epic/index.ts';
 import { ApiError } from '../errors.ts';
 import { amountOf } from './aggregate.ts';
 import { implement } from './implement.ts';
+import { issueKeyFields, issueKeyOf } from './issue-key.ts';
 import { notFoundOf } from './kind-conversion.ts';
 import { isLeaderOrAdmin } from './write-guards.ts';
 
@@ -39,6 +40,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
         .select([
           'epics.id',
           'epics.title',
+          'epics.issue_number',
           'epics.body_md',
           'epics.due_on',
           'epics.start_on',
@@ -68,6 +70,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
         .select((eb) => [
           'stories.id',
           'stories.title',
+          'stories.issue_number',
           'stories.issue_type',
           'stories.completed_at',
           eb.fn
@@ -85,14 +88,21 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
         .where('stories.epic_id', '=', epicId)
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
-        .groupBy(['stories.id', 'stories.title', 'stories.issue_type', 'stories.completed_at', 'stories.position'])
+        .groupBy([
+          'stories.id',
+          'stories.title',
+          'stories.issue_number',
+          'stories.issue_type',
+          'stories.completed_at',
+          'stories.position',
+        ])
         .orderBy('stories.position')
         .orderBy('stories.id'),
     ),
     db.statement((q) =>
       q
         .selectFrom('workspaces')
-        .select(['workspaces.timezone', 'workspaces.week_start'])
+        .select(['workspaces.timezone', 'workspaces.week_start', 'workspaces.issue_prefix'])
         .where('workspaces.id', '=', workspaceId)
         .where('workspaces.organization_id', '=', organizationId),
     ),
@@ -109,6 +119,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
     epic: {
       id: epic.id,
       title: epic.title,
+      issue_key: issueKeyOf(settings.issue_prefix, epic.issue_number),
       body_md: epic.body_md,
       due_on: epic.due_on,
       start_on: epic.start_on,
@@ -127,6 +138,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
     stories: storiesResult.rows.map((row) => ({
       id: row.id,
       title: row.title,
+      ...issueKeyFields(settings.issue_prefix, row.issue_number),
       issue_type: issueTypeSchema.parse(row.issue_type),
       completed_at: row.completed_at,
       points_done: amountOf(row.points_done),

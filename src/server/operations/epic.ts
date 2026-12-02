@@ -19,6 +19,7 @@ import {
 } from './change-log-merge.ts';
 import { categoryRow, readCategoryRef, refOf } from './definition-refs.ts';
 import { implement } from './implement.ts';
+import { issueKeyOf, issueKeyStatement } from './issue-key.ts';
 import { notFoundOf } from './kind-conversion.ts';
 import {
   MAX_TIES,
@@ -40,6 +41,8 @@ const EDITABLE_FIELDS = ['title', 'body_md', 'due_on', 'start_on', 'link_url'] a
 const MAX_UPDATE_ATTEMPTS = 3;
 
 type EpicRow = EpicDetail & {
+  issue_number: number | null;
+  issue_prefix: string | null;
   category_name: string | null;
   category_deleted_at: string | null;
   created_by: string;
@@ -52,6 +55,11 @@ async function readEpic(db: OrganizationDb, workspaceId: string, epicId: string)
     db.statement((q) =>
       q
         .selectFrom('epics')
+        .innerJoin('workspaces', (join) =>
+          join
+            .onRef('workspaces.id', '=', 'epics.workspace_id')
+            .on('workspaces.organization_id', '=', db.organizationId),
+        )
         .leftJoin('categories', (join) =>
           join
             .onRef('categories.id', '=', 'epics.category_id')
@@ -60,6 +68,8 @@ async function readEpic(db: OrganizationDb, workspaceId: string, epicId: string)
         .select([
           'epics.id',
           'epics.title',
+          'epics.issue_number',
+          'workspaces.issue_prefix',
           'epics.body_md',
           'epics.due_on',
           'epics.start_on',
@@ -81,6 +91,7 @@ function detailOf(row: EpicRow): EpicDetail {
   return {
     id: row.id,
     title: row.title,
+    issue_key: issueKeyOf(row.issue_prefix, row.issue_number),
     body_md: row.body_md,
     due_on: row.due_on,
     start_on: row.start_on,
@@ -140,7 +151,7 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
   }
   if (category !== null) created.category = [null, category];
 
-  const results = await db.batch([
+  const [inserted, , keyResult] = await db.batch([
     db.statement((q) =>
       q
         .insertInto('epics')
@@ -212,17 +223,20 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
             ),
         ),
     ),
+    issueKeyStatement(db, workspaceId, 'epics', epicId),
   ]);
 
   // 読んでから書くまでに、ワークスペースが閉じたか、区分が削除されたら何も入らない
-  if ((results[0]?.changes ?? 0) === 0) {
+  if (inserted.changes === 0) {
     await throwIfClosed(db, workspaceId);
     throw new ApiError(404, 'not_found');
   }
+  const key = keyResult.rows[0];
   return {
     epic: {
       id: epicId,
       title: input.title,
+      issue_key: issueKeyOf(key?.issue_prefix ?? null, key?.issue_number ?? null),
       body_md: input.body_md,
       due_on: input.due_on,
       start_on: input.start_on,

@@ -519,6 +519,8 @@
 | definition_of_done_md | TEXT | 10 万字まで | 完成の定義（Markdown）。空なら `NULL` で、出さない。書くのは `workspace-dod-update`（下の「書き込みの単位」の「完成の定義の変更」）、読むのは `workspace` の操作 |
 | sprint_name_template | TEXT | 100 字まで | スプリントの命名ルール。空なら `NULL`（ルール無し） |
 | sprint_number_next | INTEGER | NOT NULL、既定 1、`CHECK (sprint_number_next >= 1)` | 次に作るスプリントの番号。削除しても戻さない |
+| issue_prefix | TEXT | NULL 可、英大文字2〜10字。同じ組織で一意 | 課題 ID の接頭辞。設定は一度だけ |
+| issue_number_next | INTEGER | NOT NULL、既定 1、`CHECK (issue_number_next >= 1)` | 種類をまたいで共通の次の課題番号 |
 | closed_at | TEXT | | 閉じた日時。入っていれば読み取り専用 |
 | deleted_at | TEXT | CHECK (deleted_at IS NULL OR closed_at IS NOT NULL) | 終了済みのワークスペースを論理削除した日時 |
 | created_by | TEXT | NOT NULL、FK users | |
@@ -566,6 +568,12 @@
 | created_at | TEXT | NOT NULL | |
 
 - 索引: `(created_by)`。外部キーの検査。
+
+#### 課題 ID の採番
+
+- `workspace-issue-prefix-set` はリーダーと組織管理者が使う。初回の設定と既存課題への採番を同じ書き込みで行う。同じ値の再送は成功し、別の値への変更と組織内の重複を 409 で断る。
+- 初回はエピック、ストーリー（バグとタスクを含む）、サブタスクをまとめ、種類変更前の最初の作成日時と UUID の順に採番する。種類変更で置き換えた元の行は採番対象から外し、復元できるよう通常の論理削除行も採番する。
+- 新規作成は取り込みを含め、作成のトランザクション内で、挿入に連動する D1 のトリガーがワークスペースの次の番号を進め、課題の行に番号を書く。削除で番号は戻さない。種類変更で新しい行を作る場合は元の番号を引き継ぐ。コードだけを旧版に戻した間も番号を保つ。旧版の種類変更時に新しい行へ仮に割り当てた番号は欠番とする。画面や検索では `PREFIX-123` の形にし、UUID と取り込み元のキーは別に持つ。
 
 ### memberships
 
@@ -885,6 +893,7 @@
 | --- | --- | --- | --- |
 | id | TEXT | PK | |
 | workspace_id | TEXT | NOT NULL、FK workspaces | |
+| issue_number | INTEGER | NULL 可、正の整数 | 課題 ID の連番。接頭辞が未設定なら空 |
 | title | TEXT | NOT NULL | |
 | body_md | TEXT | | エピックの説明 |
 | category_id | TEXT | FK categories | 配下のストーリーとタスクが引き継ぐ |
@@ -932,6 +941,7 @@
 | --- | --- | --- | --- |
 | id | TEXT | PK | |
 | workspace_id | TEXT | NOT NULL、FK workspaces | |
+| issue_number | INTEGER | NULL 可、正の整数 | 課題 ID の連番。接頭辞が未設定なら空 |
 | epic_id | TEXT | FK epics | 親。空なら親なし |
 | issue_type | TEXT | NOT NULL、既定値 `story`、CHECK | `story`、`bug`、`task`。既存の行と種類を指定せず作った行は `story` |
 | title | TEXT | NOT NULL | |
@@ -969,6 +979,7 @@
 | --- | --- | --- | --- |
 | id | TEXT | PK | |
 | workspace_id | TEXT | NOT NULL、FK workspaces | |
+| issue_number | INTEGER | NULL 可、正の整数 | 課題 ID の連番。接頭辞が未設定なら空 |
 | is_imported | INTEGER | NOT NULL | 取り込んだタスク。作ったあとは変えない |
 | created_via | TEXT | NOT NULL、既定 `manual` | CHECK で `manual`、`template` に限る。`is_imported = 1` なら `manual`。移行前の行は `manual` とし、将来の `ai` は `docs/ai.md` |
 | tray | TEXT | NOT NULL、`inbox`、`backlog`、`archive` | 置き場所。手で作ったタスクは常に `backlog` |

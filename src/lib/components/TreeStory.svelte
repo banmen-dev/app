@@ -1,6 +1,7 @@
 <script lang="ts">
   import { issueTypeWord } from '../../shared/story.ts';
   import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import IssueKey from './IssueKey.svelte';
   import type { Snippet } from 'svelte';
   import type { BacklogStory, BacklogTask } from '../../shared/operations/task/backlog-tree.ts';
   import type { DropRow } from '../backlog-drop.ts';
@@ -211,9 +212,16 @@
     </button>
     <IssueTypeIcon id={issueTypeId} type={story.issue_type} />
     <span class="tree-title">
+      <IssueKey id="{issueTypeId}-key" value={story.issue_key} />
       <!-- 押しても、一覧のスクロールとフォーカスの位置は動かさない（引き出しが閉じたとき、data-story-id で探してフォーカスを戻す） -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面が resolve した経路に ?story=<ID> を足したもの -->
-      <a class="tree-link" {href} data-story-id={story.id} aria-describedby={issueTypeId} data-sveltekit-reset="false">
+      <a
+        class="tree-link"
+        {href}
+        data-story-id={story.id}
+        aria-describedby={story.issue_key == null ? issueTypeId : `${issueTypeId} ${issueTypeId}-key`}
+        data-sveltekit-reset="false"
+      >
         {story.title}
       </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->

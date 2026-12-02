@@ -46,6 +46,26 @@ const ids = (list: SprintBoardColumn[]) => list.map((column) => column.tasks.map
 const by = (patch: Partial<BoardFilter>): BoardFilter => ({ ...emptyBoardFilter, ...patch });
 const storyColumns = (list: SprintBoardColumn[], story: string) => filterColumns(list, by({ story: [story] }));
 describe('ストーリー絞り込み', () => {
+  test('課題 ID は大文字・小文字と全角・半角を区別せず、番号全体が一致するカードを残す', () => {
+    const numbered = columns.map((column) => ({
+      ...column,
+      tasks: column.tasks.map((task, i) => ({ ...task, issue_key: `SCRUM-${i + 1}${column.id === 'b' ? '1' : ''}` })),
+    }));
+    expect(ids(filterColumns(numbered, by({ q: 'ｓｃｒｕｍ-１' })))).toEqual([['hidden'], []]);
+    expect(ids(filterColumns(numbered, by({ q: 'scrum-11' })))).toEqual([[], ['third']]);
+  });
+
+  test('親の課題 ID で、その親の下にあるカードを残す', () => {
+    const task = {
+      ...card('child', null),
+      story: { id: 'story', title: '親の題', issue_key: 'SCRUM-3' },
+      epic: { id: 'epic', title: '親のエピック', issue_key: 'SCRUM-5' },
+    };
+    const board = [{ ...columns[0]!, tasks: [task, card('other', null)] }];
+    expect(ids(filterColumns(board, by({ q: 'scrum-3' })))).toEqual([['child']]);
+    expect(ids(filterColumns(board, by({ q: 'scrum-5' })))).toEqual([['child']]);
+  });
+
   test('親が同じカードだけを残し、空の列も残す。全体を変更しない', () => {
     expect(ids(storyColumns(columns, 'story'))).toEqual([['first', 'second'], ['third']]);
     expect(ids(storyColumns(columns, 'absent'))).toEqual([[], []]);

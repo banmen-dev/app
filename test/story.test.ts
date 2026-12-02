@@ -902,6 +902,7 @@ describe('story-get', () => {
     const res = await get(target, story.id);
     expect(res.status).toBe(200);
     expect(((await res.json()) as StoryBody).story).toEqual({
+      issue_key: null,
       id: story.id,
       issue_type: 'story',
       title: '読む',

@@ -18,6 +18,7 @@ export const workspaceInfo = defineOperation({
     definition_of_done_md: z.string().nullable(),
     sprint_name_template: z.string().nullable(),
     sprint_number_next: z.number().int(),
+    issue_prefix: z.string().nullable().optional(),
     role: z.enum(['leader', 'member']).nullable(),
     workspace_delete_enabled: z.boolean().optional(),
   }),

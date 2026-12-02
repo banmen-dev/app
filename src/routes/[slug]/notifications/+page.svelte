@@ -7,7 +7,9 @@
   import { callOperation } from '../../../lib/api.ts';
   import EmptyState from '../../../lib/components/EmptyState.svelte';
   import Icon from '../../../lib/components/Icon.svelte';
+  import IssueKey from '../../../lib/components/IssueKey.svelte';
   import PageHead from '../../../lib/components/PageHead.svelte';
+  import { taskDetailHref, taskLinkAttrs } from '../../../lib/drawer.svelte.ts';
   import { formatCount } from '../../../lib/format.ts';
   import { formatDateTime } from '../../../lib/format-datetime.ts';
   import { isUnauthenticated, loginUrl } from '../../../lib/login-redirect.ts';
@@ -134,12 +136,25 @@
   }
 
   function text(row: Listing['notifications'][number]): string {
-    return row.kind === 'attachment_quota_warning'
-      ? t('notificationQuotaWarning', {
+    switch (row.kind) {
+      case 'attachment_quota_warning':
+        return t('notificationQuotaWarning', {
           used: t('notificationBytes', { size: formatCount(row.payload.used_bytes) }),
           quota: t('notificationBytes', { size: formatCount(row.payload.quota_bytes) }),
-        })
-      : t('notificationUnknown');
+        });
+      case 'assigned':
+        return t('notificationAssigned');
+      case 'comment':
+        return t('notificationComment');
+      case 'source_done':
+        return t('inboxSourceDone');
+      case 'source_reopened':
+        return t('notificationSourceReopened');
+      case 'source_missing':
+        return t('notificationSourceMissing');
+      default:
+        return t('notificationUnknown');
+    }
   }
 </script>
 
@@ -194,7 +209,30 @@
       <li class:is-unread={row.read_at === null}>
         <span class="feed-icon"><Icon name={row.kind === 'attachment_quota_warning' ? 'clip' : 'bell'} /></span>
         <span class="feed-main">
-          <span class="feed-text">{text(row)}</span>
+          {#if row.issue != null}
+            {@const href = resolve('/[slug]/w/[id]', { slug, id: row.issue.workspace_id })}
+            {@const id = encodeURIComponent(row.issue.id)}
+            {@const kind = row.issue.kind}
+            {@const issueKeyId = `${row.id}-issue-key`}
+            <span class="feed-text issue-type-title">
+              <IssueKey id={issueKeyId} value={row.issue.issue_key} />
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- resolve した経路に課題を開く問い合わせを足す -->
+              <a
+                class="entry-title"
+                aria-describedby={row.issue.issue_key == null ? undefined : issueKeyId}
+                href={kind === 'task'
+                  ? taskDetailHref(`${href}?task=${id}`)
+                  : `${href}?${kind === 'epic' ? 'epic_id' : 'story'}=${id}`}
+                {...kind === 'task' ? taskLinkAttrs(false) : {}}
+              >
+                {row.issue.title}
+              </a>
+              <!-- eslint-enable svelte/no-navigation-without-resolve -->
+            </span>
+            <span class="feed-at">{text(row)}</span>
+          {:else}
+            <span class="feed-text">{text(row)}</span>
+          {/if}
           <span class="feed-at">
             {formatDateTime(row.created_at)}{#if row.read_at === null}・{t('notificationUnread')}{/if}
           </span>

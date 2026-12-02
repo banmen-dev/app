@@ -41,7 +41,7 @@ test('3つの集計が見本の順に並び、起票と完了を反映し、絞�
   await expect(tallies.locator('dd')).toHaveText(['2', '2', '2']);
   await expect(tallies.locator('.is-warn dt')).toHaveText(['未見積もり']);
 
-  await page.getByRole('searchbox', { name: 'タイトルで探す' }).fill('請求');
+  await page.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' }).fill('請求');
   await expect(page.locator('.tree .entry')).toHaveCount(1);
   await expect(tallies.locator('dd')).toHaveText(['2', '2', '2']);
   await expect(page.getByText('ポイントと件数は、絞る前の全体の値です')).toBeVisible();
@@ -76,7 +76,7 @@ test('見積もりを保存できたら、木の読み直しを待つ間にも�
 test('絞り込みに当たる行が0件でも、集計が全体の値であることを知らせる', async ({ page }) => {
   await createWorkspace(page, '当たる行がない件数');
   await addTaskRow(page, '請求の確認');
-  await page.getByRole('searchbox', { name: 'タイトルで探す' }).fill('当たらない語');
+  await page.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' }).fill('当たらない語');
   await expect(page.getByText('絞り込みに当たるものはありません', { exact: true })).toBeVisible();
   await expect(page.locator('.page-head .tally dd')).toHaveText(['1', '1', '1']);
   await expect(page.getByText('ポイントと件数は、絞る前の全体の値です')).toBeVisible();
@@ -105,7 +105,7 @@ test('計画でスプリントへ入れたタスクは、バックログに戻�
 test('絞り込みで隠れる起票も、木の応答が来る前から全体の件数に足す', async ({ page }) => {
   await createWorkspace(page, '絞り込み中の件数');
   await addTaskRow(page, '請求の確認');
-  await page.getByRole('searchbox', { name: 'タイトルで探す' }).fill('請求');
+  await page.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' }).fill('請求');
   await expect(page).toHaveURL(/q=/);
   await expect(page.locator('.tree .entry')).toHaveCount(1);
   // 起票の応答と、その直後の読み込み開始が同じ時計の値になる場合も二重加算しない。

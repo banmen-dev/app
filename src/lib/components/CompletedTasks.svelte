@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import IssueKey from './IssueKey.svelte';
   import { tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -166,11 +167,12 @@
         <div class="entry-main">
           <span class="issue-type-title">
             <IssueTypeIcon id={issueTypeId} type="subtask" />
+            <IssueKey id="{issueTypeId}-key" value={task.issue_key} />
             <button
               class="entry-title"
               type="button"
               data-task-id={task.id}
-              aria-describedby={issueTypeId}
+              aria-describedby={task.issue_key == null ? issueTypeId : `${issueTypeId} ${issueTypeId}-key`}
               onclick={() => open(task.id)}
             >
               {task.title}
