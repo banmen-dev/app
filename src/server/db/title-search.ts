@@ -14,7 +14,7 @@ export function titleContainsAll(column: TitleColumn, words: readonly string[]):
 }
 
 export function parseIssueKey(word: string): { prefix: string; number: number } | null {
-  const match = /^([a-z]{2,10})-([1-9][0-9]*)$/i.exec(word);
+  const match = /^([a-z]{2,10})-([1-9][0-9]*)$/i.exec(word.normalize('NFKC'));
   if (match === null) return null;
   const number = Number(match[2]);
   return Number.isSafeInteger(number) ? { prefix: match[1]!.toUpperCase(), number } : null;

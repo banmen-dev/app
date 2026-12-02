@@ -452,7 +452,9 @@ describe('backlog-tree の絞り込み', () => {
       expect(response.status).toBe(200);
       return backlogTree.output.parse(await response.json());
     };
-    expect((await search('SCRUM-1')).issue_match?.id).toBe(own.id);
+    for (const query of ['SCRUM-1', 'ＳＣＲＵＭ-１']) {
+      expect((await search(query)).issue_match?.id).toBe(own.id);
+    }
     for (const query of ['SCRUM-2', 'SCRUM-3', 'TOOLS-1']) {
       const result = await search(query);
       expect(result.issue_match).toBeUndefined();

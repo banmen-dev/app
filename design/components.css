@@ -1263,7 +1263,8 @@ a.brand { color: inherit; text-decoration: none; }
 .card-parent.is-action { appearance: none; border: 0; padding: 0; background: transparent; text-align: left; font: inherit; font-size: var(--text-xs); color: var(--color-muted); cursor: pointer; }
 /* 下の段の親のストーリーは、残りの幅に収まらなければ省略する（全文は title と読み上げの名前で読める） */
 .card-foot > .card-parent { flex: 1 1 3rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-foot > .card-parent.is-wrapping { white-space: normal; }
+.card-foot > .card-parent.is-wrapping { flex-basis: min(100%, 12rem); white-space: normal; }
+.card-foot > .card-parent.is-wrapping > .source-key { white-space: normal; overflow-wrap: anywhere; }
 .card-foot > .card-parent .ico { vertical-align: -0.15em; }
 .card-parent.is-action:hover, .card-parent.is-action:focus-visible { color: var(--color-accent); text-decoration: underline; }
 .story-board { min-width: 0; }

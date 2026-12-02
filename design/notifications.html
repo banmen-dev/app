@@ -41,8 +41,8 @@ function finishLoading() {
 
 function noticeText(notice) {
   const issue = notice.task ? SQ.task(notice.task) : null;
-  if (!issue) return `<span class="feed-text">${esc(notice.text)}</span>`;
-  const keyId = `notification-${issue.id}-issue-key`;
+  if (!issue) return `<span class="feed-text">${esc(notice.text)}</span>${notice.task ? `<span class="feed-at">課題を表示できません</span>` : ""}`;
+  const keyId = `notification-${D.notifications.indexOf(notice)}-issue-key`;
   return `<span class="feed-text issue-type-title">${issue.issue_key ? SQ.issueKey(issue, keyId) : ""}<a class="entry-title" href="backlog.html?task=${encodeURIComponent(issue.id)}"${issue.issue_key ? ` aria-describedby="${keyId}"` : ""}>${esc(issue.title)}</a></span><span class="feed-at">${esc(notice.text)}</span>`;
 }
 

@@ -26,8 +26,10 @@ test('0053 はエピックの使わない列だけを落とし、残りの値・
       `UPDATE epics SET
         category_id = (SELECT id FROM categories WHERE workspace_id = epics.workspace_id LIMIT 1),
         start_on = '2026-11-01', link_url = 'https://example.com/epic',
-        completed_at = '2026-11-01T00:00:00.000Z', completed_by = requester_user_id,
-        deleted_at = '2026-11-02T00:00:00.000Z'
+        created_by = '019a0000-0000-7000-8000-000000000302',
+        completed_at = '2026-11-01T00:00:00.000Z',
+        completed_by = '019a0000-0000-7000-8000-000000000313',
+        updated_at = '2026-11-01T00:00:00.000Z', deleted_at = '2026-11-02T00:00:00.000Z'
       WHERE id = ?`,
     ).run(epicId);
     db.prepare(
@@ -48,6 +50,10 @@ test('0053 はエピックの使わない列だけを落とし、残りの値・
     const previousIndexes = indexes();
     assert.ok(previous.length >= 2);
     assert.ok(previousChildren.length > 0);
+    const completed = previous.find((row) => row.id === epicId);
+    assert.ok(completed);
+    assert.equal(new Set([completed.requester_user_id, completed.created_by, completed.completed_by]).size, 3);
+    assert.notEqual(completed.created_at, completed.updated_at);
     assert.throws(
       () => db.prepare('UPDATE epics SET canceled_at = updated_at WHERE id = ?').run(epicId),
       /CHECK constraint failed/,
