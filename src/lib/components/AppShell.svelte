@@ -393,20 +393,22 @@
   {/if}
   <div class="sheet">
     {@render notice?.(narrow.current)}
-    {#if !narrow.current}
-      <div class="sheet-crumbs"><Breadcrumb crumbs={shownCrumbs} /></div>
-    {/if}
-    {#if crumbWorkspace}
-      <div class="sheet-tabs">
-        <WorkspaceTabs
-          {current}
-          {slug}
-          workspaceId={crumbWorkspace.id}
-          {isAdmin}
-          isLeader={crumbWorkspace.role === 'leader'}
-        />
-      </div>
-    {/if}
+    <div class="sheet-head">
+      {#if !narrow.current}
+        <div class="sheet-crumbs"><Breadcrumb crumbs={shownCrumbs} /></div>
+      {/if}
+      {#if crumbWorkspace}
+        <div class="sheet-tabs">
+          <WorkspaceTabs
+            {current}
+            {slug}
+            workspaceId={crumbWorkspace.id}
+            {isAdmin}
+            isLeader={crumbWorkspace.role === 'leader'}
+          />
+        </div>
+      {/if}
+    </div>
     <main class="content" id="content">
       {#if mounted && narrow.current && pageHeads.empty}
         <header class="mobile-page-head page-head-row">

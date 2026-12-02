@@ -11,10 +11,38 @@ const ALL = ['受信箱', 'バックログ', 'ボード', '計画', 'ガント',
 
 const tabsOf = (page: Page) => page.getByRole('navigation', { name: 'ワークスペースの画面' });
 
+// seed の行数に依存せず、本文を送れるようにする。
+async function scrollBacklog(page: Page) {
+  await page.getByRole('heading', { level: 1, name: 'バックログ' }).waitFor();
+  await page.locator('main').evaluate((main) => {
+    main.style.minHeight = '200vh';
+    window.scrollTo(0, 400);
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+}
+
 test.describe('リーダー（あおば開発のミナト）', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test.beforeEach(async ({ context, baseURL }) => {
     await signIn(context, baseURL, 'admin');
+  });
+
+  test('本文を送ってもパンくずとタブが上の帯の直下に残り、タブで移れる', async ({ page }) => {
+    await page.goto(WORKSPACE);
+    await scrollBacklog(page);
+
+    const topbar = (await page.locator('.topbar').boundingBox())!;
+    const crumbs = (await page.locator('.sheet-crumbs').boundingBox())!;
+    const tabs = (await page.locator('.sheet-tabs').boundingBox())!;
+    expect(topbar.y).toBe(0);
+    expect(crumbs.y).toBeCloseTo(topbar.y + topbar.height, 0);
+    expect(tabs.y).toBeCloseTo(crumbs.y + crumbs.height, 0);
+    await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).not.toBeInViewport();
+
+    const gantt = tabsOf(page).getByRole('link', { name: 'ガント', exact: true });
+    await expect(gantt).toBeInViewport({ ratio: 1 });
+    await gantt.click();
+    await expect(page).toHaveURL(new RegExp(`${WORKSPACE}/gantt$`));
   });
 
   test('見出しの上にタブが並び、押すとその画面へ移って今の画面のタブに印が付く', async ({ page }) => {
@@ -98,6 +126,26 @@ test.describe('リーダー（あおば開発のミナト）', () => {
 
 test.describe('左のメニューを広げた 800px', () => {
   test.use({ viewport: { width: 800, height: 900 } });
+  test('文字を拡大しても帯の継ぎ目と本文のスクロール余白が揃う', async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL, 'admin');
+    await page.goto(WORKSPACE);
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await scrollBacklog(page);
+    await expect(tabsOf(page).getByRole('button', { name: /^その他/ })).toBeVisible();
+
+    const { topbarBottom, headTop, headBottom, scrollPadding } = await page.locator('.sheet-head').evaluate((head) => {
+      const { top, bottom } = head.getBoundingClientRect();
+      return {
+        topbarBottom: document.querySelector('.topbar')!.getBoundingClientRect().bottom,
+        headTop: top,
+        headBottom: bottom,
+        scrollPadding: Number.parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
+      };
+    });
+    expect(headTop).toBeCloseTo(topbarBottom, 0);
+    expect(headBottom).toBeCloseTo(scrollPadding, 0);
+  });
+
   test('761px 以上でも幅が足りなければ同じ形でまとめ、今の画面のタブが入ったときはボタンに印を付ける', async ({
     page,
     context,
@@ -152,6 +200,14 @@ test.describe('760px 以下と「その他」', () => {
 
   const more = (page: Page) => page.getByRole('button', { name: /^その他/ });
   const moreList = (page: Page) => page.getByRole('list', { name: 'ワークスペースのその他の画面' });
+
+  test('本文を送るとタブも画面の外へ流れる', async ({ page, context, baseURL }) => {
+    await signIn(context, baseURL, 'admin');
+    await page.goto(WORKSPACE);
+    await expect(tabsOf(page)).toBeInViewport();
+    await scrollBacklog(page);
+    await expect(tabsOf(page)).not.toBeInViewport();
+  });
 
   test('見出しの上にタブと「その他」が出て、浮きメニューには機能の項目が無い', async ({ page, context, baseURL }) => {
     await signIn(context, baseURL, 'admin');

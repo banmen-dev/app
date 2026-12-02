@@ -229,10 +229,9 @@ h1, h2, h3 { text-wrap: balance; }
 }
 
 @media not (max-width: 760px) {
-  /* 綴じの中で開く一覧（上の帯から開く組織の一覧など）を本文の位置付きの要素（バックログの行など）より上に出す。綴じの sticky は自前の重なりの文脈を作り、
-     中の z-index は文脈の外に効かないので、綴じごと本文の上に置く。上の帯（6）は綴じより上に置き、帯から開く組織の一覧と
-     アカウントのメニューを綴じの上に重ねる。どちらも引き出し（.scrim の 20）とアシスタント（15）より下 */
-  .binding { position: relative; z-index: 5; }
+  /* 綴じの右の境目とその札はパンくず・タブの帯（6）に重ねる。上の帯（8）から開く組織の一覧と
+     アカウントのメニューは綴じより上に重ねる。どちらも引き出し（.scrim の 20）とアシスタント（15）より下 */
+  .binding { position: relative; z-index: 7; }
   .nav-toggle:focus-visible .nav-tip { display: grid; }
   /* 開閉のボタンの札は、ボタンの下（帯の罫より下、綴じの上）に左端を揃えて出す。帯は送っても動かないので、アンカーは要らない。
      ボタンは帯の縦の中央にあるので、ボタンの中央から帯の高さの半分と --space-1 だけ下げ、ボタンの大きさ（36px と 44px）によらず罫の下に置く */
@@ -331,27 +330,48 @@ h1, h2, h3 { text-wrap: balance; }
   display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); flex-wrap: wrap;
   box-sizing: border-box; min-height: var(--header-height); border-bottom: var(--rule-double);
   padding-block: var(--space-1);
-  position: sticky; top: 0; z-index: 6; background: var(--color-bg);
+  position: sticky; top: 0; z-index: 8; background: var(--color-bg);
   padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
   padding-right: max(var(--space-8), env(safe-area-inset-right, 0px));
 }
-/* 帯の高さ。上の帯の高さと、綴じの貼り付く位置で同じ値を使う */
-:root { --header-height: calc(var(--space-10) + var(--space-5)); }
-/* 貼り付く上の帯（760px を超える幅）の下にフォーカスが隠れないようにする */
+/* 帯の高さ。各段の余白と罫を含めて足し、フォーカスと脇の欄が帯の下に隠れないようにする */
+:root {
+  /* 上の帯の下限は 60px。文字を拡大したときは、検索欄とメニューボタンの行高、枠、内側の余白を含める */
+  --header-height: max(
+    var(--space-10) + var(--space-5),
+    var(--text-body) * var(--leading-body) + 2 * var(--space-1) + 3px,
+    var(--text-sm) * var(--leading-body) + 4 * var(--space-1) + 3px
+  );
+  --crumbs-min-height: var(--space-6);
+  --crumbs-height: max(var(--crumbs-min-height), calc(var(--text-sm) * var(--leading-body)));
+  --tabs-min-height: calc(var(--space-6) + var(--space-3));
+  --tabs-height: max(var(--tabs-min-height), calc(var(--text-sm) * var(--leading-body) + 2px));
+  --tabs-rule-width: 1px;
+  --sticky-top: calc(var(--header-height) + var(--sticky-crumbs-height, 0px) + var(--sticky-tabs-height, 0px));
+}
+@media (pointer: coarse) { :root { --crumbs-min-height: 44px; } }
+@media (max-width: 760px), (pointer: coarse) { :root { --tabs-min-height: 44px; } }
 @media not (max-width: 760px) {
-  html { scroll-padding-top: var(--header-height); }
+  html { scroll-padding-top: var(--sticky-top); }
+  html:has(.sheet-head > .sheet-crumbs) { --sticky-crumbs-height: calc(var(--space-4) + var(--crumbs-height)); }
+  html:has(.sheet-head > .sheet-tabs) { --sticky-tabs-height: calc(var(--space-2) + var(--tabs-height) + var(--tabs-rule-width)); }
+  .sheet-head { position: sticky; top: var(--header-height); z-index: 6; background: var(--color-bg); }
+  .sheet-head:has(> .sheet-crumbs):not(:has(> .sheet-tabs)) + .content,
+  .sheet-crumbs + .content { padding-top: var(--space-2); }
+  .sheet-head .route-tabs-more-list {
+    --tabs-menu-bottom: max(env(safe-area-inset-bottom, 0px), var(--app-version-notice-clearance, 0px));
+    max-height: min(60dvh, calc(100dvh - var(--sticky-top) - var(--space-1) - var(--tabs-menu-bottom)));
+  }
 }
 /* パンくず。組織 › ワークスペース › 画面。上の帯ではなく、本文（.content）の直前の帯（.sheet-crumbs）に置き、本文の見出しのすぐ上に出す。
    帯の下の本文の上の余白を詰め、パンくずと見出しを1つのまとまりに見せる。名前は1行に収めて省略し、全文は title に残す。
    帯の中の高さ（padding を除く）は 24px（指で押す画面は 44px）とパンくずの1行の高さの大きいほうにし、文字を大きくしても位置を揃える。760px 以下は出さない */
 .sheet-crumbs {
-  display: flex; align-items: center; box-sizing: content-box; min-height: max(var(--space-6), calc(var(--text-sm) * var(--leading-body)));
+  display: flex; align-items: center; box-sizing: content-box; min-height: var(--crumbs-height);
   padding-top: var(--space-4);
   padding-left: max(var(--space-8), env(safe-area-inset-left, 0px));
   padding-right: max(var(--space-8), env(safe-area-inset-right, 0px));
 }
-.sheet-crumbs + .content { padding-top: var(--space-2); }
-@media (pointer: coarse) { .sheet-crumbs { min-height: 44px; } }
 .breadcrumb { flex: 1 1 auto; min-width: 0; }
 .breadcrumb ol { display: flex; align-items: center; gap: var(--space-1); list-style: none; margin: 0; padding: 0; font-size: var(--text-sm); }
 .breadcrumb li { display: flex; align-items: center; gap: var(--space-1); min-width: 0; flex: 0 1 auto; }
@@ -372,11 +392,11 @@ a.breadcrumb-item:hover { color: var(--color-fg); text-decoration: underline; }
   padding-left: max(var(--space-8), env(safe-area-inset-left, 0px));
   padding-right: max(var(--space-8), env(safe-area-inset-right, 0px));
 }
-.route-tabs { position: relative; display: flex; gap: var(--space-1); border-bottom: 1px solid var(--color-line); }
+.route-tabs { position: relative; display: flex; gap: var(--space-1); border-bottom: var(--tabs-rule-width) solid var(--color-line); }
 .route-tabs { overflow-x: clip; } /* 幅が変わって測り直すまでの間も、はみ出す分でページを横に溢れさせない（縦は visible のまま、開いた一覧を切らない） */
 .route-tab, .route-tab-probe {
   box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
-  min-height: calc(var(--space-6) + var(--space-3)); padding: 0 var(--space-3);
+  min-height: var(--tabs-height); padding: 0 var(--space-3);
   font-size: var(--text-sm); white-space: nowrap; color: var(--color-muted); text-decoration: none;
   border-bottom: 2px solid transparent;
 }
@@ -388,7 +408,8 @@ a.breadcrumb-item:hover { color: var(--color-fg); text-decoration: underline; }
 button.route-tab { border-top: 0; border-left: 0; border-right: 0; background: none; font-family: inherit; cursor: pointer; flex-direction: row; gap: var(--space-1); }
 button.route-tab::after { display: none; }
 button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
-.route-tab-more { flex: none; }
+/* ボタンの下に行のベースラインの余白が入らないようにし、タブと同じ高さに揃える */
+.route-tab-more { display: flex; flex: none; }
 .route-tab-more > .route-tab > .ico { color: var(--color-muted); transform: rotate(90deg); }
 .route-tab-more > .route-tab[aria-expanded="true"] > .ico { transform: rotate(-90deg); }
 .route-tab-count { font-variant-numeric: tabular-nums; }
@@ -412,7 +433,7 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
 .route-tabs-measure { position: fixed; top: 0; left: 0; display: flex; gap: var(--space-1); width: max-content; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; clip-path: inset(50%); }
 .route-tabs-measure > [data-measure-more] { flex-direction: row; gap: var(--space-1); font-weight: 600; }
 .route-tabs-measure > [data-measure-more]::after { display: none; }
-@media (max-width: 760px), (pointer: coarse) { .route-tab, .route-tab-probe { min-height: 44px; } .route-tabs-more-list a { min-height: 44px; } }
+@media (max-width: 760px), (pointer: coarse) { .route-tabs-more-list a { min-height: 44px; } }
 
 @media (forced-colors: active) {
   .route-tab { border-bottom-color: Canvas; }
@@ -480,6 +501,7 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
      .chip の inline-flex では文字が匿名の flex 項目になり text-overflow が効かないので、block にする */
   .topbar > .chip { display: block; flex: 0 1 auto; min-width: 4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
   .account-menu-button { max-width: 100%; }
+  .topbar .account-menu-button { display: flex; }
   .account-menu-button .me { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
 }
 .me { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); padding-left: var(--space-2); min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
@@ -515,7 +537,7 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
 /* 本文と脇（記録など）の2列。狭いと1列 */
 .layout-aside { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-8); align-items: start; }
 .layout-main { display: grid; gap: var(--space-8); min-width: 0; }
-.layout-side { display: grid; gap: var(--space-5); position: sticky; top: calc(var(--header-height) + var(--space-4)); }
+.layout-side { display: grid; gap: var(--space-5); position: sticky; top: calc(var(--sticky-top) + var(--space-4)); }
 /* 画面より高くなりうる脇（エピックの画面の概要、完了の面）は貼り付けず、本文と一緒にスクロールさせる。
    中でスクロールさせると、面の影とフォーカスの輪が切れ、押せる要素の無い脇は読み上げとキーボードで動かせない */
 .layout-side.is-static { position: static; }
@@ -1078,7 +1100,6 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
   }
   .topbar { justify-content: flex-start; position: relative; z-index: auto; }
   .sheet-crumbs { display: none; }
-  .sheet-crumbs + .content { padding-top: var(--space-4); }
   /* ワークスペースの画面のタブは、パンくずが無い幅でも本文の見出しの上に出す。左右の余白は本文と同じ */
   .sheet-tabs {
     padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
@@ -3018,7 +3039,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-tip { position: absolute; z-index: 5; top: 50%; translate: 0 -50%; inset-inline-start: calc(var(--from) * var(--gantt-day) + var(--space-2)); padding: var(--space-half) var(--space-2); background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-1); box-shadow: var(--shadow-float); font-size: var(--text-xs); white-space: nowrap; pointer-events: none; }
 
 .gantt-legend .gantt-drag-hint { display: none; }
-.gantt-drag-tip { position: fixed; z-index: 6; inset-block-start: max(var(--tip-top), var(--space-10)); inset-inline-start: clamp(min(15rem, 50vw), var(--tip-left), max(50vw, 100vw - 15rem)); translate: -50% calc(-100% - var(--space-half)); inline-size: max-content; max-inline-size: calc(100vw - 2 * var(--space-4)); white-space: normal; }
+.gantt-drag-tip { position: fixed; z-index: 8; inset-block-start: max(var(--tip-top), var(--space-10)); inset-inline-start: clamp(min(15rem, 50vw), var(--tip-left), max(50vw, 100vw - 15rem)); translate: -50% calc(-100% - var(--space-half)); inline-size: max-content; max-inline-size: calc(100vw - 2 * var(--space-4)); white-space: normal; }
 .gantt-bar.is-saving { cursor: progress; outline: 2px dashed var(--color-accent); outline-offset: var(--space-half); }
 .gantt-drag-tip.is-example { position: absolute; inset-block-start: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-2)); translate: 0 -50%; }
 /* カタログの移動中の例は、日の目盛りでバーの左に期間札を置ける日付を使う。 */

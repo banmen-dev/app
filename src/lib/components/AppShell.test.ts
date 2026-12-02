@@ -50,12 +50,12 @@ const shell = (current: string, workspace?: { id: string; name: string; role: 'l
     },
   }).body;
 
-test('パンくずは上の帯ではなく、本文の直前の帯（.sheet-crumbs）に置く', () => {
+test('パンくずとタブは本文の直前の帯（.sheet-head）に置く', () => {
   const body = shell('/aoba/w/w1/board', { id: 'w1', name: 'ふくろう班', role: 'member' });
-  const topbar = body.match(/<div class="topbar">[\s\S]*?(?=<div class="sheet-crumbs">)/)?.[0] ?? '';
+  const topbar = body.match(/<div class="topbar">[\s\S]*?(?=<div class="sheet-head">)/)?.[0] ?? '';
   expect(topbar).not.toContain('class="breadcrumb"');
   expect(body.replace(/<!--[^>]*-->/g, '')).toMatch(
-    /<div class="sheet-crumbs"><nav class="breadcrumb"[\s\S]*?<\/nav><\/div>\s*<main\b/,
+    /<div class="sheet-head">\s*<div class="sheet-crumbs"><nav class="breadcrumb"[^>]*>[\s\S]*?<\/nav><\/div>\s*<div class="sheet-tabs">[\s\S]*?<\/div>\s*<\/div>\s*<main\b/,
   );
 });
 
