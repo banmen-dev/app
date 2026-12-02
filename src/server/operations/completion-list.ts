@@ -66,7 +66,10 @@ export const completionListOperation = implement(completionList, async ({ db, wo
       }
     }
     if (categoryId === null) matching = matching.where('cat.id', 'is', null);
-    else if (categoryId !== undefined) matching = matching.where('c.category_id', '=', categoryId);
+    else if (categoryId !== undefined) {
+      // 区分の全履歴を走査せず、月の索引で絞った行の区分を比べる。
+      matching = matching.where((eb) => eb(eb('c.category_id', '||', eb.val('')), '=', categoryId));
+    }
     return matching;
   }
 
