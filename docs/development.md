@@ -390,15 +390,55 @@ vite の転送先も同じ値から作るので、画面は自分のワークツ
 
 e2e はローカルでもクラウドでも、セッションでは走らせない（`pnpm e2e`、`node scripts/e2e-run.ts` を含む）。フックは無いので自分で守る。実行は GitHub Actions の CI（PR の `e2e` と `e2e-repeat`、定期・手動の `e2e-daily.yml`）に任せる。人が明示して頼んだときだけ、そのセッションで走らせる。
 
-- 変えた画面と流れを開く e2e のテストは、差分に足す。
+- [テストを書く層の選び方](#テストを書く層の選び方)に従う。
 - 関連するユニットテスト、`pnpm lint`、`pnpm check` はセッションで走らせる。
 - 本番操作と秘密ファイルの禁止は変えない。
-- PR の本文の確認結果には、e2e は CI で確かめることと、足した・変えた e2e のファイルを書く。ローカルの検査結果と CI の結果は分け、CI を確かめられなければ未検証と書く。
+- PR の本文の確認結果には、選んだ層と追加・更新したテストを書く。e2e の差分があれば、対象の流れとファイル、CI で確かめることを書く。ローカルの検査結果と CI の結果は分け、CI を確かめられなければ未検証と書く。
 - CI が落ちたら「CI の e2e が落ちたとき」に従い、ログと trace で直す。成功するまでマージ可能としない。
 
 `scripts/e2e-run.ts` は、CI と人の指示で走らせるときのために残す。
 
+### テストを書く層の選び方
+
+| 確かめること | 書く場所 |
+| --- | --- |
+| API の入力、権限、エラー、DB への書き込みなどのふるまい | `test/` の Workers テスト |
+| 画面のロジック、状態、部品の表示 | `src/` の `*.test.ts` または `*.svelte.test.ts` |
+| 画面から本物の API と DB を通って完了する重要な流れ | 下の一覧にある `e2e/journey-<流れ>.test.ts` |
+
+流れの一覧に当たる変更では、該当する流れのテストを更新する。対象の流れのファイルがまだ無ければ、該当する下位の層で確かめ、流れのテストへ反映する場面を PR の「テストと動作確認」に記す。新しい流れが要るときは、どの操作と結果を通すかを Issue の計画に書き、人が追加を決めたら [承認済みの一覧](../scripts/e2e-journeys.json)とこの文書を一緒に更新する。一覧外の流れのファイルは `pnpm test:node` が止める。
+
+既存の e2e は [ファイルごとの件数の上限](../scripts/e2e-legacy-counts.json)を持つ。新しい既存枠のファイルと上限を超える追加は `pnpm test:node` が止める。定期実行で落ちた既存テストは、不要なら削除し、必要なら確かめる内容に合った下位の層へ移す。削減した PR では上限も下げると、その後に件数が戻るのを防げる。ファイルごと削除した場合は上限の項目も削除できる。検査は上限以下の件数とファイルの削除を許す。件数の検査は Playwright の一覧出力で登録されたテストを数える。テスト本体は実行しない。
+
+#### 承認済みの流れの一覧
+
+| ファイル | 役割 | 流れ |
+| --- | --- | --- |
+| `e2e/journey-direct-url.test.ts` | 誰でも | URL を直接開くと本番と同じ配り方で画面が出る。未ログインはログインの画面へ移る |
+| `e2e/journey-organization-session.test.ts` | ログインした人 | 組織を選んで入り、切り替え、ログアウトする |
+| `e2e/journey-personal-organization.test.ts` | 初めての人 | 同意して、自分用の組織を作る |
+| `e2e/journey-operator-organization-status.test.ts` | 運用者 | 組織を停止し、再開する（組織の作成は GitHub の解決が要るので API のテストに任せる） |
+| `e2e/journey-billing-plan.test.ts` | 運用者・請求管理者 | プランを切り替え、請求管理者が契約と使用量を見る |
+| `e2e/journey-workspace-lifecycle.test.ts` | 管理者 | ワークスペースを作り、終了し、再開する |
+| `e2e/journey-member-invitation.test.ts` | リーダー | メンバーを招待し、招待された人が承諾して所属する |
+| `e2e/journey-member-management.test.ts` | リーダー | ロールを付け替え、メンバーを外す。メンバーは自分で抜ける |
+| `e2e/journey-organization-isolation.test.ts` | 全員 | 別の組織の slug と ID は「見つからない」になる（組織の分離） |
+| `e2e/journey-backlog-tree.test.ts` | メンバー | エピック・ストーリー・タスクを起票し、並べ替えと親の移動が読み直しても残る |
+| `e2e/journey-task-details.test.ts` | メンバー | タスクの引き出しで題・担当・ポイントを直し、読み直しても残る |
+| `e2e/journey-task-comments-attachments.test.ts` | メンバー | コメントを書き、添付を上げて、落とす |
+| `e2e/journey-task-delete-undo.test.ts` | メンバー | 行を消し、取り消しで戻す |
+| `e2e/journey-sprint-lifecycle.test.ts` | リーダー | スプリントを始め、カードを動かして完了にし、終えて持ち越す |
+| `e2e/journey-today.test.ts` | メンバー | 今日やることに自分のタスクが出て、完了にできる |
+| `e2e/journey-gantt-dates.test.ts` | メンバー | ガントチャートで期間を変え、読み直しても残る |
+| `e2e/journey-wiki.test.ts` | メンバー | Wiki のページを作り、直し、移し、探し、消す |
+| `e2e/journey-notifications.test.ts` | メンバー | 通知と受信箱から元のタスクを開く |
+| `e2e/journey-api-token.test.ts` | メンバー | API トークンを発行し、そのトークンで操作を呼び、失効させる |
+
 ### e2e の書き方
+
+- 流れのテストでは、実際の操作とその結果を確かめる。ログインが必要なら seed のセッションを使う。外部サービスとの接続・取り込みや外部ログインそのものは API のテストで扱う。
+- 流れのファイルでは、応答を差し替えるルーティングと既存のモック、見本用ヘルパー、寸法・スタイル・テーマ・axe・狭い幅の検査に使う既知の API とヘルパーを `pnpm lint` が止める。画面で操作を行い、準備と結果の確認には実際の API へのリクエストも使える。位置の計測が操作に必要なら、`dragTo` のように目的が分かる共通ヘルパーにまとめる。画面の表示やロジックは `src/` のテストで、見本・axe・390px 幅・開発ビルドの横断検査は定期・手動の `e2e-daily.yml` で確かめる。
+- 流れの実行予算は、テストの所要時間の重みがファイルごとに 60 秒、合計 600 秒まで。予算超過は `pnpm test:node` が止める。重みは `scripts/e2e-shard-weights.json` を使い、未計測のファイルは計測済みの流れの中央値で見積もる。計測済みの流れがまだ無い場合は、シャード割り当てと同じく 1 秒で数える。予算の判定は重みによる見積もりで行うため、実測値で判定するには各ファイルの重みを計測して更新する。流れだけを走らせる PR の CI は、切り替え後に最大 2 シャードとする。
 
 - `expect` の既定の待ちは、手元（`CI` の環境変数が無いとき）は 15 秒、CI は Playwright の既定の 5 秒（`playwright.config.ts`）。手元はワークツリーを並べて走らせることがあり、混んだマシンでは手を入れていない待ちの5秒が切れて、自分の変更で落ちたのかを見分けにくくなるため（#364）。テストの上限（既定の 30 秒）は変えない。`timeout` を明示した待ちと、`page.evaluate` の中で時間を切る待ち（`e2e/helpers.ts` の `settledScrollY` の5秒など）は、どちらでも同じ値で待つ。手元では壊れたテストが落ちるまで1つの待ちで最大 15 秒かかり、下の繰り返しの確かめも CI の `e2e-repeat` より甘くなるが、`main` に入る前に止めるのは CI の 5 秒の側にする
 - `test` と `expect` は `e2e/fixtures.ts` から import する。`@playwright/test` から `test` を直に import すると `pnpm lint` が止める（`eslint.config.js` の `e2e/**/*.test.ts` の `no-restricted-imports`）。型は `@playwright/test` から import してよい
@@ -406,14 +446,14 @@ e2e はローカルでもクラウドでも、セッションでは走らせな�
 - fixture が外すのは、テストの引数の `page` に張った route だけ。`browser.newContext()` で作った context と page、`context.route()` には効かない。そこで `route.fetch()` を使うなら、テストの終わりで自分で `unrouteAll({ behavior: 'ignoreErrors' })` を待つ
 - `ignoreErrors` は、テストの後に届いた要求の失敗を黙って捨てる。テストの終わりの読み直しそのものを確かめたいときは、`page.waitForResponse()` で応答を待ってから終える
 - 書き込みの後で読み直す（`page.reload()`、別の画面へ移る）ときと、送った要求の数を比べるときは、`waitForLoadState('networkidle')` でなく、その書き込みの応答を待つ。`networkidle` は画面の読み込みの後に飛んだ要求を待たずに返り、画面を先に変えてから送る操作（バックログの並べ替え、親の移動）は、書き終わる前に読み直して元の並びに戻る（#325）。`e2e/helpers.ts` の `waitForResponses(page, path, count)` を操作の前に仕掛け、読み直す前に待つ。並べ替えは前の応答の後に次を送るので、続けて動かしたときは件数で最後の応答を待つ。バックログの読み上げと並びの表示は応答より前に出るので、待つ印にしない。送っていないことを確かめるときは、待つ応答が無いので、読み直した後で数を比べる（その時点で送る作りなら、要求は読み直しより前に出る）
-- 操作の応答を差し替えるときは、`e2e/operations.ts` のヘルパーを使い、`page.route()` を直に書かない。`e2e/*.test.ts` で `page.route()` と `context.route()`（`.route` のメソッドの呼び出し）を直に書くと `pnpm lint` が止める（`eslint.config.js` の `e2e/**/*.test.ts` の `no-restricted-syntax`。#332）。すり抜ける書き方の `page.route.bind(page)(...)`、`.call`、`.apply`、`Reflect.apply(page.route, ...)`、`const { route } = page`（`context` と `*Page`、`*Context` の名前も）、`page.routeFromHAR()` も止める（#1711）。`call.route` などヘルパーの `route` と、`page.unroute()`、`page.unrouteAll()` は止めない。対象は `e2e/**/*.test.ts` だけで、ヘルパー（`e2e/helpers.ts`、`e2e/design-samples.ts`）は対象外。止めるのは列挙した形だけで、別名を一度挟む書き方（`const r = page.route`、`(page.route as any)(...)`、`fx.page` や別の名前の変数からの分割）は止まらない。`page.routeWebSocket()` は操作のモックを迂回しないので対象外。`eslint-disable` の未使用と理由の抜けは、機械では止めない（見送り。#1711）。URL（`operationPath`）、入力の型、出力の型を操作の定義から導くので、操作の名前や出力の形を変えると、ずれたモックで `pnpm check` が落ちる（#319）
+- 既存の e2e で操作の応答を差し替えるときは、`e2e/operations.ts` のヘルパーを使い、`page.route()` を直に書かない。`e2e/*.test.ts` で `page.route()` と `context.route()`（`.route` のメソッドの呼び出し）を直に書くと `pnpm lint` が止める（`eslint.config.js` の `e2e/**/*.test.ts` の `no-restricted-syntax`。#332）。すり抜ける書き方の `page.route.bind(page)(...)`、`.call`、`.apply`、`Reflect.apply(page.route, ...)`、`const { route } = page`（`context` と `*Page`、`*Context` の名前も）、`page.routeFromHAR()` も止める（#1711）。`call.route` などヘルパーの `route` と、`page.unroute()`、`page.unrouteAll()` は止めない。対象は `e2e/**/*.test.ts` だけで、ヘルパー（`e2e/helpers.ts`、`e2e/design-samples.ts`）は対象外。止めるのは列挙した形だけで、別名を一度挟む書き方（`const r = page.route`、`(page.route as any)(...)`、`fx.page` や別の名前の変数からの分割）は止まらない。`page.routeWebSocket()` は操作のモックを迂回しないので対象外。`eslint-disable` の未使用と理由の抜けは、機械では止めない（見送り。#1711）。URL（`operationPath`）、入力の型、出力の型を操作の定義から導くので、操作の名前や出力の形を変えると、ずれたモックで `pnpm check` が落ちる（#319）
   - `response: 'binary'` の操作を `routeOperation` と短縮形に渡すと、取り違えを止めるために throw する。`routeBinaryOperation` を使う
   - `mockOperation` は出力を返し、`rewriteOperation` は本物の出力を書き換えて返し、`failOperation` は `status` と `code`（`ErrorCode`）でエラーを返す
   - 数える、止める、n 回目だけ失敗させるなどの形は、土台の `routeOperation` で書く。処理が受け取る `call` は、`input`、`passThrough()`、`fetch()`、`fulfill()`、`fail()`、`abort()` と、Playwright の `route` を持つ。`route` は、スキーマに合わない本文をわざと返すときの抜け道
   - 組織の中の操作は `{ slug }` を必ず渡し、組織の外の操作には渡さない。どちらも型で止める
   - どれも、張った route だけを外す関数を返す。`page.unroute()` の代わりにそれを呼ぶ。テストの後の後始末は fixture がする。自分で `newPage()` した page では、上のとおりテストの終わりに自分で `unrouteAll({ behavior: 'ignoreErrors' })` を待つ
   - 届いた入力と返す出力は、実行時にも定義のスキーマで確かめる。合わなければ、操作の名前と合わない項目の path を添えてそのテストを落とし、画面には 500 を返す。出力に定義に無い項目があっても落とす（`z.object` が黙って落とし、書き換えで名前を間違えた項目は型の検査を抜けることがあるため）。処理が途中で throw したときと、応答を返さずに終わったときも、操作の名前を添えて落とす。定義に無い項目の判定（`droppedPaths`）は `e2e/operations.test.ts` が確かめる。入力の不一致、throw、応答を返さないときの落ち方は、#319 で一時のテストを走らせて確かめた（テストが落ちることを確かめる形なので、残していない）
-- 操作の定義の無い直書きのルート（`/api/auth/google/start` などの GET の例外、`/api/health`、`POST /api/auth/password/login`）は、例外として `page.route()` で書き、直前の行に理由を書いた `// eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（<何のルートか>）` を付ける。理由の無い `eslint-disable` や、操作を呼ぶルートへの例外は認めない
+- 既存の e2e で操作の定義の無い直書きのルート（`/api/auth/google/start` などの GET の例外、`/api/health`、`POST /api/auth/password/login`）は、例外として `page.route()` で書き、直前の行に理由を書いた `// eslint-disable-next-line no-restricted-syntax -- 操作でない直書きのルート（<何のルートか>）` を付ける。理由の無い `eslint-disable` や、操作を呼ぶルートへの例外は認めない
 - 操作を呼ぶ `page.route()` は、`e2e/*.test.ts` からヘルパーへ置き換え済み（#1701）。残る `page.route()` は、上の例外と、操作の定義の無いルート（`/api/**` を丸ごと止めるもの、`__design-catalog`、`boot-loading.css`、`_app/immutable`、`__press-feedback`、`avatars.githubusercontent.com`）だけで、どれも上の例外のコメントが付いている。`/api/health` は今の `e2e/*.test.ts` に直書きが無い
   - 本文がバイトの操作（`body: 'binary'`。添付、プロフィール画像のアップロード）も `routeOperation` で書く。入力の JSON は、サーバーと同じくヘッダー `X-Operation-Input` から読み、定義のスキーマで確かめる。入力の JSON を本文で運ぶ操作（`multipart` も含む）と同じ書き方になる
   - GET でバイトを返す操作（`response: 'binary'`。フィードバックの画像）は `routeBinaryOperation(page, 定義, [{ slug },] { id }, (route) => …)` で書く。URL は定義と `id` から作り、出力は `Response` なのでスキーマに通さず、`route` で返す。処理が throw したときと応答を返さないときに、操作の名前を添えて落とす仕組みは無い（`routeOperation` だけが持つ）
@@ -841,7 +881,7 @@ CI は既存のものを使う。
 待ちを増やさないための決まり（2026-10-26 に決めた。#247）。
 
 - PR への push は、直しをすべてコミットしてから1回にまとめる。コミットは指摘ごとに分けたままでよい。push のたびに CI のジョブがすべて走り直し、前の実行の取り消しが終わるまで次の実行も始まらないため（PR #246 の run 193 から 194 で約75秒待った）
-- e2e はローカルでもクラウドでもセッションで走らせず、PR の CI に任せる（「e2e は CI で確かめる」）。画面か API の流れを変えたら、変えた画面と流れを開く e2e のテストを差分に足す。PR では通常ビルドの対象と変更したテストの繰り返しを確かめる。見本・axe・390px 幅の検査と開発ビルド全件は `e2e-daily.yml` で確かめる。
+- e2e はローカルでもクラウドでもセッションで走らせず、PR の CI に任せる（「e2e は CI で確かめる」）。[テストを書く層の選び方](#テストを書く層の選び方)に従い、流れの一覧に当たる変更では該当する流れのテストを更新する。PR では通常ビルドの対象と変更したテストの繰り返しを確かめる。見本・axe・390px 幅の検査と開発ビルド全件は `e2e-daily.yml` で確かめる。
 
 ### マージの判定
 
@@ -1395,7 +1435,7 @@ Issue はエピック、ストーリー、タスクの3階層にし、親子は�
 | --- | --- | --- | --- |
 | リリース | マイルストーン | 「初版」（自分のチームで使い始めるまで）。次のリリースのマイルストーンは、初版を閉じるときに人が作る | 入れた Issue がすべて閉じ、`status:accepting` が1つも残っていないとき（`status:done` の付いた受け入れ済みか、下の基準を満たす自動クローズで閉じたもの） |
 | エピック | `epic` のラベル | 成果のまとまり。ストーリーをサブ Issue に持つ | 人が、サブ Issue がすべて閉じ（子孫の受け入れ待ちは受け入れを済ませる）、エピックの完了条件を満たしたことを確かめて閉じる。下の「Issue の状態」の「エピックをセッションが閉じる条件」を満たせば、セッションが閉じてよい |
-| ストーリー | `story` のラベル。エピックのサブ Issue | 確かめられる1つのふるまい。タスクをサブ Issue に持つ | 人が、受け入れ条件を本番か e2e で確かめて、子のタスクを受け入れて（`status:done` に付け替えて）から、`status:done` を付けて閉じる。子を持たないストーリーは、タスクと同じくマージで閉じ、受け入れで `status:done` に付け替える。受け入れ条件の印は `sprint-review` の人の答えでだけ付き、`pr` は付けない |
+| ストーリー | `story` のラベル。エピックのサブ Issue | 確かめられる1つのふるまい。タスクをサブ Issue に持つ | 人が、受け入れ条件を本番や [テストを書く層の選び方](#テストを書く層の選び方)に沿った検査で確かめて、子のタスクを受け入れて（`status:done` に付け替えて）から、`status:done` を付けて閉じる。子を持たないストーリーは、タスクと同じくマージで閉じ、受け入れで `status:done` に付け替える。受け入れ条件の印は `sprint-review` の人の答えでだけ付き、`pr` は付けない |
 | タスク | `epic` も `story` も付けない（`area:` などほかのラベルは付ける）。ストーリーのサブ Issue | 1つの PR で入れる変更（1 Issue に 1 ブランチ、1 PR） | 原則、マージで `status:accepting`（受け入れ待ち）が付いて閉じ、人が受け入れで `status:done`（済み）に付け替える。下の基準を満たす修正は `Closes` でマージ時に閉じ、`done.yml` が `status:done` を付ける |
 
 - マイルストーンはリリースの区切りにだけ使い、エピックの分類には使わない。1つの Issue に1つしか付かず、エピックに使うとリリースを表す場所が無くなるため。エピック、ストーリー、タスクのそれぞれに、入るリリースのマイルストーンを付ける。配下が2つのリリースにまたがるエピックは、リリースごとに分ける

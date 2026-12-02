@@ -12,6 +12,26 @@ const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 const ROUTE_MESSAGE =
   'page.route / context.route（と routeFromHAR）を直に書かない。操作のモックは e2e/operations.ts のヘルパーで作る。操作でない直書きのルートだけ、理由を書いた eslint-disable-next-line で例外にする（docs/development.md の「e2e の書き方」）';
 
+const E2E_FIXTURES_IMPORT = {
+  name: '@playwright/test',
+  importNames: ['test'],
+  message: "e2e のテストは test を './fixtures.ts' から import する（docs/development.md の「e2e の書き方」）",
+};
+
+const JOURNEY_MESSAGE =
+  '流れの e2e は本物の API と DB を通す。応答の差し替えと、寸法・スタイル・テーマ・axe・狭い幅の検査は別の層に置く（docs/development.md の「テストを書く層の選び方」）';
+const JOURNEY_MOCKS =
+  'mockOperation|failOperation|rewriteOperation|routeOperation|routeBinaryOperation|mockSeedAdminLists';
+const JOURNEY_CHECKS =
+  'setViewportSize|getBoundingClientRect|getComputedStyle|toHaveCSS|boundingBox|shownBox|' +
+  '(client|offset|scroll)(Width|Height)|emulateMedia|applyTheme|setSeedTheme|(CAPTURE|A11Y|LAYOUT|CATALOG)_THEMES|' +
+  'findA11yViolations|checkA11y|expectNoA11yViolations(InThemes)?|' +
+  'find(TargetSize|Overflow)Violations|createLayoutCheck|expectNarrowLayout|' +
+  '(DESKTOP|NARROW)_VIEWPORT|setCaptureViewport|captureScreen|routeDesignCatalog|openCatalog';
+const JOURNEY_MEMBERS = `^(route|routeFromHAR|routeWebSocket|devices|${JOURNEY_MOCKS}|${JOURNEY_CHECKS})$`;
+const JOURNEY_AUDIT_MODULE = String.raw`(design-samples|design-catalog-[a-z0-9-]+|a11y-[a-z0-9-]+)(\.[cm]?[jt]s)?$`;
+const JOURNEY_BROWSER_OPTIONS = '^(viewport|colorScheme|isMobile|deviceScaleFactor|hasTouch|screen)$';
+
 export default defineConfig(
   includeIgnoreFile(gitignorePath),
   { ignores: ['design/', '.claude/', 'worker-configuration.d.ts'] },
@@ -94,12 +114,62 @@ export default defineConfig(
       'no-restricted-imports': [
         'error',
         {
+          paths: [E2E_FIXTURES_IMPORT],
+        },
+      ],
+    },
+  },
+  {
+    files: ['e2e/journey-*.test.ts'],
+    rules: {
+      // 既存ファイルの route 制限を含め、流れではルートの参照自体を止める。
+      'no-restricted-syntax': [
+        'error',
+        {
+          // MemberExpression は、呼び出しと別名への代入の両方を拾う。
+          selector: `MemberExpression:matches([computed=false][property.name=/${JOURNEY_MEMBERS}/], [computed=true][property.value=/${JOURNEY_MEMBERS}/])`,
+          message: JOURNEY_MESSAGE,
+        },
+        {
+          selector: `MemberExpression[computed=true] > TemplateLiteral.property[expressions.length=0] > TemplateElement[value.cooked=/${JOURNEY_MEMBERS}/]`,
+          message: JOURNEY_MESSAGE,
+        },
+        {
+          selector: `ObjectPattern > Property:matches([key.name=/${JOURNEY_MEMBERS}/], [key.value=/${JOURNEY_MEMBERS}/])`,
+          message: JOURNEY_MESSAGE,
+        },
+        {
+          selector: 'ImportExpression[source.value=/^(@axe-core|axe-core)/]',
+          message: JOURNEY_MESSAGE,
+        },
+        {
+          selector: String.raw`ImportExpression[source.value=/\b${JOURNEY_AUDIT_MODULE}/]`,
+          message: JOURNEY_MESSAGE,
+        },
+        {
+          selector:
+            "CallExpression:matches([callee.object.name='test'][callee.property.name='use'], " +
+            "[callee.object.name='test'][callee.property.value='use'], " +
+            '[callee.property.name=/^new(Context|Page)$/], [callee.property.value=/^new(Context|Page)$/])' +
+            ` > ObjectExpression.arguments > Property:matches([key.name=/${JOURNEY_BROWSER_OPTIONS}/], [key.value=/${JOURNEY_BROWSER_OPTIONS}/])`,
+          message: JOURNEY_MESSAGE,
+        },
+      ],
+      'no-restricted-globals': ['error', { name: 'getComputedStyle', message: JOURNEY_MESSAGE }],
+      'no-restricted-imports': [
+        'error',
+        {
           paths: [
+            E2E_FIXTURES_IMPORT,
+            { name: '@playwright/test', importNames: ['devices'], message: JOURNEY_MESSAGE },
+          ],
+          patterns: [
+            { regex: '^(?:@axe-core/|axe-core(?:/|$))', message: JOURNEY_MESSAGE },
+            { regex: `^\\.{1,2}/(.*/)?${JOURNEY_AUDIT_MODULE}`, message: JOURNEY_MESSAGE },
             {
-              name: '@playwright/test',
-              importNames: ['test'],
-              message:
-                "e2e のテストは test を './fixtures.ts' から import する（docs/development.md の「e2e の書き方」）",
+              regex: '^\\.{1,2}/.*\\b(?:operations|helpers|screen-capture)(?:\\.[cm]?[jt]s)?$',
+              importNamePattern: `^(${JOURNEY_MOCKS}|${JOURNEY_CHECKS})$`,
+              message: JOURNEY_MESSAGE,
             },
           ],
         },

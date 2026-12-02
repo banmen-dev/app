@@ -1,0 +1,21 @@
+{
+  "journey-direct-url.test.ts": "URL から起動・未ログイン時の遷移",
+  "journey-organization-session.test.ts": "組織の選択・切り替え・ログアウト",
+  "journey-personal-organization.test.ts": "同意と自分用の組織の作成",
+  "journey-operator-organization-status.test.ts": "運用者による組織の停止・再開",
+  "journey-billing-plan.test.ts": "プランの切り替え・契約と使用量の確認",
+  "journey-workspace-lifecycle.test.ts": "ワークスペースの作成・終了・再開",
+  "journey-member-invitation.test.ts": "メンバーの招待・承諾",
+  "journey-member-management.test.ts": "ロールの変更・メンバーの除外・脱退",
+  "journey-organization-isolation.test.ts": "組織の分離",
+  "journey-backlog-tree.test.ts": "起票・並べ替え・親の移動",
+  "journey-task-details.test.ts": "タスクの題・担当・ポイントの編集",
+  "journey-task-comments-attachments.test.ts": "コメントと添付",
+  "journey-task-delete-undo.test.ts": "行の削除・取り消し",
+  "journey-sprint-lifecycle.test.ts": "スプリントの開始・完了・持ち越し",
+  "journey-today.test.ts": "今日やることの確認・完了",
+  "journey-gantt-dates.test.ts": "ガントチャートの期間変更",
+  "journey-wiki.test.ts": "Wiki の作成・編集・移動・検索・削除",
+  "journey-notifications.test.ts": "通知と受信箱から元のタスクを開く",
+  "journey-api-token.test.ts": "API トークンの発行・利用・失効"
+}
