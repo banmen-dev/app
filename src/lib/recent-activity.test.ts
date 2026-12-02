@@ -39,7 +39,7 @@ describe('activitySentence', () => {
   test('変えた欄の名前を辞書の言葉にし、同じ言葉は1つにまとめる。欄が無ければ欄を出さない', () => {
     const fields = ['title', 'due_on', 'mystery', 'field', 'acceptance_criteria_md'];
     expect(activitySentence(entry({ event: { kind: 'update', fields } }), t)).toBe(
-      '若葉 湊がタイトル、期日、そのほかの欄、受け入れ基準を変更した',
+      '若葉 湊がタイトル、期日、そのほかの欄、受け入れ条件を変更した',
     );
     expect(activitySentence(entry({ event: { kind: 'update', fields: [] } }), t)).toBe('若葉 湊が変更した');
     expect(fieldLabels(['__proto__', 'constructor'], t)).toEqual(['そのほかの欄']);

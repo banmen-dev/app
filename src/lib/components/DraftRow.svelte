@@ -29,6 +29,8 @@
     keyshortcut,
     placeholder,
     describedby,
+    hint,
+    hintOnFocus = false,
     attrs,
     lead,
     ondiscard,
@@ -39,6 +41,10 @@
     keyshortcut?: string;
     // 入力の補足説明があるときの要素ID。検査エラーの説明と併用する。
     describedby?: string;
+    // 題の欄に表示する補足説明。
+    hint?: string;
+    // 一覧に繰り返し出る行では、操作中にだけ補足を表示する。
+    hintOnFocus?: boolean;
     // 行に見える文（「<ストーリー>を足す」など）
     label: string;
     // 欄の案内文。省けば label に「（題を打って Enter）」を添える。列幅が狭い欄（スプリントの列）は、切れない短い文を渡す
@@ -61,6 +67,7 @@
 
   const ids = $props.id();
   const inputId = `${ids}-input`;
+  const hintId = `${ids}-hint`;
   const errorId = `${ids}-error`;
 
   let input = $state<HTMLInputElement>();
@@ -129,10 +136,15 @@
     placeholder={placeholder ?? t('draftPlaceholder', { label })}
     readonly={draft.sending || inactive}
     aria-invalid={draft.error !== null}
-    aria-describedby={[describedby, draft.error === null ? undefined : errorId].filter(Boolean).join(' ') || undefined}
+    aria-describedby={[describedby, hint === undefined ? undefined : hintId, draft.error === null ? undefined : errorId]
+      .filter(Boolean)
+      .join(' ') || undefined}
     oninput={() => (draft.error = null)}
     onkeydown={keydown}
   />
+  {#if hint !== undefined}<p class="field-hint draft-hint" class:draft-hint-on-focus={hintOnFocus} id={hintId}>
+      {hint}
+    </p>{/if}
 </div>
 <span class="visually-hidden" role="status">{draft.sending ? t('treeAddSending') : ''}</span>
 {#if draft.error !== null}

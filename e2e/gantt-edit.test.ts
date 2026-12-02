@@ -47,6 +47,11 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   async function addRoot(kind: string, title: string) {
     await root.getByRole('radio', { name: kind }).check();
     const input = root.getByRole('textbox', { name: `${kind}を足す` });
+    if (kind === 'ストーリー') {
+      await expect(input).toHaveValue('');
+      await expect(input).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
+      await expect(input).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
+    }
     await input.fill(title);
     await input.press('Enter');
     await expect(link(title)).toBeVisible();
@@ -152,6 +157,12 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await page.setViewportSize({ width: 800, height: 844 });
   await expect.poll(async () => (await page.locator('.gantt-scroll').boundingBox())?.width ?? 0).toBeGreaterThan(100);
   await page.setViewportSize({ width: 390, height: 844 });
+  const kindSelect = root.getByRole('combobox', { name: '足す種類' });
+  await kindSelect.selectOption('story');
+  const compactStory = root.getByRole('textbox', { name: 'ストーリーを足す' });
+  await expect(compactStory).toHaveAttribute('placeholder', '題を打って Enter');
+  await expect(compactStory).toHaveAccessibleDescription(/〇〇として、△△のために、□□したい/);
+  await kindSelect.selectOption('task');
   const compactAssignee = row(first).getByRole('button', { name: '担当: ミナト' });
   await expect(row(first).locator('.gantt-compact-state').getByText('期日切れ')).toBeVisible();
   await expect(compactAssignee).toBeVisible();

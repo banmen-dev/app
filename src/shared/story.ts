@@ -32,7 +32,7 @@ export const storyTitleSchema = z
     if (problem !== null) ctx.addIssue({ code: 'custom', message: `ストーリーのタイトルが使えない（${problem}）` });
   });
 
-// 受け入れ基準と本文。Markdown の文字のまま持つ。字数はコードポイントで数える
+// 受け入れ条件と本文。Markdown の文字のまま持つ。字数はコードポイントで数える
 export const STORY_TEXT_MAX_LENGTH = 10_000;
 
 export type LongTextProblem = 'too_long' | 'invalid_character';
