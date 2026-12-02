@@ -238,56 +238,58 @@ describe('手元の e2e/ と scripts/e2e-shard-weights.json（不変条件だけ
 
 // 所要時間の閾値は、重みの JSON に載るファイルだけで確かめる（実物の e2e/ を読まない）。別の PR が e2e/ にテストを足すと、
 // 重みに無いファイルが中央値で数えられて割り方が動くが、そのたびにこのテストが落ちて重みの作り直しを強いないため
-describe('scripts/e2e-shard-weights.json の割り方（受け入れ条件の数値）', () => {
-  const weights = readWeights();
-  const files = Object.keys(weights)
-    .filter((file) => !isDailyE2eFile(file) && file !== 'password-admin-nomination.test.ts')
-    .sort();
-  const weight = weightsOf(files, weights);
-  const shards = assignShards(files, weights, SHARDS);
-  const seconds = shards.map((shard) => simulateSeconds(shard, weight));
+for (const suite of ['ci', 'dev']) {
+  describe(`scripts/e2e-shard-weights.json の割り方（${suite}）`, () => {
+    const weights = readWeights();
+    const files = Object.keys(weights)
+      .filter((file) => suite === 'dev' || !isDailyE2eFile(file))
+      .sort();
+    const weight = weightsOf(files, weights);
+    const shards = assignShards(files, weights, SHARDS);
+    const seconds = shards.map((shard) => simulateSeconds(shard, weight));
 
-  test(`見積もりの差が ${MAX_SPREAD_SECONDS} 秒以内（余裕を見て 40 秒以内）`, () => {
-    assert.ok(Math.max(...seconds) - Math.min(...seconds) <= 40, JSON.stringify(seconds));
+    test(`見積もりの差が ${MAX_SPREAD_SECONDS} 秒以内（余裕を見て 40 秒以内）`, () => {
+      assert.ok(Math.max(...seconds) - Math.min(...seconds) <= 40, JSON.stringify(seconds));
+    });
+
+    test(`実測の換算（${RUNTIME_FACTOR} 倍と準備 ${SETUP_SECONDS} 秒）で、ジョブの所要時間が最長でも ${MAX_SECONDS} 秒以下`, () => {
+      // ジョブ全体の見積もりを検査する。#1345 の受け入れでは CI の実測でシャード間の差を確かめる
+      const job = Math.max(...seconds) * RUNTIME_FACTOR + SETUP_SECONDS;
+      assert.ok(job <= MAX_SECONDS, `${JSON.stringify(seconds)} → ${job}`);
+    });
+
+    test('所要時間の最長は、重みの合計だけで割ったときより短い', () => {
+      const greedy = greedyShards(files, weight, SHARDS).map((shard) => simulateSeconds(shard, weight));
+      assert.ok(Math.max(...seconds) < Math.max(...greedy), `${JSON.stringify(seconds)} と ${JSON.stringify(greedy)}`);
+    });
+
+    // 最長のシャードの下限は、合計を均した値と、最も重い 1 ファイルのどちらか大きいほう（1 ファイルは 1 つのワーカーが順に走らせる）。
+    // 重い 1 ファイル（task-drawer.test.ts）が律速のとき、合計を均した値だけを下限にすると、重みを 1 秒更新しただけで落ちる
+    const lowerBound = (target: Record<string, number>) => {
+      const w = weightsOf(Object.keys(target), target);
+      const total = [...w.values()].reduce((sum, value) => sum + value, 0);
+      return Math.max(total / SHARDS / WORKERS, ...w.values());
+    };
+    const LOWER_BOUND_MARGIN = 25;
+
+    test('最長の見積もりは、下限（合計を均した値か最も重い 1 ファイル）から大きく外れない', () => {
+      assert.ok(
+        Math.max(...seconds) <= lowerBound(Object.fromEntries(weight)) + LOWER_BOUND_MARGIN,
+        JSON.stringify(seconds),
+      );
+    });
+
+    test('最も重い 1 ファイルの重みが伸びても、割り方が正しければ下限の検査は通る', () => {
+      const [heaviest, heaviestSeconds] = [...weight].reduce((a, b) => (b[1] > a[1] ? b : a));
+      const heavier = { ...Object.fromEntries(weight), [heaviest]: heaviestSeconds + 30 };
+      const heavierWeight = weightsOf(Object.keys(heavier), heavier);
+      const times = assignShards(Object.keys(heavier).sort(), heavier, SHARDS).map((shard) =>
+        simulateSeconds(shard, heavierWeight),
+      );
+      assert.ok(Math.max(...times) <= lowerBound(heavier) + LOWER_BOUND_MARGIN, JSON.stringify(times));
+    });
   });
-
-  test(`実測の換算（${RUNTIME_FACTOR} 倍と準備 ${SETUP_SECONDS} 秒）で、ジョブの所要時間が最長でも ${MAX_SECONDS} 秒以下`, () => {
-    // ジョブ全体の見積もりを検査する。#1345 の受け入れでは CI の実測でシャード間の差を確かめる
-    const job = Math.max(...seconds) * RUNTIME_FACTOR + SETUP_SECONDS;
-    assert.ok(job <= MAX_SECONDS, `${JSON.stringify(seconds)} → ${job}`);
-  });
-
-  test('所要時間の最長は、重みの合計だけで割ったとき以下', () => {
-    const greedy = greedyShards(files, weight, SHARDS).map((shard) => simulateSeconds(shard, weight));
-    assert.ok(Math.max(...seconds) <= Math.max(...greedy), `${JSON.stringify(seconds)} と ${JSON.stringify(greedy)}`);
-  });
-
-  // 最長のシャードの下限は、合計を均した値と、最も重い 1 ファイルのどちらか大きいほう（1 ファイルは 1 つのワーカーが順に走らせる）。
-  // 重い 1 ファイル（task-drawer.test.ts）が律速のとき、合計を均した値だけを下限にすると、重みを 1 秒更新しただけで落ちる
-  const lowerBound = (target: Record<string, number>) => {
-    const w = weightsOf(Object.keys(target), target);
-    const total = [...w.values()].reduce((sum, value) => sum + value, 0);
-    return Math.max(total / SHARDS / WORKERS, ...w.values());
-  };
-  const LOWER_BOUND_MARGIN = 25;
-
-  test('最長の見積もりは、下限（合計を均した値か最も重い 1 ファイル）から大きく外れない', () => {
-    assert.ok(
-      Math.max(...seconds) <= lowerBound(Object.fromEntries(weight)) + LOWER_BOUND_MARGIN,
-      JSON.stringify(seconds),
-    );
-  });
-
-  test('最も重い 1 ファイルの重みが伸びても、割り方が正しければ下限の検査は通る', () => {
-    const [heaviest, heaviestSeconds] = Object.entries(weights).reduce((a, b) => (b[1] > a[1] ? b : a));
-    const heavier = { ...weights, [heaviest]: heaviestSeconds + 30 };
-    const heavierWeight = weightsOf(Object.keys(heavier), heavier);
-    const times = assignShards(Object.keys(heavier).sort(), heavier, SHARDS).map((shard) =>
-      simulateSeconds(shard, heavierWeight),
-    );
-    assert.ok(Math.max(...times) <= lowerBound(heavier) + LOWER_BOUND_MARGIN, JSON.stringify(times));
-  });
-});
+}
 
 describe('node scripts/e2e-shard.ts', () => {
   const script = new URL('./e2e-shard.ts', import.meta.url).pathname;

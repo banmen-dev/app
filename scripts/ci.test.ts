@@ -260,6 +260,18 @@ describe('repeatFiles', () => {
     );
   });
 
+  test('定期実行へ移した横断の検査だけなら空', () => {
+    assert.deepEqual(
+      repeatFiles([
+        'e2e/design-samples.test.ts',
+        'e2e/a11y-open.test.ts',
+        'e2e/layout-narrow.test.ts',
+        'e2e/layout-narrower.test.ts',
+      ]),
+      [],
+    );
+  });
+
   test('共通のファイルと画面のコードだけなら空', () => {
     assert.deepEqual(repeatFiles(['e2e/fixtures.ts', 'e2e/operations.ts', 'src/routes/+page.svelte']), []);
   });

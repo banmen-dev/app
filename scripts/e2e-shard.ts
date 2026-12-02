@@ -39,7 +39,7 @@ export function listE2eFiles(dir: URL = E2E_DIR): string[] {
 
 // 通常ビルドで毎日確かめる横断の検査。ヘルパーの空振り検査も同じ名前で選ぶ。
 export function isDailyE2eFile(file: string): boolean {
-  return /^(?:design-|a11y-|layout-narrow(?:-|\.))/.test(file);
+  return /^(?:design-|a11y-|layout-narrow)/.test(file);
 }
 
 const PASSWORD_NOMINATION = 'password-admin-nomination.test.ts';
