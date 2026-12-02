@@ -1,4 +1,5 @@
 // main で動く e2e-daily の結果を、マージ判定とは独立した Issue で追う。
+import { setTimeout as delay } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import type { Api, Job, Run } from './main-health.ts';
 
@@ -69,25 +70,29 @@ async function failureDetails(api: Api, readLog: (id: number) => Promise<string>
       const heading = `- ${code(job.name)}: ${code(job.conclusion ?? '未完了')}（${job.html_url}）`;
       try {
         // 一時エラーや署名付き URL の期限切れに備え、同じ API からログを取り直す。
-        const output = await readLog(job.id).catch(() => readLog(job.id));
+        const output = await readLog(job.id).catch(async () => {
+          await delay(500);
+          return readLog(job.id);
+        });
         const tests = failedTests(output);
         return {
           heading,
-          lines: tests.length
-            ? tests.map((test) => `  - ${code(test)}`)
-            : ['  - ログに失敗したテスト名の記録がありません。'],
+          lines: tests.map((test) => `  - ${code(test)}`),
+          note: tests.length ? '' : '  - ログに失敗したテスト名の記録がありません。',
         };
       } catch {
-        return { heading, lines: ['  - ジョブのログを取得できませんでした。'] };
+        return { heading, lines: [], note: '  - ジョブのログを取得できませんでした。' };
       }
     }),
   );
 
   // GitHub の本文の長さ制限を超えても、すべてのジョブとリンクは載せる。
   let budget =
-    DETAILS_BUDGET - details.reduce((length, { heading }) => length + heading.length + OMITTED_TESTS.length + 2, 0);
+    DETAILS_BUDGET -
+    details.reduce((length, { heading, note }) => length + heading.length + (note || OMITTED_TESTS).length + 2, 0);
   return details
-    .map(({ heading, lines }) => {
+    .map(({ heading, lines, note }) => {
+      if (note) return `${heading}\n${note}`;
       const result = [heading];
       for (const line of lines) {
         if (line.length + 1 > budget) {

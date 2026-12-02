@@ -55,9 +55,14 @@ function fixture() {
       return { jobs: state.jobs } as T;
     }
     if (path.startsWith('/issues?state=all&labels=scheduled-check-failed&')) {
-      const page = Number(new URLSearchParams(path.split('?')[1]).get('page'));
+      const query = new URLSearchParams(path.split('?')[1]);
+      assert.equal(query.get('sort'), 'created');
+      assert.equal(query.get('direction'), 'desc');
+      const page = Number(query.get('page'));
       state.issuePages.push(page);
-      const matching = state.issues.filter((issue) => issue.labels.includes('scheduled-check-failed'));
+      const matching = state.issues
+        .filter((issue) => issue.labels.includes('scheduled-check-failed'))
+        .toSorted((a, b) => b.number - a.number);
       return matching.slice(100 * (page - 1), 100 * page) as T;
     }
     if (path.startsWith('/labels?')) return state.labels.map((name) => ({ name })) as T;
@@ -272,6 +277,47 @@ test('本文を切り詰めても後に続く失敗ジョブを載せる', async
   assert.match(body, /e2e-dev \(2\).*timed_out/);
 });
 
+test('古い閉じた Issue があっても、開いた Issue に通知までの失敗を順に追記する', async () => {
+  const { state, runMonitor } = fixture();
+  state.issues.push({
+    number: 90,
+    body: '<!-- scheduled-health:v1 -->\n<!-- scheduled-health:run=8:attempt=1 -->',
+    user: bot,
+    state: 'closed',
+    labels: ['scheduled-check-failed'],
+  });
+  state.issues.push({
+    number: 100,
+    body: '<!-- scheduled-health:v1 -->\n<!-- scheduled-health:run=10:attempt=1 -->',
+    user: bot,
+    state: 'open',
+    labels: ['scheduled-check-failed'],
+  });
+  state.runs = [{ ...run, id: 30 }, { ...run, id: 20 }, run];
+  await runMonitor({ id: 30, attempt: 1 });
+  assert.equal(state.issues.length, 2);
+  assert.equal(state.comments.length, 2);
+  assert.match(state.comments[0]!.body, /run=20:attempt=1/);
+  assert.match(state.comments[1]!.body, /run=30:attempt=1/);
+});
+
+test('累計で本文の予算を超えたときも後のジョブのログ取得状況を載せる', async () => {
+  const { state, runMonitor } = fixture();
+  state.jobs[1]!.conclusion = 'timed_out';
+  const failed = Array.from({ length: 3 }, (_, i) => `    ${title} ${i + 1}${'あ'.repeat(26_500)} ──`);
+  state.readLog = () => {
+    if (state.logIds.at(-1) === 12) throw new Error('logs unavailable');
+    return ['  3 failed', ...failed].join('\n');
+  };
+  await runMonitor();
+  const body = state.issues[0]!.body;
+  assert.ok(body.length < 65_536);
+  assert.ok(body.includes(`${title} 2`));
+  assert.ok(!body.includes(`${title} 3`));
+  assert.match(body, /残りのテスト名はジョブのログを確認してください/);
+  assert.match(body, /ジョブのログを取得できませんでした/);
+});
+
 test('最新の bot Issue が見つかるまでページを読み、古いページは取得しない', async () => {
   const { state, runMonitor } = fixture();
   const unrelated: Issue = {
@@ -282,9 +328,9 @@ test('最新の bot Issue が見つかるまでページを読み、古いペー
     labels: ['scheduled-check-failed'],
   };
   state.issues.push(
-    ...Array<Issue>(100).fill(unrelated),
+    ...Array.from({ length: 100 }, (_, i) => ({ ...unrelated, number: 300 - i })),
     { ...unrelated, number: 100, user: bot },
-    ...Array<Issue>(100).fill(unrelated),
+    ...Array.from({ length: 100 }, (_, i) => ({ ...unrelated, number: 99 - i })),
   );
   await runMonitor();
   assert.deepEqual(state.issuePages, [1, 2]);
