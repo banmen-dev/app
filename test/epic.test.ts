@@ -239,9 +239,11 @@ describe('epic-create', () => {
   test('直前の行を指しても、閉じたワークスペースには作れない', async () => {
     const target = await createTarget({ closed: true });
     const after = await createEpic(target.organization, target.workspace.id, target.admin.userId!);
-    const result = await create(target, { title: '追加', after_epic_id: after.id }, target.admin);
-    expect(result.status).toBe(409);
-    expect(await errorCodeOf(result)).toBe('workspace_closed');
+    for (const after_epic_id of [after.id, null]) {
+      const result = await create(target, { title: '追加', after_epic_id }, target.admin);
+      expect(result.status).toBe(409);
+      expect(await errorCodeOf(result)).toBe('workspace_closed');
+    }
   });
 
   test('同じ位置が上限を超えると 409 の ties を返す', async () => {

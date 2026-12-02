@@ -16,6 +16,7 @@ import { createApp } from '../src/server/app.ts';
 import { orgDb, verifyWorkspace } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
+import { MAX_TIES } from '../src/server/operations/move-position.ts';
 import { storyUpdateOperation } from '../src/server/operations/story.ts';
 import { createCategory, createEpic, createStory, createTask } from './factories.ts';
 import { errorCodeOf, post } from './operations/harness.ts';
@@ -262,9 +263,23 @@ describe('story-create', () => {
   test('直前の行を指しても、閉じたワークスペースには作れない', async () => {
     const target = await createTarget({ closed: true });
     const after = await createStory(target.organization, target.workspace.id, target.admin.userId!);
-    const result = await create(target, { title: '追加', after_story_id: after.id }, target.admin);
+    for (const after_story_id of [after.id, null]) {
+      const result = await create(target, { title: '追加', after_story_id }, target.admin);
+      expect(result.status).toBe(409);
+      expect(await errorCodeOf(result)).toBe('workspace_closed');
+    }
+  });
+
+  test('同じ位置が上限を超えると 409 の ties を返す', async () => {
+    const target = await createTarget();
+    const ids: string[] = [];
+    for (let index = 0; index < MAX_TIES + 2; index++) {
+      ids.push((await createStory(target.organization, target.workspace.id, target.admin.userId!)).id);
+    }
+    const result = await create(target, { title: '追加', after_story_id: ids.sort()[0] });
     expect(result.status).toBe(409);
-    expect(await errorCodeOf(result)).toBe('workspace_closed');
+    expect(await result.json()).toMatchObject({ error: { code: 'conflict', details: { reason: 'ties' } } });
+    expect(await storyCount(target)).toBe(ids.length);
   });
 
   test('親のないストーリーを、親のないストーリーの末尾に書き、変更の履歴を残す', async () => {
