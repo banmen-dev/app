@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { issueTypeSchema } from '../../story.ts';
 import { idSchema } from '../../id.ts';
 import { defineOperation } from '../define.ts';
 
@@ -18,6 +19,7 @@ export const recentActivityTargetSchema = z.object({
   kind: z.enum(['task', 'story', 'epic']),
   id: z.string(),
   title: z.string(),
+  issue_type: issueTypeSchema.optional(),
 });
 
 // 内容。change_logs の action と changes_json の欄の名前から決め、changes_json の値そのものは返さない（task-history と同じ）。

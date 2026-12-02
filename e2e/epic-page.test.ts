@@ -63,7 +63,7 @@ test('seed の受託開発チーム: 木のエピックの題から画面が開�
   await expect(page.getByRole('button', { name: /参加する|参加をやめる|割り振る|クリア報酬/ })).toHaveCount(0);
 
   // 配下のストーリー。完了したタスクだけなので、完了 / 全体のポイントが同じ
-  const stories = page.getByRole('region', { name: '配下のストーリー' });
+  const stories = page.getByRole('region', { name: '配下の課題' });
   await expect(stories.getByRole('heading', { level: 3, name: STORY_TITLE })).toBeVisible();
   await expect(stories.locator('.progress-num')).toHaveText('2 / 2 pt');
   await expect(stories.getByRole('img', { name: '完了 2 / 2 ポイント' })).toBeVisible();
@@ -129,8 +129,8 @@ test('作ったワークスペース: 配下の無いエピックは空の案内
   await expect(request.locator('dd').nth(1)).toHaveText('—');
   await expect(request.locator('dd').nth(2)).toHaveText('区分なし');
 
-  const stories = page.getByRole('region', { name: '配下のストーリー' });
-  await expect(stories.getByText('ストーリーはまだありません')).toBeVisible();
+  const stories = page.getByRole('region', { name: '配下の課題' });
+  await expect(stories.getByText('課題はまだありません')).toBeVisible();
   await expect(page.locator('.tally > div')).toHaveText(['完了のポイント 0', '残りのポイント 0']);
 
   // 作った人（依頼主）にも、作成者を替える口と中止の口は出ない
@@ -194,7 +194,7 @@ test('直した後の読み直しが失敗したら、前の値を残して知�
   await expect(page.getByRole('alert').filter({ hasText: '最新の内容を読み込めませんでした' })).toBeVisible();
   // 画面は読み込みの失敗に替わらず、前の値のまま
   await expect(page.getByRole('heading', { level: 1, name: EPIC_TITLE })).toBeVisible();
-  await expect(page.getByRole('region', { name: '配下のストーリー' }).locator('.story-block')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: '配下の課題' }).locator('.story-block')).toHaveCount(1);
 });
 
 // 保存の応答の直後に閉じると、閉じる移動の途中に読み直しが始まることがある。移動が決着してから読み直すので、
@@ -244,7 +244,7 @@ test('終了したワークスペースでも読めて、直す口と作成者�
   }));
   await page.goto(`${WORKSPACE}/epics/${EPIC_ID}`);
   await expect(page.getByRole('heading', { level: 1, name: EPIC_TITLE })).toBeVisible();
-  await expect(page.getByRole('region', { name: '配下のストーリー' }).locator('.story-block')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: '配下の課題' }).locator('.story-block')).toHaveCount(1);
   await expect(page.getByRole('link', { name: 'エピックを直す' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: '概要' }).getByRole('button')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'エピックを完了にする' })).toHaveCount(0);

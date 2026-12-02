@@ -1,3 +1,4 @@
+import { issueTypeSchema } from '../../shared/story.ts';
 import { todayIn } from '../../shared/clock.ts';
 import { epicDetail } from '../../shared/operations/epic/index.ts';
 import { ApiError } from '../errors.ts';
@@ -67,6 +68,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
         .select((eb) => [
           'stories.id',
           'stories.title',
+          'stories.issue_type',
           'stories.completed_at',
           eb.fn
             .sum<number>(
@@ -83,7 +85,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
         .where('stories.epic_id', '=', epicId)
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
-        .groupBy(['stories.id', 'stories.title', 'stories.completed_at', 'stories.position'])
+        .groupBy(['stories.id', 'stories.title', 'stories.issue_type', 'stories.completed_at', 'stories.position'])
         .orderBy('stories.position')
         .orderBy('stories.id'),
     ),
@@ -125,6 +127,7 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
     stories: storiesResult.rows.map((row) => ({
       id: row.id,
       title: row.title,
+      issue_type: issueTypeSchema.parse(row.issue_type),
       completed_at: row.completed_at,
       points_done: amountOf(row.points_done),
       points_all: amountOf(row.points_all),

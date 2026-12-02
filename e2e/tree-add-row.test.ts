@@ -58,7 +58,7 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   await expect(epic.getByRole('link', { name: '残高を見せる', exact: true })).toBeVisible();
   await underEpic.fill('失効日を見せる');
   await underEpic.press('Enter');
-  const titles = epic.locator('.tree-row.is-story .tree-title');
+  const titles = epic.locator('.tree-row.is-story .tree-link');
   await expect(titles).toHaveText(['残高を見せる', '失効日を見せる']);
 
   // 木の末尾の「ストーリーを足す」は、親のないストーリーを作る（エピックの配下には入らない）
@@ -71,7 +71,7 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   // 読み直しても、配下の順と親は同じ
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
-  await expect(epicGroup(page, '会員ポイント制度を公開する').locator('.tree-row.is-story .tree-title')).toHaveText([
+  await expect(epicGroup(page, '会員ポイント制度を公開する').locator('.tree-row.is-story .tree-link')).toHaveText([
     '残高を見せる',
     '失効日を見せる',
   ]);
@@ -184,7 +184,7 @@ test('タスクの空の行が断られたら、理由を出して題を残す�
 });
 
 // 木の末尾の空の行は1つで、種類（エピック、ストーリー、タスク）を行の中で選ぶ（#1645）
-test('木の末尾の空の行は1つ。種類を選んで3種類を作れ、書きかけは種類を替えても残り、選んだ種類は読み直しても残る', async ({
+test('木の末尾の空の行は1つ。種類を選んで作れ、書きかけは種類を替えても残り、選んだ種類は読み直しても残る', async ({
   page,
 }) => {
   await createWorkspace(page, '種類を選ぶ空の行');
@@ -192,7 +192,10 @@ test('木の末尾の空の行は1つ。種類を選んで3種類を作れ、書
   // 空の行は1つだけで、初めて開いたときはタスクが選ばれている
   await expect(treeTail(page)).toHaveCount(1);
   const kinds = treeTail(page).getByRole('radiogroup', { name: '足す種類' });
-  await expect(kinds.getByRole('radio')).toHaveCount(3);
+  await expect(kinds.getByRole('radio')).toHaveCount(5);
+  for (const kind of ['エピック', 'ストーリー', 'バグ', 'タスク', 'サブタスク']) {
+    await expect(kinds.getByRole('radio', { name: kind, exact: true })).toBeVisible();
+  }
   await expect(kinds.getByRole('radio', { name: 'サブタスク', exact: true })).toBeChecked();
   const input = treeTail(page).getByRole('textbox', { name: 'サブタスクを足す', exact: true });
   await expect(input).toHaveAttribute('placeholder', 'サブタスクを足す（題を打って Enter）');

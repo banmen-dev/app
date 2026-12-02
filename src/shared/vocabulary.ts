@@ -559,6 +559,11 @@ export const dictionary = defineDictionary({
   plan: '計画',
   epic: 'エピック',
   story: 'ストーリー',
+  bug: 'バグ',
+  issueTask: 'タスク',
+  issue: '課題',
+  issueType: '課題の種類',
+  issueTypeUnder: '「{title}」に足す課題の種類',
   taskTemplate: 'テンプレート',
   taskTemplateDescription: '繰り返し使うストーリーとサブタスクの並びを用意します。',
   taskTemplateEmpty: 'テンプレートがまだありません。',
@@ -985,7 +990,7 @@ export const dictionary = defineDictionary({
   filterUnknown: '一覧に無い値',
   // 区分とリポジトリの一覧を読めなかったとき、URL の値を残す選択肢（消えたかどうかは分からない）
   filterSelectedUnloaded: '選んでいる値',
-  // 絞り込みの結果の読み上げ（常に置いた role="status" の領域）。{count} は出したタスクの行の数
+  // 絞り込みの結果の読み上げ（常に置いた role="status" の領域）。{count} は種類指定時は課題の数、それ以外は出したサブタスクの数
   filterResultCount: '{count} 件に絞りました',
   filterResultNone: '当たるものはありません',
   // 絞っている間、帯の下に出す。ポイントの合計と完了の件数は絞る前の値のため

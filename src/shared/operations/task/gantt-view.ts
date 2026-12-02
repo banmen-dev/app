@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { daysBetween, isCalendarDate } from '../../due.ts';
+import { issueTypeSchema } from '../../story.ts';
 import { idSchema } from '../../id.ts';
 import { definitionRefSchema } from '../definition/definition.ts';
 import { defineOperation } from '../define.ts';
@@ -30,7 +31,10 @@ const ganttTaskSchema = ganttWorkspaceRowSchema.extend({
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   sprint_id: z.string().nullable(),
 });
-const ganttStorySchema = ganttWorkspaceRowSchema.extend({ tasks: z.array(ganttTaskSchema) });
+const ganttStorySchema = ganttWorkspaceRowSchema.extend({
+  issue_type: issueTypeSchema.optional(),
+  tasks: z.array(ganttTaskSchema),
+});
 const parentChoice = z.object({ id: z.string(), title: z.string(), completed: z.boolean() });
 const ganttEpicSchema = ganttWorkspaceRowSchema.extend({ stories: z.array(ganttStorySchema) });
 
@@ -78,7 +82,9 @@ export const ganttView = defineOperation({
     parent_choices: z
       .object({
         epics: z.array(parentChoice),
-        stories: z.array(parentChoice.extend({ epic_id: z.string().nullable() })),
+        stories: z.array(
+          parentChoice.extend({ epic_id: z.string().nullable(), issue_type: issueTypeSchema.optional() }),
+        ),
       })
       .optional(),
     sprints: z.array(sprintRefSchema.extend({ status: z.enum(['planned', 'active', 'closed']) })),

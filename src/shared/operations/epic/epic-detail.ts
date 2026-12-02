@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { issueTypeSchema } from '../../story.ts';
 import { idSchema } from '../../id.ts';
 import { defineOperation } from '../define.ts';
 import { definitionRefSchema } from '../definition/definition.ts';
@@ -16,7 +17,7 @@ const epicPersonSchema = z.object({ id: z.string(), name: z.string(), left: z.bo
 // - can_manage: 呼んだ人が依頼主か、リーダー（管理者を含む）か。クリアの口の出し分けに使う
 export const epicDetail = defineOperation({
   name: 'epic-detail',
-  description: 'エピックの画面の中身を返す。欄、依頼主、配下のストーリー（完了とポイントつき）、呼んだ人が管理できるか',
+  description: 'エピックの画面の中身を返す。欄、依頼主、配下の課題（種類、完了、ポイントつき）、呼んだ人が管理できるか',
   mode: 'read',
   permission: 'member',
   workspace: true,
@@ -41,6 +42,7 @@ export const epicDetail = defineOperation({
       z.object({
         id: z.string(),
         title: z.string(),
+        issue_type: issueTypeSchema,
         completed_at: z.string().nullable(),
         points_done: z.number().int(),
         points_all: z.number().int(),

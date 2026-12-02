@@ -1,3 +1,4 @@
+import { issueTypeSchema } from '../../shared/story.ts';
 import { todayIn } from '../../shared/clock.ts';
 import { ganttBoundsOf, ganttDescendantDates, ganttOverlaps, ganttPeriodOf } from '../../shared/gantt.ts';
 import {
@@ -45,6 +46,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
         .select([
           'id',
           'epic_id',
+          'issue_type',
           'title',
           'start_on',
           'due_on',
@@ -202,6 +204,7 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
           id,
           title,
           completed_at,
+          issue_type: issueTypeSchema.parse(story.issue_type),
           ...editingFields(story.created_by, previousId),
           due_on,
           period,
@@ -269,7 +272,11 @@ export const ganttViewOperation = implement(ganttView, async ({ actor, db, works
     return { id: row.id, title: row.title, completed: row.completed_at !== null };
   }
   function storyChoices(epicId: string | null) {
-    return (storiesByEpic.get(epicId) ?? []).map((row) => ({ ...choice(row), epic_id: epicId }));
+    return (storiesByEpic.get(epicId) ?? []).map((row) => ({
+      ...choice(row),
+      epic_id: epicId,
+      ...(row.issue_type === 'story' ? {} : { issue_type: issueTypeSchema.parse(row.issue_type) }),
+    }));
   }
   const parentChoices = includeEditing
     ? {

@@ -83,9 +83,12 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
 
 test('スクラムの言葉: 開閉は caret のボタンだけが受け持ち、題は行を開閉せずに引き出しを開く', async ({ page }) => {
   await createWorkspace(page, '木のチーム');
-  await addStoryRow(page, '請求の流れを整える');
+  const parent = '請求の流れを整える';
+  const child = '請求日の表示を確認する';
+  await addStoryRow(page, parent);
+  await addTaskRow(page, child, parent);
 
-  const group = storyGroup(page, '請求の流れを整える');
+  const group = storyGroup(page, parent);
   const body = group.locator('.tree-children');
   const caret = group.locator('button.tree-caret');
   const title = group.getByRole('link', { name: '請求の流れを整える', exact: true });
@@ -128,6 +131,21 @@ test('スクラムの言葉: 開閉は caret のボタンだけが受け持ち�
     await page.keyboard.press(key);
     await expect(body).toBeHidden();
   }
+
+  // 旧版では種類の列を参照せずに親を選べた。子が残ったまま新版で読む応答でも木を開閉できる。
+  await rewriteOperation(page, backlogTree, { slug: 'aoba' }, (output) => ({
+    ...output,
+    stories: output.stories.map((story) => (story.title === parent ? { ...story, issue_type: 'bug' as const } : story)),
+  }));
+  await page.reload();
+
+  const subtask = group.getByRole('link', { name: child, exact: true });
+  await expect(group.getByText('バグ', { exact: true })).toBeVisible();
+  await expect(subtask).toBeVisible();
+  await caret.click();
+  await expect(subtask).toBeHidden();
+  await caret.click();
+  await expect(subtask).toBeVisible();
 });
 
 test('ストーリーの引き出しは、開いたら1件を読み、押せば書けて、変えた欄だけを書き始めた時点の値を添えて送る。変えなければ何も送らない。過ぎた期日は赤い印で出る', async ({

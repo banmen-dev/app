@@ -1,6 +1,7 @@
 import { addDays, daysBetween, isCalendarDate, weekEndOf } from '../shared/due.ts';
 import { ganttBoundsOf, type GanttPeriod } from '../shared/gantt.ts';
 import type { GanttView } from '../shared/operations/task/gantt-view.ts';
+import type { IssueType } from '../shared/story.ts';
 import { weekdayOf } from '../shared/sprint.ts';
 import { word } from '../shared/vocabulary.ts';
 
@@ -102,6 +103,7 @@ export type GanttRow = RowBase & {
   depth: number;
   hasChildren: boolean;
   assignee: Assignee;
+  issue_type?: IssueType;
   own_due_on?: GanttView['tasks'][number]['own_due_on'];
 };
 

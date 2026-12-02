@@ -6,6 +6,7 @@ import { defineOperation } from '../src/shared/operations/define.ts';
 import { feedbackSubmit } from '../src/shared/operations/feedback.ts';
 import { invitationCreate } from '../src/shared/operations/workspace/invitation-create.ts';
 import { adminNomineeInput } from '../src/shared/operations/operator/create-organization.ts';
+import { implementedOperations } from '../src/server/operations/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { implement, type ImplementedOperation } from '../src/server/operations/implement.ts';
 import { operationListOperationFor } from '../src/server/operations/operation-list.ts';
@@ -155,6 +156,23 @@ describe('bop mcp の道具の一覧', () => {
 });
 
 describe('bop mcp の道具の呼び出し', () => {
+  test('課題の種類を指定して作り、同じ種類を読み取る', async () => {
+    const target = await createTarget();
+    const connection = await connectionOf(target.member, { org: target.slug, workspace: target.workspace.id });
+    const deps = depsOf(createApp(implementedOperations));
+    const tools = await listTools(deps, connection);
+    expect(tools.find((tool) => tool.name === 'story-create')?.inputSchema.properties).toMatchObject({
+      issue_type: { enum: ['story', 'bug', 'task'] },
+    });
+    const created = await callTool(deps, connection, 'story-create', { title: '件数の表示を直す', issue_type: 'bug' });
+    expect(created.isError).toBeUndefined();
+    const { story } = JSON.parse(textOf(created));
+    expect(story.issue_type).toBe('bug');
+    const found = await callTool(deps, connection, 'story-get', { story_id: story.id });
+    expect(found.isError).toBeUndefined();
+    expect(JSON.parse(textOf(found)).story).toEqual(story);
+  });
+
   test('サーバーにだけ足した操作を呼べる', async () => {
     const person = await createLoginPerson();
     const connection = await connectionOf(person);

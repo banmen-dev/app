@@ -1,3 +1,4 @@
+import { issueTypeSchema } from '../../shared/story.ts';
 import { generateKeyBetween } from 'fractional-indexing';
 import { now } from '../../shared/clock.ts';
 import {
@@ -76,6 +77,7 @@ async function readStory(db: OrganizationDb, workspaceId: string, storyId: strin
         .select([
           'stories.id',
           'stories.title',
+          'stories.issue_type',
           'stories.acceptance_criteria_md',
           'stories.body_md',
           'stories.due_on',
@@ -114,6 +116,7 @@ function detailOf(row: StoryRow): StoryDetail {
   return {
     id: row.id,
     title: row.title,
+    issue_type: issueTypeSchema.parse(row.issue_type),
     acceptance_criteria_md: row.acceptance_criteria_md,
     body_md: row.body_md,
     due_on: row.due_on,
@@ -163,6 +166,7 @@ export const storyChoicesOperation = implement(storyChoices, async ({ db, worksp
         .select(['stories.id', 'stories.title', 'epics.id as epic_ref_id', 'epics.title as epic_title'])
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
+        .where('stories.issue_type', '=', 'story')
         .where('stories.completed_at', 'is', null)
         .where((eb) => eb.or([eb('stories.epic_id', 'is', null), eb('epics.id', 'is not', null)]))
         .orderBy((eb) => eb('stories.epic_id', 'is', null))
@@ -229,6 +233,11 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
   // 区分は、同じワークスペースの削除していない区分だけ。読んで名前を履歴に残し、書く文にも同じ条件を入れる
   const category = input.category_id === null ? null : await readCategoryRef(db, workspaceId, input.category_id);
 
+  if (input.issue_type !== 'story' && input.acceptance_criteria_md !== null) {
+    await throwIfClosed(db, workspaceId);
+    throw new ApiError(400, 'invalid_input');
+  }
+
   // 位置は親の配下（親なしなら、親のないストーリー）の末尾。完了したストーリーも並びに残っているので、それも含めた末尾に置く
   const last = await db.first(
     db.statement((q) =>
@@ -248,7 +257,10 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
   const storyId = uuidv7(at);
   const position = generateKeyBetween(last?.position ?? null, null);
 
-  const created: Record<string, [null, unknown]> = { title: [null, input.title] };
+  const created: Record<string, [null, unknown]> = {
+    title: [null, input.title],
+    issue_type: [null, input.issue_type],
+  };
   for (const field of EDITABLE_FIELDS) {
     if (field !== 'title' && input[field] !== null) created[field] = [null, input[field]];
   }
@@ -265,6 +277,7 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
           'workspace_id',
           'epic_id',
           'title',
+          'issue_type',
           'acceptance_criteria_md',
           'body_md',
           'due_on',
@@ -283,6 +296,7 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
               eb.val(workspaceId).as('workspace_id'),
               eb.val(parent?.id ?? null).as('epic_id'),
               eb.val(input.title).as('title'),
+              eb.val(input.issue_type).as('issue_type'),
               eb.val(input.acceptance_criteria_md).as('acceptance_criteria_md'),
               eb.val(input.body_md).as('body_md'),
               eb.val(input.due_on).as('due_on'),
@@ -349,6 +363,7 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
     story: {
       id: storyId,
       title: input.title,
+      issue_type: input.issue_type,
       acceptance_criteria_md: input.acceptance_criteria_md,
       body_md: input.body_md,
       due_on: input.due_on,
@@ -425,6 +440,10 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
     if (current === undefined) {
       await throwIfClosed(db, workspaceId);
       throw new ApiError(404, 'not_found');
+    }
+    if (current.issue_type !== 'story' && input.acceptance_criteria_md != null) {
+      await throwIfClosed(db, workspaceId);
+      throw new ApiError(400, 'invalid_input');
     }
     const dateConflict = openDatesConflict(current, input.expected);
     if (dateConflict !== null) {

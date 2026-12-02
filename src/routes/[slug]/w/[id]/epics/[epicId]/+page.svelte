@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { issueTypeWord } from '../../../../../../shared/story.ts';
   import { tick } from 'svelte';
   import { invalidate } from '$app/navigation';
   import { navigating, page } from '$app/state';
@@ -98,7 +99,7 @@
     const input = { workspace_id: workspace.id, epic_id: detail.epic.id };
     const words = {
       epic: t('epic'),
-      story: t('story'),
+      story: t('issue'),
       done: t('done'),
       workspace: t('workspace'),
       requester: t('requester'),
@@ -238,19 +239,24 @@
         </section>
       {/if}
 
-      <Section id="epic-stories" title={t('epicPageStories', { story: t('story') })} count={detail.stories.length}>
+      <Section id="epic-stories" title={t('epicPageStories', { story: t('issue') })} count={detail.stories.length}>
         {#if detail.stories.length === 0}
-          <EmptyState icon="flag" title={t('epicNoStories', { story: t('story') })} />
+          <EmptyState icon="flag" title={t('epicNoStories', { story: t('issue') })} />
         {:else}
           {#each detail.stories as story (story.id)}
             <div class="story-block">
               <div class="story-head">
-                <span class="kind is-story"><Icon name="check" /></span>
+                {#if story.issue_type === 'story'}
+                  <span class="kind is-story"><Icon name="check" /></span>
+                {/if}
                 <h3 class="story-title">{story.title}</h3>
+                <span class="tag">{t(issueTypeWord(story.issue_type))}</span>
                 {#if story.completed_at !== null}
                   <span class="chip is-done"><Icon name="check" />{t('done')}</span>
                 {/if}
-                <Progress done={story.points_done} all={story.points_all} />
+                {#if story.issue_type === 'story' || story.points_all > 0}
+                  <Progress done={story.points_done} all={story.points_all} />
+                {/if}
               </div>
             </div>
           {/each}
@@ -305,11 +311,11 @@
             {#if showReopen}
               {t('epicClearNoteCleared', { done: t('done') })}
             {:else if detail.stories.length === 0}
-              {t('epicClearNoteEmpty', { story: t('story'), epic: t('epic'), done: t('done') })}
+              {t('epicClearNoteEmpty', { story: t('issue'), epic: t('epic'), done: t('done') })}
             {:else if openStoryCount > 0}
-              {t('epicClearNoteOpen', { story: t('story'), count: openStoryCount, done: t('done') })}
+              {t('epicClearNoteOpen', { story: t('issue'), count: openStoryCount, done: t('done') })}
             {:else}
-              {t('epicClearNoteReady', { story: t('story'), done: t('done'), epic: t('epic') })}
+              {t('epicClearNoteReady', { story: t('issue'), done: t('done'), epic: t('epic') })}
             {/if}
           </p>
           <div class="actions-col">

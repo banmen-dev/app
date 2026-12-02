@@ -3,13 +3,14 @@ import { backlogQueryProblem } from '../shared/backlog-filter.ts';
 import { emptyFilter, filterFromParams, filterInput, filterSearch, isFiltering, sameFilter } from './backlog-filter.ts';
 
 describe('filterFromParams', () => {
-  test('6つの問い合わせを読み、無いものはすべて（空）にする', () => {
+  test('7つの問い合わせを読み、無いものはすべて（空）にする', () => {
     expect(filterFromParams(new URLSearchParams('assignee=me&category=none&epic=e1&q=api&task=t1'))).toEqual({
       assignee: 'me',
       category: 'none',
       repository: '',
       epic: 'e1',
       delegatee: '',
+      issueType: '',
       q: 'api',
     });
     expect(filterFromParams(new URLSearchParams('delegatee=d1')).delegatee).toBe('d1');
@@ -63,8 +64,20 @@ describe('filterSearch', () => {
 describe('filterInput', () => {
   test('すべては渡さず、なしは null、自分と ID はそのまま渡す', () => {
     expect(filterInput(emptyFilter)).toEqual({});
+    const forBugs = filterFromParams(new URLSearchParams('issueType=bug'));
+    expect(filterInput(forBugs)).toEqual({ issue_type: 'bug' });
+    expect(filterSearch('', forBugs)).toBe('?issueType=bug');
+    expect(filterFromParams(new URLSearchParams('issueType=epic'))).toEqual(emptyFilter);
     expect(
-      filterInput({ assignee: 'me', category: 'none', repository: 'r1', epic: 'none', delegatee: 'd1', q: 'api' }),
+      filterInput({
+        ...emptyFilter,
+        assignee: 'me',
+        category: 'none',
+        repository: 'r1',
+        epic: 'none',
+        delegatee: 'd1',
+        q: 'api',
+      }),
     ).toEqual({
       assignee_user_id: 'me',
       category_id: null,

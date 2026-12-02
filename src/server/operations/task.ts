@@ -1,3 +1,4 @@
+import { issueTypeSchema, type IssueType } from '../../shared/story.ts';
 import { generateKeyBetween } from 'fractional-indexing';
 import { monthIn, now, todayIn } from '../../shared/clock.ts';
 import { backlogTree, taskComplete, taskCreate, taskMove } from '../../shared/operations/task/index.ts';
@@ -55,7 +56,7 @@ export function lastPositionStatement(db: OrganizationDb, workspaceId: string, s
   );
 }
 
-// 作るタスクの親にできる、削除していないストーリー。完了しているかは completed_at で見る
+// 削除していない親の行。新しく親にするときは、種類と完了の条件も確認する
 function storyRow(from: Pick<QueryCreator<Tables>, 'selectFrom'>, workspaceId: string, storyId: string) {
   return from
     .selectFrom('stories')
@@ -68,7 +69,9 @@ function storyRow(from: Pick<QueryCreator<Tables>, 'selectFrom'>, workspaceId: s
 async function readParentStory(db: OrganizationDb, workspaceId: string, storyId: string) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId)
+        .where('stories.issue_type', '=', 'story')
+        .select(['stories.id', 'stories.title', 'stories.completed_at']),
     ),
   );
   if (story === undefined) throw new ApiError(404, 'not_found');
@@ -236,7 +239,10 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
             .$if(parent !== null, (qb) =>
               qb.where((eb) =>
                 eb.exists(
-                  storyRow(eb, workspaceId, parent!.id).select('stories.id').where('stories.completed_at', 'is', null),
+                  storyRow(eb, workspaceId, parent!.id)
+                    .where('stories.issue_type', '=', 'story')
+                    .select('stories.id')
+                    .where('stories.completed_at', 'is', null),
                 ),
               ),
             )
@@ -432,6 +438,7 @@ export type BacklogTreeFilter = {
   category?: string | null;
   repository?: string | null;
   epic?: string | null;
+  issueType?: IssueType;
   words: readonly string[];
 };
 
@@ -441,7 +448,7 @@ export type BacklogTreeFilter = {
 // （区分とエピックは親から引き継ぐので、親で決まる）。担当、依頼先、リポジトリは、タスク自身で決める。
 // ストーリーごとに担当、依頼先、リポジトリやワークスペースの索引を引き直さないように、tasks_story_open を指定する。
 export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string, filter: BacklogTreeFilter) {
-  const { assignee, delegatee, category, repository, epic, words } = filter;
+  const { assignee, delegatee, category, repository, epic, issueType, words } = filter;
   const organizationId = db.organizationId;
   return db.statement((q) =>
     backlogTasksUnderStories(q, workspaceId, 'open')
@@ -514,6 +521,7 @@ export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string,
         }),
       )
       .$if(epic !== undefined, (qb) => qb.where('stories.epic_id', epic === null ? 'is' : '=', epic!))
+      .$if(issueType !== undefined, (qb) => qb.where('stories.issue_type', '=', issueType!))
       .$if(words.length > 0, (qb) =>
         qb.where((eb) =>
           eb.or([
@@ -536,7 +544,7 @@ export function openStoryTasksStatement(db: OrganizationDb, workspaceId: string,
 // 親のない未完了のタスク。story_id は backlogTasksUnder が索引に使わせず、tasks_workspace_tray で引く
 // （test/backlog-filter.test.ts が ANALYZE の後の実行計画で確かめる）
 export function rootOpenTasksStatement(db: OrganizationDb, workspaceId: string, filter: BacklogTreeFilter) {
-  const { assignee, delegatee, category, repository, epic, words } = filter;
+  const { assignee, delegatee, category, repository, epic, issueType, words } = filter;
   const organizationId = db.organizationId;
   return db.statement((q) =>
     backlogTasksUnder(q, workspaceId, null)
@@ -593,8 +601,8 @@ export function rootOpenTasksStatement(db: OrganizationDb, workspaceId: string, 
       )
       .$if(repository !== undefined, (qb) => qb.where('repositories.id', repository === null ? 'is' : '=', repository!))
       .$if(category !== undefined, (qb) => qb.where('categories.id', category === null ? 'is' : '=', category!))
-      // 親のないタスクはエピックの下に無いので、エピックで絞ると（エピックなしを除いて）どれも当たらない
-      .$if(typeof epic === 'string', (qb) => qb.limit(0))
+      // 親のないサブタスクは、課題の種類や特定のエピックで絞るとどれも当たらない
+      .$if(issueType !== undefined || typeof epic === 'string', (qb) => qb.limit(0))
       .$if(words.length > 0, (qb) => qb.where(titleContainsAll('tasks.title', words)))
       .orderBy('tasks.position')
       .orderBy('tasks.id'),
@@ -659,13 +667,14 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
   const category = input.category_id;
   const repository = input.repository_id;
   const epic = input.epic_id;
+  const issueType = input.issue_type;
   const delegatee = input.delegatee_id;
   const words = input.query === undefined ? [] : searchWordsOf(input.query);
   const searching = words.length > 0;
   // タスクにしか無い条件（担当、依頼先、リポジトリ）で絞っているか。そのときは、当たるタスクを持たない親を出さない
   const taskOnly = assignee !== undefined || delegatee !== undefined || repository !== undefined;
-  const filtering = taskOnly || category !== undefined || epic !== undefined || searching;
-  const filter: BacklogTreeFilter = { assignee, delegatee, category, repository, epic, words };
+  const filtering = taskOnly || category !== undefined || epic !== undefined || issueType !== undefined || searching;
+  const filter: BacklogTreeFilter = { assignee, delegatee, category, repository, epic, issueType, words };
   const [
     workspaceResult,
     epicsResult,
@@ -724,6 +733,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
           'stories.id',
           'stories.epic_id',
           'stories.title',
+          'stories.issue_type',
           'stories.due_on',
           'stories.start_on',
           'stories.link_url',
@@ -831,6 +841,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     return {
       id: story.id,
       title: story.title,
+      issue_type: issueTypeSchema.parse(story.issue_type),
       due_on: story.due_on,
       start_on: story.start_on,
       link_url: story.link_url,
@@ -871,6 +882,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       epicTotals.set(row.epic_id, { done: totals.done + story.points_done, all: totals.all + story.points_all });
     }
     // 絞っているときは、当たるタスクを持つストーリーと、（担当とリポジトリで絞っていなければ）そのものが当たるストーリーだけを残す
+    if (issueType !== undefined && story.issue_type !== issueType) continue;
     if (filtering && story.tasks.length === 0 && (taskOnly || !storySelfHit(row))) continue;
     if (row.epic_id === null) {
       rootStories.push(story);
@@ -890,7 +902,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       epic_id: row.epic_id,
       category: storyCategories.get(row.id) ?? null,
     });
-    const open = storiesResult.rows.filter((row) => row.completed_at === null);
+    const open = storiesResult.rows.filter((row) => row.issue_type === 'story' && row.completed_at === null);
     return [
       ...epicsResult.rows.flatMap((epicRow) => open.filter((row) => row.epic_id === epicRow.id).map(choiceOf)),
       ...open.filter((row) => row.epic_id === null).map(choiceOf),
@@ -903,7 +915,9 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     // 区分を結んだ列（category_ref_id、category_name）と検索の印（title_hit）は、出力のスキーマに無いので応答から落ちる。
     // 絞っているときは、残したストーリーを持つエピックと、（担当とリポジトリで絞っていなければ）そのものが当たるエピックだけを残す
     epics: epicsResult.rows
-      .filter((row) => !filtering || storiesByEpic.has(row.id) || (!taskOnly && epicSelfHit(row)))
+      .filter(
+        (row) => !filtering || storiesByEpic.has(row.id) || (issueType === undefined && !taskOnly && epicSelfHit(row)),
+      )
       .map((row) => ({
         ...row,
         category: epicCategories.get(row.id) ?? null,
@@ -1517,11 +1531,13 @@ async function planTaskMove(
 }
 
 // 移す先の親のストーリーを読む。無ければ 404。親が変わるときだけ、完了していれば 409（parent_completed）。
-// 同じ親の中の並べ替えは、完了したストーリーの下でもできる
+// 同じ親の中の並べ替えは、完了したストーリーや旧版で付いた親の下でもできる
 async function readMoveParent(db: OrganizationDb, workspaceId: string, storyId: string, changing: boolean) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId)
+        .$if(changing, (qb) => qb.where('stories.issue_type', '=', 'story'))
+        .select(['stories.id', 'stories.title', 'stories.completed_at']),
     ),
   );
   if (story === undefined) throw new ApiError(404, 'not_found');
@@ -1626,7 +1642,9 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
             eb.exists(
               storyRow(q, workspaceId, parentId!)
                 .select('stories.id')
-                .$if(parentChanged, (sb) => sb.where('stories.completed_at', 'is', null)),
+                .$if(parentChanged, (sb) =>
+                  sb.where('stories.issue_type', '=', 'story').where('stories.completed_at', 'is', null),
+                ),
             ),
           ),
         )

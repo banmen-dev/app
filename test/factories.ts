@@ -419,6 +419,7 @@ export async function createStory(
     id: uuidv7(),
     workspace_id: workspaceId,
     epic_id: null,
+    issue_type: 'story',
     title: '見積もりを整える',
     acceptance_criteria_md: null,
     body_md: null,

@@ -6,6 +6,14 @@ import { isCalendarDate } from './due.ts';
 import { hasHiddenCharacter } from './hidden-characters.ts';
 import { shortTextProblem, type ShortTextProblem } from './text-rules.ts';
 
+export const issueTypes = ['story', 'bug', 'task'] as const;
+export const issueTypeSchema = z.enum(issueTypes);
+export type IssueType = z.infer<typeof issueTypeSchema>;
+
+export function issueTypeWord(type: IssueType) {
+  return type === 'task' ? 'issueTask' : type;
+}
+
 // タイトルはタスクと同じ決まり。前後の空白を除いて 1〜200 字（コードポイントで数える）
 export const STORY_TITLE_MAX_LENGTH = 200;
 

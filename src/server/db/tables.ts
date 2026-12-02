@@ -377,6 +377,7 @@ export const organizationTableColumns = {
   },
   stories: {
     id: text,
+    issue_type: textDefault,
     workspace_id: text,
     epic_id: textOrNull,
     title: text,

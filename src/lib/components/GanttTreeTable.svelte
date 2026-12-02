@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { issueTypeWord } from '../../shared/story.ts';
   import { onDestroy, tick, untrack } from 'svelte';
   import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
   import { epicGet } from '../../shared/operations/epic/index.ts';
@@ -98,8 +99,9 @@
   const epicChoicesById = $derived(new SvelteMap(epicChoices.map((epic) => [epic.id, epic])));
   const storiesById = $derived(new SvelteMap(storyChoices.map((story) => [story.id, story])));
   const openEpics = $derived(epicChoices.filter((epic) => !epic.completed));
+  const subtaskParents = $derived(storyChoices.filter((story) => (story.issue_type ?? 'story') === 'story'));
   const openStories = $derived(
-    storyChoices
+    subtaskParents
       .filter((story) => !story.completed)
       .map((story) => ({
         id: story.id,
@@ -128,7 +130,11 @@
       if (item.kind !== 'task') return;
       const parent =
         target.kind === 'story' ? target.id : target.kind === 'task' ? current.taskParent.get(target.id) : undefined;
-      if (parent && parent !== current.taskParent.get(item.id) && !current.openStory.has(parent)) {
+      if (
+        parent &&
+        parent !== current.taskParent.get(item.id) &&
+        subtaskParents.some((choice) => choice.id === parent && choice.completed)
+      ) {
         showToast(completedStoryReason(), 'alert');
       }
     },
@@ -272,7 +278,7 @@
           disabled: moving || (current === ROOT && (task ? openStories.length : openEpics.length) === 0),
           reason: blocked
             ? completedEpicReason()
-            : task && current === ROOT && openStories.length === 0 && storyChoices.length > 0
+            : task && current === ROOT && openStories.length === 0 && subtaskParents.length > 0
               ? completedStoryReason()
               : undefined,
           onselect: (trigger) => (task ? taskParentDialog : storyParentDialog)?.show(trigger, row, current || null),
@@ -449,7 +455,7 @@
                 {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
                   <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>
                 {/if}
-                {#if row.hasChildren || (canDraft && row.kind === 'story' && !row.done)}
+                {#if row.hasChildren || (canDraft && row.kind === 'story' && (row.issue_type ?? 'story') === 'story' && !row.done)}
                   <button
                     class="tree-caret"
                     type="button"
@@ -462,7 +468,9 @@
                 {:else}
                   <span class="gantt-caret-gap" aria-hidden="true"></span>
                 {/if}
-                {#if row.kind !== 'task'}
+                {#if row.issue_type === 'bug' || row.issue_type === 'task'}
+                  <span class="chip">{t(issueTypeWord(row.issue_type))}</span>
+                {:else if row.kind !== 'task'}
                   <span class="kind is-{row.kind}" title={t(row.kind)}>
                     <Icon name={row.kind === 'epic' ? 'flag' : 'check'} />
                   </span>
@@ -496,7 +504,10 @@
               <span class="visually-hidden" id={`${descriptionId}-${row.id}`}>
                 {row.kind === 'task'
                   ? row.description
-                  : t('ganttKindAndPeriod', { kind: t(row.kind), period: row.description })}
+                  : t('ganttKindAndPeriod', {
+                      kind: t(row.issue_type === undefined ? row.kind : issueTypeWord(row.issue_type)),
+                      period: row.description,
+                    })}
               </span>
             </th>
             <td class="gantt-who">
@@ -574,7 +585,7 @@
       bind:this={taskParentDialog}
       lazyOptions
       parents={openStories}
-      restriction={storyChoices.length > openStories.length ? completedStoryReason() : undefined}
+      restriction={subtaskParents.length > openStories.length ? completedStoryReason() : undefined}
       onmove={(row, parent) =>
         void saveMove(
           { kind: 'task', id: row.id },

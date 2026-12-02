@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { issueTypeWord } from '../../shared/story.ts';
   import { tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -274,7 +275,13 @@
                     <span class="activity-body">{entry.event.body}{entry.event.truncated ? '…' : ''}</span>
                   {/if}
                   <span class="activity-meta">
-                    <span class="chip">{t(entry.target.kind)}</span>
+                    <span class="chip">
+                      {t(
+                        entry.target.issue_type === undefined
+                          ? entry.target.kind
+                          : issueTypeWord(entry.target.issue_type),
+                      )}
+                    </span>
                     {#if entry.organization !== undefined}
                       <span class="tag">{organizationLabel(entry.organization)}</span>
                     {/if}

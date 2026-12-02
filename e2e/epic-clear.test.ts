@@ -60,7 +60,7 @@ test('配下がすべて完了していれば「エピックを完了にする�
 
   const panel = page.getByRole('region', { name: 'エピックの完了' });
   await expect(panel.locator('.panel-note')).toHaveText(
-    '配下のストーリーはすべて完了になっています。エピックを完了にできます。',
+    '配下の課題はすべて完了になっています。エピックを完了にできます。',
   );
   const clear = panel.getByRole('button', { name: 'エピックを完了にする' });
   await expect(clear).toHaveAttribute('aria-disabled', 'false');
@@ -166,7 +166,7 @@ test('未完了のストーリーが残っていると押せず、理由を横�
   });
   await page.goto(`${WORKSPACE}/epics/${EPIC_ID}`);
   const panel = page.getByRole('region', { name: 'エピックの完了' });
-  await expect(panel.getByText('未完了のストーリーが 1 件残っているあいだは、完了にできません。')).toBeVisible();
+  await expect(panel.getByText('未完了の課題が 1 件残っているあいだは、完了にできません。')).toBeVisible();
   const clear = panel.getByRole('button', { name: 'エピックを完了にする' });
   await expect(clear).toHaveAttribute('aria-disabled', 'true');
   // aria-disabled の押せないボタン。押しても何も送らない
@@ -180,7 +180,7 @@ test('配下のストーリーが無いエピックは押せず、理由を横�
   await rewriteOperation(page, epicDetail, AOBA, (output) => ({ ...output, stories: [] }));
   await page.goto(`${WORKSPACE}/epics/${EPIC_ID}`);
   const panel = page.getByRole('region', { name: 'エピックの完了' });
-  await expect(panel.getByText('ストーリーが1件も無いエピックは、完了にできません。')).toBeVisible();
+  await expect(panel.getByText('課題が1件も無いエピックは、完了にできません。')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'エピックを完了にする' })).toHaveAttribute('aria-disabled', 'true');
 });
 

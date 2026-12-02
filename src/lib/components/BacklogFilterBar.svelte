@@ -16,6 +16,7 @@
     searchWordsOf,
   } from '../../shared/backlog-filter.ts';
   import type { BacklogChoices } from '../../shared/operations/task/backlog-tree.ts';
+  import { issueTypes, issueTypeWord } from '../../shared/story.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Icon from './Icon.svelte';
   import NarrowDisclosure from './NarrowDisclosure.svelte';
@@ -60,13 +61,10 @@
   // 違えば帯の外で替わった（トーストや空の状態の「絞り込みを外す」、URL を開き直した）ので、読んだ値に合わせる
   const initial = untrack(() => filter);
   let lastSent: BacklogFilter = { ...initial };
-  let selected = $state<Record<FilterSelectKey, string>>({
-    assignee: initial.assignee,
-    category: initial.category,
-    repository: initial.repository,
-    epic: initial.epic,
-    delegatee: initial.delegatee,
-  });
+  function selectionOf({ assignee, category, repository, epic, delegatee, issueType }: BacklogFilter) {
+    return { assignee, category, repository, epic, delegatee, issueType };
+  }
+  let selected = $state(selectionOf(initial));
   let text = $state(initial.q);
   let timer: ReturnType<typeof setTimeout> | undefined;
   // IME で変換している間（compositionstart〜compositionend）は、読み直しを予約しない。確定したら予約する
@@ -78,13 +76,7 @@
       clearTimeout(timer);
       timer = undefined;
       lastSent = { ...loaded };
-      selected = {
-        assignee: loaded.assignee,
-        category: loaded.category,
-        repository: loaded.repository,
-        epic: loaded.epic,
-        delegatee: loaded.delegatee,
-      };
+      selected = selectionOf(loaded);
       text = loaded.q;
     });
   });
@@ -142,7 +134,7 @@
   function clear(): void {
     clearTimeout(timer);
     timer = undefined;
-    selected = { assignee: '', category: '', repository: '', epic: '', delegatee: '' };
+    selected = selectionOf(emptyFilter);
     text = '';
     lastSent = { ...emptyFilter };
     onchange(lastSent);
@@ -191,6 +183,12 @@
     { key: 'category', label: t('category'), options: categoryOptions, unloaded: definitionsFailed },
     { key: 'repository', label: t('repository'), options: repositoryOptions, unloaded: definitionsFailed },
     { key: 'epic', label: t('epic'), options: epicOptions, unloaded: false },
+    {
+      key: 'issueType',
+      label: t('issueType'),
+      options: issueTypes.map((value) => ({ value, label: t(issueTypeWord(value)) })),
+      unloaded: false,
+    },
     ...(delegatees === undefined
       ? []
       : [{ key: 'delegatee' as const, label: t('delegatee'), options: delegateeOptions, unloaded: delegateesFailed }]),
