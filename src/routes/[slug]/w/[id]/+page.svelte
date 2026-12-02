@@ -531,6 +531,7 @@
           return {
             id: story.id,
             title: story.title,
+            issue_type: story.issue_type,
             group: epic === undefined ? null : { id: epic.id, title: epic.title },
             // 起票のダイアログで、この親を選んだときに引き継ぐ区分
             category: story.category,
@@ -543,6 +544,7 @@
       return {
         id: story.id,
         title: story.title,
+        issue_type: story.issue_type,
         group: epic === undefined ? null : { id: epic.id, title: epic.title },
         category: story.category,
       };
@@ -1036,8 +1038,9 @@
   }
 
   function taskParentLabel(storyId: string): string {
-    const parent = allStories.find((story) => story.id === storyId);
-    return parent === undefined ? t('issue') : issueLabel(parent.issue_type);
+    const parent =
+      allStories.find((story) => story.id === storyId) ?? openStories.find((story) => story.id === storyId);
+    return parent === undefined ? t('issue') : issueLabel(parent.issue_type ?? 'story');
   }
 
   // 空の行でタスクを作る。storyId が null なら親のないタスク。題だけで送り、属性は作った後に決める。
@@ -1070,7 +1073,7 @@
         return t('workspaceClosedReadOnly', { workspace: t('workspace') });
       }
       if (taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
-        return t('subtaskCannotHaveChildren');
+        return t('subtaskCannotHaveChildren', { task: t('task') });
       }
       if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
         // 親の課題が完了した。木を読み直すと空の行ごと消えるので、知らせはトーストに出し、フォーカスは見出しへ移す

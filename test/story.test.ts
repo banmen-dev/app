@@ -1088,6 +1088,9 @@ describe('同じ階層の課題の種類', () => {
     const author = target.member.userId!;
     const child = await createTask(target.organization, workspace_id, author);
     const local = await createTask(target.organization, workspace_id, author);
+    const inbox = await createTask(target.organization, workspace_id, author, { is_imported: 1, tray: 'inbox' });
+    const archive = await createTask(target.organization, workspace_id, author, { is_imported: 1, tray: 'archive' });
+    const deleted = await createTask(target.organization, workspace_id, author, { deleted_at: FROZEN_ISO });
     const otherWorkspace = await createStory(target.organization, target.otherWorkspace.id, author, {
       issue_type: 'bug',
     });
@@ -1097,12 +1100,19 @@ describe('同じ階層の課題の種類', () => {
     const foreignSubtask = await createTask(outside.organization, outside.workspace.id, outside.member.userId!);
     const scoped = { slug: target.slug, token: target.member.token };
 
-    for (const story_id of [local.id, otherWorkspace.id, otherOrganization.id, foreignSubtask.id]) {
+    const visibleSubtasks = new Set([local.id, inbox.id, archive.id]);
+    for (const story_id of [
+      ...visibleSubtasks,
+      deleted.id,
+      otherWorkspace.id,
+      otherOrganization.id,
+      foreignSubtask.id,
+    ]) {
       for (const response of [
         await post(app, taskCreate, { ...scoped, body: { workspace_id, story_id, title: '新規の作業' } }),
         await post(app, taskMove, { ...scoped, body: { workspace_id, story_id, task_id: child.id } }),
       ]) {
-        if (story_id === local.id) {
+        if (visibleSubtasks.has(story_id)) {
           expect(response.status).toBe(409);
           expect(await response.json()).toMatchObject({
             error: { code: 'conflict', details: { reason: 'subtask_cannot_have_children' } },
@@ -1174,13 +1184,17 @@ describe('同じ階層の課題の種類', () => {
       expect(filtered.epics[0]!.stories.map((row) => [row.id, row.issue_type])).toEqual([[ids[0], issue_type]]);
       expect(filtered.stories.map((row) => [row.id, row.issue_type])).toEqual([[ids[1], issue_type]]);
       expect(filtered.tasks).toEqual([]);
-      expect(filtered.choices.stories?.map((row) => row.id)).toEqual([ids[0], existing.id, ids[1]]);
+      expect(filtered.choices.stories?.map((row) => [row.id, row.issue_type])).toEqual([
+        [ids[0], issue_type],
+        [existing.id, undefined],
+        [ids[1], issue_type],
+      ]);
       const choices = await post(app, storyChoices, { ...scoped, body: context });
       expect(choices.status).toBe(200);
-      expect(storyChoices.output.parse(await choices.json()).stories.map((row) => row.id)).toEqual([
-        ids[0],
-        existing.id,
-        ids[1],
+      expect(storyChoices.output.parse(await choices.json()).stories.map((row) => [row.id, row.issue_type])).toEqual([
+        [ids[0], issue_type],
+        [existing.id, undefined],
+        [ids[1], issue_type],
       ]);
       expect((await readTree('story')).stories.map((row) => row.id)).toEqual([existing.id]);
     },

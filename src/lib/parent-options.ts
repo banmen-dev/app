@@ -1,7 +1,21 @@
 // 親の選択欄（起票のダイアログと、親を移すダイアログ）の候補を、選択欄の見出し（optgroup）ごとに分ける。
 // group はエピックの下のストーリーなら親のエピック（id と題）、親のないストーリーなら null。エピックを候補にするときは group を持たせない
 
-export type ParentOption = { id: string; title: string; group?: { id: string; title: string } | null };
+import { issueTypeWord, type IssueType } from '../shared/story.ts';
+import { t } from './vocabulary.svelte.ts';
+
+export type ParentOption = {
+  id: string;
+  title: string;
+  issue_type?: IssueType;
+  group?: { id: string; title: string } | null;
+};
+
+export function parentOptionTitle({ title, issue_type }: Pick<ParentOption, 'title' | 'issue_type'>): string {
+  return issue_type === undefined || issue_type === 'story'
+    ? title
+    : t('taskParentOption', { title, kind: t(issueTypeWord(issue_type)) });
+}
 
 // label が null の見出しは、親のないストーリーのまとまり（画面が「親なしの<ストーリー>」と出す）
 export type ParentGroup = { key: string | null; label: string | null; options: ParentOption[] };

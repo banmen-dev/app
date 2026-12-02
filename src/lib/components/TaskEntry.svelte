@@ -608,7 +608,12 @@
       <span class="entry-meta">
         {#if organization !== undefined}<span class="tag">{organization.name}</span>{/if}
         {#if workspaceName !== undefined}<span class="tag">{workspaceName}</span>{/if}
-        {#if parentTitle !== undefined}<span class="props-note"><Icon name="flag" /> {parentTitle}</span>{/if}
+        {#if parentTitle !== undefined}
+          <span class="props-note">
+            <span class="visually-hidden">{t('taskParentTitle', { title: parentTitle })}</span>
+            <span aria-hidden="true"><Icon name="flag" /> {parentTitle}</span>
+          </span>
+        {/if}
         {#if task.sprint !== null}
           <DefinitionChip kind="sprint" name={sprintLabel(task.sprint, t)} mono={task.sprint.name === null} />
         {/if}

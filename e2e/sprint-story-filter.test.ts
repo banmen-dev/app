@@ -64,9 +64,7 @@ test('親名のポインタとフォーカスで列をまたいで強調し、UR
   await expect(page).toHaveURL(new RegExp(`story=${STORY.id}`));
   await waitForSettled(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(
-    page.getByRole('status').filter({ hasText: `ストーリー「${STORY.title}」で絞り込みました` }),
-  ).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: `課題「${STORY.title}」で絞り込みました` })).toBeVisible();
   await expect(page.locator('.card')).toHaveCount(3);
   await expect(page.locator('.board-filter-summary')).toContainText(STORY.title);
   await expect(page.locator('.board-col').first().locator('.board-col-n')).toHaveText('1');
@@ -91,7 +89,7 @@ test('親名のポインタとフォーカスで列をまたいで強調し、UR
   await expect(page).not.toHaveURL(/story=/);
   await expect(page.locator('.card')).toHaveCount(4);
   await expect(parents.first()).toBeFocused();
-  await expect(page.getByRole('status').filter({ hasText: 'ストーリーの絞り込みを外しました' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '課題の絞り込みを外しました' })).toBeVisible();
 });
 
 test('絞った状態の作成はそのストーリーを親にし、その場に残る', async ({ page, context, baseURL }) => {
@@ -141,7 +139,7 @@ test('完了したストーリーへの作成の409は既存の理由を出す',
   await input.fill('断られる札');
   await input.press('Enter');
   await expect(
-    page.getByText('このストーリーは完了したので、サブタスクを足せません。一覧を読み直します', { exact: true }),
+    page.getByText('この課題は完了したので、サブタスクを足せません。一覧を読み直します', { exact: true }),
   ).toBeVisible();
 });
 
@@ -215,9 +213,7 @@ test('無効な親IDはURLから解除して全件に戻し、狭い幅と動き
   await expect(page).not.toHaveURL(/story=/);
   await expect(page.locator('.card')).toHaveCount(4);
   await expect(
-    page
-      .getByRole('status')
-      .filter({ hasText: '絞り込み対象のストーリーが現在のボードにないため、絞り込みを外しました' }),
+    page.getByRole('status').filter({ hasText: '絞り込み対象の課題が現在のボードにないため、絞り込みを外しました' }),
   ).toBeVisible();
   const parent = page.locator('.card-parent').first();
   await expect(parent).toHaveCSS('min-height', '44px');
@@ -274,7 +270,7 @@ test('親付き作成の404は親も含む理由を出し、親を引き継ぐ�
   await input.fill('親が消えた札');
   await input.press('Enter');
   await expect(column).toContainText(
-    'このストーリーかスプリントか列が見つかりません。サブタスクは作られていません。一覧を読み直します',
+    'この課題かスプリントか列が見つかりません。サブタスクは作られていません。一覧を読み直します',
   );
 });
 
@@ -505,9 +501,7 @@ test('最後の対象カードを削除したら中立の案内で絞り込み�
   await expect(page).not.toHaveURL(/story=/);
   await expect(page.locator('.card')).toHaveCount(3);
   await expect(
-    page
-      .getByRole('status')
-      .filter({ hasText: '絞り込み対象のストーリーが現在のボードにないため、絞り込みを外しました' }),
+    page.getByRole('status').filter({ hasText: '絞り込み対象の課題が現在のボードにないため、絞り込みを外しました' }),
   ).toBeVisible();
 });
 
@@ -578,8 +572,7 @@ test('絞り込み中も戻せない完了カードは理由を伝え、書き�
   await card.press('Alt+ArrowLeft');
   await expect(
     page.getByRole('status').filter({
-      hasText:
-        '完了したストーリーの下のサブタスクは戻せません。先にストーリーの完了を取り消してください。一覧を読み直します',
+      hasText: '完了した課題の下のサブタスクは戻せません。先に課題の完了を取り消してください。一覧を読み直します',
     }),
   ).toBeVisible();
   await waitForSettled(page);

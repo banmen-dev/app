@@ -102,7 +102,7 @@ describe('historyEntryView', () => {
     expect(historyEntryView(changed, 'UTC', t).lines).toEqual([
       { label: 'ポイント', text: '3 → 5' },
       { label: '担当', text: '担当なし → 若葉 湊' },
-      { label: '親のストーリー', text: '見積もりの準備 → なし' },
+      { label: '親の課題', text: '見積もりの準備 → なし' },
     ]);
     expect(historyEntryView(changed, 'UTC', t).summary).toBe('変更した');
     expect(historyEntryView(entry({ action: 'complete' }), 'UTC', t).summary).toBe('完了にした');
@@ -221,7 +221,7 @@ describe('historyEntryView', () => {
     expect(view.actorName).toBe('不明');
     expect(view.lines).toEqual([
       { label: '担当', text: '不明 → 若葉 湊' },
-      { label: '親のストーリー', text: '不明 → なし' },
+      { label: '親の課題', text: '不明 → なし' },
     ]);
   });
 });

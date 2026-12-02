@@ -163,7 +163,13 @@ export const storyChoicesOperation = implement(storyChoices, async ({ db, worksp
             .on('epics.workspace_id', '=', workspaceId)
             .on('epics.deleted_at', 'is', null),
         )
-        .select(['stories.id', 'stories.title', 'epics.id as epic_ref_id', 'epics.title as epic_title'])
+        .select([
+          'stories.id',
+          'stories.title',
+          'stories.issue_type',
+          'epics.id as epic_ref_id',
+          'epics.title as epic_title',
+        ])
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
         .where('stories.completed_at', 'is', null)
@@ -179,6 +185,7 @@ export const storyChoicesOperation = implement(storyChoices, async ({ db, worksp
     stories: result.map((row) => ({
       id: row.id,
       title: row.title,
+      ...(row.issue_type === 'story' ? {} : { issue_type: issueTypeSchema.parse(row.issue_type) }),
       epic: row.epic_ref_id === null ? null : { id: row.epic_ref_id, title: row.epic_title ?? '' },
     })),
   };

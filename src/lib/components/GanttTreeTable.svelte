@@ -4,6 +4,7 @@
   import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
   import { epicGet } from '../../shared/operations/epic/index.ts';
   import { storyGet } from '../../shared/operations/story/index.ts';
+  import { taskCreateConflictReasonOf } from '../../shared/operations/task/task-create.ts';
   import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
   import { callOperation } from '../api.ts';
   import { BacklogDnd } from '../backlog-dnd.svelte.ts';
@@ -105,6 +106,7 @@
       .map((story) => ({
         id: story.id,
         title: story.title,
+        issue_type: story.issue_type,
         group: story.epic_id === null ? null : (epicChoicesById.get(story.epic_id) ?? null),
       })),
   );
@@ -287,7 +289,9 @@
     if (row.can_delete) {
       items.push({
         key: 'delete',
-        label: t(`${row.kind}Delete`, { [row.kind]: t(row.kind) }),
+        label: t(`${row.kind}Delete`, {
+          [row.kind]: row.kind === 'story' ? t(issueTypeWord(row.issue_type ?? 'story')) : t(row.kind),
+        }),
         icon: 'trash',
         danger: true,
         onselect: (trigger, keyboard) => void remove(row, trigger, keyboard),
@@ -310,6 +314,9 @@
     if (result.error?.code === 'workspace_closed') {
       editing.onstale();
       return t('workspaceClosedReadOnly', { workspace: t('workspace') });
+    }
+    if (taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+      return t('subtaskCannotHaveChildren', { task: t('task') });
     }
     if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
       showToast(storyCreateReason(), 'alert');

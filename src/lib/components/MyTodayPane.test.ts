@@ -39,7 +39,10 @@ const row = (id: string, organization: Data['tasks'][number]['organization']): D
 
 test('別組織の行を同じ区分に混ぜ、正しい組織とタスクの引き出しへリンクする。書くボタンは無い', () => {
   const tasks = [
-    row('後のタスク', { slug: 'aoba', name: '青葉工房', kind: 'team' }),
+    {
+      ...row('後のタスク', { slug: 'aoba', name: '青葉工房', kind: 'team' }),
+      story: { id: 'bug1', title: '集計のずれを直す' },
+    },
     { ...row('先のタスク', { slug: 'solo', name: '固定名', kind: 'personal' }), carry_days: 2 },
   ];
   const { body } = render(MyTodayPane, { props: { today: { ...empty, tasks } } });
@@ -48,6 +51,7 @@ test('別組織の行を同じ区分に混ぜ、正しい組織とタスクの�
   expect(body).toContain('自分用');
   expect(body).not.toContain('固定名');
   expect(body).toContain('制作班');
+  expect(body).toContain('親の題: 集計のずれを直す');
   expect(body.indexOf('先のタスク')).toBeLessThan(body.indexOf('後のタスク'));
   expect(body).toContain('href="/solo/w/w1?task=%E5%85%88%E3%81%AE%E3%82%BF%E3%82%B9%E3%82%AF"');
   expect(body).not.toContain('<button');

@@ -92,6 +92,7 @@ export const backlogChoicesSchema = z.object({
       z.object({
         id: z.string(),
         title: z.string(),
+        issue_type: issueTypeSchema.optional(),
         epic_id: z.string().nullable(),
         // 引き継ぎを解いた区分（起票のダイアログが、この親を選んだときに出す）
         category: definitionRefSchema.nullable(),

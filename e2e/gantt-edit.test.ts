@@ -92,6 +92,10 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await expect(firstMove).toHaveValue(parentId!);
   await firstMove.press('Escape');
 
+  await rowMenuToggle(table, parent).press('Enter');
+  await expect(rowMenuItem(table, parent, 'このバグを削除する')).toBeVisible();
+  await page.keyboard.press('Escape');
+
   const grip = row(first).locator('.grip');
   await dragTo(page, grip, row(closed.title), 'middle');
   await expect(page.getByRole('status').filter({ hasText: '完了した課題の下へは移せません。' })).toBeVisible();

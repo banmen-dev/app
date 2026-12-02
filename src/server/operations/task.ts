@@ -910,6 +910,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     const choiceOf = (row: StoryRow) => ({
       id: row.id,
       title: row.title,
+      ...(row.issue_type === 'story' ? {} : { issue_type: issueTypeSchema.parse(row.issue_type) }),
       epic_id: row.epic_id,
       category: storyCategories.get(row.id) ?? null,
     });

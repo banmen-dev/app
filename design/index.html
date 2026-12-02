@@ -414,6 +414,7 @@ const SECTIONS = [
   }],
   ["tree", "木", () => block("tree", "木（バックログ）", "エピック、ストーリー、サブタスクの階層。エピックの行は一段下の地と見出しの書体で区切る。",
     `<div class="tree">${SQ.entry(SQ.task("t15"), { showAssignee: true, showSprint: true, order: { first: true, last: true, parent: true } })}</div>` +
+    `<div class="book is-compact">${SQ.entry(SQ.task("t1"), { showWs: true, showSprint: true, showParent: true, showStatus: false })}</div>` +
     `<div class="tree">${treeEpic("e2")}${treeStory("s4", true)}${treeStory("s1", true, { doneAt: "2026-10-22" })}</div>` +
     `<div class="tree">${treeEpic("e1", { cleared: true, order: { first: true, last: false }, key: "e1-cleared" })}${treeEpic("e1", { empty: true, draft: true, key: "e1-empty" })}</div>` +
     `<div class="cat-row"><span class="order-actions"><button class="icon-btn" type="button" aria-label="上へ" title="上へ" aria-disabled="true">${icon("up")}</button><button class="icon-btn" type="button" aria-label="下へ" title="下へ">${icon("down")}</button><button class="icon-btn" type="button" aria-label="親を移す" title="親を移す">${icon("swap")}</button></span><span class="field-hint">行の並べ替えと親の移動。先頭の行の「上へ」は aria-disabled</span></div>`,

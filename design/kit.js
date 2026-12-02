@@ -904,7 +904,7 @@
         ${title}
         <span class="entry-meta">
           ${opts.showWs ? `<span class="tag">${esc(D.workspaces[x.ws].name)}</span>` : ""}
-          ${showParent && parent ? `<span class="props-note">${icon("flag")} ${esc(parent)}</span>` : ""}
+          ${showParent && parent ? `<span class="props-note"><span class="visually-hidden">親の題: ${esc(parent)}</span><span aria-hidden="true">${icon("flag")} ${esc(parent)}</span></span>` : ""}
           ${opts.showSprint ? sprintTag(x) : ""}${compact ? "" : repoTag(x)}${!compact && !x.story && opts.showCategory !== false ? categoryTag(x.cat) : ""}${sourceKey(x)}
           ${compact && x.todayOn === D.today ? `<span class="entry-today">${icon("sun")}今日やる</span>` : ""}${opts.showStatus === false ? "" : x.doneAt ? `<span>${t("done")} ${esc(x.doneAt)}</span>` : colName(x) ? `<span class="status-dot">${esc(colName(x))}</span>` : ""}
           ${taskFlags(x, opts.showCarry)}${opts.meta ? opts.meta(x) : ""}
@@ -3169,9 +3169,14 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   function storyOptions(sids) {
     const order = [...Object.keys(D.epics), null];
     const groups = order.map((eid) => ({ eid, sids: sids.filter((sid) => (D.stories[sid].epic || null) === eid) })).filter((g) => g.sids.length);
-    const options = (list) => list.map((sid) => `<option>${esc(D.stories[sid].title)}</option>`).join("");
+    const options = (list) => list.map((sid) => {
+      const story = D.stories[sid];
+      const kind = story.issueType || "story";
+      const title = kind === "story" ? story.title : `${story.title}（${t(kind)}）`;
+      return `<option value="${esc(sid)}">${esc(title)}</option>`;
+    }).join("");
     if (!groups.some((g) => g.eid !== null)) return options(sids);
-    return groups.map((g) => `<optgroup label="${g.eid === null ? `親なしの${t("story")}` : esc(D.epics[g.eid].title)}">${options(g.sids)}</optgroup>`).join("");
+    return groups.map((g) => `<optgroup label="${g.eid === null ? `親なしの${t("issue")}` : esc(D.epics[g.eid].title)}">${options(g.sids)}</optgroup>`).join("");
   }
   // エピックとストーリーの削除の確認（本番の TreeDeleteDialog）。kind は "epic" か "story"。
   // opts.empty は配下の無い形（選択肢を出さない）、opts.leaderOnly は「まとめて削除する」を選べない形（リーダーでない人で、他の人の作った配下がある）。
@@ -5316,14 +5321,13 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       const x = task(el.dataset.cardParentSet);
       const to = document.getElementById("d-card-parent")?.value;
       closeDialog();
-      // 選択欄の値は題（storyOptions は value を持たない）。「親なし」は空
-      x.story = to ? Object.keys(D.stories).find((sid) => D.stories[sid].title === to) || null : null;
+      x.story = to || null;
       redrawAll();
       return;
     }
     if ((el = hit("data-card-reopen"))) {
       const x = task(el.dataset.cardReopen);
-      if (x.story && D.stories[x.story]?.doneAt) { toast(`${t("done")}した${t("story")}の下の${t("task")}は戻せません。先に${t("story")}の${t("done")}を取り消してください。一覧を読み直します`); redrawAll(); return; }
+      if (x.story && D.stories[x.story]?.doneAt) { toast(`${t("done")}した${t("issue")}の下の${t("task")}は戻せません。先に${t("issue")}の${t("done")}を取り消してください。一覧を読み直します`); redrawAll(); return; }
       x.doneAt = null; x.col = x.prevCol || "c3";
       redrawAll(); document.querySelector(`#content [data-task="${x.id}"]`)?.closest(".card")?.focus(); return;
     }

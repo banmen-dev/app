@@ -1,5 +1,14 @@
 import { expect, test } from './fixtures.ts';
-import { addEpicRow, addStoryRow, addTaskRow, chooseRowAction, chooseTreeKind, waitForResponses } from './helpers.ts';
+import {
+  addEpicRow,
+  addStoryRow,
+  addTaskRow,
+  chooseRowAction,
+  chooseTreeKind,
+  rowMenuItem,
+  rowMenuToggle,
+  waitForResponses,
+} from './helpers.ts';
 import { journeyTitle, openMemberBacklog } from './task-journey-fixture.ts';
 
 test('エピック・ストーリー・タスクを起票し、並べ替えと親の移動が読み直しても残る', async ({ page, baseURL }) => {
@@ -92,7 +101,7 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   await addTaskRow(page, child, bug);
   await chooseRowAction(page, child, '親を移す');
   const dialog = page.getByRole('dialog', { name: `「${child}」の親を移す` });
-  await dialog.getByLabel('移す先').selectOption({ label: task });
+  await dialog.getByLabel('移す先').selectOption({ label: `${task}（タスク）` });
   const moved = waitForResponses(page, '/task-move');
   await dialog.getByRole('button', { name: '移す', exact: true }).click();
   expect((await moved).ok()).toBe(true);
@@ -101,4 +110,13 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
     has: page.getByRole('link', { name: task, exact: true }),
   });
   await expect(taskGroup.getByRole('link', { name: child, exact: true })).toBeVisible();
+  await taskGroup.getByRole('link', { name: task, exact: true }).click();
+  const drawer = page
+    .getByRole('dialog')
+    .filter({ has: page.getByRole('button', { name: `操作: ${task}`, exact: true }) });
+  await rowMenuToggle(drawer, task).click();
+  await rowMenuItem(drawer, task, 'このタスクを削除する').click();
+  const confirm = page.getByRole('dialog', { name: 'タスクを削除する' });
+  await expect(confirm.getByRole('radio', { name: /配下を親なしで残す/ })).toBeChecked();
+  await expect(confirm.getByText(/区分はタスクの区分を写します/)).toBeVisible();
 });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema } from '../../id.ts';
+import { issueTypeSchema } from '../../story.ts';
 import { defineOperation } from '../define.ts';
 
 // サブタスクの親に選べるストーリー・バグ・タスク（削除していない、完了していないもの）を、バックログの木の順（エピックの順にその下のもの、
@@ -19,6 +20,7 @@ export const storyChoices = defineOperation({
       z.object({
         id: z.string(),
         title: z.string(),
+        issue_type: issueTypeSchema.optional(),
         epic: z.object({ id: z.string(), title: z.string() }).nullable(),
       }),
     ),

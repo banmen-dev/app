@@ -1,11 +1,11 @@
 <script lang="ts" generics="T extends { id: string; title: string }">
   import { tick } from 'svelte';
-  import { groupParents, type ParentOption } from '../parent-options.ts';
+  import { groupParents, parentOptionTitle, type ParentOption } from '../parent-options.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Dialog from './Dialog.svelte';
 
   // 親を移すダイアログ。タスクの親（ストーリー）と、ストーリーの親（エピック）を移すときに使う。
-  // 移す先は、親なしと、parents（画面が渡す、親にできる行。タスクなら完了していないストーリー、ストーリーなら完了していない
+  // 移す先は、親なしと、parents（画面が渡す、親にできる行。サブタスクなら完了していない課題、ストーリーなら完了していない
   // エピック）のうち今の親でないもの。show(trigger, item, parentId) で、動かす行と今の親（null は親なし）を渡して開く。
   // 「移す」を押したら閉じて、onmove に動かす行と移す先を渡す。送るのと失敗の扱いは画面が持つ（並べ替えと同じく、先に画面を動かす）。
   // 移す先の末尾に置く（API には直前の行を送らない）
@@ -78,12 +78,12 @@
             {#if candidateGroups.grouped}
               <optgroup label={group.label ?? t('parentRootGroup', { story: t('issue') })}>
                 {#each group.options as option (option.id)}
-                  <option value={option.id}>{option.title}</option>
+                  <option value={option.id}>{parentOptionTitle(option)}</option>
                 {/each}
               </optgroup>
             {:else}
               {#each group.options as option (option.id)}
-                <option value={option.id}>{option.title}</option>
+                <option value={option.id}>{parentOptionTitle(option)}</option>
               {/each}
             {/if}
           {/each}

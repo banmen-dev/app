@@ -17,7 +17,7 @@ export function moveFailureMessage(
         ? t('moveParentDone', { done: t('done'), story: t('issue') })
         : t('moveEpicDone', { done: t('done'), epic: t('epic'), story: t('story') });
     case 'subtask_cannot_have_children':
-      return t('subtaskCannotHaveChildren');
+      return t('subtaskCannotHaveChildren', { task: t('task') });
     case 'task_completed':
       return t('moveTaskDone', { task: t('task'), done: t('done') });
     case 'changed':

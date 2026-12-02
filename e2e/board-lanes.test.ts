@@ -40,7 +40,7 @@ test('グループを選び、折りたたみと起票の書きかけを保ち�
   await draft.fill('書きかけの題');
   await expect(select).toHaveValue('');
   for (const [label, missing] of [
-    ['ストーリー', '親なし'],
+    ['課題', '親なし'],
     ['エピック', 'エピックなし'],
     ['担当者', '担当なし'],
   ]) {

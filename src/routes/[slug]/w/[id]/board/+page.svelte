@@ -254,7 +254,7 @@
       .then(() =>
         announce(
           onlyStory
-            ? t('sprintStoryFilterInvalid', { story: t('story') })
+            ? t('sprintStoryFilterInvalid', { story: t('issue') })
             : t('boardFilterInvalid', { board: t('board') }),
         ),
       )
@@ -368,7 +368,7 @@
     focusedStory = null;
     await applyFilter(
       { ...filter, story: [id] },
-      t('sprintStoryFilterApplied', { story: t('story'), title: title ?? '' }),
+      t('sprintStoryFilterApplied', { story: t('issue'), title: title ?? '' }),
     );
   }
 
@@ -392,7 +392,7 @@
       replace: true,
       reset: false,
     });
-    await announce(onlyStory ? t('sprintStoryFilterCleared', { story: t('story') }) : t('boardFilterCleared'));
+    await announce(onlyStory ? t('sprintStoryFilterCleared', { story: t('issue') }) : t('boardFilterCleared'));
     await tick();
     if (previousStory !== null) {
       const parent = document.querySelector<HTMLElement>(`[data-story-filter="${CSS.escape(previousStory)}"]`);
@@ -734,7 +734,12 @@
       const current = columns.flatMap((column) => column.tasks).find((item) => item.id === task.id);
       if (current === undefined || current.completed_at !== null || document.querySelector('dialog[open]') !== null)
         return;
-      parentChoices = result.data.stories.map((story) => ({ id: story.id, title: story.title, group: story.epic }));
+      parentChoices = result.data.stories.map((story) => ({
+        id: story.id,
+        title: story.title,
+        issue_type: story.issue_type,
+        group: story.epic,
+      }));
       // 親が無く、選べるストーリーも無ければ、空の選択欄を開かずに理由を知らせる
       if (current.story === null && parentChoices.length === 0) {
         showToast(t('cardParentNoChoices', { story: t('issue'), backlog: t('backlog') }), 'alert');
@@ -1053,7 +1058,7 @@
 
   // 断られた戻しの理由。409 の conflict は、サーバーが details.reason に載せた理由で分ける
   function reopenFailureMessage(details: unknown): string {
-    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('story') };
+    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('issue') };
     switch (taskReopenConflictReasonOf(details)) {
       case 'not_completed':
         return t('taskReopenNotDone', words);
@@ -1230,9 +1235,12 @@
         void reloadBoard();
         return t('sprintBoardAddNotActive', { sprint: t('sprint'), task: t('task') });
       }
+      if (taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+        return t('subtaskCannotHaveChildren', { task: t('task') });
+      }
       if (sentStoryId !== null && result.status === 409 && result.error?.code === 'conflict') {
         void reloadBoard();
-        return t('treeAddTaskParentDone', { story: t('story'), done: t('done'), task: t('task') });
+        return t('treeAddTaskParentDone', { story: t('issue'), done: t('done'), task: t('task') });
       }
       if (result.status === 404) {
         void reloadBoard();
@@ -1245,7 +1253,7 @@
                 task: t('task'),
               })
             : t('sprintBoardAddStoryAssigneeGone', {
-                story: t('story'),
+                story: t('issue'),
                 sprint: t('sprint'),
                 column: t('column'),
                 assignee: t('assignee'),
@@ -1255,7 +1263,7 @@
         return sentStoryId === null
           ? t('sprintBoardAddGone', { sprint: t('sprint'), column: t('column'), task: t('task') })
           : t('sprintBoardAddStoryGone', {
-              story: t('story'),
+              story: t('issue'),
               sprint: t('sprint'),
               column: t('column'),
               task: t('task'),

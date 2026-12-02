@@ -229,7 +229,7 @@
 
   // 戻せなかった理由（TaskDrawer の「戻す」と同じ文）
   function reopenFailureMessage(details: unknown): string {
-    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('story') };
+    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('issue') };
     switch (taskReopenConflictReasonOf(details)) {
       case 'not_completed':
         return t('taskReopenNotDone', words);
