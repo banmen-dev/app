@@ -75,11 +75,11 @@ window.SQTaskTemplates = (() => {
       <form class="form" id="${formId}">
         ${field("name", "名前", current.name, 'required maxlength="200"')}
         ${field("story", `${t("story")}の題（任意）`, current.story, 'maxlength="200" aria-describedby="template-story-hint"')}
-        <p class="field-hint" id="template-story-hint">題が空の場合は、既存の${t("story")}への追加専用になります。題には <code>{対象}</code> が使えます。題を空にして保存すると、受け入れ基準・本文・区分も外れます。</p>
+        <p class="field-hint" id="template-story-hint">題が空の場合は、既存の${t("story")}への追加専用になります。題には <code>{対象}</code> が使えます。題を空にして保存すると、受け入れ条件・本文・区分も外れます。</p>
         <details data-template-story-attributes>
           <summary>${t("story")}の属性</summary>
           <fieldset class="form-fields">
-            ${text("criteria", "受け入れ基準", current.criteria)}
+            ${text("criteria", "受け入れ条件", current.criteria)}
             ${text("body", "本文", current.body)}
             ${select("category", t("category"), options(D.categories, "name", "なし"), current.category)}
           </fieldset>

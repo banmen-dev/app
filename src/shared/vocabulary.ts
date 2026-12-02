@@ -583,7 +583,7 @@ export const dictionary = defineDictionary({
   connection: '接続',
   sprintGoal: 'スプリントゴール',
   detail: '詳細',
-  ac: '受け入れ基準',
+  ac: '受け入れ条件',
   due: '期日',
   start: '開始日',
   points: 'ポイント',
@@ -1065,6 +1065,9 @@ export const dictionary = defineDictionary({
   // ストーリーの欄（作るダイアログと、直す引き出しが同じ文言を使う）
   fieldBody: '本文',
   fieldLink: 'リンク',
+  storyTitleExample: '〇〇として、△△のために、□□したい',
+  storyTitleHint: '「{example}」の形で、ユーザーの視点から書けます。',
+  storyTitleDraftHint: '「{example}」の形で、ユーザーの視点から書けます。Enter で作成します。',
   storyTitlePlaceholder: 'どこまで進めば区切りか',
   linkPlaceholder: 'https://',
   fieldTextTooLong: '{field}は {max} 字までです',
@@ -2503,7 +2506,7 @@ export const dictionary = defineDictionary({
   convertKindCarriedValue: '題、本文、{start}、{due}、リンク、{requester}、{category}',
   convertKindLost: '引き継がれないもの',
   convertKindLostTask: '{points}、{assignee}、{delegatee}、{repository}、{todayMark}の印',
-  convertKindLostStory: '受け入れ基準の欄（本文の末尾に写すので、内容は残ります）',
+  convertKindLostStory: '受け入れ条件の欄（本文の末尾に写すので、内容は残ります）',
   convertKindLostEpic: '報酬の段階と依頼主',
   convertKindLostNone: 'ありません',
   convertKindNewTask: '{task}は未着手で、{points}と{assignee}は空になります',
@@ -2526,7 +2529,7 @@ export const dictionary = defineDictionary({
   convertBlockedParentCompletedStory:
     '親の{epic}が{done}しているため、種類を変えられません。先に{epic}の{done}を取り消してください',
   convertBlockedTooLong:
-    '受け入れ基準を本文の末尾に写すと、本文の上限を超えるため変えられません。先に本文を短くしてください',
+    '受け入れ条件を本文の末尾に写すと、本文の上限を超えるため変えられません。先に本文を短くしてください',
   convertFailed: '種類を変えられませんでした。もう一度試してください',
   convertGone: 'この項目は見つかりません。一覧を読み直します',
   epicDeleteNoChildren: '配下の{story}はありません。',

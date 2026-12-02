@@ -11,7 +11,7 @@ export const RECENT_ACTIVITY_PANE_ID = 'p-activity';
 
 export type Translate = (key: DictionaryKey, params?: TemplateParams) => string;
 
-// 変えた欄の名前を辞書の言葉にする。ストーリーの受け入れ基準のほかは、タスクの履歴と同じ表（historyFieldLabel）。
+// 変えた欄の名前を辞書の言葉にする。ストーリーの受け入れ条件のほかは、タスクの履歴と同じ表（historyFieldLabel）。
 // 同じ言葉（知らない欄の「そのほかの欄」など）は1つにまとめ、保存した順を保つ
 export function fieldLabels(fields: readonly string[], t: Translate): string[] {
   const labels = fields.map((field) => (field === 'acceptance_criteria_md' ? t('ac') : historyFieldLabel(field, t)));

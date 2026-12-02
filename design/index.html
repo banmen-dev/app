@@ -334,7 +334,7 @@ const SECTIONS = [
       <label class="field" for="f1"><span class="field-label">タイトル</span><input class="input" id="f1" value="ポイント付与のバッチを作る"><span class="field-hint">取り込み元のタイトルはここでは変えられません</span></label>
       <label class="field is-invalid" for="f2"><span class="field-label">${t("points")}</span><input class="input" id="f2" value="4" aria-invalid="true"><span class="field-error">${icon("alert")}0、1、2、3、5、8、13 のどれかにしてください</span></label>
       <label class="field" for="f3"><span class="field-label">${t("category")}</span><select class="select" id="f3"><option>追加案件</option><option>保守</option><option>${t("category")}なし</option></select></label>
-      <label class="field" for="f5"><span class="field-label">${t("ac")}</span><textarea class="textarea" id="f5">- 購入の確定でポイントが付く&#10;- 失効日を過ぎたポイントが残高から消える</textarea></label>
+      <label class="field" for="f5"><span class="field-label">${t("storyAcceptance")}</span><textarea class="textarea" id="f5">- 購入の確定でポイントが付く&#10;- 失効日を過ぎたポイントが残高から消える</textarea></label>
       <div class="field is-invalid"><label class="field-label" for="f6">GitHub のユーザー名</label>
         <div class="input-row"><input class="input mono" id="f6" value="kotone-dev2" aria-invalid="true" aria-describedby="f6e f6h"><button class="btn" type="button">確かめる</button></div>
         <span class="field-error" id="f6e">${icon("alert")}そのユーザー名の人が GitHub にいません。</span>
@@ -939,7 +939,7 @@ const SECTIONS = [
      <div class="field"><span class="field-label">終了した${t("workspace")}（読み取り専用。「⋯」と直す口と完了の操作を出さない）</span>${drawerDemo("st9", "s4", [], { kind: "story", view: "readonly" })}</div>
      <div class="field"><span class="field-label">読み込み中と、読めなかったとき（もう一度試す）</span>${drawerDemo("st10", "s4", [], { kind: "story", view: "loading" })}${drawerDemo("st11", "s4", [], { kind: "story", view: "failed" })}</div>`,
     [`帯は、種類の印「${t("story")}」（<code>.chip</code>）、完了していれば「${t("done")}」の印（<code>.chip.is-ok</code>）、「⋯」（<code>.row-menu</code>）、右に前後・開き方・閉じるを並べる。「⋯」はホバーする行が無いので、広い幅でも常に出す（<code>.drawer .row-menu-btn</code>）。項目は「親を移す」と「この${t("story")}を削除する」（<code>is-danger</code>）。削除は引き出しの上に確認のダイアログを開き、削除したら引き出しも閉じる。`,
-     `欄の順は、題、期日、${t("category")}（親の${t("epic")}があれば引き継ぎで、選べない）、リンク、${t("ac")}、本文、完了の帯。題、リンク、${t("ac")}、本文はいつも入力欄で自動保存し、期日は選んだら保存する（サブタスクと同じ。保存の状態は <code>.save-state</code>）。コメント、変更の履歴、添付、今日やるは無い。`,
+     `欄の順は、題、期日、${t("category")}（親の${t("epic")}があれば引き継ぎで、選べない）、リンク、${t("storyAcceptance")}、本文、完了の帯。題、リンク、${t("storyAcceptance")}、本文はいつも入力欄で自動保存し、期日は選んだら保存する（サブタスクと同じ。保存の状態は <code>.save-state</code>）。コメント、変更の履歴、添付、今日やるは無い。`,
      `完了の帯（<code>.done-bar</code>）は、木の行の「${t("complete")}」と同じ規則。配下の未完了のサブタスクが残るあいだと、親の${t("epic")}が${t("done")}しているあいだは、押してもフォーカスが残るよう <code>aria-disabled</code> にし、理由（<code>.props-note</code>）を <code>aria-describedby</code> で結ぶ。完了したら完了の印（<code>.hanko</code>）へフォーカスを移す。`,
      `前後のボタン（<code>[</code>、<code>]</code>）は、開いた画面に今見えているストーリーの題のリンクの順で移る。端では <code>aria-disabled</code>。書きかけがあるときの確認はサブタスクと同じ。`],
     ".drawer .drawer-top .row-menu .row-menu-btn .chip.is-ok .props .done-bar .done-bar-done .hanko .save-state .field-hint / SQ.drawerHtml（drawer.kind = story）/ a.tree-link[data-story]")],

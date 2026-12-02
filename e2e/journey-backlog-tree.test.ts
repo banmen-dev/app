@@ -83,6 +83,8 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
     await expect(page.getByRole('link', { name: journeyTitle(rootTitle), exact: true })).toBeVisible();
     await page.getByRole('combobox', { name: `「${epic}」に足す課題の種類` }).selectOption({ label: kind });
     const nested = page.getByRole('textbox', { name: `${kind}を足す: ${epic}`, exact: true });
+    await expect(nested).not.toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
+    await expect(nested).toHaveAccessibleDescription('');
     await nested.fill(journeyTitle(nestedTitle));
     await nested.press('Enter');
     const row = page.locator('.tree-row.is-story', {
@@ -99,12 +101,14 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   for (const [title, kind] of [
     [epic, 'エピック'],
     [journeyTitle('注文の件数を直す'), 'バグ'],
+    [journeyTitle('依存ライブラリを更新する'), 'タスク'],
   ]) {
     await tree.getByRole('link', { name: title, exact: true }).click();
     const drawer = page.getByRole('dialog', { name: title, exact: true });
     await drawer.getByRole('heading', { level: 2 }).getByRole('button', { name: title }).click();
     const field = drawer.getByRole('group', { name: 'タイトル', exact: true });
     await expect(field.getByRole('img', { name: kind, exact: true })).toBeVisible();
+    await expect(drawer.getByText('受け入れ条件', { exact: true })).toHaveCount(0);
     await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
   }
 

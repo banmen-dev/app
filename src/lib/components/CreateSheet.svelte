@@ -300,16 +300,22 @@
       <div class="create-sheet-body">
         {#if !title.trim()}<p class="muted" id={`${uid}-reason`}>{t('taskTitleRequired')}</p>{/if}
         {#if failure}<p class="callout is-danger" role="alert" tabindex="-1" bind:this={failureNote}>{failure}</p>{/if}
-        <label class="field">
-          <span class="field-label">{t('fieldTitle')}</span><input
+        <div class="field">
+          <label class="field-label" for={`${uid}-title`}>{t('fieldTitle')}</label><input
             class="input create-sheet-title"
             id={`${uid}-title`}
             bind:this={titleInput}
             bind:value={title}
             readonly={busy}
-            placeholder={t(kind === 'task' ? 'taskTitlePlaceholder' : 'storyTitlePlaceholder')}
+            placeholder={t(kind === 'task' ? 'taskTitlePlaceholder' : 'storyTitleExample')}
+            aria-describedby={kind === 'story' ? `${uid}-story-title-hint` : undefined}
           />
-        </label>
+          {#if kind === 'story'}
+            <span class="field-hint" id={`${uid}-story-title-hint`}>
+              {t('storyTitleHint', { example: t('storyTitleExample') })}
+            </span>
+          {/if}
+        </div>
         <div class="field">
           <label class="field-label" for={`${uid}-body`}>{t('fieldBody')}</label><MarkdownEditor
             id={`${uid}-body`}

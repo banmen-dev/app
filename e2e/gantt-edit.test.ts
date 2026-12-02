@@ -47,6 +47,11 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   async function addRoot(kind: string, title: string) {
     await root.getByRole('radio', { name: kind }).check();
     const input = root.getByRole('textbox', { name: `${kind}を足す` });
+    if (kind === 'ストーリー') {
+      await expect(input).toHaveValue('');
+      await expect(input).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
+      await expect(input).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
+    }
     await input.fill(title);
     await input.press('Enter');
     await expect(link(title)).toBeVisible();
