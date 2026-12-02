@@ -2,6 +2,13 @@ import { delegateeCreate, delegateeDelete, delegateeList, delegateeUpdate } from
 // 組織の選択と組織の枠、組織の管理の画面が使う操作の定義
 import type { AnyOperationDefinition } from '../define.ts';
 import {
+  capacityOverrideDelete,
+  capacityOverrideSet,
+  capacityPeriodUpdate,
+  capacitySettings,
+  capacitySettingsUpdate,
+} from './capacity-settings.ts';
+import {
   createMyOrganization,
   createMyOrganizationConflictReasonOf,
   createMyOrganizationConflictReasons,
@@ -46,6 +53,11 @@ export {
   meAvatarDelete,
   meAvatarUpload,
   meThemeUpdate,
+  capacitySettings,
+  capacitySettingsUpdate,
+  capacityPeriodUpdate,
+  capacityOverrideSet,
+  capacityOverrideDelete,
   myOrganizations,
   myRecentActivity,
   myToday,
@@ -81,6 +93,11 @@ export const organizationOperations: readonly AnyOperationDefinition[] = [
   createPersonalOrganization,
   organizationInfo,
   meThemeUpdate,
+  capacitySettings,
+  capacitySettingsUpdate,
+  capacityPeriodUpdate,
+  capacityOverrideSet,
+  capacityOverrideDelete,
   meAvatarUpload,
   meAvatarDelete,
   userAvatar,

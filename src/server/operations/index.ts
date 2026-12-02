@@ -56,6 +56,13 @@ import {
 } from './invitation-response.ts';
 import { meAvatarDeleteOperation, meAvatarUploadOperation, userAvatarOperation } from './me-avatar.ts';
 import { meThemeUpdateOperation } from './me-theme.ts';
+import {
+  capacityOverrideDeleteOperation,
+  capacityOverrideSetOperation,
+  capacityPeriodUpdateOperation,
+  capacitySettingsOperation,
+  capacitySettingsUpdateOperation,
+} from './capacity-settings.ts';
 import { membershipLeaveOperation, membershipRoleUpdateOperation } from './membership.ts';
 import { createOrganizationOperation, listOrganizationsOperation, resolveGithubUserOperation } from './operator.ts';
 import { organizationAdminReassignOperation } from './operator-admin.ts';
@@ -225,6 +232,11 @@ const listedOperations: readonly ImplementedOperation[] = [
   createPersonalOrganizationOperation,
   organizationInfoOperation,
   meThemeUpdateOperation,
+  capacitySettingsOperation,
+  capacitySettingsUpdateOperation,
+  capacityPeriodUpdateOperation,
+  capacityOverrideSetOperation,
+  capacityOverrideDeleteOperation,
   todayOperation,
   myTodayOperation,
   myGanttOperation,
