@@ -21,9 +21,14 @@ export async function addSeedSessionCookie(
   ]);
 }
 
-export async function setSeedTheme(context: BrowserContext, origin: string, theme: CaptureTheme): Promise<void> {
+export async function setSeedTheme(
+  context: BrowserContext,
+  origin: string,
+  theme: CaptureTheme,
+  slug = 'aoba',
+): Promise<void> {
   if (!isLoopbackHttpOrigin(origin)) throw new Error('テーマを変更できるのはローカルの開発・テスト先だけです');
-  const response = await context.request.post(new URL(operationPath(meThemeUpdate, 'aoba'), origin).href, {
+  const response = await context.request.post(new URL(operationPath(meThemeUpdate, slug), origin).href, {
     headers: { Origin: new URL(origin).origin },
     data: { theme },
     maxRedirects: 0,

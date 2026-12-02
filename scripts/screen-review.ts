@@ -182,7 +182,7 @@ async function waitForIssueIcons(page: Page) {
 }
 
 type Screen = {
-  user?: Parameters<typeof addSeedSessionCookie>[2];
+  account?: { user: Parameters<typeof addSeedSessionCookie>[2]; slug: string };
   prepare?: (browser: Browser, origin: string, time: Date) => Promise<void>;
   app: (page: Page, origin: string, time: Date) => Promise<void>;
   reference: (page: Page, origin: string) => Promise<void>;
@@ -220,7 +220,7 @@ const screens: Record<ScreenReviewScreen, Screen> = {
     },
   },
   board: {
-    user: 'otherOrg',
+    account: { user: 'otherOrg', slug: 'hibari' },
     async app(page, origin, time) {
       await page.clock.setFixedTime(time);
       await page.goto(`${origin}/hibari/w/019a0000-0000-7000-8000-000000000404/board`, {
@@ -303,8 +303,8 @@ async function captureList(
         const appContext = await browser.newContext({ ...STATIC_OPTIONS, viewport });
         const referenceContext = await browser.newContext({ ...STATIC_OPTIONS, viewport });
         try {
-          await addSeedSessionCookie(appContext, appOrigin, screen.user ?? 'admin');
-          await setSeedTheme(appContext, appOrigin, theme);
+          await addSeedSessionCookie(appContext, appOrigin, screen.account?.user ?? 'admin');
+          await setSeedTheme(appContext, appOrigin, theme, screen.account?.slug);
           const app = await appContext.newPage();
           await screen.app(app, appOrigin, fixedTime);
           await captureScreen(app, viewport, theme, appPath);
