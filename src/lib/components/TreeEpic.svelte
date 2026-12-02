@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import IssueKey from './IssueKey.svelte';
   import type { Snippet } from 'svelte';
   import type { BacklogEpic } from '../../shared/operations/task/backlog-tree.ts';
   import type { DropRow } from '../backlog-drop.ts';
@@ -133,9 +134,16 @@
     </button>
     <IssueTypeIcon id={issueTypeId} type="epic" />
     <span class="tree-title">
+      <IssueKey id="{issueTypeId}-key" value={epic.issue_key} />
       <!-- 押しても、一覧のスクロールとフォーカスの位置は動かさない（引き出しが閉じたとき、data-epic-id で探してフォーカスを戻す） -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面が resolve した経路に ?epic_id=<ID> を足したもの -->
-      <a class="tree-link" {href} data-epic-id={epic.id} aria-describedby={issueTypeId} data-sveltekit-reset="false">
+      <a
+        class="tree-link"
+        {href}
+        data-epic-id={epic.id}
+        aria-describedby={epic.issue_key == null ? issueTypeId : `${issueTypeId} ${issueTypeId}-key`}
+        data-sveltekit-reset="false"
+      >
         {epic.title}
       </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->

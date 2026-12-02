@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import IssueKey from './IssueKey.svelte';
   import { onDestroy, tick, untrack } from 'svelte';
   import type { SprintBoardTask } from '../../shared/operations/sprint/index.ts';
   import { TASK_POINT_VALUES } from '../../shared/task.ts';
@@ -438,13 +439,14 @@
   <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面が resolve した経路に ?task=<ID> を足したもの、またはその詳細ページ -->
   <div class="card-title-row">
     <IssueTypeIcon id={issueTypeId} type="subtask" />
+    <IssueKey id="{issueTypeId}-key" value={task.issue_key} />
     <!-- 書き換えている間も題のリンクを残して隠す（カードの名前 aria-labelledby が指す要素を消さない） -->
     <a
       class="card-title"
       id={titleId}
       href={taskDetailHref(href)}
       data-task-id={task.id}
-      aria-describedby={issueTypeId}
+      aria-describedby={task.issue_key == null ? issueTypeId : `${issueTypeId} ${issueTypeId}-key`}
       hidden={editingTitle}
       {...taskLinkAttrs()}
       draggable="false"
@@ -493,16 +495,20 @@
     {#if task.story !== null}
       <button
         class="card-parent is-action"
+        class:is-wrapping={task.story.issue_key != null}
         data-story-filter={task.story.id}
         type="button"
         aria-label={t('sprintStoryFilterLabel', { story: t('issue'), title: task.story.title })}
-        aria-describedby={`${issueTypeId}-parent`}
+        aria-describedby={task.story.issue_key == null
+          ? `${issueTypeId}-parent`
+          : `${issueTypeId}-parent ${issueTypeId}-parent-key`}
         title={task.story.title}
         onfocus={() => onstoryfocus?.(task.story!.id)}
         onblur={() => onstoryfocus?.(null)}
         onclick={() => onstoryfilter?.(task.story!.id)}
       >
         <IssueTypeIcon id={`${issueTypeId}-parent`} type={task.story.issue_type ?? 'story'} />
+        <IssueKey id="{issueTypeId}-parent-key" value={task.story.issue_key} />
         {task.story.title}
       </button>
     {/if}

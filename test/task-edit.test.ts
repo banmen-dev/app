@@ -124,6 +124,7 @@ describe('task-detail', () => {
     });
     const asCreator = (await (await detail(target, task.id, target.member)).json()) as { task: Detail };
     expect(asCreator.task).toEqual({
+      issue_key: null,
       id: task.id,
       title: '見積もりを送る',
       body_md: '## 手順\n- 送る',

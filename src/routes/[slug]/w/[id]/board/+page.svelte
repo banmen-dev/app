@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from '../../../../../lib/components/IssueTypeIcon.svelte';
+  import IssueKey from '../../../../../lib/components/IssueKey.svelte';
   import { tick, untrack } from 'svelte';
   import { useShortcut } from '../../../../../lib/shortcuts.svelte.ts';
   import { ariaKeyshortcuts, NEW_TASK_KEY } from '../../../../../lib/shortcut-keys.ts';
@@ -1391,6 +1392,7 @@
         {choices}
         shown={visibleCount}
         total={totalCount}
+        searchPlaceholder={t('boardSearchPlaceholder')}
         onchange={(next) => void applyFilter(next)}
         onclear={() => void clearFilter()}
       >
@@ -1647,13 +1649,14 @@
               {#each lanes as lane (lane.id)}
                 {@const name = laneName(lane.id, lane.label)}
                 {@const controls = `${laneId}-${filter.group}-${lane.id}`}
+                {@const first = lane.columns.find((column) => column.tasks.length > 0)?.tasks[0]}
+                {@const parent = filter.group === 'story' ? first?.story : filter.group === 'epic' ? first?.epic : null}
                 {@const issueType =
                   lane.id === BOARD_FILTER_NONE || filter.group === 'assignee'
                     ? undefined
                     : filter.group === 'epic'
                       ? 'epic'
-                      : (lane.columns.find((column) => column.tasks.length > 0)?.tasks[0]?.story?.issue_type ??
-                        'story')}
+                      : (first?.story?.issue_type ?? 'story')}
                 <section class="board-lane" role="group" aria-label={name} data-board-lane={lane.id}>
                   <h2 class="board-lane-head">
                     <button
@@ -1668,6 +1671,7 @@
                         {#if issueType !== undefined}
                           <IssueTypeIcon type={issueType} />
                         {/if}
+                        <IssueKey value={parent?.issue_key} />
                         <span class="board-lane-name">{name}</span>
                         <span class="board-col-n">{t('boardGroupCount', { count: lane.count })}</span>
                       </span>

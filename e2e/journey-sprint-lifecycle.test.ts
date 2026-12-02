@@ -54,6 +54,10 @@ test('リーダーはスプリントを始め、カードを動かして完了�
 
   await page.getByRole('link', { name: 'ボード', exact: true }).click();
   await expectBoardHeading(page, current);
+  await expect(page.getByRole('searchbox', { name: 'ボードを検索' })).toHaveAttribute(
+    'placeholder',
+    'タイトル・課題 ID で探す',
+  );
   const cardIn = (column: string) =>
     page.getByRole('region', { name: column, exact: true }).getByRole('article', { name: done, exact: true });
   await expect(cardIn('未着手')).toBeVisible();

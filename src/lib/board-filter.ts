@@ -1,7 +1,7 @@
 import type { SprintBoardColumn, SprintBoardTask } from '../shared/operations/sprint/index.ts';
 
 // ボードの絞り込み（#1502）。読み込んだボードを画面で絞り、条件を URL の問い合わせに残す。
-// q は題の部分一致（大文字と小文字、全角と半角を区別しない）。assignee、story、epic、category は選んだ値の並びで、
+// q は題の部分一致かカード・親の課題 ID の完全一致（大文字と小文字、全角と半角を区別しない）。assignee、story、epic、category は選んだ値の並びで、
 // 同じ条件の中はどれか1つに当たればよく（または）、条件どうしはすべてに当たる（かつ）。値の none は「無い」を選ぶ。
 // URL は ?q=語&assignee=<ID>&assignee=none&story=<ID>… の形。前からある ?story=<ID> のリンク（通知など）もそのまま読める
 export const BOARD_FILTER_NONE = 'none';
@@ -103,7 +103,11 @@ export function boardFilterValue(task: SprintBoardTask, key: BoardFilterKey): st
 }
 
 export function cardMatches(task: SprintBoardTask, filter: BoardFilter): boolean {
-  if (!titleMatches(task.title, filter.q)) return false;
+  if (!titleMatches(task.title, filter.q)) {
+    const query = folded(filter.q);
+    const keys = [task.issue_key, task.story?.issue_key, task.epic?.issue_key];
+    if (!keys.some((key) => key != null && folded(key) === query)) return false;
+  }
   return BOARD_FILTER_KEYS.every(
     (key) => filter[key].length === 0 || filter[key].includes(boardFilterValue(task, key)),
   );

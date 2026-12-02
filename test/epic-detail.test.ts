@@ -71,6 +71,7 @@ describe('epic-detail', () => {
     expect(body.week_start).toBeGreaterThanOrEqual(0);
     expect(body.week_start).toBeLessThanOrEqual(6);
     expect(body.epic).toEqual({
+      issue_key: null,
       id: epic.id,
       title: '会員ポイント制度を公開する',
       body_md: '年内に公開する',

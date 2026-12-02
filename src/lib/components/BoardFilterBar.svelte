@@ -33,6 +33,7 @@
     onclear,
     end,
     subject = t('board'),
+    searchPlaceholder = t('titleSearchPlaceholder'),
     groupOptions = BOARD_GROUPS,
     extraFilter,
     countAsRows = false,
@@ -48,6 +49,7 @@
     onclear: () => void;
     end?: Snippet;
     subject?: string;
+    searchPlaceholder?: string;
     groupOptions?: readonly NonNullable<Filter['group']>[];
     extraFilter?: { label: string; checked: boolean; toggle: () => void };
     countAsRows?: boolean;
@@ -167,7 +169,7 @@
         bind:this={searchInputEl}
         bind:value={text}
         maxlength={BOARD_QUERY_MAX_LENGTH}
-        placeholder={t('boardSearch', { board: subject })}
+        placeholder={searchPlaceholder}
         aria-label={t('boardSearch', { board: subject })}
         oninput={searchInput}
         oncompositionstart={() => {

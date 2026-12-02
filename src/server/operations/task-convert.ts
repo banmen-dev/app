@@ -259,6 +259,7 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
     // 2. 先の行を作る。1 が元を削除したときだけ
     insertConvertedStatement(db, kind, {
       id: newId,
+      from: { kind: 'task', id: taskId },
       issueType,
       workspaceId,
       title: source.title,

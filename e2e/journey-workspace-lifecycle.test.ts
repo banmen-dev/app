@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { signIn } from './helpers.ts';
+import { addStoryRow, addTaskRow, signIn, waitForResponses } from './helpers.ts';
 
 test('管理者がワークスペースを作成し、終了してから再開する', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, 'admin');
@@ -45,4 +45,52 @@ test('管理者がワークスペースを作成し、終了してから再開�
   await expect(backlog).toBeVisible();
   await expect(readOnly).toBeHidden();
   await expect(addTask).toBeVisible();
+
+  const existing = '入力項目を見直す';
+  await addTaskRow(page, existing);
+  const prefix = [...new URL(workspaceUrl).pathname.slice(-8)]
+    .map((hex) => String.fromCharCode(65 + Number.parseInt(hex, 16)))
+    .join('');
+  await page.goto(`${workspaceUrl}/settings`);
+  await page.getByRole('textbox', { name: '接頭辞', exact: true }).fill(prefix);
+  await page.getByRole('button', { name: '設定を確認する', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: '課題 ID の接頭辞を設定しますか？' });
+  const saved = waitForResponses(page, '/workspace-issue-prefix-set');
+  await confirm.getByRole('button', { name: '接頭辞を設定する', exact: true }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(page.getByRole('note', { name: '接頭辞', exact: true })).toHaveText(prefix);
+  await expect(page.getByText('課題 ID の接頭辞を設定しました。', { exact: true })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: '接頭辞', exact: true })).toHaveCount(0);
+
+  await page.goto(workspaceUrl);
+  await expect(page.locator(`[data-issue-key="${prefix}-1"]`)).toBeVisible();
+  const created = `${prefix}-1 の確認手順を更新する`;
+  await addTaskRow(page, created);
+  await expect(page.locator(`[data-issue-key="${prefix}-2"]`)).toBeVisible();
+
+  const search = page.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' });
+  await search.fill(`${prefix.toLowerCase()}-1`);
+  await search.press('Enter');
+  const result = page.getByRole('link', { name: existing, exact: true });
+  await expect(result).toBeVisible();
+  await expect(result).toHaveAccessibleDescription(`サブタスク 課題 ID ${prefix}-1`);
+  await expect(page.getByRole('link', { name: created, exact: true })).toBeVisible();
+  await expect(result).toHaveCount(1);
+  const typeFilter = page.getByRole('combobox', { name: '課題の種類', exact: true });
+  if (!(await typeFilter.isVisible())) await page.getByRole('button', { name: '絞り込み', exact: true }).click();
+  await typeFilter.selectOption('bug');
+  const direct = page.getByRole('region', { name: '課題 ID の完全一致', exact: true });
+  await expect(direct.locator(`[data-issue-key="${prefix}-1"]`)).toBeVisible();
+  await expect(page.getByRole('link', { name: created, exact: true })).toHaveCount(0);
+  await direct.getByRole('link', { name: existing, exact: true }).click();
+  await expect(
+    page.getByRole('dialog', { name: existing, exact: true }).locator(`[data-issue-key="${prefix}-1"]`),
+  ).toBeVisible();
+
+  await page.goto(workspaceUrl);
+  const story = '利用者が確認手順を読める';
+  await addStoryRow(page, story);
+  await page.goto(`${workspaceUrl}?q=${prefix}-3&issueType=story`);
+  await expect(page.getByRole('link', { name: story, exact: true })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '件に絞りました' })).toHaveText('1 件に絞りました');
 });

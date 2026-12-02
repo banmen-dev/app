@@ -21,7 +21,6 @@
 "use strict";
 // 通知: 画面の中だけの知らせ。メールや Slack には送らない
 const { D, t, icon, esc, pageHead } = SQ;
-const ICON = { srcDone: "check", comment: "pen", error: "alert", storage: "clip" };
 let unreadOnly = false;
 let loading = true;
 let limit = 2;
@@ -40,6 +39,13 @@ function finishLoading() {
   focusAfterLoading = false;
 }
 
+function noticeText(notice) {
+  const issue = notice.task ? SQ.task(notice.task) : null;
+  if (!issue) return `<span class="feed-text">${esc(notice.text)}</span>${notice.task ? `<span class="feed-at">課題を表示できません</span>` : ""}`;
+  const keyId = `notification-${D.notifications.indexOf(notice)}-issue-key`;
+  return `<span class="feed-text issue-type-title">${issue.issue_key ? SQ.issueKey(issue, keyId) : ""}<a class="entry-title" href="backlog.html?task=${encodeURIComponent(issue.id)}"${issue.issue_key ? ` aria-describedby="${keyId}"` : ""}>${esc(issue.title)}</a></span><span class="feed-at">${esc(notice.text)}</span>`;
+}
+
 SQ.mount("notifications", () => {
   const all = D.notifications.filter((n) => !unreadOnly || !n.read);
   const list = all.slice(0, limit);
@@ -51,12 +57,12 @@ SQ.mount("notifications", () => {
       <label><input type="radio" name="f" data-filter="all" ${unreadOnly ? "" : "checked"}><span>すべて</span></label>
       <label><input type="radio" name="f" data-filter="unread" ${unreadOnly ? "checked" : ""}><span>未読だけ</span></label></div></div>
     ${loading ? SQ.emptyState("clock", "読み込んでいます") : list.length ? `<ul class="feed">${list.map((n) => `<li class="${n.read ? "" : "is-unread"}">
-        <span class="feed-icon">${icon(ICON[n.kind] || "bell")}</span>
-        <span class="feed-main"><span class="feed-text${n.task ? " issue-type-title" : ""}">${n.task ? SQ.issueTypeIcon("subtask") + `<span>${esc(n.text)}</span>` : esc(n.text)}</span><span class="feed-at">${esc(n.at)}${n.read ? "" : "・未読"}</span>${n.kind === "storage" && D.organizations[0]?.admin ? `<span><a class="btn is-sm is-quiet" href="admin.html">組織の管理を開く</a></span>` : ""}</span>
+        <span class="feed-icon">${icon(n.kind === "attachment_quota_warning" ? "clip" : "bell")}</span>
+        <span class="feed-main">${noticeText(n)}<span class="feed-at">${esc(n.at)}${n.read ? "" : "・未読"}</span>${n.kind === "attachment_quota_warning" && D.organizations[0]?.admin ? `<span><a class="btn is-sm is-quiet" href="admin.html">組織の管理を開く</a></span>` : ""}</span>
         ${n.read ? "" : `<button class="btn is-sm is-quiet" type="button" data-read="${D.notifications.indexOf(n)}">既読にする</button>`}
       </li>`).join("")}</ul>` : SQ.emptyState("bell", unreadOnly ? "未読の通知はありません" : "通知はまだありません")}
     ${!loading && more ? `<div class="form-actions"><button class="btn is-sm" type="button" data-more>続きを読む</button></div>` : !loading && limit > pageSize ? `<p class="action-note" tabindex="-1" id="notification-end">通知をすべて表示しました</p>` : ""}
-    <p class="action-note">現在の実装は、容量が上限の80%を超えたときの管理者宛ての通知と、個別の既読です。ほかの種類の行は今後の通知の見本です。</p>`;
+    <p class="action-note">担当やコメントの行は、課題を参照する通知の見本です。</p>`;
 });
 announceResults();
 scheduleLoading();

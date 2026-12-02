@@ -167,6 +167,7 @@ describe('epic-get', () => {
     const res = await get(target, epic.id);
     expect(res.status).toBe(200);
     expect(((await res.json()) as EpicBody).epic).toEqual({
+      issue_key: null,
       id: epic.id,
       title: '元のタイトル',
       body_md: '元の本文',

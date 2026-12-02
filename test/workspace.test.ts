@@ -262,6 +262,7 @@ describe('workspace-create', () => {
       definition_of_done_md: null,
       sprint_name_template: null,
       sprint_number_next: 1,
+      issue_prefix: null,
       role: null,
     });
     // 所属しない一般のユーザーは入れない
@@ -706,6 +707,7 @@ describe('workspace', () => {
       definition_of_done_md: null,
       sprint_name_template: null,
       sprint_number_next: 1,
+      issue_prefix: null,
     };
     expect(await (await read(target, target.member, workspace.id)).json()).toEqual({ ...expected, role: 'member' });
     expect(await (await read(target, target.leader, workspace.id)).json()).toEqual({ ...expected, role: 'leader' });

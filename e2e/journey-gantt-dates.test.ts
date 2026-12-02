@@ -24,6 +24,10 @@ test('メンバーはガントからタスクの期間を変え、読み直し�
   try {
     const ganttUrl = `/kaze/w/${workspace_id}/gantt?week=${startOn}`;
     await page.goto(ganttUrl);
+    await expect(page.getByRole('searchbox', { name: 'ガントチャートを検索' })).toHaveAttribute(
+      'placeholder',
+      'タイトルで探す',
+    );
     const taskLink = page
       .getByRole('table', { name: 'ガントチャート' })
       .getByRole('link', { name: title, exact: true });

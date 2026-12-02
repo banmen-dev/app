@@ -11,6 +11,7 @@ const cursorSchema = z.object({ completed_at: z.iso.datetime({ precision: 3 }), 
 export const completedBacklogTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   // 今のポイント。完了したタスクのポイントは変えられないので、完了した時点の値と同じ。未見積もりは null
   points: taskPointsSchema.nullable(),
   // 完了した日時（UTC）。画面はブラウザのタイムゾーンの日付にして出す

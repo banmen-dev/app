@@ -30,6 +30,7 @@ import {
 import { readTaskDependencies } from './task-dependency.ts';
 import { taskAssignmentStatements } from './task-assignment.ts';
 import { implement } from './implement.ts';
+import { issueKeyFields, issueKeyOf } from './issue-key.ts';
 import { notFoundOf } from './kind-conversion.ts';
 import { afterUpdate, assertStartNotAfterDue } from './start-on.ts';
 import { sprintRefColumns, sprintRefOf } from './sprint-refs.ts';
@@ -57,6 +58,11 @@ async function readTask(db: OrganizationDb, workspaceId: string, taskId: string)
     db.statement((q) =>
       q
         .selectFrom('tasks')
+        .innerJoin('workspaces', (join) =>
+          join
+            .onRef('workspaces.id', '=', 'tasks.workspace_id')
+            .on('workspaces.organization_id', '=', db.organizationId),
+        )
         .leftJoin('users as assignee', (join) =>
           join.onRef('assignee.id', '=', 'tasks.assignee_user_id').on('assignee.organization_id', '=', organizationId),
         )
@@ -111,6 +117,8 @@ async function readTask(db: OrganizationDb, workspaceId: string, taskId: string)
           'stories.completed_at as story_completed_at',
           'tasks.id',
           'tasks.title',
+          'tasks.issue_number',
+          'workspaces.issue_prefix',
           'tasks.body_md',
           'tasks.points',
           'tasks.due_on',
@@ -196,6 +204,7 @@ function detailOf(
   return {
     id: row.id,
     title: row.title,
+    issue_key: issueKeyOf(row.issue_prefix, row.issue_number),
     body_md: row.body_md,
     points: row.points,
     due_on: row.due_on,
@@ -259,8 +268,10 @@ export const taskDetailOperation = implement(taskDetail, async ({ db, actor, wor
                 'stories.id',
                 'stories.title',
                 'stories.issue_type',
+                'stories.issue_number',
                 'epics.id as epic_id',
                 'epics.title as epic_title',
+                'epics.issue_number as epic_issue_number',
               ])
               .where('stories.id', '=', task.story_id!)
               .where('stories.workspace_id', '=', workspace.workspaceId)
@@ -298,9 +309,20 @@ export const taskDetailOperation = implement(taskDetail, async ({ db, actor, wor
     story:
       parent === undefined
         ? null
-        : { id: parent.id, title: parent.title, issue_type: issueTypeSchema.parse(parent.issue_type) },
+        : {
+            id: parent.id,
+            title: parent.title,
+            issue_type: issueTypeSchema.parse(parent.issue_type),
+            ...issueKeyFields(task.issue_prefix, parent.issue_number),
+          },
     epic:
-      parent?.epic_id == null || parent.epic_title === null ? null : { id: parent.epic_id, title: parent.epic_title },
+      parent?.epic_id == null || parent.epic_title === null
+        ? null
+        : {
+            id: parent.epic_id,
+            title: parent.epic_title,
+            ...issueKeyFields(task.issue_prefix, parent.epic_issue_number),
+          },
     today_on: task.today_on,
     fields,
     dependencies,

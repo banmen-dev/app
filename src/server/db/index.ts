@@ -55,7 +55,7 @@ export {
   sourcePayloadGenerationAllowed,
   SOURCE_PAYLOAD_CLEANUP_ROW_LIMIT,
 } from './source-payload-cleanup.ts';
-export { titleContainsAll } from './title-search.ts';
+export { parseIssueKey, titleContainsAll, titleOrIssueKeyContainsAll } from './title-search.ts';
 export { purgeDueInDatabase, purgeNotDue } from './purge-due.ts';
 export { sameValue } from './same-value.ts';
 export { unindexed } from './unindexed.ts';

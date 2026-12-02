@@ -10,6 +10,7 @@
   import DodSetting from '../../../../../lib/components/DodSetting.svelte';
   import EmptyState from '../../../../../lib/components/EmptyState.svelte';
   import Icon from '../../../../../lib/components/Icon.svelte';
+  import IssuePrefixSetting from '../../../../../lib/components/IssuePrefixSetting.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import Setting from '../../../../../lib/components/Setting.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
@@ -141,6 +142,7 @@
 
   let namingDirty = $state(false);
   let dodDirty = $state(false);
+  let issuePrefixDirty = $state(false);
   let dirtyWorkspaceId: string | null = null;
   $effect.pre(() => {
     const id = workspace?.id ?? null;
@@ -148,6 +150,7 @@
     dirtyWorkspaceId = id;
     namingDirty = false;
     dodDirty = false;
+    issuePrefixDirty = false;
   });
   // ---- 書きかけのまま移るときの確かめ（TaskDrawer と同じ扱い） ----
   let discardDialog = $state<ReturnType<typeof ConfirmDialog>>();
@@ -160,7 +163,7 @@
     }
   });
   beforeNavigate((navigation) => {
-    if (leaving || workspace?.closedAt !== null || !(namingDirty || dodDirty)) return;
+    if (leaving || workspace?.closedAt !== null || !(namingDirty || dodDirty || issuePrefixDirty)) return;
     if (navigation.to === null) {
       navigation.cancel();
       return;
@@ -247,10 +250,20 @@
           {slug}
           {workspace}
           {stateUnconfirmed}
-          hasDraft={namingDirty || dodDirty}
+          hasDraft={namingDirty || dodDirty || issuePrefixDirty}
           onrefresh={refreshWorkspaceState}
         />
       {/if}
+      <div inert={stateUnconfirmed}>
+        <IssuePrefixSetting
+          {slug}
+          workspaceId={workspace.id}
+          value={workspace.issuePrefix ?? null}
+          {canWrite}
+          ondirty={(dirty) => (issuePrefixDirty = dirty)}
+          onrefresh={refreshWorkspaceState}
+        />
+      </div>
       {#if definitions === null}
         <LoadFailed inShell />
       {:else}

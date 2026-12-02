@@ -14,6 +14,7 @@ import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { refOf, repositoryRow } from './definition-refs.ts';
 import { implement } from './implement.ts';
+import { issueKeyFields } from './issue-key.ts';
 import { lastTaskPosition } from './tree-delete.ts';
 import { actorUserIdOf, changeLogColumns, openWorkspace, throwIfClosed } from './write-guards.ts';
 
@@ -53,6 +54,8 @@ export const inboxListOperation = implement(inboxList, async ({ db, workspace })
           .select([
             'tasks.id',
             'tasks.title',
+            'tasks.issue_number',
+            'w.issue_prefix',
             'tasks.created_at',
             's.source_key',
             's.is_source_done',
@@ -117,6 +120,7 @@ export const inboxListOperation = implement(inboxList, async ({ db, workspace })
     tasks: rows.map((row) => ({
       id: row.id,
       title: row.title,
+      ...issueKeyFields(row.issue_prefix, row.issue_number),
       source_key: row.source_key,
       is_source_done: row.is_source_done === 1,
       missing_since_at: row.missing_since_at,

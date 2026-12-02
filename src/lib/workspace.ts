@@ -8,6 +8,7 @@ export type WorkspaceView = {
   // 設定での削除を有効にできる管理者か。枠の値と一緒に読み直す。
   deleteEnabled?: boolean;
   definitionOfDone: string | null;
+  issuePrefix?: string | null;
   role: 'leader' | 'member' | null;
 };
 

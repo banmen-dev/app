@@ -73,6 +73,26 @@ export const dictionary = defineDictionary({
   sprintNamingSaving: '保存しています',
   sprintNamingSaved: '{sprint}の命名ルールを保存しました。',
   sprintNamingFailed: '命名ルールを保存できませんでした。入力を残してあります。もう一度試してください。',
+  issueKeyLabel: '課題 ID',
+  issueKeyExactMatch: '課題 ID の完全一致',
+  issueSourceKey: '取り込み元: {key}',
+  issuePrefixTitle: '課題 ID',
+  issuePrefixDescription: '課題に接頭辞と連番を付けます。設定すると既存の課題にも番号が付きます。',
+  issuePrefixLabel: '接頭辞',
+  issuePrefixHint: '英大文字 2〜10 字。例: SCRUM。設定後は変更できません。',
+  issuePrefixInvalid: '英大文字 2〜10 字で入力してください。',
+  issuePrefixReview: '設定を確認する',
+  issuePrefixConfirmTitle: '課題 ID の接頭辞を設定しますか？',
+  issuePrefixConfirmText:
+    '接頭辞を {prefix} に設定し、既存の課題にも {prefix}-1 から番号を付けます。設定後は変更できません。',
+  issuePrefixConfirm: '接頭辞を設定する',
+  issuePrefixEmpty: '未設定',
+  issuePrefixSaving: '接頭辞を設定しています。',
+  issuePrefixSaved: '課題 ID の接頭辞を設定しました。',
+  issuePrefixTaken: '組織内の別のワークスペースがこの接頭辞を使っています。',
+  issuePrefixAlreadySet: '接頭辞は既に設定されています。',
+  issuePrefixUnavailable: '今の状態では接頭辞を設定できません。',
+  issuePrefixFailed: '接頭辞を設定できませんでした。入力を残してあります。もう一度試してください。',
 
   billingTitle: '請求管理者',
   billingRemoveFor: '{name}の請求管理者を解除する',
@@ -364,6 +384,11 @@ export const dictionary = defineDictionary({
   notificationQuotaWarning:
     '組織の添付ファイルと Wiki の合計が上限の80%を超えました（使用量 {used}／上限 {quota}）。不要なファイルを消すか、運用者に上限の変更を依頼してください。',
   notificationUnknown: '通知があります',
+  notificationAssigned: '担当に設定されました',
+  notificationComment: 'コメントが届きました',
+  notificationSourceReopened: '取り込み元で再開しました',
+  notificationSourceMissing: '取り込み元で見つかりません',
+  notificationIssueUnavailable: '課題を表示できません',
   notificationOpenAdmin: '組織の管理を開く',
   notificationBytes: '{size} バイト',
 
@@ -984,7 +1009,7 @@ export const dictionary = defineDictionary({
   backlogNoOpenText: '次の{task}は、下の空の行に題を入れて作ります。',
   // 絞り込みの帯（見本の design/backlog.html の .toolbar）。{label} は選択欄の名前（{assignee}、{category}、リポジトリ、{epic}）
   filterLabel: '{backlog}の絞り込み',
-  backlogSearch: 'タイトルで探す',
+  backlogSearch: 'タイトル・課題 ID で探す',
   filterAll: '{label}: すべて',
   filterMe: '自分',
   filterNoRepository: 'リポジトリなし',
@@ -2867,6 +2892,8 @@ export const dictionary = defineDictionary({
   // ボードの道具の帯の左の絞り込み（#1502）。検索、担当のアバター、フィルターの小窓。条件は URL に残す
   boardFilterLabel: '{board}の絞り込み',
   boardSearch: '{board}を検索',
+  boardSearchPlaceholder: 'タイトル・課題 ID で探す',
+  titleSearchPlaceholder: 'タイトルで探す',
   boardAssigneeGroup: '{assignee}で絞り込む',
   // 帯に出しきれない担当の数。見える文字は「+{count}」で、読み上げと title にこの文を使う
   boardAssigneeMore: 'ほか {count} 人はフィルターから選べます',

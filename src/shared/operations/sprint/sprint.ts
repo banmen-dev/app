@@ -51,12 +51,20 @@ export type SprintTask = z.output<typeof sprintTaskSchema>;
 export const sprintBoardTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   points: z.number().int().nullable(),
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   completed_at: z.string().nullable(),
   reopenable: z.boolean(),
-  story: z.object({ id: z.string(), title: z.string(), issue_type: issueTypeSchema.optional() }).nullable(),
-  epic: z.object({ id: z.string(), title: z.string() }).nullable(),
+  story: z
+    .object({
+      id: z.string(),
+      title: z.string(),
+      issue_key: z.string().nullable().optional(),
+      issue_type: issueTypeSchema.optional(),
+    })
+    .nullable(),
+  epic: z.object({ id: z.string(), title: z.string(), issue_key: z.string().nullable().optional() }).nullable(),
   category: z.object({ id: z.string(), name: z.string() }).nullable(),
   due_on: z.string().nullable(),
   repository: z.object({ id: z.string(), name: z.string() }).nullable(),

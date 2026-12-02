@@ -4,7 +4,9 @@ import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import { notificationList, notificationRead, notificationUnreadCount } from '../src/shared/operations/notification.ts';
-import { AT, uuidv7 } from './factories.ts';
+import { storyConvert } from '../src/shared/operations/story/index.ts';
+import { taskConvert } from '../src/shared/operations/task/index.ts';
+import { AT, createTask, uuidv7 } from './factories.ts';
 import { post } from './operations/harness.ts';
 import { createTarget, type Target } from './operations/world.ts';
 
@@ -83,6 +85,120 @@ describe('本人の通知', () => {
     expect(second.notifications).toHaveLength(1);
     expect(second.next).toBeNull();
     expect([...first.notifications, ...second.notifications].map((row) => row.id).sort()).toEqual(ids.sort());
+  });
+
+  test('課題が付いた通知は、所属中か管理できる同じ組織の課題だけを表示する', async () => {
+    const target = await createTarget();
+    const other = await createTarget();
+    const task = await createTask(target.organization, target.workspace.id, target.member.userId!, { title: '課題' });
+    const hidden = await createTask(target.organization, target.otherWorkspace.id, target.bystander.userId!);
+    const foreign = await createTask(other.organization, other.workspace.id, other.member.userId!);
+    const db = orgDb(env, target.organization.verified);
+    await db.batch([
+      db.statement((q) =>
+        q
+          .updateTable('workspaces')
+          .set({ issue_prefix: 'SCRUM' })
+          .where('id', '=', target.workspace.id)
+          .where('organization_id', '=', target.organization.id),
+      ),
+    ]);
+
+    const visible = uuidv7();
+    const inaccessible = uuidv7();
+    const outside = uuidv7();
+    const mismatched = uuidv7();
+    const admin = uuidv7();
+    await db.batch([
+      db.statement((q) =>
+        q.insertInto('notifications').values([
+          {
+            id: visible,
+            user_id: target.member.userId!,
+            workspace_id: target.workspace.id,
+            task_id: task.id,
+            kind: 'assigned',
+            created_at: AT,
+          },
+          {
+            id: inaccessible,
+            user_id: target.member.userId!,
+            workspace_id: target.otherWorkspace.id,
+            task_id: hidden.id,
+            kind: 'assigned',
+            created_at: AT,
+          },
+          {
+            id: outside,
+            user_id: target.member.userId!,
+            workspace_id: other.workspace.id,
+            task_id: foreign.id,
+            kind: 'assigned',
+            created_at: AT,
+          },
+          {
+            id: mismatched,
+            user_id: target.member.userId!,
+            workspace_id: target.workspace.id,
+            task_id: hidden.id,
+            kind: 'assigned',
+            created_at: AT,
+          },
+          {
+            id: admin,
+            user_id: target.admin.userId!,
+            workspace_id: target.workspace.id,
+            task_id: task.id,
+            kind: 'assigned',
+            created_at: AT,
+          },
+        ]),
+      ),
+    ]);
+
+    const response = await post(app, notificationList, { slug: target.slug, token: target.member.token, body: {} });
+    expect(response.status).toBe(200);
+    const rows = new Map(
+      notificationList.output.parse(await response.json()).notifications.map((row) => [row.id, row]),
+    );
+    const issue = {
+      id: task.id,
+      kind: 'task',
+      workspace_id: target.workspace.id,
+      title: '課題',
+      issue_key: 'SCRUM-1',
+    };
+    expect(rows.get(visible)?.issue).toEqual(issue);
+    for (const id of [inaccessible, outside, mismatched]) {
+      expect(rows.get(id)).toBeDefined();
+      expect(rows.get(id)?.issue).toBeUndefined();
+    }
+    expect((await list(target)).notifications.find((row) => row.id === admin)?.issue).toEqual(issue);
+    const convert = await post(app, taskConvert, {
+      slug: target.slug,
+      token: target.admin.token,
+      body: { workspace_id: target.workspace.id, task_id: task.id, kind: 'bug' },
+    });
+    expect(convert.status).toBe(200);
+    const bug = taskConvert.output.parse(await convert.json());
+    expect((await list(target)).notifications.find((row) => row.id === admin)?.issue).toEqual({
+      ...issue,
+      id: bug.id,
+      kind: 'story',
+      issue_type: 'bug',
+    });
+    const convertAgain = await post(app, storyConvert, {
+      slug: target.slug,
+      token: target.admin.token,
+      body: { workspace_id: target.workspace.id, story_id: bug.id, kind: 'epic' },
+    });
+    expect(convertAgain.status).toBe(200);
+    const epic = storyConvert.output.parse(await convertAgain.json());
+    expect((await list(target)).notifications.find((row) => row.id === admin)?.issue).toEqual({
+      ...issue,
+      id: epic.id,
+      kind: 'epic',
+    });
   });
 
   test('自分の通知だけ既読にでき、再実行で日時を変えない', async () => {

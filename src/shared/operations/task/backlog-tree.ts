@@ -12,6 +12,7 @@ import { storyDetailSchema } from '../story/story.ts';
 export const backlogTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   points: taskPointsSchema.nullable(),
   // 期日（YYYY-MM-DD）。振っていなければ null
   due_on: z.string().nullable(),
@@ -63,6 +64,7 @@ export type BacklogStory = z.output<typeof backlogStorySchema>;
 export const backlogEpicSchema = z.object({
   id: z.string(),
   title: z.string(),
+  issue_key: z.string().nullable().optional(),
   due_on: z.string().nullable(),
   start_on: z.string().nullable(),
   link_url: z.string().nullable(),
@@ -119,7 +121,7 @@ const filterRefSchema = idSchema.nullable().optional();
 // - epic_id: エピックの ID か null（エピックなし。親のないストーリーと親のないタスクだけ）
 // - delegatee_id: 依頼先の ID か null（依頼先なし）。候補は delegatee-list で読む（choices には載せない）
 // - issue_type: ストーリー、バグ、タスクのいずれか。合う行とその配下、親のエピックを残す
-// - query: タイトルの検索。空白（半角、全角）で語に分け、どの語も1つの行のタイトルに含むときに当たる（instr と lower。英字の大文字と小文字は区別しない）
+// - query: タイトルと課題 ID の検索。空白（半角、全角）で語に分け、どの語も1つの行のタイトルか完全な課題 ID に当たるときに返す（instr と lower。英字の大文字と小文字は区別しない）
 // 区分、エピック、検索は、ストーリーとエピックそのものにも当てる。親が当たれば、配下のタスクのうちほかの条件にも当たるものを全部出す。
 // 担当、依頼先、リポジトリでも絞っているときは、当たるタスクを持たない親を出さない。
 // 別のワークスペースや別の組織の ID は、何にも当たらない（404 にはしない）。
@@ -127,7 +129,7 @@ const filterRefSchema = idSchema.nullable().optional();
 export const backlogTree = defineOperation({
   name: 'backlog-tree',
   description:
-    'バックログの木を返す。エピック（配下のストーリーとポイントの合計つき）、親のないストーリー（配下の未完了のタスク、完了した件数、ポイントの合計つき）と、親のない未完了のタスク、完了した親のないタスクの件数、絞り込みの担当とエピックの選択肢。担当、区分、リポジトリ、エピック、依頼先、課題の種類、タイトルの検索で絞れる',
+    'バックログの木を返す。エピック（配下のストーリーとポイントの合計つき）、親のないストーリー（配下の未完了のタスク、完了した件数、ポイントの合計つき）と、親のない未完了のタスク、完了した親のないタスクの件数、絞り込みの担当とエピックの選択肢。担当、区分、リポジトリ、エピック、依頼先、課題の種類、タイトルと課題 ID の検索で絞れる',
   mode: 'read',
   permission: 'member',
   workspace: true,
@@ -150,6 +152,18 @@ export const backlogTree = defineOperation({
     epics: z.array(backlogEpicSchema),
     stories: z.array(backlogStorySchema),
     tasks: z.array(backlogTaskSchema),
+    // 完全な課題 ID で見つかった行。通常の木に含めない完了済みや受信箱の課題も対象。
+    issue_match: z
+      .object({
+        id: z.string(),
+        kind: z.enum(['epic', 'story', 'task']),
+        title: z.string(),
+        issue_key: z.string(),
+        source_key: z.string().nullable(),
+        issue_type: issueTypeSchema.optional(),
+      })
+      .nullable()
+      .optional(),
     completed_count: z.number().int().nullable(),
     // 組織・ワークスペース内の、削除していない未完了のバックログのタスク全体。絞り込みに左右されない
     open_count: z.number().int(),

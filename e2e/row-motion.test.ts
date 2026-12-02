@@ -216,7 +216,7 @@ for (const kind of ['サブタスク', 'ストーリー'] as const) {
     await addTaskRow(page, '一致する既存サブタスク');
     const search = page
       .getByRole('search', { name: 'バックログの絞り込み' })
-      .getByRole('searchbox', { name: 'タイトルで探す' });
+      .getByRole('searchbox', { name: 'タイトル・課題 ID で探す' });
     const filtered = waitForResponses(page, '/backlog-tree');
     await search.fill('一致');
     await filtered;

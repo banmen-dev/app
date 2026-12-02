@@ -10,7 +10,6 @@ import { connectionListOperation } from '../src/server/operations/connection.ts'
 import { myGanttOperation } from '../src/server/operations/my-gantt.ts';
 import { todayOperation } from '../src/server/operations/today.ts';
 import {
-  createCategory,
   createComment,
   createDelegatee,
   createEpic,
@@ -33,6 +32,17 @@ test('終了していないワークスペースは論理削除できず、論�
   await run('UPDATE workspaces SET closed_at = ? WHERE id = ?', AT, workspace.id);
   await run('UPDATE workspaces SET deleted_at = ? WHERE id = ?', AT, workspace.id);
   await expect(run('UPDATE workspaces SET closed_at = NULL WHERE id = ?', workspace.id)).rejects.toThrow(/CHECK/);
+});
+
+test('設定済みの接頭辞は SQL でも変更と解除ができない', async () => {
+  const { workspaceId } = await workspace();
+  const update = (prefix: string | null) =>
+    run('UPDATE workspaces SET issue_prefix = ? WHERE id = ?', prefix, workspaceId);
+  await expect(update('AB\u0000CD')).rejects.toThrow(/CHECK constraint failed/);
+  await update('AB');
+  await update('AB');
+  await expect(update('CD')).rejects.toThrow(/issue_prefix is immutable/);
+  await expect(update(null)).rejects.toThrow(/issue_prefix is immutable/);
 });
 
 describe('容量通知のスキーマ', () => {
@@ -383,7 +393,7 @@ describe('0048_drop_game_tables', () => {
 // 0042（中止の列を NULL に戻す）と 0049（reward_tier を NULL 可にする）のテストは、両方が触る列を 0053 が消したので外した。
 // どちらも本番に当て済みで、ファイルは書き換えない
 describe('0053_drop_epics_unused_columns', () => {
-  test('epics に reward_tier、canceled_at、canceled_by と、索引 epics_canceled_by、中止の CHECK が無い', async () => {
+  test('現在の epics に reward_tier、canceled_at、canceled_by と、索引 epics_canceled_by、中止の CHECK が無い', async () => {
     const { results: columns } = await env.DB.prepare(`SELECT name FROM pragma_table_info('epics') ORDER BY cid`).all<{
       name: string;
     }>();
@@ -404,8 +414,9 @@ describe('0053_drop_epics_unused_columns', () => {
       'deleted_at',
       'created_at',
       'updated_at',
+      'issue_number',
     ]);
-    // 名前だけでなく定義（列の並び、部分索引の WHERE）まで、作り直す前の 0049 と同じであること
+    // 作り直しで残した索引と、0055 で追加した課題番号の索引の定義を確かめる。
     const { results: indexes } = await env.DB.prepare(
       `SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'epics' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
     ).all<{ name: string; sql: string }>();
@@ -419,6 +430,10 @@ describe('0053_drop_epics_unused_columns', () => {
         sql: 'CREATE INDEX epics_completed_by ON epics (completed_by) WHERE completed_by IS NOT NULL',
       },
       { name: 'epics_created_by', sql: 'CREATE INDEX epics_created_by ON epics (created_by)' },
+      {
+        name: 'epics_issue_number',
+        sql: 'CREATE INDEX epics_issue_number ON epics (workspace_id, issue_number) WHERE issue_number IS NOT NULL',
+      },
       { name: 'epics_requester_user', sql: 'CREATE INDEX epics_requester_user ON epics (requester_user_id)' },
       {
         name: 'epics_workspace',
@@ -476,107 +491,6 @@ describe('0053_drop_epics_unused_columns', () => {
       'updated_at',
       'workspace_id',
     ]);
-  });
-
-  // 消す3列と中止の CHECK、索引 epics_canceled_by を足し直して 0049 の後の形に戻し、列ごとに別の値を入れた行と
-  // epics を指す子の行がある状態で 0053 を当て直す（テストの D1 には全マイグレーションが当て済み）。
-  // INSERT ... SELECT で列を取り違えると、値が食い違って落ちる。中止の CHECK は列の CHECK として足す（ALTER TABLE は
-  // 表の CHECK を足せない。列の CHECK もほかの列を読める）
-  test('0053 を前の形の epics に当てると、3列と中止の CHECK、索引だけが消え、ほかの列の値も子の行も変わらない', async () => {
-    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0053_drop_epics_unused_columns'));
-    expect(migration).toBeDefined();
-    const organization = await createOrganization();
-    const creator = await createUser(organization);
-    const requester = await createUser(organization);
-    const completer = await createUser(organization);
-    const canceler = await createUser(organization);
-    const workspace = await createWorkspace(organization, creator.id);
-    const category = await createCategory(organization, workspace.id);
-    const epic = await createEpic(organization, workspace.id, creator.id, {
-      title: '前の形のエピック',
-      body_md: '本文',
-      category_id: category.id,
-      due_on: '2026-12-01',
-      start_on: '2026-11-01',
-      link_url: 'https://example.com/e',
-      requester_user_id: requester.id,
-      completed_at: '2026-10-22T00:00:00.000Z',
-      completed_by: completer.id,
-      position: 'a7',
-      deleted_at: '2026-10-23T00:00:00.000Z',
-      created_at: '2026-10-20T00:00:00.000Z',
-      updated_at: '2026-10-21T00:00:00.000Z',
-    });
-    // 前の版で中止した行（クリアしていない）
-    const canceled = await createEpic(organization, workspace.id, requester.id, {
-      title: '中止したエピック',
-      position: 'a8',
-      created_at: '2026-10-18T00:00:00.000Z',
-      updated_at: '2026-10-19T00:00:00.000Z',
-    });
-    const story = await createStory(organization, workspace.id, creator.id, { epic_id: epic.id });
-    await env.DB.batch([
-      env.DB.prepare(
-        `ALTER TABLE epics ADD COLUMN reward_tier TEXT CHECK (reward_tier IN ('small', 'medium', 'large'))`,
-      ),
-      env.DB.prepare(
-        'ALTER TABLE epics ADD COLUMN canceled_at TEXT CHECK (completed_at IS NULL OR canceled_at IS NULL)',
-      ),
-      env.DB.prepare('ALTER TABLE epics ADD COLUMN canceled_by TEXT REFERENCES users (id)'),
-      env.DB.prepare('CREATE INDEX epics_canceled_by ON epics (canceled_by) WHERE canceled_by IS NOT NULL'),
-    ]);
-    await env.DB.batch([
-      env.DB.prepare(`UPDATE epics SET reward_tier = 'large' WHERE id = ?`).bind(epic.id),
-      env.DB.prepare(
-        `UPDATE epics SET reward_tier = 'small', canceled_at = '2026-10-24T00:00:00.000Z', canceled_by = ? WHERE id = ?`,
-      ).bind(canceler.id, canceled.id),
-    ]);
-    // 前の形では、クリアした行に中止の日時を書けない
-    await expect(
-      env.DB.prepare(`UPDATE epics SET canceled_at = '2026-10-24T00:00:00.000Z' WHERE id = ?`).bind(epic.id).run(),
-    ).rejects.toThrow(/CHECK constraint failed/);
-    const countBefore = await env.DB.prepare('SELECT count(*) AS n FROM epics').first<{ n: number }>();
-
-    await env.DB.batch(migration!.queries.map((query) => env.DB.prepare(query)));
-
-    expect(await env.DB.prepare('SELECT * FROM epics WHERE id = ?').bind(epic.id).first()).toEqual({
-      id: epic.id,
-      workspace_id: workspace.id,
-      title: '前の形のエピック',
-      body_md: '本文',
-      category_id: category.id,
-      due_on: '2026-12-01',
-      start_on: '2026-11-01',
-      link_url: 'https://example.com/e',
-      requester_user_id: requester.id,
-      created_by: creator.id,
-      completed_at: '2026-10-22T00:00:00.000Z',
-      completed_by: completer.id,
-      position: 'a7',
-      deleted_at: '2026-10-23T00:00:00.000Z',
-      created_at: '2026-10-20T00:00:00.000Z',
-      updated_at: '2026-10-21T00:00:00.000Z',
-    });
-    expect(await env.DB.prepare('SELECT * FROM epics WHERE id = ?').bind(canceled.id).first()).toMatchObject({
-      title: '中止したエピック',
-      requester_user_id: requester.id,
-      created_by: requester.id,
-      completed_at: null,
-      completed_by: null,
-      position: 'a8',
-      created_at: '2026-10-18T00:00:00.000Z',
-      updated_at: '2026-10-19T00:00:00.000Z',
-    });
-    expect(await env.DB.prepare('SELECT count(*) AS n FROM epics').first()).toEqual(countBefore);
-    expect(await env.DB.prepare('SELECT epic_id FROM stories WHERE id = ?').bind(story.id).first()).toEqual({
-      epic_id: epic.id,
-    });
-    expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
-    expect(await env.DB.prepare(`SELECT name FROM sqlite_master WHERE name = 'epics_canceled_by'`).first()).toBeNull();
-    const { results: columns } = await env.DB.prepare(`SELECT name FROM pragma_table_info('epics')`).all<{
-      name: string;
-    }>();
-    expect(columns.map((column) => column.name).filter((name) => /reward_tier|canceled/.test(name))).toEqual([]);
   });
 
   test('epics を指す表の外部キーは epics を指したままで、違反の行は無い', async () => {

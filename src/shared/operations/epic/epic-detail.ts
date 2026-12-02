@@ -28,6 +28,7 @@ export const epicDetail = defineOperation({
     epic: z.object({
       id: z.string(),
       title: z.string(),
+      issue_key: z.string().nullable().optional(),
       body_md: z.string().nullable(),
       due_on: z.string().nullable(),
       start_on: z.string().nullable(),
@@ -42,6 +43,7 @@ export const epicDetail = defineOperation({
       z.object({
         id: z.string(),
         title: z.string(),
+        issue_key: z.string().nullable().optional(),
         issue_type: issueTypeSchema,
         completed_at: z.string().nullable(),
         points_done: z.number().int(),

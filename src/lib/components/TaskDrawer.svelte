@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import IssueKey from './IssueKey.svelte';
   import { page } from '$app/state';
   import TaskDelegatee from './TaskDelegatee.svelte';
   import { tick, setContext, untrack } from 'svelte';
@@ -1681,6 +1682,7 @@
   <!-- tabindex="-1" は、開いたときに見出しへフォーカスを置くため（キーボードの Tab 順には入らない） -->
   <svelte:element this={titleTag} class="drawer-title issue-type-title" tabindex="-1" bind:this={heading}>
     <IssueTypeIcon type="subtask" />
+    <IssueKey value={task?.issue_key} />
     {#if begin !== null}
       <button class="edit-trigger" type="button" onclick={begin}>
         <span id={titleLabelId}>{task?.title}</span>
@@ -1762,7 +1764,9 @@
         ondirty={(value) => (dirty.title = value)}
         onbegin={beginTitle}
       >
-        {#snippet inputPrefix()}<IssueTypeIcon type="subtask" />{/snippet}
+        {#snippet inputPrefix()}
+          <IssueTypeIcon type="subtask" /><IssueKey value={task?.issue_key} />
+        {/snippet}
         {#snippet view(begin)}{@render titleView(begin)}{/snippet}
       </AutoSaveEdit>
     {:else}
@@ -2030,11 +2034,14 @@
           {#if taskContext.story}
             <span class="issue-type-title">
               <IssueTypeIcon type={taskContext.story.issue_type ?? 'story'} />
+              <IssueKey value={taskContext.story.issue_key} />
               <span>{taskContext.story.title}</span>
             </span>
             {#if taskContext.epic}
               <span class="props-note issue-type-title">
-                <IssueTypeIcon type="epic" /><span>{taskContext.epic.title}</span>
+                <IssueTypeIcon type="epic" /><IssueKey value={taskContext.epic.issue_key} /><span>
+                  {taskContext.epic.title}
+                </span>
               </span>
             {/if}
           {:else}

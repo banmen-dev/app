@@ -229,6 +229,7 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
       // 2. 先の行を作る。1 が元を削除したときだけ。作った人は元の作った人
       insertConvertedStatement(db, kind, {
         id: newId,
+        from: { kind: 'story', id: storyId },
         workspaceId,
         title: source.title,
         bodyMd: body,

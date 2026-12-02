@@ -26,8 +26,15 @@ export const taskDetail = defineOperation({
   output: z.object({
     task: taskDetailSchema,
     column: z.object({ id: z.string(), name: z.string().nullable(), is_done: z.boolean() }).nullable(),
-    story: z.object({ id: z.string(), title: z.string(), issue_type: issueTypeSchema.optional() }).nullable(),
-    epic: z.object({ id: z.string(), title: z.string() }).nullable(),
+    story: z
+      .object({
+        id: z.string(),
+        title: z.string(),
+        issue_key: z.string().nullable().optional(),
+        issue_type: issueTypeSchema.optional(),
+      })
+      .nullable(),
+    epic: z.object({ id: z.string(), title: z.string(), issue_key: z.string().nullable().optional() }).nullable(),
     today_on: z.string().nullable(),
     fields: z.array(taskFieldValueSchema),
     dependencies: taskDependenciesSchema,

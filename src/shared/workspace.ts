@@ -22,6 +22,9 @@ export const workspaceNameSchema = z
     if (problem !== null) ctx.addIssue({ code: 'custom', message: `ワークスペースの名前が使えない（${problem}）` });
   });
 
+// 課題 ID の接頭辞は英大文字2〜10字。API と設定画面で同じ条件を使う。
+export const ISSUE_PREFIX_PATTERN = /^[A-Z]{2,10}$/;
+
 // ワークスペースを作った直後の値（docs/requirements.md の「機能」）
 export const DEFAULT_HOURS_PER_POINT = 4;
 // 0 が日曜。1 は月曜

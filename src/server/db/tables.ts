@@ -206,6 +206,8 @@ export const organizationTableColumns = {
     definition_of_done_md: textOrNull,
     sprint_name_template: textOrNull,
     sprint_number_next: integerDefault,
+    issue_prefix: textOrNull,
+    issue_number_next: integerDefault,
     closed_at: textOrNull,
     deleted_at: textOrNull,
     created_by: text,
@@ -360,6 +362,7 @@ export const organizationTableColumns = {
   epics: {
     id: text,
     workspace_id: text,
+    issue_number: integerOrNull,
     title: text,
     body_md: textOrNull,
     category_id: textOrNull,
@@ -379,6 +382,7 @@ export const organizationTableColumns = {
     id: text,
     issue_type: textDefault,
     workspace_id: text,
+    issue_number: integerOrNull,
     epic_id: textOrNull,
     title: text,
     acceptance_criteria_md: textOrNull,
@@ -416,6 +420,7 @@ export const organizationTableColumns = {
   tasks: {
     id: text,
     workspace_id: text,
+    issue_number: integerOrNull,
     is_imported: integer,
     tray: text,
     title: text,

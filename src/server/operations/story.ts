@@ -35,6 +35,7 @@ import {
 } from './change-log-merge.ts';
 import { categoryConflict, categoryRow, readCategoryRef, refOf } from './definition-refs.ts';
 import { implement } from './implement.ts';
+import { issueKeyOf, issueKeyStatement } from './issue-key.ts';
 import { notFoundOf } from './kind-conversion.ts';
 import {
   MAX_TIES,
@@ -62,6 +63,11 @@ async function readStory(db: OrganizationDb, workspaceId: string, storyId: strin
     db.statement((q) =>
       q
         .selectFrom('stories')
+        .innerJoin('workspaces', (join) =>
+          join
+            .onRef('workspaces.id', '=', 'stories.workspace_id')
+            .on('workspaces.organization_id', '=', db.organizationId),
+        )
         .leftJoin('epics', (join) =>
           join.onRef('epics.id', '=', 'stories.epic_id').onRef('epics.workspace_id', '=', 'stories.workspace_id'),
         )
@@ -77,6 +83,8 @@ async function readStory(db: OrganizationDb, workspaceId: string, storyId: strin
         .select([
           'stories.id',
           'stories.title',
+          'stories.issue_number',
+          'workspaces.issue_prefix',
           'stories.issue_type',
           'stories.acceptance_criteria_md',
           'stories.body_md',
@@ -116,6 +124,7 @@ function detailOf(row: StoryRow): StoryDetail {
   return {
     id: row.id,
     title: row.title,
+    issue_key: issueKeyOf(row.issue_prefix, row.issue_number),
     issue_type: issueTypeSchema.parse(row.issue_type),
     acceptance_criteria_md: row.acceptance_criteria_md,
     body_md: row.body_md,
@@ -274,7 +283,7 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
   // 親のエピックの下に作ったときは、親を履歴に残す（story-move の {"epic": [前, 後]} と同じ値の形）
   if (parent !== null) created.epic = [null, { id: parent.id, title: parent.title }];
 
-  const results = await db.batch([
+  const [inserted, , keyResult] = await db.batch([
     db.statement((q) =>
       q
         .insertInto('stories')
@@ -356,19 +365,22 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
             ),
         ),
     ),
+    issueKeyStatement(db, workspaceId, 'stories', storyId),
   ]);
 
   // 読んでから書くまでに、ワークスペースが閉じたか、区分が削除されたら何も入らない
-  if ((results[0]?.changes ?? 0) === 0) {
+  if (inserted.changes === 0) {
     await throwIfClosed(db, workspaceId);
     // 読んでから書くまでに親のエピックがクリアか削除されたかを読み直して、404 か 409 を返す
     if (parentId !== null) await readParentEpic(db, workspaceId, parentId);
     throw new ApiError(404, 'not_found');
   }
+  const key = keyResult.rows[0];
   return {
     story: {
       id: storyId,
       title: input.title,
+      issue_key: issueKeyOf(key?.issue_prefix ?? null, key?.issue_number ?? null),
       issue_type: input.issue_type,
       acceptance_criteria_md: input.acceptance_criteria_md,
       body_md: input.body_md,

@@ -7,6 +7,7 @@ import {
   workspaceDelete,
   workspaceDodUpdate,
   workspaceSprintNamingUpdate,
+  workspaceIssuePrefixSet,
   workspaceInfo,
   workspaceLeaderCandidates,
   workspaceList,
@@ -333,7 +334,14 @@ export const workspaceInfoOperation = implement(workspaceInfo, async ({ db, acto
     db.statement((q) =>
       q
         .selectFrom('workspaces')
-        .select(['name', 'closed_at', 'definition_of_done_md', 'sprint_name_template', 'sprint_number_next'])
+        .select([
+          'name',
+          'closed_at',
+          'definition_of_done_md',
+          'sprint_name_template',
+          'sprint_number_next',
+          'issue_prefix',
+        ])
         .where('id', '=', workspace.workspaceId)
         .where('organization_id', '=', workspace.organizationId),
     ),
@@ -346,6 +354,7 @@ export const workspaceInfoOperation = implement(workspaceInfo, async ({ db, acto
     definition_of_done_md: row.definition_of_done_md === '' ? null : row.definition_of_done_md,
     sprint_name_template: row.sprint_name_template,
     sprint_number_next: row.sprint_number_next,
+    issue_prefix: row.issue_prefix,
     role: workspace.actorRole,
     ...(input.include_lifecycle_options && actor.isAdmin
       ? { workspace_delete_enabled: tools.workspaceDeleteEnabled() }
@@ -757,5 +766,79 @@ export const workspaceSprintNamingUpdateOperation = implement(
       await throwIfClosed(db, workspaceId);
     }
     throw new ApiError(409, 'conflict');
+  },
+);
+
+export const workspaceIssuePrefixSetOperation = implement(
+  workspaceIssuePrefixSet,
+  async ({ db, actor, workspace, input }) => {
+    const { organizationId, workspaceId } = workspace;
+    const next = { issue_prefix: input.issue_prefix };
+    const at = now();
+    const stamp = at.toISOString();
+    const actorUserId = actorUserIdOf(actor);
+
+    const [updated] = await db.batch([
+      db.statement((q) =>
+        q
+          .updateTable('workspaces')
+          .set({ ...next, updated_at: stamp })
+          .where('id', '=', workspaceId)
+          .where('organization_id', '=', organizationId)
+          .where('closed_at', 'is', null)
+          .where('deleted_at', 'is', null)
+          .where('issue_prefix', 'is', null)
+          .where((eb) =>
+            eb.not(
+              eb.exists(
+                q
+                  .selectFrom('workspaces as existing')
+                  .select('existing.id')
+                  .where('existing.organization_id', '=', organizationId)
+                  .where('existing.issue_prefix', '=', next.issue_prefix),
+              ),
+            ),
+          )
+          .returning('issue_prefix'),
+      ),
+      db.statement((q) =>
+        q
+          .insertInto('change_logs')
+          .columns(changeLogColumns)
+          .expression(
+            q
+              .selectNoFrom((eb) => [
+                eb.val(uuidv7(at)).as('id'),
+                eb.val(organizationId).as('organization_id'),
+                eb.val(workspaceId).as('workspace_id'),
+                eb.val(actorUserId).as('actor_user_id'),
+                eb.val('workspace').as('entity_type'),
+                eb.val(workspaceId).as('entity_id'),
+                eb.val('update').as('action'),
+                eb.val(JSON.stringify({ issue_prefix: [null, next.issue_prefix] })).as('changes_json'),
+                eb.val(stamp).as('created_at'),
+              ])
+              .where(previousStatementChanged),
+          ),
+      ),
+    ]);
+    if (updated.rows.length !== 0) return next;
+
+    const current = await db.first(
+      db.statement((q) =>
+        q
+          .selectFrom('workspaces')
+          .select(['issue_prefix', 'closed_at'])
+          .where('id', '=', workspaceId)
+          .where('organization_id', '=', organizationId)
+          .where('deleted_at', 'is', null),
+      ),
+    );
+    if (current === undefined) throw new ApiError(404, 'not_found');
+    if (current.closed_at !== null) throw new ApiError(409, 'workspace_closed');
+    if (current.issue_prefix === next.issue_prefix) return next;
+    throw new ApiError(409, 'conflict', {
+      reason: current.issue_prefix === null ? 'issue_prefix_taken' : 'issue_prefix_already_set',
+    });
   },
 );

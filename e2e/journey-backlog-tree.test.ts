@@ -124,7 +124,7 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   await expect(page.getByRole('link', { name: journeyTitle('開発環境を整える'), exact: true })).toHaveCount(0);
   const status = page.getByRole('status').filter({ hasText: '件に絞りました' });
   await expect(status).toHaveText('2 件に絞りました');
-  const search = page.getByRole('searchbox', { name: 'タイトルで探す' });
+  const search = page.getByRole('searchbox', { name: 'タイトル・課題 ID で探す' });
   await search.fill('注文日の表示');
   await search.press('Enter');
   await expect(status).toHaveText('1 件に絞りました');
