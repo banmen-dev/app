@@ -61,14 +61,10 @@
   // 違えば帯の外で替わった（トーストや空の状態の「絞り込みを外す」、URL を開き直した）ので、読んだ値に合わせる
   const initial = untrack(() => filter);
   let lastSent: BacklogFilter = { ...initial };
-  let selected = $state<Record<FilterSelectKey, string>>({
-    assignee: initial.assignee,
-    category: initial.category,
-    repository: initial.repository,
-    epic: initial.epic,
-    delegatee: initial.delegatee,
-    issueType: initial.issueType,
-  });
+  function selectionOf({ assignee, category, repository, epic, delegatee, issueType }: BacklogFilter) {
+    return { assignee, category, repository, epic, delegatee, issueType };
+  }
+  let selected = $state(selectionOf(initial));
   let text = $state(initial.q);
   let timer: ReturnType<typeof setTimeout> | undefined;
   // IME で変換している間（compositionstart〜compositionend）は、読み直しを予約しない。確定したら予約する
@@ -80,14 +76,7 @@
       clearTimeout(timer);
       timer = undefined;
       lastSent = { ...loaded };
-      selected = {
-        assignee: loaded.assignee,
-        category: loaded.category,
-        repository: loaded.repository,
-        epic: loaded.epic,
-        delegatee: loaded.delegatee,
-        issueType: loaded.issueType,
-      };
+      selected = selectionOf(loaded);
       text = loaded.q;
     });
   });
@@ -145,8 +134,7 @@
   function clear(): void {
     clearTimeout(timer);
     timer = undefined;
-    const { q: _, ...defaults } = emptyFilter;
-    selected = defaults;
+    selected = selectionOf(emptyFilter);
     text = '';
     lastSent = { ...emptyFilter };
     onchange(lastSent);
