@@ -53,6 +53,20 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
 
   // そのエピックの末尾の「ストーリーを足す」。配下の末尾に入る
   const underEpic = epic.getByRole('textbox', { name: 'ストーリーを足す: 会員ポイント制度を公開する' });
+  await expect(underEpic).toHaveValue('');
+  await expect(underEpic).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
+  const hint = epic.getByText(/ユーザーの視点から書けます/);
+  await expect(hint).toBeHidden();
+  const draftRow = underEpic.locator('..');
+  const beforeFocusHeight = (await draftRow.boundingBox())?.height;
+  await underEpic.focus();
+  await expect(hint).toBeVisible();
+  expect((await draftRow.boundingBox())?.height).toBe(beforeFocusHeight);
+  await expect(underEpic).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
+  await underEpic.fill('残高\u200bを見せる');
+  await underEpic.press('Enter');
+  await expect(underEpic).toHaveAccessibleDescription(/ユーザーの視点から書けます.*タイトルに使えない文字/);
+  await expect(underEpic).toHaveAttribute('aria-invalid', 'true');
   await underEpic.fill('残高を見せる');
   await underEpic.press('Enter');
   await expect(epic.getByRole('link', { name: '残高を見せる', exact: true })).toBeVisible();
@@ -63,6 +77,8 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
 
   // 木の末尾の「ストーリーを足す」は、親のないストーリーを作る（エピックの配下には入らない）
   const rootInput = await chooseTreeKind(page, 'ストーリー');
+  await expect(rootInput).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
+  await expect(rootInput).toHaveAccessibleDescription(/Enter で作成します/);
   await rootInput.fill('親のないストーリー');
   await rootInput.press('Enter');
   await expect(page.getByRole('link', { name: '親のないストーリー', exact: true })).toBeVisible();

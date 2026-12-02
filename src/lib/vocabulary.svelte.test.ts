@@ -11,6 +11,7 @@ test('t は、localStorage に何が残っていても、スクラムの言葉�
   const { t: fresh } = await import('./vocabulary.svelte.ts');
   expect(fresh('workspace')).toBe('ワークスペース');
   expect(fresh('ac')).toBe('受け入れ基準');
+  expect(fresh('storyAcceptance')).toBe('受け入れ条件');
   expect(fresh('done')).toBe('完了');
 });
 

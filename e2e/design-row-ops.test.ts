@@ -123,7 +123,7 @@ test('見本のバックログ: ストーリーの題のリンクで引き出し
   await links.first().click();
   const drawer = page.locator('#drawer');
   await expect(drawer).toBeVisible();
-  // 開き方は横と真ん中だけ。前後と、受け入れ基準、本文、期日、リンク、完了の帯が出る
+  // 開き方は横と真ん中だけ。前後と、受け入れ条件、本文、期日、リンク、完了の帯が出る
   // 中身はアイコンだけで、名前は aria-label と title に持つ
   const modes = drawer.locator('[data-drawer-mode]');
   await expect(modes).toHaveCount(2);
@@ -137,7 +137,7 @@ test('見本のバックログ: ストーリーの題のリンクで引き出し
   }
   await expect(drawer.locator('[data-drawer-step]')).toHaveCount(2);
   await expect(drawer.locator('#drawer-edit-title')).toHaveValue(first!);
-  await expect(drawer.locator('#drawer-edit-ac')).toBeVisible();
+  await expect(drawer.getByRole('textbox', { name: '受け入れ条件', exact: true })).toBeVisible();
   await expect(drawer.locator('#drawer-edit-body')).toBeVisible();
   await expect(drawer.locator('[data-drawer-due]')).toBeVisible();
   await expect(drawer.locator('#drawer-edit-link')).toBeVisible();

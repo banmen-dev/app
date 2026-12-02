@@ -1,4 +1,4 @@
-// ストーリーの引き出し（`?story=<ID>`）: 受け入れ基準を書いて欄を離れると保存され、開き直しても読み直しても残る。
+// ストーリーの引き出し（`?story=<ID>`）: 受け入れ条件を書いて欄を離れると保存され、開き直しても読み直しても残る。
 // 書いてすぐ戻っても元のストーリーに保存される。
 // ほかの人が先に同じ欄（期日も）を直していたら、保存せずに知らせ、書いた分が残る。引き出しから完了にする、取り消す、親を移す。
 // 親なしへ移すと区分を選べる。
@@ -62,7 +62,7 @@ async function openStory(page: Page, title: string) {
   return drawer;
 }
 
-test('受け入れ基準を押して書き、欄を離れると保存され、閉じて開き直しても、読み直しても残る', async ({ page }) => {
+test('受け入れ条件を押して書き、欄を離れると保存され、閉じて開き直しても、読み直しても残る', async ({ page }) => {
   const collect = await watchViolations(page);
   await createWorkspace(page, '基準を書くワークスペース');
   await create(page, 'ストーリーを作る', '残高を確かめられる');
@@ -70,10 +70,10 @@ test('受け入れ基準を押して書き、欄を離れると保存され、�
   const drawer = await openStory(page, '残高を確かめられる');
   await expect(page).toHaveURL(/\?story=[0-9a-f-]{36}$/);
   await expect(drawer).toHaveAttribute('aria-modal', 'true');
-  // 書いていない受け入れ基準は「まだ書かれていません」。押すと書く欄になり、「保存」のボタンは無い
+  // 書いていない受け入れ条件は「まだ書かれていません」。押すと書く欄になり、「保存」のボタンは無い
   await expect(drawer.locator('.doc-box.is-empty')).toHaveCount(2);
-  await drawer.getByRole('button', { name: '受け入れ基準を書く' }).click();
-  const criteria = drawer.getByRole('textbox', { name: '受け入れ基準' });
+  await drawer.getByRole('button', { name: '受け入れ条件を書く' }).click();
+  const criteria = drawer.getByRole('textbox', { name: '受け入れ条件' });
   await expect(criteria).toBeFocused();
   await expect(drawer.getByRole('button', { name: '保存', exact: true })).toHaveCount(0);
 
@@ -133,7 +133,7 @@ test('ほかの人が先に同じ欄を直していたら、保存せずに今�
   const workspaceId = new URL(page.url()).pathname.split('/')[3]!;
   await create(page, 'ストーリーを作る', '先に直される');
   const storyId = (await page.getByRole('link', { name: '先に直される', exact: true }).getAttribute('data-story-id'))!;
-  // 空の行は題だけを作るので、元の受け入れ基準は別の経路から書いておく（本物の API）
+  // 空の行は題だけを作るので、元の受け入れ条件は別の経路から書いておく（本物の API）
   const seeded = await page.request.post(operationPath(storyUpdate, 'aoba'), {
     headers: { Origin: new URL(baseURL).origin, 'Content-Type': 'application/json' },
     data: { workspace_id: workspaceId, story_id: storyId, acceptance_criteria_md: '- 元の基準' },
@@ -142,8 +142,8 @@ test('ほかの人が先に同じ欄を直していたら、保存せずに今�
   const drawer = await openStory(page, '先に直される');
 
   // 書き始めた後に、ほかの人が同じ欄を直した形にする（本物の API へ、別の経路から書く）
-  await drawer.getByRole('button', { name: '受け入れ基準を書く' }).click();
-  const criteria = drawer.getByRole('textbox', { name: '受け入れ基準' });
+  await drawer.getByRole('button', { name: '受け入れ条件を書く' }).click();
+  const criteria = drawer.getByRole('textbox', { name: '受け入れ条件' });
   await expect(criteria).toHaveValue('- 元の基準');
   const other = await page.request.post(operationPath(storyUpdate, 'aoba'), {
     headers: { Origin: new URL(baseURL).origin, 'Content-Type': 'application/json' },

@@ -55,8 +55,16 @@ for (const kind of ['task', 'story'] as const) {
     await expect(sheet.getByRole('button', { name: '作る', exact: true })).toHaveAttribute('aria-disabled', 'true');
     await expect(sheet).toContainText('タイトルを入れてください');
     await sheet.getByRole('button', { name: kind === 'task' ? 'サブタスク' : 'ストーリー', exact: true }).click();
+    const titleField = sheet.getByRole('textbox', { name: 'タイトル', exact: true });
+    await expect(titleField).toHaveValue('');
+    if (kind === 'story') {
+      await expect(titleField).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
+      await expect(titleField).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
+    } else {
+      await expect(titleField).toHaveAccessibleDescription('');
+    }
     const title = `シートで作った${kind}-${crypto.randomUUID().slice(0, 8)}`;
-    await sheet.getByLabel('タイトル', { exact: true }).fill(title);
+    await titleField.fill(title);
     await sheet.getByLabel('本文', { exact: true }).fill('起票シートの本文です。');
     await sheet.getByRole('button', { name: '引用', exact: true }).click();
     await expect(sheet.getByLabel('本文', { exact: true })).toBeFocused();

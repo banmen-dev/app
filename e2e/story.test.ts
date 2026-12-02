@@ -389,7 +389,7 @@ test('閉じたワークスペースでは、作る操作と「タスクを足�
   await page.getByRole('link', { name: 'ポイントの付与と失効を管理画面で確かめられる', exact: true }).click();
   const drawer = page.getByRole('dialog', { name: 'ポイントの付与と失効を管理画面で確かめられる', exact: true });
   await expect(drawer.getByText(/読み取りだけできます/)).toBeVisible();
-  // 入力欄も、直す口も、操作の「⋯」も、完了の帯も出さない。受け入れ基準、本文、期日は文字で出す
+  // 入力欄も、直す口も、操作の「⋯」も、完了の帯も出さない。受け入れ条件、本文、期日は文字で出す
   await expect(drawer.getByRole('textbox')).toHaveCount(0);
   await expect(drawer.getByRole('heading', { level: 2 }).getByRole('button')).toHaveCount(0);
   await expect(drawer.getByRole('button', { name: /^操作:/ })).toHaveCount(0);

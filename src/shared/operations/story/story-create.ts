@@ -21,7 +21,7 @@ import { storyDetailSchema } from './story.ts';
 export const storyCreate = defineOperation({
   name: 'story-create',
   description:
-    'ストーリー、バグ、タスクを作る。issue_type を省くとストーリーになる。issue_type の task はストーリーと同じ階層に作られ、task-create で作るサブタスクと区別する。受け入れ基準はストーリーだけに指定できる。タイトル、親のエピック、受け入れ基準、本文、期日、開始日（期日以前）、リンク、区分（親のないときだけ）を指す（タイトル以外は任意）。位置は親の配下（親なしなら親のないストーリー）の末尾',
+    'ストーリー、バグ、タスクを作る。issue_type を省くとストーリーになる。issue_type の task はストーリーと同じ階層に作られ、task-create で作るサブタスクと区別する。受け入れ条件はストーリーだけに指定できる。タイトル、親のエピック、受け入れ条件、本文、期日、開始日（期日以前）、リンク、区分（親のないときだけ）を指す（タイトル以外は任意）。位置は親の配下（親なしなら親のないストーリー）の末尾',
   mode: 'write',
   permission: 'member',
   workspace: true,

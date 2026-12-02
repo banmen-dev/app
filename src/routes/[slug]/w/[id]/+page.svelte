@@ -1785,6 +1785,9 @@
               <DraftRow
                 label={t('treeAddStory', { story: issueLabel(type) })}
                 name={t('treeAddStoryUnder', { title: epic.title, story: issueLabel(type) })}
+                placeholder={type === 'story' ? t('storyTitleExample') : undefined}
+                hint={type === 'story' ? t('storyTitleDraftHint', { example: t('storyTitleExample') }) : undefined}
+                hintOnFocus
                 problem={(title) => rowTitleProblem('story', title)}
                 create={(title) => addStoryRow(epic.id, title, type)}
               >
@@ -1854,6 +1857,8 @@
           draft={rootDraft}
           keyshortcut={ariaKeyshortcuts(NEW_TASK_KEY)}
           label={rootRowLabel}
+          placeholder={rootKind === 'story' ? t('storyTitleExample') : undefined}
+          hint={rootKind === 'story' ? t('storyTitleDraftHint', { example: t('storyTitleExample') }) : undefined}
           problem={rootRowProblem}
           create={addRootRow}
         >

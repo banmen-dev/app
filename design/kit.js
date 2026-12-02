@@ -314,7 +314,11 @@
     cardLinkCopied: "「{title}」のリンクをコピーしました",
     storyCreating: "作っています",
     dueClear: "クリア",
-    storyTitlePlaceholder: "どこまで進めば区切りか",
+    ganttDraftPlaceholder: "題を打って Enter",
+    storyTitleExample: "〇〇として、△△のために、□□したい",
+    storyTitleHint: "「{example}」の形で、ユーザーの視点から書けます。",
+    storyTitleDraftHint: "「{example}」の形で、ユーザーの視点から書けます。Enter で作成します。",
+    storyAcceptance: "受け入れ条件",
     createSheet: "起票",
     createSheetOpenFailed: "起票を開けませんでした。画面を読み直して、もう一度試してください。",
     markdownToolbar: "本文の書式", slashBullet: "箇条書き", slashTodo: "チェックリスト", slashCode: "コード", slashQuote: "引用",
@@ -833,10 +837,15 @@
   }
   // 空の行（.draft-row）。題だけを打って Enter で足す。kind は root（親なし）、story（ストーリーの下）、col（スプリントの列）
   // lead は題の欄の前に置く部品（バックログの木の末尾の、種類の選択。draftKindRow）
-  function draftRow(kind, key, label, placeholder, lead) {
+  const storyTitleHint = (draft) => t(draft ? "storyTitleDraftHint" : "storyTitleHint").replace("{example}", t("storyTitleExample"));
+  function draftRow(kind, key, label, placeholder, lead, issueType) {
     const id = `draft-${kind}-${key}`;
+    const story = issueType === "story";
+    const example = draftTitlePlaceholder(key, issueType, placeholder ?? `${label}（題を打って Enter）`);
+    const hintId = `${id}-hint`;
     return `<div class="draft-row${lead ? " is-lead" : ""}" data-draft-row>${icon("plus")}${lead || ""}<label class="visually-hidden" for="${id}">${esc(label)}</label>` +
-      `<input class="input" id="${id}" data-draft="${kind}:${key}" placeholder="${esc(placeholder ?? `${label}（題を打って Enter）`)}" autocomplete="off" enterkeyhint="done"></div>`;
+      `<input class="input" id="${id}" data-draft="${kind}:${key}" placeholder="${esc(example)}" autocomplete="off" enterkeyhint="done"${story ? ` aria-describedby="${hintId}"` : ""}>` +
+      `${issueType ? `<p class="field-hint draft-hint${kind === "new-story" ? " draft-hint-on-focus" : ""}" id="${hintId}"${story ? "" : " hidden"}>${esc(storyTitleHint(true))}</p>` : ""}</div>`;
   }
   // バックログの木の末尾の、種類（エピック、ストーリー、タスク）を選べる1つの空の行（本番の木の末尾の DraftRow。#1645）。
   // 選んだ種類で欄の案内文と読み上げの名前が変わり、題の書きかけは残る。既定はタスク
@@ -844,6 +853,15 @@
   const draftKindWords = (backlog) => ({
     epic: t("epic"), story: t("story"),
     ...(backlog ? { bug: t("bug"), issueTask: t("issueTask") } : {}), task: t("task"),
+  });
+  const ganttDraftWidth = matchMedia("(max-width: 1000px)");
+  function draftTitlePlaceholder(key, kind, fallback) {
+    if (key === "gantt-root" && ganttDraftWidth.matches) return t("ganttDraftPlaceholder");
+    return kind === "story" ? t("storyTitleExample") : fallback;
+  }
+  ganttDraftWidth.addEventListener("change", () => {
+    const input = document.querySelector('[data-draft="kind:gantt-root"]');
+    if (input) input.placeholder = draftTitlePlaceholder("gantt-root", draftKind, `${t(draftKind)}を足す（題を打って Enter）`);
   });
   function draftKindRow(key = "root") {
     const words = draftKindWords(key === "root");
@@ -854,7 +872,7 @@
       `<label><input type="radio" name="${name}" value="${k}" data-draft-kind${k === selected ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div>`;
     const select = key === "root" ? "" : `<select class="select gantt-sample-kind" aria-label="足す種類" data-draft-kind>${kinds.map(([k, label]) =>
       `<option value="${k}"${k === selected ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
-    return draftRow("kind", key, `${words[selected]}を足す`, undefined, radios + select);
+    return draftRow("kind", key, `${words[selected]}を足す`, undefined, radios + select, selected);
   }
   // ボードの列の末尾の空の行の下に並べる、作る前に選ぶ担当と期日のチップ（.draft-attrs。本番の DraftAttrs。#1501）。
   // 選んだ値は見本の中の draftChoices に列ごとに持ち、題を打って Enter で作ると、そのタスクに付けて空に戻す
@@ -1618,7 +1636,7 @@
         ...(opts.order ? { order: { first: i === 0, last: i === stories.length - 1, parent: true } } : {}) })).join("")}
         ${stories.length ? "" : `<p class="tree-folded"${dropAttr(opts.tailMark || {})}>${t("story")}はまだありません</p>`}${opts.draft && !finished ? draftRow("new-story", eid, `${t("story")}を足す: ${e.title}`, undefined,
           `<select class="select" data-epic-issue-type data-epic-title="${esc(e.title)}" aria-label="${esc(t("issueTypeUnder").replace("{title}", e.title))}">
-            ${["story", "bug", "issueTask"].map((type) => `<option value="${type}">${t(type)}</option>`).join("")}</select>`) : ""}</div>
+            ${["story", "bug", "issueTask"].map((type) => `<option value="${type}">${t(type)}</option>`).join("")}</select>`, "story") : ""}</div>
     </div>`;
   }
 
@@ -2540,7 +2558,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       ${st.due ? `<button class="link-btn" type="button" data-drawer-due-clear>クリア</button>` : ""}${dueChip(st.due, { done: Boolean(st.doneAt) })}`;
   }
   function storyAcHtml(st) {
-    const saved = storyAcText(st), label = t("ac");
+    const saved = storyAcText(st), label = t("storyAcceptance");
     if (drawerReadOnly()) return `<div class="field"><span class="field-label">${label}</span><div class="doc-box${saved ? "" : " is-empty"}">${saved ? mdBody(saved.split("\n")) : "まだ書かれていません。"}</div></div>`;
     return `<div class="field"><div class="field-head"><label class="field-label" for="drawer-edit-ac">${label}</label>${saveStateHtml("ac")}</div>
       <div class="slash-wrap"><textarea class="textarea is-inline" id="drawer-edit-ac" data-drawer-input="ac" data-slash aria-describedby="drawer-edit-ac-hint" placeholder="まだ書かれていません。押して書きます">${esc(drawer.drafts.ac ?? saved)}</textarea></div>
@@ -2994,12 +3012,20 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   }
   let draftSeq = 0;
   // 種類を替えると、欄の案内文と読み上げの名前だけが替わり、題の書きかけは残る
+  function updateDraftTitle(input, label, fallback, kind) {
+    const story = kind === "story";
+    const hint = document.getElementById(`${input.id}-hint`);
+    input.placeholder = draftTitlePlaceholder(input.dataset.draft.split(":")[1], kind, fallback);
+    document.querySelector(`label[for="${input.id}"]`).textContent = label;
+    hint.hidden = !story;
+    if (story) input.setAttribute("aria-describedby", hint.id);
+    else input.removeAttribute("aria-describedby");
+  }
   document.addEventListener("change", (ev) => {
     if (ev.target.matches?.("[data-epic-issue-type]")) {
       const input = ev.target.closest("[data-draft-row]").querySelector("input[data-draft]");
       const label = `${t(ev.target.value)}を足す: ${ev.target.dataset.epicTitle}`;
-      input.placeholder = `${label}（題を打って Enter）`;
-      document.querySelector(`label[for="${input.id}"]`).textContent = label;
+      updateDraftTitle(input, label, `${label}（題を打って Enter）`, ev.target.value);
       return;
     }
     const radio = ev.target.matches && ev.target.matches("[data-draft-kind]") ? ev.target : null;
@@ -3007,8 +3033,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     draftKind = radio.value;
     const input = radio.closest("[data-draft-row]").querySelector("input[data-draft]");
     const label = `${t(draftKind)}を足す`;
-    input.placeholder = `${label}（題を打って Enter）`;
-    document.querySelector(`label[for="${input.id}"]`).textContent = label;
+    updateDraftTitle(input, label, `${label}（題を打って Enter）`, draftKind);
   });
   // 題を打って Enter で足す。見本の中だけで持ち、足したら同じ欄に戻って続けて打てる
   function createFromDraft(input) {
@@ -3278,7 +3303,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     }[source];
     const lost = (target) => [
       ...(source === "task" ? [`${t("points")}、${t("assignee")}、${t("delegatee")}、${t("repository")}、${t("todayMark")}の印`] : []),
-      ...(source === "story" ? ["受け入れ基準の欄（本文の末尾に写すので、内容は残ります）"] : []),
+      ...(source === "story" ? ["受け入れ条件の欄（本文の末尾に写すので、内容は残ります）"] : []),
       ...(source === "epic" ? ["報酬の段階と依頼主"] : []),
       ...(target === "task" ? [`${t("task")}は未着手で、${t("points")}と${t("assignee")}は空になります`] : []),
     ];
@@ -4463,7 +4488,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
           ${state === "loading" ? `<p role="status">${t("loading")}</p>` : ""}
           ${sending ? `<p role="status">${t("storyCreating")}</p>` : ""}
           <p class="muted" id="create-sheet-reason">${t("taskTitleRequired")}</p>
-          <label class="field"><span class="field-label">${t("fieldTitle")}</span><input class="input create-sheet-title" name="title" placeholder="${t("taskTitlePlaceholder")}"></label>
+          <div class="field"><label class="field-label" for="create-sheet-title">${t("fieldTitle")}</label><input class="input create-sheet-title" id="create-sheet-title" name="title" placeholder="${t("taskTitlePlaceholder")}"><span class="field-hint" id="create-story-title-hint" hidden>${esc(storyTitleHint(false))}</span></div>
           <div class="field"><label class="field-label" for="sample-create-body">${t("fieldBody")}</label><div class="markdown-editor"><div class="slash-wrap"><textarea class="textarea" id="sample-create-body" name="body" ${sending ? "readonly" : ""}></textarea></div>${markdownToolbarHtml(sending)}</div></div>
           <div class="create-sheet-attrs" data-create-task>
             ${createSheetChip(t("taskParent").replace("{story}", t("story")), ["架空の親ストーリー"])}
@@ -4535,7 +4560,11 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     sheet.querySelectorAll("[data-create-kind]").forEach(button => button.onclick = () => {
       if (state === "sending") return;
       kind = button.dataset.createKind;
-      title.placeholder = kind === "story" ? t("storyTitlePlaceholder") : t("taskTitlePlaceholder");
+      const hint = sheet.querySelector("#create-story-title-hint");
+      title.placeholder = t(kind === "story" ? "storyTitleExample" : "taskTitlePlaceholder");
+      hint.hidden = kind !== "story";
+      if (kind === "story") title.setAttribute("aria-describedby", hint.id);
+      else title.removeAttribute("aria-describedby");
       sheet.querySelectorAll("[data-create-kind]").forEach(item => {
         item.setAttribute("aria-pressed", String(item === button)); item.classList.toggle("is-on", item === button);
       });
