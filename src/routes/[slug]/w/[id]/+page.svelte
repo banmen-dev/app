@@ -84,7 +84,12 @@
   import { issueTypes, issueTypeWord, storyTitleProblem, type IssueType } from '../../../../shared/story.ts';
   import { storyComplete, storyCreate, storyMove, storyReopen } from '../../../../shared/operations/story/index.ts';
   import type { BacklogEpic, BacklogStory, BacklogTask } from '../../../../shared/operations/task/backlog-tree.ts';
-  import { taskComplete, taskCreate, taskMove } from '../../../../shared/operations/task/index.ts';
+  import {
+    taskComplete,
+    taskCreate,
+    taskCreateConflictReasonOf,
+    taskMove,
+  } from '../../../../shared/operations/task/index.ts';
   import type { PageProps } from './$types';
 
   // ワークスペースの画面（backlog.html の木と起票）。最上段は見本どおり「エピック → 親のないストーリー → 親のないタスク」の3段で、
@@ -511,7 +516,7 @@
     const epicId = storyPlaces[storyId]?.parentId;
     return epicId == null ? undefined : epics.find((epic) => epic.id === epicId);
   }
-  // タスクの親に選べるストーリー（完了していないもの）。選択欄は親のエピック（親なしは null）でまとめる。
+  // サブタスクの親に選べる課題（完了していないもの）。選択欄は親のエピック（親なしは null）でまとめる。
   // ストーリーの親に選べるエピック（完了していないもの）
   // 絞っているときは、木から消えたものも選べるよう、API の choices（全部のエピックと、完了していないストーリー）から作る
   // （画面で親を移したストーリーは、移す先のエピックの下にまとめる）
@@ -520,7 +525,7 @@
     const choices = tree?.choices.stories;
     if (choices == null) {
       return allStories
-        .filter((story) => story.issue_type === 'story' && story.completed_at === null)
+        .filter((story) => story.completed_at === null)
         .map((story) => {
           const epic = parentEpicOf(story.id);
           return {
@@ -591,7 +596,7 @@
       storyLists: Object.fromEntries(
         Object.entries(storyLists).map(([key, list]) => [
           key,
-          list.map((story) => ({ id: story.id, open: story.issue_type === 'story' && story.completed_at === null })),
+          list.map((story) => ({ id: story.id, open: story.completed_at === null })),
         ]),
       ),
       taskLists: Object.fromEntries(Object.entries(taskLists).map(([key, list]) => [key, list.map((task) => task.id)])),
@@ -868,7 +873,7 @@
       const message =
         parent === undefined
           ? t('taskCreated', { backlog: t('backlog') })
-          : t('taskCreatedUnder', { story: t('story'), title: parent.title });
+          : t('taskCreatedUnder', { story: taskParentLabel(parent.id), title: parent.title });
       await invalidate('app:backlog-tree');
       if (await revealOrNotice('task', task.id, message)) {
         if (storyId !== null) expandStory(storyId);
@@ -1030,6 +1035,11 @@
     return t('taskTitleRequired');
   }
 
+  function taskParentLabel(storyId: string): string {
+    const parent = allStories.find((story) => story.id === storyId);
+    return parent === undefined ? t('issue') : issueLabel(parent.issue_type);
+  }
+
   // 空の行でタスクを作る。storyId が null なら親のないタスク。題だけで送り、属性は作った後に決める。
   // 作れたら読み直さずに親の配下の末尾へ足す（created）。絞っているときは木を読み直し、作った行が当たらなければ知らせる
   async function addTaskRow(storyId: string | null, title: string): Promise<string | null> {
@@ -1059,15 +1069,22 @@
         void invalidateAll();
         return t('workspaceClosedReadOnly', { workspace: t('workspace') });
       }
+      if (taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+        return t('subtaskCannotHaveChildren');
+      }
       if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
-        // 親のストーリーが完了した。木を読み直すと空の行ごと消えるので、知らせはトーストに出し、フォーカスは見出しへ移す
-        const message = t('treeAddTaskParentDone', { story: t('story'), done: t('done'), task: t('task') });
+        // 親の課題が完了した。木を読み直すと空の行ごと消えるので、知らせはトーストに出し、フォーカスは見出しへ移す
+        const message = t('treeAddTaskParentDone', {
+          story: taskParentLabel(storyId),
+          done: t('done'),
+          task: t('task'),
+        });
         showToast(message, 'alert');
         await rowGone();
         return message;
       }
       if (storyId !== null && result.status === 404) {
-        const message = t('storyGone', { story: t('story') });
+        const message = t('storyGone', { story: taskParentLabel(storyId) });
         showToast(message, 'alert');
         await rowGone();
         return message;
@@ -1082,7 +1099,7 @@
       showToast(
         parent === undefined
           ? t('taskCreated', { backlog: t('backlog') })
-          : t('taskCreatedUnder', { story: t('story'), title: parent.title }),
+          : t('taskCreatedUnder', { story: taskParentLabel(parent.id), title: parent.title }),
         'check',
       );
     }
@@ -1308,14 +1325,14 @@
         : t('moveAnnouncedAtRoot', { title: task.title, index: at });
     }
     if (parentEpic === undefined) {
-      const words = { title: task.title, story: t('story'), parent: parent.title };
+      const words = { title: task.title, story: taskParentLabel(parent.id), parent: parent.title };
       return at === undefined ? t('moveAnnouncedUnder', words) : t('moveAnnouncedAtUnder', { ...words, index: at });
     }
     const words = {
       title: task.title,
       epic: t('epic'),
       epicTitle: parentEpic.title,
-      story: t('story'),
+      story: taskParentLabel(parent.id),
       parent: parent.title,
     };
     return at === undefined
@@ -1515,7 +1532,7 @@
     dnd={rowDnd}
   >
     {#snippet addRow()}
-      {#if canWrite && story.issue_type === 'story' && story.completed_at === null}
+      {#if canWrite && story.completed_at === null}
         <DraftRow
           label={t('treeAddTask', { task: t('task') })}
           name={t('treeAddTaskUnder', { title: story.title, task: t('task') })}

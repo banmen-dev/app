@@ -1126,6 +1126,7 @@ export const dictionary = defineDictionary({
   moveConflict: 'ほかの画面で変わったため、移せませんでした。一覧を読み直します',
   moveParentDone: '{done}した{story}の下へは移せません。一覧を読み直します',
   // 動かした行か、直前の行か、親が見つからなかった（404）。どれが消えたかは分からない
+  subtaskCannotHaveChildren: 'サブタスクの下にはサブタスクを置けません。',
   moveGone: '一覧が変わったため移せませんでした。一覧を読み直します',
   moveTaskDone: 'この{task}は{done}しています。一覧を読み直します',
   // 動かしている間に一覧が読み直され、まだ送っていなかった移動を捨てたとき

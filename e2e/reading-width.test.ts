@@ -32,6 +32,7 @@ function marked(id: string): TodayTask {
     delegatee: null,
     repository: null,
     sprint: null,
+    story: null,
   };
 }
 

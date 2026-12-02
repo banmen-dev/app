@@ -288,6 +288,7 @@
         clock={{ today: task.today, weekStart: task.week_start }}
         workspaceId={task.workspace_id}
         workspaceName={task.workspace_name}
+        parentTitle={task.story?.title}
         metaChip={options.markDueToday && task.due_on === task.today ? t('dueIsToday') : undefined}
         metaText={options.delegated && task.delegatee !== null
           ? t('delegatedTo', { delegatee: t('delegatee'), name: task.delegatee.name })

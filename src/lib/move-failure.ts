@@ -14,8 +14,10 @@ export function moveFailureMessage(
   switch (moveConflictReasonOf(result.error?.details)) {
     case 'parent_completed':
       return kind === 'task'
-        ? t('moveParentDone', { done: t('done'), story: t('story') })
+        ? t('moveParentDone', { done: t('done'), story: t('issue') })
         : t('moveEpicDone', { done: t('done'), epic: t('epic'), story: t('story') });
+    case 'subtask_cannot_have_children':
+      return t('subtaskCannotHaveChildren');
     case 'task_completed':
       return t('moveTaskDone', { task: t('task'), done: t('done') });
     case 'changed':

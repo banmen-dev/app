@@ -48,7 +48,7 @@ describe('completionFailureMessage', () => {
 describe('moveFailureMessage', () => {
   test('親が完了している移動は、動かした行の種類で文を変える', () => {
     expect(moveFailureMessage(conflict('parent_completed'), 'story')).toContain('エピック');
-    expect(moveFailureMessage(conflict('parent_completed'), 'task')).toContain('ストーリー');
+    expect(moveFailureMessage(conflict('parent_completed'), 'task')).toContain('課題');
   });
 
   test('見つからないと、それ以外の失敗は決まった文', () => {

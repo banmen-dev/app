@@ -319,7 +319,7 @@
         <div class="create-sheet-attrs">
           {#if kind === 'task'}
             <AttrChip
-              attr={t('taskParent', { story: t('story') })}
+              attr={t('taskParent', { story: t('issue') })}
               text={stories.find((s) => s.id === storyId)?.title ?? t('taskParentNone')}
               unset={!storyId}
               current={storyId}

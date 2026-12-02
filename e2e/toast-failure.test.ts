@@ -30,6 +30,7 @@ const row: TodayTask = {
   delegatee: null,
   repository: null,
   sprint: null,
+  story: null,
 };
 
 test('失敗のトーストは左に縦線が付き、成功の倍の 8 秒ほど出て、消えるときは抜ける動きが再生される', async ({

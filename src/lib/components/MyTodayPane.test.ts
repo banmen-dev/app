@@ -34,6 +34,7 @@ const row = (id: string, organization: Data['tasks'][number]['organization']): D
   delegatee: null,
   repository: null,
   sprint: null,
+  story: null,
 });
 
 test('別組織の行を同じ区分に混ぜ、正しい組織とタスクの引き出しへリンクする。書くボタンは無い', () => {

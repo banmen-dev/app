@@ -56,7 +56,7 @@ export function lastPositionStatement(db: OrganizationDb, workspaceId: string, s
   );
 }
 
-// 削除していない親の行。新しく親にするときは、種類と完了の条件も確認する
+// 削除していない親の行。stories はストーリー、バグ、タスクで共用する
 function storyRow(from: Pick<QueryCreator<Tables>, 'selectFrom'>, workspaceId: string, storyId: string) {
   return from
     .selectFrom('stories')
@@ -65,16 +65,30 @@ function storyRow(from: Pick<QueryCreator<Tables>, 'selectFrom'>, workspaceId: s
     .where('stories.deleted_at', 'is', null);
 }
 
-// 親にするストーリーを読む。無ければ 404、完了していれば 409 の conflict
+// 同じワークスペースのサブタスクを親に指定したときだけ、断る理由を返す。
+async function rejectInvalidParent(db: OrganizationDb, workspaceId: string, parentId: string): Promise<never> {
+  const subtask = await db.first(
+    db.statement((q) =>
+      q
+        .selectFrom('tasks')
+        .select('tasks.id')
+        .where('tasks.workspace_id', '=', workspaceId)
+        .where('tasks.id', '=', parentId)
+        .where('tasks.deleted_at', 'is', null),
+    ),
+  );
+  if (subtask !== undefined) throw new ApiError(409, 'conflict', { reason: 'subtask_cannot_have_children' });
+  throw new ApiError(404, 'not_found');
+}
+
+// 新しく親にする課題を読む。無ければ 404、完了していれば 409 の conflict
 async function readParentStory(db: OrganizationDb, workspaceId: string, storyId: string) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId)
-        .where('stories.issue_type', '=', 'story')
-        .select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
     ),
   );
-  if (story === undefined) throw new ApiError(404, 'not_found');
+  if (story === undefined) return rejectInvalidParent(db, workspaceId, storyId);
   if (story.completed_at !== null) throw new ApiError(409, 'conflict');
   return { id: story.id, title: story.title };
 }
@@ -161,7 +175,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
     assignee = { id: input.assignee_user_id, name: found.name };
   }
 
-  // 親は、同じワークスペースの削除していない、完了していないストーリー。無ければ 404、完了していれば 409。書く文にも同じ条件を入れる
+  // 親は、同じワークスペースの削除していない、完了していない課題。無ければ 404、完了していれば 409。書く文にも同じ条件を入れる
   const parentId = input.story_id;
   // 区分は親のないタスクだけが持つ（親の下では引き継ぐ）
   if (parentId !== null && input.category_id !== null) throw categoryConflict('has_parent');
@@ -239,10 +253,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
             .$if(parent !== null, (qb) =>
               qb.where((eb) =>
                 eb.exists(
-                  storyRow(eb, workspaceId, parent!.id)
-                    .where('stories.issue_type', '=', 'story')
-                    .select('stories.id')
-                    .where('stories.completed_at', 'is', null),
+                  storyRow(eb, workspaceId, parent!.id).select('stories.id').where('stories.completed_at', 'is', null),
                 ),
               ),
             )
@@ -893,7 +904,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     storiesByEpic.set(row.epic_id, list);
   }
 
-  // 絞っているときの、親に選べるストーリー（完了していないもの）。木の順（エピックの順にその下のもの、続けて親のないもの）。
+  // 絞っているときの、親に選べる課題（完了していないもの）。木の順（エピックの順にその下のもの、続けて親のないもの）。
   // 削除したエピックの下のストーリーは、木と同じく出さない
   const openStoryChoices = () => {
     const choiceOf = (row: StoryRow) => ({
@@ -902,7 +913,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       epic_id: row.epic_id,
       category: storyCategories.get(row.id) ?? null,
     });
-    const open = storiesResult.rows.filter((row) => row.issue_type === 'story' && row.completed_at === null);
+    const open = storiesResult.rows.filter((row) => row.completed_at === null);
     return [
       ...epicsResult.rows.flatMap((epicRow) => open.filter((row) => row.epic_id === epicRow.id).map(choiceOf)),
       ...open.filter((row) => row.epic_id === null).map(choiceOf),
@@ -1530,17 +1541,15 @@ async function planTaskMove(
   return { plan: placeAfter(after, ties.rows, next.rows[0]), after };
 }
 
-// 移す先の親のストーリーを読む。無ければ 404。親が変わるときだけ、完了していれば 409（parent_completed）。
-// 同じ親の中の並べ替えは、完了したストーリーや旧版で付いた親の下でもできる
+// 移す先の親を読む。無ければ 404。親が変わるときだけ、完了していれば 409（parent_completed）。
+// 同じ親の中の並べ替えは、完了した親の下でもできる
 async function readMoveParent(db: OrganizationDb, workspaceId: string, storyId: string, changing: boolean) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId)
-        .$if(changing, (qb) => qb.where('stories.issue_type', '=', 'story'))
-        .select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
     ),
   );
-  if (story === undefined) throw new ApiError(404, 'not_found');
+  if (story === undefined) return rejectInvalidParent(db, workspaceId, storyId);
   if (changing && story.completed_at !== null) throw moveConflict('parent_completed');
   return { id: story.id, title: story.title };
 }
@@ -1588,7 +1597,7 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
   if (current === undefined) throw new ApiError(404, 'not_found');
   if (current.completed_at !== null) throw moveConflict('task_completed');
 
-  // 移す先の親は、同じワークスペースの削除していないストーリー。無ければ 404。親が変わるなら、完了していれば 409
+  // 移す先の親は、同じワークスペースの削除していない課題。無ければ 404。親が変わるなら、完了していれば 409
   const parentId = input.story_id;
   const parentChanged = current.story_id !== parentId;
   const parent = parentId === null ? null : await readMoveParent(db, workspaceId, parentId, parentChanged);
@@ -1642,9 +1651,7 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
             eb.exists(
               storyRow(q, workspaceId, parentId!)
                 .select('stories.id')
-                .$if(parentChanged, (sb) =>
-                  sb.where('stories.issue_type', '=', 'story').where('stories.completed_at', 'is', null),
-                ),
+                .$if(parentChanged, (sb) => sb.where('stories.completed_at', 'is', null)),
             ),
           ),
         )

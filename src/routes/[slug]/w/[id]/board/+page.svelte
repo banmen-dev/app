@@ -737,7 +737,7 @@
       parentChoices = result.data.stories.map((story) => ({ id: story.id, title: story.title, group: story.epic }));
       // 親が無く、選べるストーリーも無ければ、空の選択欄を開かずに理由を知らせる
       if (current.story === null && parentChoices.length === 0) {
-        showToast(t('cardParentNoChoices', { story: t('story'), backlog: t('backlog') }), 'alert');
+        showToast(t('cardParentNoChoices', { story: t('issue'), backlog: t('backlog') }), 'alert');
         return;
       }
       await tick();
@@ -765,7 +765,7 @@
     const message =
       story === null
         ? t('moveAnnouncedRoot', { title: task.title })
-        : t('moveAnnouncedUnder', { title: task.title, story: t('story'), parent: story.title });
+        : t('moveAnnouncedUnder', { title: task.title, story: t('issue'), parent: story.title });
     if (!leaving) {
       patchCard(task.id, patch);
       void announce(message);
@@ -1612,7 +1612,7 @@
                           {/snippet}
                         </DraftRow>
                         {#if storyId !== null}<p class="action-note" id="story-create-{column.id}">
-                            {t('sprintStoryCreateUnder', { story: t('story') })}
+                            {t('sprintStoryCreateUnder', { story: t('issue') })}
                           </p>{/if}
                       </div>
                     {/if}

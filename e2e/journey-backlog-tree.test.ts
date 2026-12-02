@@ -84,4 +84,21 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   await search.press('Enter');
   await expect(status).toHaveText('1 件に絞りました');
   await expect(page.getByRole('link', { name: epic, exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: '絞り込みを外す', exact: true }).click();
+  const bug = journeyTitle('注文日の表示を直す');
+  const task = journeyTitle('依存ライブラリを更新する');
+  const child = journeyTitle('表示の確認手順を書く');
+  await addTaskRow(page, child, bug);
+  await chooseRowAction(page, child, '親を移す');
+  const dialog = page.getByRole('dialog', { name: `「${child}」の親を移す` });
+  await dialog.getByLabel('移す先').selectOption({ label: task });
+  const moved = waitForResponses(page, '/task-move');
+  await dialog.getByRole('button', { name: '移す', exact: true }).click();
+  expect((await moved).ok()).toBe(true);
+  await page.reload();
+  const taskGroup = page.locator('.tree > .tree-group', {
+    has: page.getByRole('link', { name: task, exact: true }),
+  });
+  await expect(taskGroup.getByRole('link', { name: child, exact: true })).toBeVisible();
 });

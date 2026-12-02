@@ -149,7 +149,7 @@ export const storyGetOperation = implement(storyGet, async ({ db, actor, workspa
   };
 });
 
-// タスクの親に選べるストーリー。1つの文で、削除していない完了していないストーリーを、親のエピック（削除していないもの）と結んで読む。
+// サブタスクの親に選べる課題。1つの文で、削除していない完了していない課題を、親のエピック（削除していないもの）と結んで読む。
 // 親のエピックが削除されているストーリーは出さない。並びは、エピックの順（position、id）にその下のもの、続けて親のないもの
 export const storyChoicesOperation = implement(storyChoices, async ({ db, workspace }) => {
   const workspaceId = workspace.workspaceId;
@@ -166,7 +166,6 @@ export const storyChoicesOperation = implement(storyChoices, async ({ db, worksp
         .select(['stories.id', 'stories.title', 'epics.id as epic_ref_id', 'epics.title as epic_title'])
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
-        .where('stories.issue_type', '=', 'story')
         .where('stories.completed_at', 'is', null)
         .where((eb) => eb.or([eb('stories.epic_id', 'is', null), eb('epics.id', 'is not', null)]))
         .orderBy((eb) => eb('stories.epic_id', 'is', null))

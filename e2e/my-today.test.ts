@@ -244,6 +244,7 @@ test('今日の応答が遅くても組織とニュースを先に出し、面�
     delegatee: null,
     repository: null,
     sprint: null,
+    story: null,
     organization: { slug: 'aoba', name: 'あおば開発', kind: 'team' },
   };
   await routeOperation(page, myToday, async (call) => {

@@ -284,6 +284,7 @@ function todayTask(): TodayTask {
     delegatee: null,
     repository: null,
     sprint: null,
+    story: null,
   };
 }
 

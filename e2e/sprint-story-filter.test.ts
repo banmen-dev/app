@@ -51,7 +51,7 @@ test('親名のポインタとフォーカスで列をまたいで強調し、UR
   await signIn(context, baseURL, 'admin');
   await mockOperation(page, sprintBoard, { slug: 'aoba' }, sample());
   await page.goto(PATH);
-  const parents = page.getByRole('button', { name: `ストーリーで絞り込む: ${STORY.title}`, exact: true });
+  const parents = page.getByRole('button', { name: `課題で絞り込む: ${STORY.title}`, exact: true });
   await parents.first().hover();
   await expect(page.locator('.card.is-story-highlighted')).toHaveCount(3);
   await expect(page.locator('.card.is-story-dimmed')).toHaveCount(1);
@@ -269,7 +269,7 @@ test('親付き作成の404は親も含む理由を出し、親を引き継ぐ�
   await routeOperation(page, taskCreate, { slug: 'aoba' }, (call) => call.fail(404, 'not_found'));
   await page.goto(`${PATH}?story=${STORY.id}`);
   const column = page.locator('.board-col').first();
-  await expect(column).toContainText('絞り込んだストーリーの下に追加します');
+  await expect(column).toContainText('絞り込んだ課題の下に追加します');
   const input = column.getByRole('textbox', { name: 'サブタスクを足す: 未着手', exact: true });
   await input.fill('親が消えた札');
   await input.press('Enter');
@@ -289,7 +289,7 @@ test('絞り込みと列の畳み・保存・下書き・移動先フォーカ�
   await expectSprintTotals(page);
   const todo = page.locator('.board-col').first();
   const draft = todo.getByRole('textbox');
-  await expect(draft).toHaveAccessibleDescription('絞り込んだストーリーの下に追加します');
+  await expect(draft).toHaveAccessibleDescription('絞り込んだ課題の下に追加します');
   await draft.fill('畳んでも残る下書き');
   const todoToggle = todo.getByRole('button', { name: '未着手の開閉', exact: true });
   await todoToggle.click();
@@ -360,7 +360,7 @@ test('カードのどこに乗っても同じストーリーを強調し、隙�
   await expect(highlighted).toHaveCount(0);
   // ポインタはフォーカスより先。親のないカードに乗れば消し、盤を出たらフォーカスの強調に戻す
   await page
-    .getByRole('button', { name: `ストーリーで絞り込む: ${STORY.title}`, exact: true })
+    .getByRole('button', { name: `課題で絞り込む: ${STORY.title}`, exact: true })
     .first()
     .focus();
   await expect(highlighted).toHaveCount(3);
@@ -372,7 +372,7 @@ test('カードのどこに乗っても同じストーリーを強調し、隙�
   await plainCard.locator('.card-foot').hover();
   await expect(highlighted).toHaveCount(0);
   await page
-    .getByRole('button', { name: `ストーリーで絞り込む: ${STORY.title}`, exact: true })
+    .getByRole('button', { name: `課題で絞り込む: ${STORY.title}`, exact: true })
     .nth(1)
     .focus();
   await expect(highlighted).toHaveCount(3);

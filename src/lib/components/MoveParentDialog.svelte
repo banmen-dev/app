@@ -76,7 +76,7 @@
         {#if !lazyOptions || open}
           {#each candidateGroups.groups as group, index (index)}
             {#if candidateGroups.grouped}
-              <optgroup label={group.label ?? t('parentRootGroup', { story: t('story') })}>
+              <optgroup label={group.label ?? t('parentRootGroup', { story: t('issue') })}>
                 {#each group.options as option (option.id)}
                   <option value={option.id}>{option.title}</option>
                 {/each}

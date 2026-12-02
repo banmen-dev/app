@@ -27,10 +27,7 @@ export type GanttEditing = {
 export function ganttTreeIndex(view: GanttView) {
   const stories = [...view.epics.flatMap((epic) => epic.stories), ...view.stories];
   const summarize = (items: GanttView['stories']) =>
-    items.map(({ id, completed_at, issue_type }) => ({
-      id,
-      open: (issue_type ?? 'story') === 'story' && completed_at === null,
-    }));
+    items.map(({ id, completed_at }) => ({ id, open: completed_at === null }));
   return indexTree({
     epics: view.epics.map(({ id }) => id),
     openEpics: view.epics.filter(({ completed_at }) => completed_at === null).map(({ id }) => id),
@@ -62,13 +59,7 @@ export function withStoryDrafts<T extends GanttRow>(
       story = undefined;
     }
     output.push(row);
-    if (
-      row.kind === 'story' &&
-      (row.issue_type ?? 'story') === 'story' &&
-      row.completed_at === null &&
-      !collapsed.has(row.id)
-    )
-      story = row;
+    if (row.kind === 'story' && row.completed_at === null && !collapsed.has(row.id)) story = row;
   }
   if (story) output.push({ kind: 'draft', id: `draft:${story.id}`, story });
   return output;

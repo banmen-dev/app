@@ -49,6 +49,7 @@ type TodayTaskView = {
   assignee: { id: string; name: string } | null;
   delegatee: { id: string; name: string } | null;
   repository: { id: string; name: string } | null;
+  story: { id: string; title: string } | null;
   sprint: { id: string; name: string | null; start_on: string; end_on: string } | null;
 };
 type TodayView = {
@@ -113,6 +114,25 @@ async function createWorld() {
     read: () => readToday(organization.slug, me),
   };
 }
+
+test('今日やることは3種類の親の題を返し、別ワークスペースの親は返さない', async () => {
+  const world = await createWorld();
+  const ws = await world.workspace({ timezone: TOKYO });
+  const other = await world.workspace({ timezone: TOKYO });
+  const expected = new Map<string, TodayTaskView['story']>();
+  for (const issue_type of ['story', 'bug', 'task'] as const) {
+    const parent = await createStory(world.organization, ws.id, world.admin.userId!, {
+      issue_type,
+      title: `親の課題 ${issue_type}`,
+    });
+    const child = await world.task(ws, { story_id: parent.id, today_on: '2026-11-01' });
+    expected.set(child.id, { id: parent.id, title: parent.title });
+  }
+  const foreign = await createStory(world.organization, other.id, world.admin.userId!);
+  const child = await world.task(ws, { story_id: foreign.id, today_on: '2026-11-01' });
+  expected.set(child.id, null);
+  expect(new Map((await world.read()).tasks.map((row) => [row.id, row.story]))).toEqual(expected);
+});
 
 describe('today: 返すタスクの範囲', () => {
   test('受信箱のタスクは今日やることに出ず、バックログへ移した後は同じ一覧に出る', async () => {
