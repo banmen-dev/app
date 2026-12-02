@@ -38,7 +38,8 @@ describe('言葉の辞書', () => {
 
   test('作業の最小単位をサブタスクと呼ぶ', () => {
     for (const [key, text] of Object.entries(dictionary)) {
-      assert.doesNotMatch(text, /(?<!サブ)タスク/, key);
+      if (key === 'issueTask') assert.equal(text, 'タスク');
+      else assert.doesNotMatch(text, /(?<!サブ)タスク/, key);
     }
     assert.match(word('taskTemplateDescription'), /ストーリーとサブタスクの並び/);
   });

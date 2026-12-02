@@ -58,7 +58,7 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   await expect(epic.getByRole('link', { name: '残高を見せる', exact: true })).toBeVisible();
   await underEpic.fill('失効日を見せる');
   await underEpic.press('Enter');
-  const titles = epic.locator('.tree-row.is-story .tree-title');
+  const titles = epic.locator('.tree-row.is-story .tree-link');
   await expect(titles).toHaveText(['残高を見せる', '失効日を見せる']);
 
   // 木の末尾の「ストーリーを足す」は、親のないストーリーを作る（エピックの配下には入らない）
@@ -71,7 +71,7 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   // 読み直しても、配下の順と親は同じ
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
-  await expect(epicGroup(page, '会員ポイント制度を公開する').locator('.tree-row.is-story .tree-title')).toHaveText([
+  await expect(epicGroup(page, '会員ポイント制度を公開する').locator('.tree-row.is-story .tree-link')).toHaveText([
     '残高を見せる',
     '失効日を見せる',
   ]);
