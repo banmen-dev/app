@@ -1,7 +1,6 @@
 // 運用の画面（組織の一覧と、組織の作成、停止と再開、管理者の指名し直しのダイアログ）。seed のセッション（seed/sessions.ts）の Cookie で開く。
-// e2e の Worker には運用者の一覧（シークレット OPERATOR_LOGIN_IDS）が無く、本物の GitHub へも行かないので、運用者の操作
-// （組織の一覧、ユーザー名の解決、組織の作成）の応答は差し替える。サーバーの処理は test/operator-organizations.test.ts、
-// 運用者でない人の扱い（403、/ への戻し）は本物のサーバーで確かめる
+// 組織の一覧、ユーザー名の解決、組織の作成は、GitHub に接続せずに画面の状態を作れるよう応答を差し替える。
+// サーバーの処理は test/operator-organizations.test.ts、運用者でない人の扱い（403、/ への戻し）は本物のサーバーで確かめる。
 import type { Page } from '@playwright/test';
 import type { ErrorCode } from '../src/shared/errors.ts';
 import type { OutputOf } from '../src/shared/operations/define.ts';
@@ -15,6 +14,7 @@ import { organizationResume } from '../src/shared/operations/operator/organizati
 import { organizationSuspend } from '../src/shared/operations/operator/organization-suspend.ts';
 import { organizationSuspensionUpdate } from '../src/shared/operations/operator/organization-suspension-update.ts';
 import { resolveGithubUser } from '../src/shared/operations/operator/resolve-github-user.ts';
+import { myOrganizations } from '../src/shared/operations/organization/index.ts';
 import { expect, test } from './fixtures.ts';
 import {
   A11Y_THEMES,
@@ -1097,6 +1097,8 @@ test.describe('運用者', () => {
     await routeOperation(page, listOrganizations, (call) =>
       ++reads === 1 ? call.fulfill({ organizations: [] }) : call.fail(403, 'forbidden'),
     );
+    // 移動先のダッシュボードでも、権限を失った後の状態を返す。
+    await mockOperation(page, myOrganizations, { organizations: [], invitations: [], suspended: [], operator: false });
     await mockGithubUser(page, TOKYO_USER);
     await failOperation(page, createOrganization, 409, 'conflict');
     await page.goto('/operator');
