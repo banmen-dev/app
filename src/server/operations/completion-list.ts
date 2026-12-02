@@ -2,7 +2,7 @@ import type { QueryCreator } from 'kysely';
 import { monthIn, startOfDayIn } from '../../shared/clock.ts';
 import { addDays } from '../../shared/due.ts';
 import { COMPLETION_PAGE_SIZE, completionList } from '../../shared/operations/task/completion-list.ts';
-import { unindexed, type OrganizationTables } from '../db/index.ts';
+import type { OrganizationTables } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
 
@@ -111,7 +111,10 @@ export const completionListOperation = implement(completionList, async ({ db, wo
         return [hasLeft('actor.id').as('completed_by_left'), hasLeft('assignee.id').as('assignee_left')];
       })
       // 計上月では完了日時の索引を整列に使わせず、計上月の索引で対象の月だけを引く。
-      .orderBy(input.month_kind === 'billing' ? unindexed('c.completed_at') : 'c.completed_at', 'desc')
+      .orderBy(
+        (eb) => (input.month_kind === 'billing' ? eb('c.completed_at', '||', eb.val('')) : eb.ref('c.completed_at')),
+        'desc',
+      )
       .orderBy('c.id', 'desc')
       .limit(COMPLETION_PAGE_SIZE)
       .offset((input.page - 1) * COMPLETION_PAGE_SIZE),
