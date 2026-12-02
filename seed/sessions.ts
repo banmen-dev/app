@@ -51,7 +51,7 @@ export const SEED_SESSIONS = {
   },
   journeyFirstVisit: {
     token: 'dev-seed-journey-first-00000000000000000000',
-    accountId: '019a0000-0000-7000-8000-000000000125',
+    accountId: '019a0000-0000-7000-8000-000000000121',
     description: '未同意でどの組織にも属さない人（サク）。同意と自分用の組織作成の流れ専用',
   },
   createOrg: {

@@ -65,10 +65,10 @@ INSERT INTO account_logins (login_provider, login_subject, account_id, login_nam
 
 -- 同意して自分用の組織を作る流れ専用の、未同意でどの組織にも属さない会員（サク）。
 INSERT INTO accounts (id, last_login_at, created_at, updated_at) VALUES
-  ('019a0000-0000-7000-8000-000000000125', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
+  ('019a0000-0000-7000-8000-000000000121', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
 
 INSERT INTO account_logins (login_provider, login_subject, account_id, login_name, display_name, avatar_url, created_at, updated_at) VALUES
-  ('github', '9000000000000125', '019a0000-0000-7000-8000-000000000125', 'saku--seed', 'サク', NULL, '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
+  ('github', '9000000000000121', '019a0000-0000-7000-8000-000000000121', 'saku--seed', 'サク', NULL, '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
 
 -- 自分の組織を作る e2e 用の、どの組織にも属さない会員（ナギ）。
 INSERT INTO accounts (id, last_login_at, created_at, updated_at) VALUES
@@ -552,3 +552,7 @@ INSERT INTO board_columns (id, workspace_id, name, is_done, position, created_at
 
 INSERT INTO detail_fields (id, workspace_id, name, position, created_at, updated_at) VALUES
   ('019a0000-0000-7000-8000-000000000618', '019a0000-0000-7000-8000-000000000418', '受け入れ基準', 'a0', '2026-10-20T00:00:00.000Z', '2026-10-20T00:00:00.000Z');
+
+-- 通知の流れ用。あおば開発の画面を使う検査に影響しないよう、くもラボの管理者に置く。
+INSERT INTO notifications (id, user_id, kind, payload_json, created_at) VALUES
+  ('019a0000-0000-7000-8000-000000007581', '019a0000-0000-7000-8000-000000000305', 'attachment_quota_warning', '{"used_bytes":81,"quota_bytes":100}', '2026-10-20T00:00:00.000Z');
