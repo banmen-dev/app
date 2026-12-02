@@ -142,7 +142,7 @@ describe('操作部品の枠の色のコントラスト', () => {
       assert.ok(rule, `design/components.css に ${selector} の規則が見つからない`);
       assert.match(
         rule[2],
-        /border:\s*1px solid var\(--color-control-edge\)/,
+        /border:\s*(?:1px|var\(--topbar-rule-width\)) solid var\(--color-control-edge\)/,
         `${selector} の枠が --color-control-edge でない`,
       );
     }

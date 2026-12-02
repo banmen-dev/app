@@ -4812,7 +4812,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
         </div>
       </div><div class="nav-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="${t("navResize")}" aria-controls="app-nav" aria-keyshortcuts="Enter" aria-valuenow="${navWidth}" aria-valuemin="${NAV_WIDTH.min}" aria-valuemax="${NAV_WIDTH.max}" data-nav-resize><span class="nav-resize-tip" aria-hidden="true">${t("navResizeTip")}</span></div></aside>
       <div class="sheet">
-        <div class="sheet-crumbs" id="breadcrumb-slot"></div>
+        <div class="sheet-head"><div class="sheet-crumbs" id="breadcrumb-slot"></div></div>
         <main class="content" id="content"></main>
       </div>
     </div>

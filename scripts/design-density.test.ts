@@ -77,8 +77,9 @@ test('枠と初回読み込みの CSS は AppShell の 760px の境に隙間を�
 });
 
 test('広い枠の綴じ、上の帯、ダッシュボード、ナビゲーションを狭い幅の補集合に置く', () => {
-  assert.match(wideComponentRules, /html\s*\{\s*scroll-padding-top: var\(--header-height\);/);
-  assert.match(wideComponentRules, /\.binding\s*\{[^}]*z-index: 5;/);
+  assert.match(wideComponentRules, /html\s*\{\s*scroll-padding-top: var\(--sticky-top\);/);
+  assert.match(wideComponentRules, /\.sheet-head\s*\{[^}]*position: sticky; top: var\(--header-height\); z-index: 6;/);
+  assert.match(wideComponentRules, /\.binding\s*\{[^}]*z-index: 7;/);
   assert.match(wideComponentRules, /\.nav-tip\s*\{[^}]*position: absolute;/);
   assert.match(wideComponentRules, /\.nav-toggle:focus-visible \.nav-tip\s*\{\s*display: grid;/);
   assert.match(mediaBody(wideComponents, '(hover: hover)'), /\.nav-toggle:hover \.nav-tip\s*\{\s*display: grid;/);

@@ -16,6 +16,10 @@
     "reason": "docs/design.md「余白の刻み」「狭い幅と押せる範囲を機械で確かめる」: 題とチップの広げた範囲（それぞれ約11px）を重ねない。"
   },
   {
+    "entry": "@media not (max-width: 760px) | html | scroll-padding-top: var(--sticky-top)",
+    "reason": "docs/design.md「画面の枠と上の帯」: 表示する帯の行高と罫を含む合計を取り、文字を拡大しても本文のフォーカスが帯に隠れないようにする。"
+  },
+  {
     "entry": ".content | padding-block: var(--space-4) max(var(--content-padding-bottom), var(--app-version-notice-clearance, 0px))",
     "reason": "docs/design.md「画面の版」: 案内の実測の高さと下端からの距離に応じて、組織の画面の本文末尾を読めるようにする。"
   },

@@ -213,12 +213,12 @@ describe('許可リストとの突き合わせ', () => {
 describe('design/components.css の余白', () => {
   const tokens = spacingTokens(read('../design/tokens.css'));
   const css = read('../design/components.css');
-  // 行の階層と帯の高さは components.css 内の局所変数で共有する。全定義を検査し、
+  // 行の階層と上の帯の高さの下限は components.css 内の局所変数で共有する。全定義を検査し、
   // どれも既存の段だけで組まれている場合に限り、余白でも使えるものとする。
-  const aliases = ['--row-indent', '--header-height'];
+  const aliases = ['--row-indent', '--header-min-height'];
   const definitions = declarations(css).filter(({ property }) => aliases.includes(property));
 
-  test('字下げと帯の高さの全定義は、余白の段だけで組む', () => {
+  test('字下げと帯の高さの下限は、余白の段だけで組む', () => {
     for (const name of aliases) {
       const values = definitions.filter(({ property }) => property === name);
       assert.ok(values.length > 0, `${name} の定義が無い`);
