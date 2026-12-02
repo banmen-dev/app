@@ -2,6 +2,7 @@
   import { tick } from 'svelte';
   import { page } from '$app/state';
   import { workspaceIssuePrefixSet } from '../../shared/operations/workspace/index.ts';
+  import { ISSUE_PREFIX_PATTERN } from '../../shared/workspace.ts';
   import { callOperation } from '../api.ts';
   import { isUnauthenticated, loginUrl } from '../login-redirect.ts';
   import { t } from '../vocabulary.svelte.ts';
@@ -52,7 +53,7 @@
     event.preventDefault();
     if (!canWrite || prefix !== null || confirming || sending) return;
     problem = null;
-    if (!workspaceIssuePrefixSet.input.shape.issue_prefix.safeParse(draft).success) {
+    if (!ISSUE_PREFIX_PATTERN.test(draft)) {
       problem = { text: t('issuePrefixInvalid'), field: true };
       field?.focus();
       return;

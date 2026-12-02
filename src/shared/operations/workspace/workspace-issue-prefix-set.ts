@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { idSchema } from '../../id.ts';
+import { ISSUE_PREFIX_PATTERN } from '../../workspace.ts';
 import { defineOperation } from '../define.ts';
 
-const issuePrefixSchema = z.string().regex(/^[A-Z]{2,10}$/);
+const issuePrefixSchema = z.string().regex(ISSUE_PREFIX_PATTERN);
 
 export const workspaceIssuePrefixSet = defineOperation({
   name: 'workspace-issue-prefix-set',
