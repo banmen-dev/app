@@ -1,4 +1,5 @@
 // CI（.github/workflows/ci.yml）が使う判定。ワークフローに書かず、ここで node --test にかける。
+import { isDailyE2eFile } from './e2e-shard.ts';
 
 // docs/development.md の「文書だけの PR」に書いた範囲。片方を変えるときは両方を直す
 const docsPatterns: RegExp[] = [
@@ -23,38 +24,12 @@ export function isDocsOnly(paths: readonly string[]): boolean {
   );
 }
 
-// 開発モードの e2e（e2e-dev。#375）を走らせる変更。Svelte と SvelteKit の開発時の警告は、画面のコードのほか、
-// 依存の版上げ（#368 の警告は SvelteKit 3 への上げで出た）と、e2e と build の仕組み、CI の用意、e2e が開くデータ（seed）の
-// 変更でも出方が変わる。docs/development.md の「CI」に書いた範囲。片方を変えるときは両方を直す
-const devBuildPatterns: RegExp[] = [
-  /^src\/(?!server\/)/,
-  /^e2e\//,
-  /^static\//,
-  /^seed\//,
-  /^package\.json$/,
-  /^pnpm-lock\.yaml$/,
-  /^pnpm-workspace\.yaml$/,
-  /^\.node-version$/,
-  /^tsconfig\.json$/,
-  /^vite\.config\.ts$/,
-  /^playwright\.config\.ts$/,
-  /^wrangler\.jsonc$/,
-  /^scripts\/(e2e-server|e2e-run|e2e-process-probe|e2e-stall-probe|dev-warnings|dev|dev-ports|dev-vars|test-credential-keys|write-headers|headers|db-seed|seed|seed-dates|local-d1-retry)\.ts$/,
-  /^\.github\/workflows\/ci\.yml$/,
-  /^\.github\/actions\//,
-];
-
-// 一覧が空なら、isDocsOnly と同じく判定を誤ったとみて走らせる側に倒す
-export function needsDevBuild(paths: readonly string[]): boolean {
-  return paths.length === 0 || paths.some((path) => devBuildPatterns.some((pattern) => pattern.test(path)));
-}
-
 // e2e-repeat（#451）が繰り返す名前の形。repeat_files は GITHUB_OUTPUT の1行に空白区切りで書き、シェルが引用せずに語に分けるので、
 // 空白、改行、グロブやシェルの記号を含みえない形に限る
 const repeatFileName = /^e2e\/[a-z0-9-]+\.test\.ts$/;
 
 // 足したか変えたファイルの一覧（git diff --diff-filter=AM）から、e2e-repeat が繰り返すテストのファイルを選ぶ。
-// 共通のファイル（e2e/fixtures.ts など）と画面のコードは選ばない（docs/development.md の「CI」）。
+// 定期実行に移した横断の検査、共通のファイル（e2e/fixtures.ts など）、画面のコードは選ばない（docs/development.md の「CI」）。
 // テストのファイルらしい名前（e2e/ で始まり .test.ts で終わる）が形に合わなければ、黙って外さずに例外にして changes を落とす
 export function repeatFiles(paths: readonly string[]): string[] {
   const files = paths.filter((path) => path.startsWith('e2e/') && path.endsWith('.test.ts'));
@@ -62,7 +37,7 @@ export function repeatFiles(paths: readonly string[]): string[] {
   if (bad.length > 0) {
     throw new Error(`e2e のテストのファイルの名前が ${repeatFileName} に合わない: ${JSON.stringify(bad)}`);
   }
-  return [...new Set(files)].sort();
+  return [...new Set(files.filter((path) => !isDailyE2eFile(path.slice('e2e/'.length))))].sort();
 }
 
 // e2e-repeat が回すテストの件数の上限。1件を5回で約10秒、3つのシャードで上限いっぱいでも1つ約5分（#451）
@@ -104,10 +79,7 @@ export type Needs = Record<string, { result: string; outputs?: Record<string, st
 
 // 変わったファイルで走るかが決まる重いジョブと、それを決める changes の出力の名前。
 // Map にするのは、ジョブの名前が toString などのときに Object.prototype のメンバーを引かないため
-const conditionalJobs = new Map([
-  ['e2e-dev', 'dev_build'],
-  ['e2e-repeat', 'repeat'],
-]);
+const conditionalJobs = new Map([['e2e-repeat', 'repeat']]);
 
 // changes と worktree-pnpm は毎回成功を求める。ほかの needs のジョブは文書だけかどうかで期待が変わる。
 // 文書だけなら重いジョブがすべて skipped、そうでなければすべて success のときだけ通す。

@@ -4,9 +4,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
+import { load } from 'js-yaml';
 import {
   assignShards,
   greedyShards,
+  isDailyE2eFile,
   listE2eFiles,
   medianWeight,
   readWeights,
@@ -236,91 +238,103 @@ describe('手元の e2e/ と scripts/e2e-shard-weights.json（不変条件だけ
 
 // 所要時間の閾値は、重みの JSON に載るファイルだけで確かめる（実物の e2e/ を読まない）。別の PR が e2e/ にテストを足すと、
 // 重みに無いファイルが中央値で数えられて割り方が動くが、そのたびにこのテストが落ちて重みの作り直しを強いないため
-describe('scripts/e2e-shard-weights.json の割り方（受け入れ条件の数値）', () => {
-  const weights = readWeights();
-  const files = Object.keys(weights).sort();
-  const weight = weightsOf(files, weights);
-  const shards = assignShards(files, weights, SHARDS);
-  const seconds = shards.map((shard) => simulateSeconds(shard, weight));
+for (const suite of ['ci', 'dev']) {
+  describe(`scripts/e2e-shard-weights.json の割り方（${suite}）`, () => {
+    const weights = readWeights();
+    const files = Object.keys(weights)
+      .filter((file) => suite === 'dev' || !isDailyE2eFile(file))
+      .sort();
+    const weight = weightsOf(files, weights);
+    const shards = assignShards(files, weights, SHARDS);
+    const seconds = shards.map((shard) => simulateSeconds(shard, weight));
 
-  test(`見積もりの差が ${MAX_SPREAD_SECONDS} 秒以内（余裕を見て 40 秒以内）`, () => {
-    assert.ok(Math.max(...seconds) - Math.min(...seconds) <= 40, JSON.stringify(seconds));
+    test(`見積もりの差が ${MAX_SPREAD_SECONDS} 秒以内（余裕を見て 40 秒以内）`, () => {
+      assert.ok(Math.max(...seconds) - Math.min(...seconds) <= 40, JSON.stringify(seconds));
+    });
+
+    test(`実測の換算（${RUNTIME_FACTOR} 倍と準備 ${SETUP_SECONDS} 秒）で、ジョブの所要時間が最長でも ${MAX_SECONDS} 秒以下`, () => {
+      // ジョブ全体の見積もりを検査する。#1345 の受け入れでは CI の実測でシャード間の差を確かめる
+      const job = Math.max(...seconds) * RUNTIME_FACTOR + SETUP_SECONDS;
+      assert.ok(job <= MAX_SECONDS, `${JSON.stringify(seconds)} → ${job}`);
+    });
+
+    test('所要時間の最長は、重みの合計だけで割ったときより短い', () => {
+      const greedy = greedyShards(files, weight, SHARDS).map((shard) => simulateSeconds(shard, weight));
+      assert.ok(Math.max(...seconds) < Math.max(...greedy), `${JSON.stringify(seconds)} と ${JSON.stringify(greedy)}`);
+    });
+
+    // 最長のシャードの下限は、合計を均した値と、最も重い 1 ファイルのどちらか大きいほう（1 ファイルは 1 つのワーカーが順に走らせる）。
+    // 重い 1 ファイル（task-drawer.test.ts）が律速のとき、合計を均した値だけを下限にすると、重みを 1 秒更新しただけで落ちる
+    const lowerBound = (target: Record<string, number>) => {
+      const w = weightsOf(Object.keys(target), target);
+      const total = [...w.values()].reduce((sum, value) => sum + value, 0);
+      return Math.max(total / SHARDS / WORKERS, ...w.values());
+    };
+    const LOWER_BOUND_MARGIN = 25;
+
+    test('最長の見積もりは、下限（合計を均した値か最も重い 1 ファイル）から大きく外れない', () => {
+      assert.ok(
+        Math.max(...seconds) <= lowerBound(Object.fromEntries(weight)) + LOWER_BOUND_MARGIN,
+        JSON.stringify(seconds),
+      );
+    });
+
+    test('最も重い 1 ファイルの重みが伸びても、割り方が正しければ下限の検査は通る', () => {
+      const [heaviest, heaviestSeconds] = [...weight].reduce((a, b) => (b[1] > a[1] ? b : a));
+      const heavier = { ...Object.fromEntries(weight), [heaviest]: heaviestSeconds + 30 };
+      const heavierWeight = weightsOf(Object.keys(heavier), heavier);
+      const times = assignShards(Object.keys(heavier).sort(), heavier, SHARDS).map((shard) =>
+        simulateSeconds(shard, heavierWeight),
+      );
+      assert.ok(Math.max(...times) <= lowerBound(heavier) + LOWER_BOUND_MARGIN, JSON.stringify(times));
+    });
   });
-
-  test(`実測の換算（${RUNTIME_FACTOR} 倍と準備 ${SETUP_SECONDS} 秒）で、ジョブの所要時間が最長でも ${MAX_SECONDS} 秒以下`, () => {
-    // ジョブ全体の見積もりを検査する。#1345 の受け入れでは CI の実測でシャード間の差を確かめる
-    const job = Math.max(...seconds) * RUNTIME_FACTOR + SETUP_SECONDS;
-    assert.ok(job <= MAX_SECONDS, `${JSON.stringify(seconds)} → ${job}`);
-  });
-
-  test('合計だけの貪欲な割り方では足りず、シミュレーションで詰めている（詰めた割り方が貪欲より最長が短い）', () => {
-    const greedy = greedyShards(files, weight, SHARDS).map((shard) => simulateSeconds(shard, weight));
-    assert.ok(Math.max(...seconds) < Math.max(...greedy), `${JSON.stringify(seconds)} と ${JSON.stringify(greedy)}`);
-  });
-
-  // 最長のシャードの下限は、合計を均した値と、最も重い 1 ファイルのどちらか大きいほう（1 ファイルは 1 つのワーカーが順に走らせる）。
-  // 重い 1 ファイル（task-drawer.test.ts）が律速のとき、合計を均した値だけを下限にすると、重みを 1 秒更新しただけで落ちる
-  const lowerBound = (target: Record<string, number>) => {
-    const w = weightsOf(Object.keys(target), target);
-    const total = [...w.values()].reduce((sum, value) => sum + value, 0);
-    return Math.max(total / SHARDS / WORKERS, ...w.values());
-  };
-  const LOWER_BOUND_MARGIN = 25;
-
-  test('最長の見積もりは、下限（合計を均した値か最も重い 1 ファイル）から大きく外れない', () => {
-    assert.ok(Math.max(...seconds) <= lowerBound(weights) + LOWER_BOUND_MARGIN, JSON.stringify(seconds));
-  });
-
-  test('最も重い 1 ファイルの重みが伸びても、割り方が正しければ下限の検査は通る', () => {
-    const [heaviest, heaviestSeconds] = Object.entries(weights).reduce((a, b) => (b[1] > a[1] ? b : a));
-    const heavier = { ...weights, [heaviest]: heaviestSeconds + 30 };
-    const heavierWeight = weightsOf(Object.keys(heavier), heavier);
-    const times = assignShards(Object.keys(heavier).sort(), heavier, SHARDS).map((shard) =>
-      simulateSeconds(shard, heavierWeight),
-    );
-    assert.ok(Math.max(...times) <= lowerBound(heavier) + LOWER_BOUND_MARGIN, JSON.stringify(times));
-  });
-});
+}
 
 describe('node scripts/e2e-shard.ts', () => {
   const script = new URL('./e2e-shard.ts', import.meta.url).pathname;
   const run = (...args: string[]) => spawnSync('node', [script, ...args], { encoding: 'utf8' });
 
-  test(`標準出力に e2e/<名前> を空白区切りの 1 行で出し、${SHARDS} つ合わせて全ファイルになる`, () => {
-    const out = Array.from({ length: SHARDS }, (_, index) => {
-      const result = run(String(index + 1), String(SHARDS));
+  const collect = (suite: string, shards: number) =>
+    Array.from({ length: shards }, (_, index) => {
+      const result = run(suite, String(index + 1), String(shards));
       assert.equal(result.status, 0, result.stderr);
       assert.match(result.stdout, /^e2e\/[a-z0-9-]+\\\.test\\\.ts\$( e2e\/[a-z0-9-]+\\\.test\\\.ts\$)*\n$/);
       return result.stdout.trim().split(' ');
-    });
-    assert.deepEqual(out.flat().sort(), listE2eFiles().map(toPlaywrightArg));
-  });
+    })
+      .flat()
+      .sort();
 
-  test('別実行するテストを除いたファイルを、重みで割り当てる', () => {
-    const separate = 'password-admin-nomination.test.ts';
-    const result = run('1', '1', separate);
-    assert.equal(result.status, 0, result.stderr);
-    assert.deepEqual(
-      result.stdout.trim().split(' '),
-      listE2eFiles()
-        .filter((file) => file !== separate)
-        .map(toPlaywrightArg),
-    );
-    assert.notEqual(run('1', '1', 'missing.test.ts').status, 0);
+  test('通常ビルドの CI と定期実行でファイルを分け、開発ビルドでは両方を走らせる', () => {
+    const all = listE2eFiles().filter((file) => file !== 'password-admin-nomination.test.ts');
+    const daily = all.filter((file) => /^(design-|a11y-|layout-narrow)/.test(file));
+    for (const file of [
+      'design-samples.test.ts',
+      'a11y-check.test.ts',
+      'layout-narrow-check.test.ts',
+      'layout-narrow.test.ts',
+    ]) {
+      assert.ok(daily.includes(file), file);
+    }
+    const regular = all.filter((file) => !daily.includes(file));
+    assert.deepEqual(collect('ci', SHARDS), regular.map(toPlaywrightArg).sort());
+    assert.deepEqual(collect('daily', 1), daily.map(toPlaywrightArg).sort());
+    assert.deepEqual(collect('dev', SHARDS), all.map(toPlaywrightArg).sort());
   });
 
   test('不正な引数と空のシャードは非 0 で、標準出力に何も出さない', () => {
     const emptyShard = String(listE2eFiles().length + 1);
     for (const args of [
       [],
-      ['1'],
-      ['0', '3'],
-      ['4', '3'],
-      ['a', '3'],
-      ['1', '3', '4'],
-      ['1.5', '3'],
-      ['1', '-3'],
-      [emptyShard, emptyShard],
+      ['ci', '1'],
+      ['other', '1', '3'],
+      ['ci', '0', '3'],
+      ['ci', '4', '3'],
+      ['ci', 'a', '3'],
+      ['ci', '1', '3', '4'],
+      ['ci', '1.5', '3'],
+      ['ci', '1', '-3'],
+      ['daily', emptyShard, emptyShard],
     ]) {
       const result = run(...args);
       assert.notEqual(result.status, 0, args.join(' '));
@@ -328,34 +342,48 @@ describe('node scripts/e2e-shard.ts', () => {
     }
   });
 
-  test('ci.yml が e2e と e2e-dev でこのスクリプトを使い、e2e-repeat は --shard のまま', () => {
-    const workflow = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
-    const job = (name: string) => {
-      const start = workflow.indexOf(`\n  ${name}:\n`);
-      assert.notEqual(start, -1, name);
-      const next = workflow.slice(start + 1).search(/\n {2}[a-z][a-z0-9-]*:\n/);
-      const text = workflow.slice(start, next === -1 ? undefined : start + 1 + next);
-      // コメントの行は除く（コメントに --shard と書いても判定に入れない）
-      return text
-        .split('\n')
-        .filter((line) => !line.trimStart().startsWith('#'))
-        .join('\n');
+  test('CI と定期実行がそれぞれのファイルを選び、e2e-repeat は Playwright のシャードを使う', () => {
+    type Job = {
+      strategy?: { matrix: { shard: number[] } };
+      steps: { run?: string; with?: { name?: string; path?: string } }[];
     };
-    for (const name of ['e2e', 'e2e-dev']) {
-      // テストの SHARDS が matrix の数とずれると、見積もりの確かめが実際の割り方を見なくなる
-      assert.match(
-        job(name),
-        new RegExp(`shard: \\[${Array.from({ length: SHARDS }, (_, i) => i + 1).join(', ')}\\]`),
-        name,
+    const workflow = (file: string) =>
+      load(readFileSync(new URL(`../.github/workflows/${file}.yml`, import.meta.url), 'utf8')) as {
+        on: Record<string, unknown>;
+        jobs: Record<string, Job>;
+      };
+    const { jobs: ci } = workflow('ci');
+    const { on, jobs: daily } = workflow('e2e-daily');
+    assert.deepEqual(Object.keys(on).sort(), ['schedule', 'workflow_dispatch']);
+    const commands = (job: Job) => job.steps.map((step) => step.run).join('\n');
+    for (const [job, suite, mode] of [
+      [ci.e2e!, 'ci', 'normal'],
+      [daily['e2e-dev']!, 'dev', 'dev'],
+    ] as const) {
+      assert.deepEqual(
+        job.strategy?.matrix.shard,
+        Array.from({ length: SHARDS }, (_, i) => i + 1),
       );
-      assert.match(
-        job(name),
-        /node scripts\/e2e-shard\.ts \$\{\{ matrix\.shard \}\} \$\{\{ strategy\.job-total \}\}/,
-        name,
+      assert.ok(
+        commands(job).includes('node scripts/e2e-shard.ts ' + suite + ' ${{ matrix.shard }} ${{ strategy.job-total }}'),
       );
-      assert.doesNotMatch(job(name), /--shard=/, name);
+      assert.ok(commands(job).includes(`node scripts/e2e-run.ts ${mode} $FILES`));
+      assert.doesNotMatch(commands(job), /--shard=/);
     }
-    assert.match(job('e2e-repeat'), /--shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}/);
+    const nomination = daily['e2e-dev-password-nomination']!;
+    assert.match(commands(ci.e2e!), /e2e-run\.ts normal --require-executed e2e\/password-admin-nomination\.test\.ts/);
+    assert.match(commands(nomination), /e2e-run\.ts dev --require-executed e2e\/password-admin-nomination\.test\.ts/);
+    const crossCutting = daily['e2e-cross-cutting']!;
+    assert.match(commands(crossCutting), /node scripts\/e2e-shard\.ts daily 1 1/);
+    assert.match(commands(crossCutting), /node scripts\/e2e-run\.ts normal \$FILES/);
+    assert.match(commands(ci['e2e-repeat']!), /--shard=\$\{\{ matrix\.shard \}\}\/\$\{\{ strategy\.job-total \}\}/);
+    for (const job of [crossCutting, daily['e2e-dev']!, nomination]) {
+      assert.ok(
+        job.steps.some(
+          (step) => step.with?.path?.includes('test-results/') && step.with.path.includes('playwright-report/'),
+        ),
+      );
+    }
   });
 });
 

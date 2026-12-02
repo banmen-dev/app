@@ -1,0 +1,101 @@
+name: e2e-daily
+
+# 横断の検査は毎日と手動で実行する。ci-ok と main-health は ci.yml の結果を見る。
+on:
+  schedule:
+    - cron: "43 21 * * *" # 毎日 06:43 JST（実行は遅れることがある）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: ${{ github.sha }}
+
+jobs:
+  # 見本、axe、390px 幅の検査を通常ビルドで確かめる。
+  e2e-cross-cutting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      # 手元の D1 を tmpfs に置き、ディスクの fsync 待ちでサーバーごと止まるのを避ける（#1149）
+      - uses: ./.github/actions/local-d1-tmpfs
+      # 割り当ては scripts/e2e-shard.ts（ファイルごとの重みで割る）。FILES=$(...) の失敗（不正な引数、空のシャード）は -e で止める。
+      # ファイル引数なしの e2e-run normal/dev は全件を走らせるので、割り当てスクリプトが空なら非 0 で落とす
+      - run: |
+          FILES=$(node scripts/e2e-shard.ts daily 1 1)
+          node scripts/e2e-run.ts normal $FILES
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-cross-cutting-attempt-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  # 全件を開発ビルドで走らせ、Svelte と SvelteKit の開発時の警告を検出する。
+  e2e-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # 全件を重みで分ける。数を変えるときは docs/development.md の「CI」も直す
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      # 手元の D1 を tmpfs に置き、ディスクの fsync 待ちでサーバーごと止まるのを避ける（#1149）
+      - uses: ./.github/actions/local-d1-tmpfs
+      # 割り当ては scripts/e2e-shard.ts（ファイルごとの重みで割る）。FILES=$(...) の失敗（不正な引数、空のシャード）は -e で止める。
+      # ファイル引数なしの e2e-run normal/dev は全件を走らせるので、割り当てスクリプトが空なら非 0 で落とす
+      - run: |
+          FILES=$(node scripts/e2e-shard.ts dev ${{ matrix.shard }} ${{ strategy.job-total }})
+          node scripts/e2e-run.ts dev $FILES
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-dev-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  # 指名の検査が失敗しても、開発ビルドのシャードをすべて実行する。
+  e2e-dev-password-nomination:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      # 手元の D1 を tmpfs に置き、ディスクの fsync 待ちでサーバーごと止まるのを避ける（#1149）
+      - uses: ./.github/actions/local-d1-tmpfs
+      - name: パスワードの管理者指名を有効にして検証
+        run: |
+          flag=src/shared/password-login-enabled.ts
+          if grep -Fxq 'export const PASSWORD_LOGIN_ENABLED: boolean = false;' "$flag"; then
+            trap 'git restore -- "$flag"' EXIT
+            sed -i 's/^export const PASSWORD_LOGIN_ENABLED: boolean = false;$/export const PASSWORD_LOGIN_ENABLED: boolean = true;/' "$flag"
+          fi
+          grep -Fx 'export const PASSWORD_LOGIN_ENABLED: boolean = true;' "$flag"
+          node scripts/e2e-run.ts dev --require-executed e2e/password-admin-nomination.test.ts
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-dev-password-nomination-attempt-${{ github.run_attempt }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14

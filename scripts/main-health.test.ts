@@ -182,7 +182,7 @@ test('main の CI と通知の起動条件・権限を保つ', () => {
   assert.ok(ci.on.schedule);
   const main = ci.jobs.changes.steps.find((step) => step.id === 'main');
   assert.equal(main?.if, "github.event_name != 'pull_request'");
-  for (const output of ['docs_only=false', 'dev_build=true', 'repeat=false']) assert.ok(main?.run?.includes(output));
+  for (const output of ['docs_only=false', 'repeat=false']) assert.ok(main?.run?.includes(output));
   for (const id of ['docs', 'repeat'])
     assert.equal(ci.jobs.changes.steps.find((step) => step.id === id)?.if, "github.event_name == 'pull_request'");
   const guard = ci.jobs['worktree-pnpm'];
@@ -244,7 +244,9 @@ test('定期実行の e2e-dev の失敗は、別の最新 SHA の push の CI �
   await reconcile(api, '', (message) => logs.push(message));
   assert.equal(state.writes.length, 1);
   assert.equal(state.comments.length, 0);
-  assert.ok(logs.some((message) => message.includes('e2e-dev') && message.includes('定期実行か手動実行')));
+  assert.ok(
+    logs.some((message) => message.includes('e2e-dev') && message.includes('e2e-daily の成功も確認して人が閉じ')),
+  );
 });
 
 for (const event of ['schedule', 'workflow_dispatch']) {

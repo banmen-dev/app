@@ -164,16 +164,22 @@ describe('CI とクラウドで共有する e2e の実行', () => {
     }
   });
 
-  test('CI の3種類が共通ランナーを使い、repeat は導入前の上限確認も残す', () => {
-    const workflow = load(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')) as {
-      jobs: Record<string, { steps: { run?: string; if?: string; uses?: string }[] }>;
-    };
+  test('CI と定期実行が共通ランナーを使い、repeat は導入前の上限確認も残す', () => {
+    const readJobs = (file: string) =>
+      (
+        load(readFileSync(new URL(`../.github/workflows/${file}.yml`, import.meta.url), 'utf8')) as {
+          jobs: Record<string, { steps: { run?: string; if?: string; uses?: string }[] }>;
+        }
+      ).jobs;
+    const ci = readJobs('ci');
+    const jobs = { ...ci, ...readJobs('e2e-daily') };
     for (const [job, mode] of [
       ['e2e', 'normal'],
+      ['e2e-cross-cutting', 'normal'],
       ['e2e-dev', 'dev'],
       ['e2e-repeat', 'repeat'],
     ]) {
-      const steps = workflow.jobs[job!]!.steps;
+      const steps = jobs[job!]!.steps;
       const command = `node scripts/e2e-run.ts ${mode}`;
       const run = steps.findIndex((step) => step.run?.includes(mode === 'repeat' ? command : `${command} $FILES`));
       assert.ok(run >= 0);
@@ -182,7 +188,13 @@ describe('CI とクラウドで共有する e2e の実行', () => {
       assert.ok(tmpfs >= 0 && tmpfs < run, `${job} に local-d1-tmpfs が e2e の前に無い`);
       assert.equal(steps[tmpfs]!.if, steps[run]!.if, `${job} の local-d1-tmpfs の条件が e2e の実行と違う`);
     }
-    const repeat = workflow.jobs['e2e-repeat']!.steps;
+    const nomination = jobs['e2e-dev-password-nomination']!.steps;
+    const nominationRun = nomination.findIndex((step) =>
+      step.run?.includes('node scripts/e2e-run.ts dev --require-executed'),
+    );
+    const nominationTmpfs = nomination.findIndex((step) => step.uses === './.github/actions/local-d1-tmpfs');
+    assert.ok(nominationTmpfs >= 0 && nominationTmpfs < nominationRun);
+    const repeat = ci['e2e-repeat']!.steps;
     assert.ok(repeat.some((step) => step.run?.includes('node scripts/e2e-repeat-count.ts $REPEAT_FILES')));
     assert.ok(
       repeat.some(
