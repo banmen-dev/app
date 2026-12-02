@@ -926,7 +926,7 @@
 
 ### stories
 
-エピック直下または親なしのストーリー・バグ・タスクを、同じ表と並び順で管理する。`story-create` は任意の `issue_type` を受け、`story-create`、`story-get`、`story-update` と `backlog-tree` は行の種類を返す。作成の履歴は `entity_type = 'story'` のまま、`changes_json.issue_type` に `[null, 種類]` を記録する。受け入れ基準は `story` にだけ書ける。サブタスクの親の候補と既存の種類変更の対象には `story` だけを使う。旧版へ一時的に戻した間にバグやタスクへサブタスクが付いた場合も、木には既存の配下を表示する。
+エピック直下または親なしのストーリー・バグ・タスクを、同じ表と並び順で管理する。`story-create` は任意の `issue_type` を受け、`story-create`、`story-get`、`story-update` と `backlog-tree` は行の種類を返す。作成の履歴は `entity_type = 'story'` のまま、`changes_json.issue_type` に `[null, 種類]` を記録する。受け入れ基準は `story` にだけ書ける。サブタスクの親の候補と既存の種類変更の対象には `story` だけを使う。旧版へ一時的に戻した間にバグやタスクへサブタスクが付いた場合も、木に既存の配下を表示し、並べ替え、別のストーリーへの移動、親を外す操作ができる。旧版が書いた受け入れ基準は保存され、画面ではストーリーだけに欄を出す。
 
 | 列 | 型 | 制約 | 説明 |
 | --- | --- | --- | --- |

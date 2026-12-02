@@ -1506,6 +1506,7 @@
     const st = opts.doneAt ? { ...D.stories[sid], doneAt: opts.doneAt } : D.stories[sid];
     const issueType = st.issueType || "story";
     const list = tasksWhere((x) => x.story === sid);
+    const showChildren = issueType === "story" || list.length > 0;
     const open = opts.doneAt ? [] : list.filter((x) => !x.doneAt);
     const done = list.length - open.length;
     const pts = storyPts(sid);
@@ -1518,21 +1519,21 @@
     // 行の「⋯」は並べ替えと親を移すと種類を変えるだけで、削除は引き出しの帯の「⋯」にある
     return `<div data-sample-issue-type="${issueType}" class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
       <div class="tree-row is-story ${solo ? "is-root" : ""}${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
-        ${opts.order ? gripCell(false) : ""}${issueType === "story"
-          ? `${treeCaret(`tree-${key}`, st.title)}<span class="kind is-story" title="${t("story")}">${icon("check")}</span>`
-          : '<span aria-hidden="true"></span><span aria-hidden="true"></span>'}
+        ${opts.order ? gripCell(false) : ""}
+        ${showChildren ? treeCaret(`tree-${key}`, st.title) : '<span aria-hidden="true"></span>'}
+        ${issueType === "story" ? `<span class="kind is-story" title="${t("story")}">${icon("check")}</span>` : '<span aria-hidden="true"></span>'}
         <span class="tree-title"><a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a><span class="tag">${t(issueType)}</span>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
         <span class="tree-end">
-          ${issueType === "story" ? `<span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>` : ""}
+          ${showChildren ? `<span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>` : ""}
           ${st.doneAt || issueType !== "story" ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
           ${storyDoneControl(key, st, open.length, Boolean(opts.blocked))}
           ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), ...(issueType === "story" ? [convertItem("story", sid)] : [])]) : ""}
         </span>
       </div>
-      <div class="tree-children" id="tree-${key}"${issueType === "story" ? "" : " hidden"}>${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
+      <div class="tree-children" id="tree-${key}"${showChildren ? "" : " hidden"}>${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
         mark: opts.entryMarks ? opts.entryMarks(x, i) : undefined,
         order: opts.order ? { first: i === 0, last: i === open.length - 1, parent: true } : undefined })).join("")}
-        ${done ? completedTasks(key, list.filter(x => x.doneAt), { title: st.title, tail }) : ""}${!list.length ? `<p class="tree-folded"${dropAttr(tail)}>${t("task")}はまだありません</p>` : ""}${opts.draft && !st.doneAt ? draftRow("story", sid, `${t("task")}を足す: ${st.title}`) : ""}</div>
+        ${done ? completedTasks(key, list.filter(x => x.doneAt), { title: st.title, tail }) : ""}${!list.length ? `<p class="tree-folded"${dropAttr(tail)}>${t("task")}はまだありません</p>` : ""}${opts.draft && !st.doneAt && issueType === "story" ? draftRow("story", sid, `${t("task")}を足す: ${st.title}`) : ""}</div>
     </div>`;
   }
   // 木の行の開閉。行（div）の中の caret のボタンだけが開閉を受け持ち、題や「＋タスク」のボタンとはぶつからない

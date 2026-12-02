@@ -56,12 +56,11 @@ export function lastPositionStatement(db: OrganizationDb, workspaceId: string, s
   );
 }
 
-// 作るタスクの親にできる、削除していないストーリー。完了しているかは completed_at で見る
+// 削除していない親の行。新しく親にするときは、種類と完了の条件も確認する
 function storyRow(from: Pick<QueryCreator<Tables>, 'selectFrom'>, workspaceId: string, storyId: string) {
   return from
     .selectFrom('stories')
     .where('stories.id', '=', storyId)
-    .where('stories.issue_type', '=', 'story')
     .where('stories.workspace_id', '=', workspaceId)
     .where('stories.deleted_at', 'is', null);
 }
@@ -70,7 +69,9 @@ function storyRow(from: Pick<QueryCreator<Tables>, 'selectFrom'>, workspaceId: s
 async function readParentStory(db: OrganizationDb, workspaceId: string, storyId: string) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId)
+        .where('stories.issue_type', '=', 'story')
+        .select(['stories.id', 'stories.title', 'stories.completed_at']),
     ),
   );
   if (story === undefined) throw new ApiError(404, 'not_found');
@@ -238,7 +239,10 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
             .$if(parent !== null, (qb) =>
               qb.where((eb) =>
                 eb.exists(
-                  storyRow(eb, workspaceId, parent!.id).select('stories.id').where('stories.completed_at', 'is', null),
+                  storyRow(eb, workspaceId, parent!.id)
+                    .where('stories.issue_type', '=', 'story')
+                    .select('stories.id')
+                    .where('stories.completed_at', 'is', null),
                 ),
               ),
             )
@@ -1527,11 +1531,13 @@ async function planTaskMove(
 }
 
 // 移す先の親のストーリーを読む。無ければ 404。親が変わるときだけ、完了していれば 409（parent_completed）。
-// 同じ親の中の並べ替えは、完了したストーリーの下でもできる
+// 同じ親の中の並べ替えは、完了したストーリーや旧版で付いた親の下でもできる
 async function readMoveParent(db: OrganizationDb, workspaceId: string, storyId: string, changing: boolean) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId)
+        .$if(changing, (qb) => qb.where('stories.issue_type', '=', 'story'))
+        .select(['stories.id', 'stories.title', 'stories.completed_at']),
     ),
   );
   if (story === undefined) throw new ApiError(404, 'not_found');
@@ -1636,7 +1642,9 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
             eb.exists(
               storyRow(q, workspaceId, parentId!)
                 .select('stories.id')
-                .$if(parentChanged, (sb) => sb.where('stories.completed_at', 'is', null)),
+                .$if(parentChanged, (sb) =>
+                  sb.where('stories.issue_type', '=', 'story').where('stories.completed_at', 'is', null),
+                ),
             ),
           ),
         )

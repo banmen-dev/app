@@ -1028,16 +1028,29 @@ describe('同じ階層の課題の種類', () => {
     expect(await errorCodeOf(response)).toBe('workspace_closed');
   });
 
-  test('旧版でバグに付いたサブタスクは引き続き読み取れ、親から外せる', async () => {
+  test('旧版でバグに付いたサブタスクは読み取れ、並べ替えと親の取り外しができる', async () => {
     const target = await createTarget();
     const author = target.admin.userId!;
     const bug = await createStory(target.organization, target.workspace.id, author, { issue_type: 'bug' });
     const task = await createTask(target.organization, target.workspace.id, author, { story_id: bug.id });
+    const second = await createTask(target.organization, target.workspace.id, author, {
+      story_id: bug.id,
+      position: 'a1',
+    });
     const scoped = { slug: target.slug, token: target.member.token };
     const context = { workspace_id: target.workspace.id };
-    const tree = await post(app, backlogTree, { ...scoped, body: { ...context, issue_type: 'bug' } });
-    expect(tree.status).toBe(200);
-    expect(backlogTree.output.parse(await tree.json()).stories[0]?.tasks[0]?.id).toBe(task.id);
+    async function readChildren() {
+      const tree = await post(app, backlogTree, { ...scoped, body: { ...context, issue_type: 'bug' } });
+      expect(tree.status).toBe(200);
+      return backlogTree.output.parse(await tree.json()).stories[0]?.tasks.map((row) => row.id);
+    }
+    expect(await readChildren()).toEqual([task.id, second.id]);
+    const reordered = await post(app, taskMove, {
+      ...scoped,
+      body: { ...context, task_id: task.id, story_id: bug.id, after_task_id: second.id },
+    });
+    expect(reordered.status).toBe(200);
+    expect(await readChildren()).toEqual([second.id, task.id]);
     const moved = await post(app, taskMove, { ...scoped, body: { ...context, task_id: task.id, story_id: null } });
     expect(moved.status).toBe(200);
   });
