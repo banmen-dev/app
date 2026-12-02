@@ -14,21 +14,29 @@ const period = z.object({
   work_start_on: z.iso.date().nullable(),
   work_end_on: z.iso.date().nullable(),
 });
+const periodDateInput = z.iso
+  .date()
+  .refine((date) => date >= '0001-01-01', { message: '日付は西暦1年以降にする' })
+  .nullable();
 const monthlyOverride = z.object({ month, hours: z.number().min(0) });
+export const CAPACITY_OVERRIDES_PAGE_SIZE = 50;
 
 export const capacitySettings = defineOperation({
   name: 'capacity-settings',
   description: '本人または組織の管理者が、積載量の基準、稼働期間、月の基準の上書きを読む',
   mode: 'read',
   permission: 'organization',
-  input: user,
+  input: user.extend({
+    overrides_before: month.optional().describe('指定した月より前の上書きを返す'),
+  }),
   output: period.extend({
     current_month: month,
     next_month: month,
     current: settings,
     next: settings,
     history: z.array(historyEntry),
-    overrides: z.array(monthlyOverride),
+    overrides: z.array(monthlyOverride).max(CAPACITY_OVERRIDES_PAGE_SIZE),
+    next_overrides_before: month.optional(),
   }),
 });
 
@@ -47,7 +55,10 @@ export const capacityPeriodUpdate = defineOperation({
   mode: 'write',
   permission: 'organization',
   input: user
-    .extend(period.shape)
+    .extend({
+      work_start_on: periodDateInput,
+      work_end_on: periodDateInput,
+    })
     .refine(({ work_start_on, work_end_on }) => !work_start_on || !work_end_on || work_start_on <= work_end_on, {
       path: ['work_end_on'],
       message: '稼働終了日は稼働開始日以降にする',

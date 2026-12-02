@@ -7,6 +7,7 @@ import { PRIVACY_VERSION, TERMS_VERSION } from '../../src/lib/legal/versions.ts'
 import { commonDb, orgDb } from '../../src/server/db/index.ts';
 import { encryptCredential } from '../../src/server/crypto/credential.ts';
 import { uuidv7 } from '../../src/server/uuid.ts';
+import { now } from '../../src/shared/clock.ts';
 import { createFakeGithub } from '../auth/fake-github.ts';
 import { createFakePatGithub, fakePat, fakeRepos } from '../import/fake-github-pat.ts';
 import { githubUser } from '../auth/helpers.ts';
@@ -396,6 +397,32 @@ export const pointers: Pointers = {
   }),
   // 呼んだ人自身の users.theme を書く。入力は組織の中の行を指さない（人は ID でなく呼んだ人で決まる）
   'me-theme-update': { noReference: { theme: 'simple_dark' } },
+  'capacity-settings': async (target, caller) => ({ user_id: (personOf(target, caller) ?? target.member).userId }),
+  'capacity-settings-update': async (target, caller) => {
+    const at = now();
+    const next = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + 1, 1));
+    return {
+      user_id: (personOf(target, caller) ?? target.member).userId,
+      effective_month: next.toISOString().slice(0, 7),
+      daily_hours: 6,
+      tolerance_percent: 12.5,
+      working_weekdays: 62,
+    };
+  },
+  'capacity-period-update': async (target, caller) => ({
+    user_id: (personOf(target, caller) ?? target.member).userId,
+    work_start_on: '2026-11-03',
+    work_end_on: null,
+  }),
+  'capacity-override-set': async (target, caller) => ({
+    user_id: (personOf(target, caller) ?? target.member).userId,
+    month: now().toISOString().slice(0, 7),
+    hours: 64,
+  }),
+  'capacity-override-delete': async (target, caller) => ({
+    user_id: (personOf(target, caller) ?? target.member).userId,
+    month: now().toISOString().slice(0, 7),
+  }),
   // 自分のプロフィール画像（Issue #1265）。上げる・外す操作は入力に人の ID を持たず、呼んだ人の行だけを触る。
   // 上げる本文は一覧の検査の SMALL_FILE（1×1 の PNG）。外す操作は画像が無くても成功する
   'me-avatar-upload': { noReference: {} },

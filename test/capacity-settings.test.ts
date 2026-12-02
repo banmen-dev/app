@@ -32,7 +32,7 @@ function call(
   caller: Person = target.member,
   at: string = DECEMBER,
 ) {
-  const env = { ...testEnv, PUBLIC_ORIGIN: 'http://localhost:8787', DEV_NOW: at };
+  const env: Env = Object.assign({}, testEnv, { PUBLIC_ORIGIN: 'http://localhost:8787', DEV_NOW: at });
   return post(app, operation, { slug: target.slug, token: caller.token, body, env });
 }
 

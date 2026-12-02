@@ -224,6 +224,16 @@ export async function resetPasswordAccountConsents(): Promise<void> {
 // あおば開発の受託開発チーム（seed/data.sql）
 const AOBA_ORGANIZATION_ID = '019a0000-0000-7000-8000-000000000201';
 export const AOBA_CLIENT_WORKSPACE_ID = '019a0000-0000-7000-8000-000000000401';
+
+// マイプロフィールの e2e が本物の API で書いた稼働の基準を、次の繰り返しのために消す。
+export async function resetAobaMemberCapacity(): Promise<void> {
+  const member = `organization_id = '${AOBA_ORGANIZATION_ID}' AND account_id = '${SEED_SESSIONS.member.accountId}'`;
+  await executeLocalD1([
+    `DELETE FROM user_capacity_settings WHERE user_id IN (SELECT id FROM users WHERE ${member});`,
+    `DELETE FROM user_monthly_overrides WHERE user_id IN (SELECT id FROM users WHERE ${member});`,
+    `UPDATE users SET work_start_on = NULL, work_end_on = NULL WHERE ${member};`,
+  ]);
+}
 // 受託開発チームにテストが作ったタスクの題の頭。seed のタスクの題はこれで始まらない
 export const E2E_SEED_TASK_PREFIX = 'e2e の親なしタスク';
 

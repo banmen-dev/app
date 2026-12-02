@@ -2,6 +2,7 @@
   import MeAvatarSetting from '../../../lib/components/MeAvatarSetting.svelte';
   import { page } from '$app/state';
   import ApiTokensSetting from '../../../lib/components/ApiTokensSetting.svelte';
+  import MeCapacitySettings from '../../../lib/components/MeCapacitySettings.svelte';
   import MeInvitations from '../../../lib/components/MeInvitations.svelte';
   import MePasswordSetting from '../../../lib/components/MePasswordSetting.svelte';
   import MeThemeSetting from '../../../lib/components/MeThemeSetting.svelte';
@@ -10,10 +11,6 @@
   import { t } from '../../../lib/vocabulary.svelte.ts';
   import type { PageProps } from './$types';
 
-  // マイプロフィールの画面（me.html）。上から「届いた招待」（MeInvitations。本文の先頭に囲みの知らせで）、プロフィール画像と
-  // 「テーマ」の節（MeThemeSetting。選んだ瞬間に保存する）、パスワード（パスワードでログインした人だけ）、API トークン（ApiTokensSetting）の節。
-  // ほかの節（1日の基準、稼働期間、休み、月の基準の上書き、積載量の合計）は #66 で足す（まだ無いことを知らせる文は出さない）。
-  // テーマは組織の枠が読んだ値（自分のテーマと組織の既定）を受け取る
   let { data }: PageProps = $props();
 
   const slug = $derived(page.params.slug ?? '');
@@ -31,6 +28,9 @@
 
 {#if data.organization}
   <div class="settings">
+    {#key slug}
+      <MeCapacitySettings {slug} initial={data.capacity} />
+    {/key}
     {#if !previewWithoutAttachments}
       {#key slug}
         <MeAvatarSetting
