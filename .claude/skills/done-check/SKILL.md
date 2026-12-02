@@ -53,7 +53,7 @@ gh api "repos/{owner}/{repo}/commits/<head_sha>/check-runs" --jq '.check_runs[] 
 `review` は AI レビュー（`.github/workflows/ai-review.yml`）のチェックで、助言なので `ci-ok` に含めず、落ちてもマージの判定を止めない（`docs/development.md` の「CI」）。
 `review` の `status` と `conclusion` が何でも、この前提は満たすものとして扱う（理由: 回した先の pr も `review` の失敗は直さないので、数に入れると done-check が先へ進めない）。
 実行中の `review` が後から付ける指摘は、pr/feedback.md の手順 1 が完了を待って拾う。
-PR 作成後の段では、`e2e`、`e2e-dev`、`e2e-repeat` の結果も確かめる。e2e はローカルでもクラウドでもセッションが走らせないので、これが e2e の確かめになる。この 3 つは `ci-ok` に含まれ、上の表の「CI が成功」で見る。落ちていたら、再現せずログと trace で直す。回した先の pr/feedback.md の手順 5 に従う（`docs/development.md` の「CI の e2e が落ちたとき」）。
+PR 作成後の段では、`ci-ok` に含まれる `e2e`、`e2e-repeat` の結果も確かめる。見本・axe・390px 幅の検査と開発ビルド全件は定期・手動実行の `e2e-daily.yml` で確かめる。落ちていたら、再現せずログと trace で直す。回した先の pr/feedback.md の手順 5 に従う（`docs/development.md` の「CI の e2e が落ちたとき」）。
 
 ```bash
 gh api graphql -f query='{ repository(owner:"<owner>", name:"<repo>") { pullRequest(number:<number>) { author { login } reviewThreads(first:100) { nodes { isResolved path comments(first:1) { nodes { body author { login } } } } } } } }'

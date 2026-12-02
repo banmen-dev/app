@@ -1,5 +1,5 @@
-// CI の e2e と e2e-dev のシャードの割り方: node scripts/e2e-shard.ts <i> <n> が、i 番目のシャードが走らせる e2e のテストのファイルを
-// 空白区切りの 1 行で標準出力に出す（ci.yml が pnpm e2e に渡す。docs/development.md の「CI」）。
+// node scripts/e2e-shard.ts <ci|daily|dev> <i> <n> は、i 番目のシャードで選んだファイルを空白区切りの 1 行で出す。
+// ci.yml と e2e-daily.yml が共有ランナーに渡す（docs/development.md の「CI」）。
 // Playwright の --shard はテストの件数で割り、所要時間を見ないので、ファイルごとの重み（秒。scripts/e2e-shard-weights.json）で割る。
 // ワークフローは pnpm install の前でも動くように、node: の組み込みだけを import する
 import { readdirSync, readFileSync } from 'node:fs';
@@ -36,6 +36,13 @@ export function listE2eFiles(dir: URL = E2E_DIR): string[] {
   }
   return found.sort();
 }
+
+// 通常ビルドで毎日確かめる横断の検査。ヘルパーの空振り検査も同じ名前で選ぶ。
+export function isDailyE2eFile(file: string): boolean {
+  return /^(?:design-|a11y-|layout-narrow(?:-|\.))/.test(file);
+}
+
+const PASSWORD_NOMINATION = 'password-admin-nomination.test.ts';
 
 // pnpm e2e に渡す引数。Playwright は引数を絶対パスへの正規表現（大文字小文字を区別しない、前後は固定しない）として当てるので、
 // . を \. にして末尾を固定し、別のファイルの名前（task-test-ts.test.ts など）に当たらないようにする。
@@ -179,28 +186,28 @@ export function shardFor(
 }
 
 function main(argv: readonly string[]): void {
-  const [index, total, separate, ...rest] = argv;
+  const [suite, index, total, ...rest] = argv;
   if (
+    (suite !== 'ci' && suite !== 'daily' && suite !== 'dev') ||
     index === undefined ||
     total === undefined ||
     ![index, total].every((arg) => /^[0-9]+$/.test(arg)) ||
-    rest.length > 0 ||
-    (separate !== undefined && !FILE_NAME.test(separate))
+    rest.length > 0
   ) {
-    throw new Error('使い方: node scripts/e2e-shard.ts <i> <n> [別実行するテストのファイル名]');
+    throw new Error('使い方: node scripts/e2e-shard.ts <ci|daily|dev> <i> <n>');
   }
   const files = listE2eFiles();
-  if (separate !== undefined && !files.includes(separate)) {
-    throw new Error(`別実行するテストが見つからない: ${separate}`);
+  if (!files.includes(PASSWORD_NOMINATION)) {
+    throw new Error(`別実行するテストが見つからない: ${PASSWORD_NOMINATION}`);
   }
+  const selected = files.filter((file) => {
+    if (file === PASSWORD_NOMINATION) return false; // 機能フラグを有効にしたステップで実行する
+    if (suite === 'dev') return true;
+    return isDailyE2eFile(file) === (suite === 'daily');
+  });
   const i = Number(index);
   const n = Number(total);
-  const shard = shardFor(
-    i,
-    n,
-    files.filter((file) => file !== separate),
-    readWeights(),
-  );
+  const shard = shardFor(i, n, selected, readWeights());
   // 標準出力はワークフローが $(...) で受けて pnpm e2e に渡すので、ファイルの一覧だけを書く
   console.error(
     `shard ${i}/${n}: ${shard.files.length} files, weight ${shard.weightSum} s, estimate ${shard.seconds} s (without setup)`,

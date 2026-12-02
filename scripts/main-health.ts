@@ -13,7 +13,7 @@ export type Run = {
 };
 type Issue = { number: number; body: string | null; user: { login: string }; pull_request?: unknown };
 export type Job = { name: string; conclusion: string | null; html_url: string };
-// main への push の CI は開発モードの e2e を飛ばす（ci.yml の e2e-dev）。この検査の失敗は、定期・手動実行の成功でだけ復旧とする。
+// e2e-dev を ci.yml から移す前の障害記録を、通常の CI の成功だけで閉じないために使う。
 const E2E_DEV_JOB = /^e2e-dev(?: |$)/;
 const RUN_MARKER = /<!-- main-health:run=(\d+):attempt=(\d+) -->/g;
 const REQUIRES_MARKER = /<!-- main-health:requires:run=(\d+):attempt=(\d+):e2e-dev=(\d+) -->/g;
@@ -149,7 +149,7 @@ export async function reconcile(api: Api, notify = '', log: (message: string) =>
         const e2eDev = jobs.filter((job) => E2E_DEV_JOB.test(job.name));
         if (e2eDev.length < required || e2eDev.some((job) => job.conclusion !== 'success')) {
           log(
-            `#${issue.number} は e2e-dev（${required} シャード）の失敗が未復旧です。最新 main の CI（run=${run.id}、${run.event}）では e2e-dev の成功が ${e2eDev.filter((job) => job.conclusion === 'success').length} 件です。定期実行か手動実行の ci の成功を待ちます。`,
+            `#${issue.number} は e2e-dev（${required} シャード）の失敗が未復旧です。最新 main の CI（run=${run.id}、${run.event}）では e2e-dev の成功が ${e2eDev.filter((job) => job.conclusion === 'success').length} 件です。e2e-dev が別ワークフローに移った後は、e2e-daily の成功も確認して人が閉じてください。`,
           );
           continue;
         }

@@ -9,7 +9,6 @@ import {
   ciOkVerdict,
   countListedTests,
   isDocsOnly,
-  needsDevBuild,
   migrationFiles,
   parseNulSeparated,
   REPEAT_TEST_LIMIT,
@@ -75,78 +74,6 @@ describe('isDocsOnly', () => {
   });
 });
 
-describe('needsDevBuild', () => {
-  const runs: string[] = [
-    'src/lib/components/TaskEntry.svelte',
-    'src/routes/[slug]/w/[id]/+page.svelte',
-    'src/lib/focus.svelte.ts',
-    'src/shared/vocabulary.ts',
-    'src/app.html',
-    'e2e/fixtures.ts',
-    'package.json',
-    'pnpm-lock.yaml',
-    'vite.config.ts',
-    'playwright.config.ts',
-    'scripts/e2e-server.ts',
-    'scripts/e2e-run.ts',
-    'scripts/e2e-process-probe.ts',
-    'scripts/e2e-stall-probe.ts',
-    'scripts/dev-warnings.ts',
-    '.github/workflows/ci.yml',
-    // build と e2e のサーバー、CI の用意、e2e が開くデータ
-    'scripts/dev.ts',
-    'scripts/dev-ports.ts',
-    'scripts/dev-vars.ts',
-    'scripts/test-credential-keys.ts',
-    'scripts/write-headers.ts',
-    'scripts/db-seed.ts',
-    'scripts/seed.ts',
-    'scripts/seed-dates.ts',
-    'scripts/local-d1-retry.ts',
-    'scripts/headers.ts',
-    '.github/actions/setup/action.yml',
-    '.github/actions/playwright/action.yml',
-    'pnpm-workspace.yaml',
-    '.node-version',
-    'wrangler.jsonc',
-    'tsconfig.json',
-    'static/favicon.svg',
-    'seed/sessions.ts',
-    'seed/data.sql',
-  ];
-  for (const path of runs) {
-    test(`${path} が変われば走らせる`, () => {
-      assert.equal(needsDevBuild([path]), true);
-    });
-  }
-
-  const skips: string[] = [
-    'src/server/operations/register.ts',
-    'migrations/0001_init.sql',
-    'test/operations.test.ts',
-    'docs/development.md',
-    'scripts/ci.ts',
-    '.github/workflows/ai-review.yml',
-    '.claude/skills/rename-session/rename-line.mjs',
-    'scripts/dev-open.ts',
-    'xsrc/lib/a.svelte',
-    'package.json.bak',
-  ];
-  for (const path of skips) {
-    test(`${path} だけなら走らせない`, () => {
-      assert.equal(needsDevBuild([path]), false);
-    });
-  }
-
-  test('走らせるファイルが1つでも混ざれば走らせる', () => {
-    assert.equal(needsDevBuild(['src/server/index.ts', 'src/lib/a.ts']), true);
-  });
-
-  test('一覧が空なら、判定を誤ったとみて走らせる', () => {
-    assert.equal(needsDevBuild([]), true);
-  });
-});
-
 describe('parseNulSeparated', () => {
   test('NUL で区切り、末尾の区切りの後の空を除く', () => {
     assert.deepEqual(parseNulSeparated('docs/開発.md\0 CLAUDE.md\0a\nb.md\0'), [
@@ -163,35 +90,33 @@ describe('parseNulSeparated', () => {
 
 describe('ci.yml の main の検査対象', () => {
   const workflow = load(readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8')) as {
-    jobs: { changes: { steps: { id?: string; run?: string }[] } };
+    jobs: {
+      changes: { steps: { id?: string; run?: string }[]; outputs: Record<string, string> };
+      'ci-ok': { needs: string[] };
+    };
   };
-  const main = workflow.jobs.changes.steps.find((step) => step.id === 'main');
-  assert.ok(main?.run, 'changes の main ステップに run が無い');
-  const script = main.run;
 
-  for (const [event, devBuild] of [
-    ['push', 'false'],
-    ['schedule', 'true'],
-    ['workflow_dispatch', 'true'],
-  ]) {
-    test(`${event} では dev_build=${devBuild} を出す`, (t) => {
-      const dir = mkdtempSync(join(tmpdir(), 'ci-main-'));
-      t.after(() => rmSync(dir, { recursive: true, force: true }));
-      const output = join(dir, 'output');
-      const run = spawnSync('bash', ['-e', '-c', script], {
-        cwd: dir,
-        encoding: 'utf8',
-        env: { GITHUB_EVENT_NAME: event, GITHUB_OUTPUT: output },
-      });
-      assert.ifError(run.error);
-      assert.equal(run.status, 0, run.stderr);
-      assert.deepEqual(readFileSync(output, 'utf8').trimEnd().split('\n').sort(), [
-        `dev_build=${devBuild}`,
-        'docs_only=false',
-        'repeat=false',
-      ]);
+  test('開発ビルドのジョブと出力は ci.yml に無い', () => {
+    assert.ok(!Object.hasOwn(workflow.jobs, 'e2e-dev'));
+    assert.ok(!workflow.jobs['ci-ok'].needs.includes('e2e-dev'));
+    assert.ok(!Object.hasOwn(workflow.jobs.changes.outputs, 'dev_build'));
+  });
+
+  test('PR 以外では通常の検査を走らせ、繰り返しは飛ばす', (t) => {
+    const main = workflow.jobs.changes.steps.find((step) => step.id === 'main');
+    assert.ok(main?.run, 'changes の main ステップに run が無い');
+    const dir = mkdtempSync(join(tmpdir(), 'ci-main-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const output = join(dir, 'output');
+    const run = spawnSync('bash', ['-e', '-c', main.run], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { GITHUB_OUTPUT: output },
     });
-  }
+    assert.ifError(run.error);
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(readFileSync(output, 'utf8').trimEnd().split('\n').sort(), ['docs_only=false', 'repeat=false']);
+  });
 });
 
 describe('ciOkVerdict', () => {
@@ -241,86 +166,39 @@ describe('ciOkVerdict', () => {
     assert.match(missing.ok ? '' : missing.reason, /worktree-pnpm/);
   });
 
-  test('main への push は e2e-dev と e2e-repeat が skipped なら通す', () => {
+  test('main への push は e2e-repeat が skipped なら通す', () => {
     const input: Needs = {
       'worktree-pnpm': { result: 'success' },
-      changes: { result: 'success', outputs: { docs_only: 'false', dev_build: 'false', repeat: 'false' } },
+      changes: { result: 'success', outputs: { docs_only: 'false', repeat: 'false' } },
       check: { result: 'success' },
       test: { result: 'success' },
       'test-node': { result: 'success' },
       migration: { result: 'success' },
       e2e: { result: 'success' },
-      'e2e-dev': { result: 'skipped' },
       'e2e-repeat': { result: 'skipped' },
     };
     assert.equal(ciOkVerdict(input).ok, true);
   });
 
-  describe('開発モードの e2e（e2e-dev）は dev_build で期待が変わる', () => {
-    function withDev(docsOnly: string, devBuild: string | undefined, dev: string, other = 'success'): Needs {
-      const outputs: Record<string, string> = { docs_only: docsOnly };
-      if (devBuild !== undefined) outputs.dev_build = devBuild;
-      return {
-        'worktree-pnpm': { result: 'success' },
-        changes: { result: 'success', outputs },
-        check: { result: other },
-        'e2e-dev': { result: dev },
-      };
-    }
-
-    const devCases: [string, Needs, boolean][] = [
-      ['dev_build が真で success', withDev('false', 'true', 'success'), true],
-      ['dev_build が真で skipped', withDev('false', 'true', 'skipped'), false],
-      ['dev_build が真で failure', withDev('false', 'true', 'failure'), false],
-      ['dev_build が偽で skipped', withDev('false', 'false', 'skipped'), true],
-      [
-        'dev_build が偽で success（走ったなら通っていればよいが、期待と違う）',
-        withDev('false', 'false', 'success'),
-        false,
-      ],
-      ['dev_build が無ければ、判定を誤ったとみて落とす', withDev('false', undefined, 'skipped'), false],
-      ['dev_build が真でも偽でもなければ落とす', withDev('false', '', 'skipped'), false],
-      ['文書だけなら dev_build が無くても skipped で通す', withDev('true', undefined, 'skipped', 'skipped'), true],
-      ['文書だけなら dev_build が真でも skipped', withDev('true', 'true', 'skipped', 'skipped'), true],
-      ['文書だけで e2e-dev が success', withDev('true', 'false', 'success', 'skipped'), false],
-      ['dev_build が偽でも、ほかの重いジョブは success が要る', withDev('false', 'false', 'skipped', 'skipped'), false],
-    ];
-    for (const [name, input, ok] of devCases) {
-      test(name, () => {
-        assert.equal(ciOkVerdict(input).ok, ok);
-      });
-    }
-
-    test('Object.prototype の名前（toString など）のジョブを、条件付きのジョブと取り違えない', () => {
-      for (const name of ['toString', 'constructor', 'hasOwnProperty', 'valueOf', '__proto__']) {
-        const input: Needs = {
-          'worktree-pnpm': { result: 'success' },
-          changes: { result: 'success', outputs: { docs_only: 'false', dev_build: 'false' } },
-        };
-        Object.defineProperty(input, name, { value: { result: 'skipped' }, enumerable: true });
-        assert.equal(ciOkVerdict(input).ok, false, name);
-      }
-    });
-
-    test('dev_build はほかのジョブの期待を変えない', () => {
+  test('Object.prototype の名前（toString など）のジョブを、条件付きのジョブと取り違えない', () => {
+    for (const name of ['toString', 'constructor', 'hasOwnProperty', 'valueOf', '__proto__']) {
       const input: Needs = {
         'worktree-pnpm': { result: 'success' },
-        changes: { result: 'success', outputs: { docs_only: 'false', dev_build: 'false' } },
-        e2e: { result: 'skipped' },
+        changes: { result: 'success', outputs: { docs_only: 'false' } },
       };
-      assert.equal(ciOkVerdict(input).ok, false);
-    });
+      Object.defineProperty(input, name, { value: { result: 'skipped' }, enumerable: true });
+      assert.equal(ciOkVerdict(input).ok, false, name);
+    }
   });
 
   describe('繰り返す e2e（e2e-repeat）は repeat で期待が変わる', () => {
     function withRepeat(repeat: string | undefined, result: string, docsOnly = 'false'): Needs {
-      const outputs: Record<string, string> = { docs_only: docsOnly, dev_build: 'true' };
+      const outputs: Record<string, string> = { docs_only: docsOnly };
       if (repeat !== undefined) outputs.repeat = repeat;
       return {
         'worktree-pnpm': { result: 'success' },
         changes: { result: 'success', outputs },
         check: { result: docsOnly === 'true' ? 'skipped' : 'success' },
-        'e2e-dev': { result: docsOnly === 'true' ? 'skipped' : 'success' },
         'e2e-repeat': { result },
       };
     }
@@ -371,12 +249,14 @@ describe('repeatFiles', () => {
         'e2e/fixtures.ts',
         'e2e/helpers.ts',
         'e2e/a11y-check.test.ts',
+        'e2e/design-samples.test.ts',
+        'e2e/layout-narrow-check.test.ts',
         'test/operations.test.ts',
         'src/lib/a.test.ts',
         'docs/development.md',
         'e2e/members.test.ts',
       ]),
-      ['e2e/a11y-check.test.ts', 'e2e/members.test.ts'],
+      ['e2e/members.test.ts'],
     );
   });
 
@@ -483,7 +363,7 @@ describe('changes.ts --repeat と e2e-repeat-count.ts の出力', () => {
       '--repeat',
     );
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout, 'repeat=true\nrepeat_files=e2e/a11y-check.test.ts e2e/login.test.ts\n');
+    assert.equal(result.stdout, 'repeat=true\nrepeat_files=e2e/login.test.ts\n');
   });
 
   test('changes.ts --repeat は選ぶものが無ければ repeat=false', () => {
