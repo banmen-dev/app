@@ -583,6 +583,7 @@ export const dictionary = defineDictionary({
   connection: '接続',
   sprintGoal: 'スプリントゴール',
   detail: '詳細',
+  // ワークスペースに作るサブタスクの決まった欄の既定名（scripts/workspace.test.ts で照合）。
   ac: '受け入れ基準',
   storyAcceptance: '受け入れ条件',
   due: '期日',

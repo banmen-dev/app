@@ -57,8 +57,11 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   await expect(underEpic).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
   const hint = epic.getByText(/ユーザーの視点から書けます/);
   await expect(hint).toBeHidden();
+  const draftRow = underEpic.locator('..');
+  const beforeFocusHeight = (await draftRow.boundingBox())?.height;
   await underEpic.focus();
   await expect(hint).toBeVisible();
+  expect((await draftRow.boundingBox())?.height).toBe(beforeFocusHeight);
   await expect(underEpic).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
   await underEpic.fill('残高\u200bを見せる');
   await underEpic.press('Enter');

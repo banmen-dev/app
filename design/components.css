@@ -2289,7 +2289,7 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 .draft-row.is-lead > .select { flex: none; width: auto; max-width: 100%; }
 .draft-row.is-lead > .input { flex: 1 1 14rem; }
 .draft-row > .draft-hint { flex-basis: 100%; margin: 0; padding-inline-start: calc(var(--space-5) + var(--space-2)); }
-.draft-row:not(:focus-within) > .draft-hint-on-focus { display: none; }
+.draft-row:not(:focus-within) > .draft-hint-on-focus { visibility: hidden; }
 @media (max-width: 760px) {
   .draft-row.is-lead > .input { flex-basis: 100%; }
   .draft-row.is-lead > .draft-hint { padding-inline-start: 0; }

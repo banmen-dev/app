@@ -314,6 +314,7 @@
     cardLinkCopied: "「{title}」のリンクをコピーしました",
     storyCreating: "作っています",
     dueClear: "クリア",
+    ganttDraftPlaceholder: "題を打って Enter",
     storyTitleExample: "〇〇として、△△のために、□□したい",
     storyTitleHint: "「{example}」の形で、ユーザーの視点から書けます。",
     storyTitleDraftHint: "「{example}」の形で、ユーザーの視点から書けます。Enter で作成します。",
@@ -819,10 +820,10 @@
   function draftRow(kind, key, label, placeholder, lead, issueType) {
     const id = `draft-${kind}-${key}`;
     const story = issueType === "story";
-    const showExample = story && !compactGanttDraft(key);
+    const example = draftTitlePlaceholder(key, issueType, placeholder ?? `${label}（題を打って Enter）`);
     const hintId = `${id}-hint`;
     return `<div class="draft-row${lead ? " is-lead" : ""}" data-draft-row>${icon("plus")}${lead || ""}<label class="visually-hidden" for="${id}">${esc(label)}</label>` +
-      `<input class="input" id="${id}" data-draft="${kind}:${key}" placeholder="${esc(showExample ? t("storyTitleExample") : placeholder ?? `${label}（題を打って Enter）`)}" autocomplete="off" enterkeyhint="done"${story ? ` aria-describedby="${hintId}"` : ""}>` +
+      `<input class="input" id="${id}" data-draft="${kind}:${key}" placeholder="${esc(example)}" autocomplete="off" enterkeyhint="done"${story ? ` aria-describedby="${hintId}"` : ""}>` +
       `${issueType ? `<p class="field-hint draft-hint${kind === "new-story" ? " draft-hint-on-focus" : ""}" id="${hintId}"${story ? "" : " hidden"}>${esc(storyTitleHint(true))}</p>` : ""}</div>`;
   }
   // バックログの木の末尾の、種類（エピック、ストーリー、タスク）を選べる1つの空の行（本番の木の末尾の DraftRow。#1645）。
@@ -832,7 +833,15 @@
     epic: t("epic"), story: t("story"),
     ...(backlog ? { bug: t("bug"), issueTask: t("issueTask") } : {}), task: t("task"),
   });
-  const compactGanttDraft = (key) => key === "gantt-root" && matchMedia("(max-width: 1000px)").matches;
+  const ganttDraftWidth = matchMedia("(max-width: 1000px)");
+  function draftTitlePlaceholder(key, kind, fallback) {
+    if (key === "gantt-root" && ganttDraftWidth.matches) return t("ganttDraftPlaceholder");
+    return kind === "story" ? t("storyTitleExample") : fallback;
+  }
+  ganttDraftWidth.addEventListener("change", () => {
+    const input = document.querySelector('[data-draft="kind:gantt-root"]');
+    if (input) input.placeholder = draftTitlePlaceholder("gantt-root", draftKind, `${t(draftKind)}を足す（題を打って Enter）`);
+  });
   function draftKindRow(key = "root") {
     const words = draftKindWords(key === "root");
     const selected = words[draftKind] ? draftKind : "task";
@@ -842,7 +851,7 @@
       `<label><input type="radio" name="${name}" value="${k}" data-draft-kind${k === selected ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div>`;
     const select = key === "root" ? "" : `<select class="select gantt-sample-kind" aria-label="足す種類" data-draft-kind>${kinds.map(([k, label]) =>
       `<option value="${k}"${k === selected ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
-    return draftRow("kind", key, `${words[selected]}を足す`, compactGanttDraft(key) ? "題を打って Enter" : undefined, radios + select, selected);
+    return draftRow("kind", key, `${words[selected]}を足す`, undefined, radios + select, selected);
   }
   // ボードの列の末尾の空の行の下に並べる、作る前に選ぶ担当と期日のチップ（.draft-attrs。本番の DraftAttrs。#1501）。
   // 選んだ値は見本の中の draftChoices に列ごとに持ち、題を打って Enter で作ると、そのタスクに付けて空に戻す
@@ -2978,8 +2987,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   function updateDraftTitle(input, label, fallback, kind) {
     const story = kind === "story";
     const hint = document.getElementById(`${input.id}-hint`);
-    const compact = compactGanttDraft(input.dataset.draft.split(":")[1]);
-    input.placeholder = compact ? "題を打って Enter" : story ? t("storyTitleExample") : fallback;
+    input.placeholder = draftTitlePlaceholder(input.dataset.draft.split(":")[1], kind, fallback);
     document.querySelector(`label[for="${input.id}"]`).textContent = label;
     hint.hidden = !story;
     if (story) input.setAttribute("aria-describedby", hint.id);
