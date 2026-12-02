@@ -94,7 +94,7 @@ h1, h2, h3 { text-wrap: balance; }
 .topbar .org-menu { position: relative; display: block; min-width: 0; }
 .topbar .org-menu-button {
   position: relative; display: flex; align-items: center; gap: var(--space-1); width: auto; max-width: 100%; min-height: 36px;
-  padding: var(--space-1) var(--space-2); border-color: transparent; background: transparent; font-size: var(--text-sm);
+  padding: var(--space-1) var(--space-2); border-width: var(--topbar-rule-width); border-color: transparent; background: transparent; font-size: var(--text-sm);
 }
 .topbar .org-menu-button:hover,
 .topbar .org-menu-button[aria-expanded="true"] { border-color: var(--color-line); background: var(--color-surface); }
@@ -302,7 +302,7 @@ h1, h2, h3 { text-wrap: balance; }
 .account-menu { position: relative; min-width: 0; max-width: 100%; }
 .account-menu-button {
   position: relative; display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; text-align: left;
-  padding: var(--space-1) var(--space-2); border-radius: var(--radius-1); border: 1px solid transparent; background: none;
+  padding: var(--space-1) var(--space-2); border-radius: var(--radius-1); border: var(--topbar-rule-width) solid transparent; background: none;
   font-size: var(--text-sm); overflow-wrap: anywhere;
 }
 /* 届いた招待の点。読み上げの名前には含めず、強制カラーでも縁で形を残す。 */
@@ -328,7 +328,7 @@ h1, h2, h3 { text-wrap: balance; }
 /* 上の帯。本文やメニューを送っても上に残す（地の色を付ける）。左端の開閉のボタンは、左のメニューの項目の左端（綴じの内側の余白 --space-4）に揃える */
 .topbar {
   display: flex; align-items: center; justify-content: flex-start; gap: var(--space-2); flex-wrap: wrap;
-  box-sizing: border-box; min-height: var(--header-height); border-bottom: var(--rule-double);
+  box-sizing: border-box; min-height: var(--header-height); border-bottom: var(--topbar-rule-width) solid var(--color-line);
   padding-block: var(--space-1);
   position: sticky; top: 0; z-index: 8; background: var(--color-bg);
   padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
@@ -347,7 +347,8 @@ h1, h2, h3 { text-wrap: balance; }
   --crumbs-min-height: var(--space-6);
   --crumbs-height: max(var(--crumbs-min-height), calc(var(--text-sm) * var(--leading-body)));
   --tabs-min-height: calc(var(--space-6) + var(--space-3));
-  --tabs-height: max(var(--tabs-min-height), calc(var(--text-sm) * var(--leading-body) + 2px));
+  --tab-indicator-width: 2px;
+  --tabs-height: max(var(--tabs-min-height), calc(var(--text-sm) * var(--leading-body) + var(--tab-indicator-width)));
   --tabs-rule-width: 1px;
   --sticky-top: calc(var(--header-height) + var(--sticky-crumbs-height, 0px) + var(--sticky-tabs-height, 0px));
 }
@@ -401,7 +402,7 @@ a.breadcrumb-item:hover { color: var(--color-fg); text-decoration: underline; }
   box-sizing: border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; flex: none;
   min-height: var(--tabs-height); padding: 0 var(--space-3);
   font-size: var(--text-sm); white-space: nowrap; color: var(--color-muted); text-decoration: none;
-  border-bottom: 2px solid transparent;
+  border-bottom: var(--tab-indicator-width) solid transparent;
 }
 .route-tab::after, .route-tab-probe::after { content: attr(data-label); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; }
 .route-tab:hover { color: var(--color-fg); }
@@ -446,7 +447,7 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
    候補の小窓は帯の下へ重ね、狭い幅では欄を帯の1行に広げて小窓を画面の幅に収める */
 .nav-search {
   position: relative; display: flex; align-items: center; gap: var(--space-2); flex: 0 1 18rem; min-width: 9rem;
-  border: 1px solid var(--color-control-edge); background: var(--color-surface); border-radius: var(--radius-1); padding-inline: var(--space-2);
+  border: var(--topbar-rule-width) solid var(--color-control-edge); background: var(--color-surface); border-radius: var(--radius-1); padding-inline: var(--space-2);
 }
 .nav-search:focus-within { outline: 2px solid var(--color-accent); outline-offset: -1px; border-color: var(--color-accent); }
 .nav-search > .ico { flex: none; color: var(--color-muted); }
@@ -492,8 +493,7 @@ button.route-tab[aria-expanded="true"] { color: var(--color-fg); }
 }
 /* 760px を超える幅では帯を1段に固定し、帯の高さ（綴じの貼り付く位置）がずれないようにする。幅が足りないときは検索の欄（9rem まで）、アカウントの長い表示名、所属していない管理者の印が縮む */
 @media not (max-width: 760px) {
-  .topbar { flex-wrap: nowrap; border-bottom-width: var(--topbar-rule-width); }
-  .topbar .nav-search, .topbar .org-menu-button, .topbar .account-menu-button { border-width: var(--topbar-rule-width); }
+  .topbar { flex-wrap: nowrap; }
   .topbar > :not(.account-menu, .nav-search, .org-menu), .topbar-tools > * { flex: none; }
   /* 組織の切り替えは縮めず、幅が足りないときは検索の欄とアカウントの表示名が受ける。
      長い名前は幅の上限（16rem と、画面の幅の 1/4 の小さいほう）で省略して受け、帯を1段に保つ。

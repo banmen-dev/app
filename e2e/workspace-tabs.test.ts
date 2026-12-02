@@ -36,6 +36,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
     const crumbs = (await page.locator('.sheet-crumbs').boundingBox())!;
     const tabs = (await page.locator('.sheet-tabs').boundingBox())!;
     expect(topbar.y).toBe(0);
+    // CSS の行高とブラウザーの描画座標の端数を許容する。
     expect(Math.abs(crumbs.y - (topbar.y + topbar.height))).toBeLessThan(1);
     expect(Math.abs(tabs.y - (crumbs.y + crumbs.height))).toBeLessThan(1);
     await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).not.toBeInViewport();
@@ -193,6 +194,7 @@ test.describe('左のメニューを広げた 800px', () => {
 
     const list = page.getByRole('list', { name: 'ワークスペースのその他の画面' });
     await expect(list).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => list.evaluate((menu) => menu.scrollHeight > menu.clientHeight)).toBe(true);
     await expect(list.getByRole('link').last()).toHaveText('設定');
     await list.getByRole('link', { name: '設定', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`${WORKSPACE}/settings$`));
