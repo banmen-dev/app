@@ -339,7 +339,8 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
                   eb.fn
                     .agg<string>('json_group_array', [eb.fn('json_array', ['stories.position', 'stories.id'])])
                     .orderBy('stories.position')
-                    .orderBy('stories.id'),
+                    .orderBy('stories.id')
+                    .as('positions'),
                 );
               return qb.where((eb) => eb(current, '=', expected));
             }),

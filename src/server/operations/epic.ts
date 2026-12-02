@@ -199,7 +199,8 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
                   eb.fn
                     .agg<string>('json_group_array', [eb.fn('json_array', ['epics.position', 'epics.id'])])
                     .orderBy('epics.position')
-                    .orderBy('epics.id'),
+                    .orderBy('epics.id')
+                    .as('positions'),
                 );
               return qb.where((eb) => eb(current, '=', expected));
             }),
