@@ -276,7 +276,6 @@
             class="weekdays"
             role="group"
             aria-labelledby="{id}-weekdays"
-            aria-invalid={feedback?.error === 'meCapacitySelectDay' || undefined}
             aria-describedby={feedback?.error === 'meCapacitySelectDay' ? `${id}-daily-error` : undefined}
           >
             {#each days as day, index (day)}
