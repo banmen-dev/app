@@ -1284,7 +1284,9 @@
       convertDialog?.show({ kind, id: item.id, title: item.title }, trigger);
   }
   const openTaskConvert = openConvertDialog('task');
-  const openStoryConvert = openConvertDialog('story');
+  function openStoryConvert(story: BacklogStory, trigger: HTMLElement): void {
+    convertDialog?.show({ kind: 'story', id: story.id, title: story.title, issueType: story.issue_type }, trigger);
+  }
   const openEpicConvert = openConvertDialog('epic');
 
   function converted(outcome: ConvertOutcome): void {
@@ -1535,7 +1537,7 @@
     canMoveDown={place !== undefined && place.index < place.count - 1}
     onMove={canWrite && !filtering ? reorderStory : undefined}
     onMoveParent={canWrite && (place?.parentId != null || openEpics.length > 0) ? openStoryMoveDialog : undefined}
-    onConvert={canWrite && story.issue_type === 'story' ? openStoryConvert : undefined}
+    onConvert={canWrite ? openStoryConvert : undefined}
     dnd={rowDnd}
   >
     {#snippet addRow()}

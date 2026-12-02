@@ -1,6 +1,6 @@
 import { tick } from 'svelte';
 import { focusPageHeading } from './focus-heading.ts';
-import type { ConvertOutcome, ConvertTo } from './convert-kind.ts';
+import { convertWord, type ConvertOutcome, type ConvertTo } from './convert-kind.ts';
 import { showToast } from './toast.svelte.ts';
 import { t } from './vocabulary.svelte.ts';
 
@@ -28,7 +28,10 @@ export async function finishConvert(
   showToast(
     outcome.already
       ? t('convertKindChanged')
-      : t('convertKindDone', { from: t(outcome.from.kind), to: t(outcome.to.kind) }),
+      : t('convertKindDone', {
+          from: t(convertWord(outcome.from.kind, outcome.from.issueType)),
+          to: t(convertWord(outcome.to.kind, outcome.to.issueType)),
+        }),
     'check',
   );
   await hooks.close?.();

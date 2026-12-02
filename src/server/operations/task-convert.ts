@@ -1,19 +1,17 @@
 // タスクをストーリーかエピックに変える（task-convert）。docs/data-model.md の「書き込みの単位」の「種類の変更」
 import { now } from '../../shared/clock.ts';
-import {
-  taskConvert,
-  type TaskConvertConflictReason,
-  type TaskConvertKind,
-} from '../../shared/operations/task/index.ts';
+import { taskConvert, type TaskConvertConflictReason } from '../../shared/operations/task/index.ts';
 import { sameValue, type OrganizationDb } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import {
+  conversionDestination,
   conversionStatements,
   convertedToOf,
   insertConvertedStatement,
   notFoundOf,
   tailPositionOf,
+  type ItemKind,
 } from './kind-conversion.ts';
 import { categoryRow } from './definition-refs.ts';
 import { dependenciesOf } from './task-dependency.ts';
@@ -99,7 +97,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, taskId: strin
 type Source = NonNullable<Awaited<ReturnType<typeof readSource>>>;
 
 // 変えられない理由。変えられるなら null。行き先がエピックなら、置く先のエピックの完了は見ない（最上段に置く）
-export function convertBlockOf(source: Source, kind: TaskConvertKind): TaskConvertConflictReason | null {
+export function convertBlockOf(source: Source, kind: ItemKind): TaskConvertConflictReason | null {
   if (source.completed_at !== null) return 'completed';
   if (source.is_imported === 1) return 'imported';
   if (source.sprint_id !== null) return 'in_sprint';
@@ -116,7 +114,7 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
   const taskId = input.task_id;
-  const kind = input.kind;
+  const { kind, issueType } = conversionDestination(input.kind);
 
   const source = await readSource(db, workspaceId, taskId);
   if (source === undefined) {
@@ -261,6 +259,7 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
     // 2. 先の行を作る。1 が元を削除したときだけ
     insertConvertedStatement(db, kind, {
       id: newId,
+      issueType,
       workspaceId,
       title: source.title,
       bodyMd: source.body_md,
@@ -281,12 +280,12 @@ export const taskConvertOperation = implement(taskConvert, async ({ db, actor, w
       at,
       convertedAt,
       from: { kind: 'task', id: taskId, title: source.title },
-      to: { kind, id: newId },
+      to: { kind, id: newId, issueType },
       created,
     }),
   ]);
 
-  if ((results[0]?.changes ?? 0) > 0) return { task_id: taskId, kind, id: newId };
+  if ((results[0]?.changes ?? 0) > 0) return { task_id: taskId, kind: input.kind, id: newId };
 
   // 書けなかった。閉じたか、タスクが無いか、別の要求が先に変えた。読み直して理由を返す
   await throwIfClosed(db, workspaceId);

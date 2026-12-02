@@ -809,6 +809,7 @@ export const dictionary = defineDictionary({
   // 所属する閉じていないワークスペースが無いとき。案内はワークスペースの面に出すので、ここは線画の無い短い1行にして案内を重ねない
   activityEmptyNoWorkspaceText: '{workspace}に所属すると、{task}、{story}、{epic}の更新がここに並びます。',
   activityCreated: '{actor}が作成した',
+  activityIssueTypeChanged: '{actor}が{from}を{to}に変えた',
   activityUpdated: '{actor}が{fields}を変更した',
   activityChanged: '{actor}が変更した',
   activityCompleted: '{actor}が{done}にした',
@@ -2488,11 +2489,12 @@ export const dictionary = defineDictionary({
   treeDeleteClearedKeepAsk:
     '{done}した{epic}は、配下の{story}を親なしで残して削除できません。{requester}か{leader}に、{epic}の{done}を取り消してもらってください。',
   treeDeleteAllLeaderOnly: '配下に他の人が作ったものがあるため、まとめて削除できるのは{leader}だけです。',
-  // 種類を変える（ConvertKindDialog。引き出しと行の「⋯」から開く）。作り直すので ID と URL が変わる
+  // 種類を変える（ConvertKindDialog。引き出しと行の「⋯」から開く）。
   convertKind: '種類を変える',
   convertKindTitle: '「{title}」の種類を変える',
   convertKindField: '変える先',
   convertKindHint: '作り直すので、URL が変わります。変える前の URL を開くと、変えた先へ案内します。',
+  convertKindSameLevelHint: 'ID、URL、お気に入りはそのままです。変更履歴に種類が残ります。',
   convertKindSubmit: '変える',
   convertKindSubmitting: '変えています',
   convertKindDone: '{from}を{to}に変えました',
@@ -2519,7 +2521,7 @@ export const dictionary = defineDictionary({
   convertBlockedHasDependencies:
     '前後の関係がある{task}は、種類を変えられません。相手がアーカイブや受信箱にある場合は、バックログに戻してから関係を外してください',
   convertBlockedHasFieldValues: '決まった欄に値がある{task}は、種類を変えられません。先に欄の値を消してください',
-  convertBlockedParentCompleted: '置く先の{epic}が{done}しているため、{story}に変えられません',
+  convertBlockedParentCompleted: '置く先の{epic}が{done}しているため、ストーリー・バグ・タスクには変えられません',
   convertBlockedParentCompletedStory:
     '親の{epic}が{done}しているため、種類を変えられません。先に{epic}の{done}を取り消してください',
   convertBlockedTooLong:

@@ -1,16 +1,13 @@
 // エピックをストーリーかタスクに変える（epic-convert）。書き方は task-convert と同じ（docs/data-model.md の「書き込みの単位」の「種類の変更」）
 import { now } from '../../shared/clock.ts';
-import {
-  epicConvert,
-  type EpicConvertConflictReason,
-  type EpicConvertKind,
-} from '../../shared/operations/epic/index.ts';
+import { epicConvert, type EpicConvertConflictReason } from '../../shared/operations/epic/index.ts';
 import { sameValue, type OrganizationDb } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { categoryRow } from './definition-refs.ts';
 import { implement } from './implement.ts';
 import {
+  conversionDestination,
   conversionStatements,
   convertedToOf,
   insertConvertedStatement,
@@ -66,7 +63,7 @@ export const epicConvertOperation = implement(epicConvert, async ({ db, actor, w
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
   const epicId = input.epic_id;
-  const kind: EpicConvertKind = input.kind;
+  const { kind, issueType } = conversionDestination(input.kind);
 
   const source = await readSource(db, workspaceId, epicId);
   if (source === undefined) {
@@ -146,6 +143,7 @@ export const epicConvertOperation = implement(epicConvert, async ({ db, actor, w
     // 2. 先の行を作る。1 が元を削除したときだけ。作った人は元の作った人
     insertConvertedStatement(db, kind, {
       id: newId,
+      issueType,
       workspaceId,
       title: source.title,
       bodyMd: source.body_md,
@@ -165,12 +163,12 @@ export const epicConvertOperation = implement(epicConvert, async ({ db, actor, w
       at,
       convertedAt,
       from: { kind: 'epic', id: epicId, title: source.title },
-      to: { kind, id: newId },
+      to: { kind, id: newId, issueType },
       created,
     }),
   ]);
 
-  if ((results[0]?.changes ?? 0) > 0) return { epic_id: epicId, kind, id: newId };
+  if ((results[0]?.changes ?? 0) > 0) return { epic_id: epicId, kind: input.kind, id: newId };
 
   // 書けなかった。閉じたか、エピックが無いか、別の要求が先に変えた。読み直して理由を返す
   await throwIfClosed(db, workspaceId);

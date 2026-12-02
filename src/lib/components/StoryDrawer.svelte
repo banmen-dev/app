@@ -1155,7 +1155,7 @@
     if (hasDraft() && !(await confirmDiscard())) return;
     // 確認を待つ間に、閉じた、消えた、削除できなくなったときは開かない
     if (!alive || leaving || story === null || !canDelete) return;
-    convertDialog?.show({ kind: 'story', id: story.id, title: story.title }, trigger);
+    convertDialog?.show({ kind: 'story', id: story.id, title: story.title, issueType: story.issue_type }, trigger);
   }
 
   function convertFinished(outcome: ConvertOutcome): void {
@@ -1174,7 +1174,7 @@
       });
     }
     // 削除できない人には、項目を出さず、理由を本文の下に出す（タスクの引き出しと同じ。項目に添えると、メニューの押せない項目の薄さで読みにくい）
-    if (canDelete && story?.issue_type === 'story') {
+    if (canDelete) {
       items.push({
         key: 'convert',
         label: t('convertKind'),

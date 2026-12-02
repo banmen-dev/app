@@ -1,17 +1,15 @@
 // ストーリーをタスクかエピックに変える（story-convert）。書き方は task-convert と同じ（docs/data-model.md の「書き込みの単位」の「種類の変更」）
 import { now } from '../../shared/clock.ts';
-import {
-  storyConvert,
-  type StoryConvertConflictReason,
-  type StoryConvertKind,
-} from '../../shared/operations/story/index.ts';
-import { STORY_TEXT_MAX_LENGTH } from '../../shared/story.ts';
+import { storyConvert, type StoryConvertConflictReason } from '../../shared/operations/story/index.ts';
+import { issueTypeSchema, STORY_TEXT_MAX_LENGTH } from '../../shared/story.ts';
 import { sameValue, type OrganizationDb } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
+import { changeLogStatement } from './change-log-merge.ts';
 import { categoryRow } from './definition-refs.ts';
 import { implement } from './implement.ts';
 import {
+  conversionDestination,
   conversionStatements,
   convertedToOf,
   insertConvertedStatement,
@@ -37,6 +35,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, storyId: stri
         )
         .select((eb) => [
           'stories.title',
+          'stories.issue_type',
           'stories.acceptance_criteria_md',
           'stories.body_md',
           'stories.due_on',
@@ -61,7 +60,6 @@ async function readSource(db: OrganizationDb, workspaceId: string, storyId: stri
             .as('has_children'),
         ])
         .where('stories.id', '=', storyId)
-        .where('stories.issue_type', '=', 'story')
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null),
     ),
@@ -92,7 +90,7 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
   const storyId = input.story_id;
-  const kind: StoryConvertKind = input.kind;
+  const { kind, issueType } = conversionDestination(input.kind);
 
   const source = await readSource(db, workspaceId, storyId);
   if (source === undefined) {
@@ -102,13 +100,23 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
   }
   // 作った人とリーダー（管理者を含む）だけ。権限は、変えられない理由より先に見る
   if (!mayDeleteOwned(source.created_by, actor, workspace)) throw new ApiError(403, 'forbidden');
+  const sourceType = issueTypeSchema.parse(source.issue_type);
+  const targetType = kind === 'story' ? (issueType ?? 'story') : undefined;
+  if (targetType === sourceType) {
+    await throwIfClosed(db, workspaceId);
+    return { story_id: storyId, kind: input.kind, id: storyId };
+  }
+  if (input.expected_issue_type !== undefined && input.expected_issue_type !== sourceType) {
+    await throwIfClosed(db, workspaceId);
+    throw new ApiError(409, 'conflict', { reason: 'changed' });
+  }
   const blocked = convertBlockOf(source);
   if (blocked !== null) throw new ApiError(409, 'conflict', { reason: blocked });
 
   // 区分は、親のエピックから引き継いでいた値、無ければストーリー自身の値。削除された区分は引き継がない
   const inheritedCategoryId = source.parent_epic_id !== null ? source.epic_category_id : source.category_id;
   const categoryId =
-    inheritedCategoryId === null
+    targetType !== undefined || inheritedCategoryId === null
       ? null
       : ((await db.first(db.statement((q) => categoryRow(q, workspaceId, inheritedCategoryId).select('categories.id'))))
           ?.id ?? null);
@@ -120,10 +128,8 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
         );
 
   const body = convertedBodyOf(source);
-  const position = await tailPositionOf(db, workspaceId, kind);
   const at = now();
   const convertedAt = at.toISOString();
-  const newId = uuidv7(at);
 
   // 先の作成の履歴。作成と同じ形（欄ごとの [前, 後]）
   const created: Record<string, [null, unknown]> = { title: [null, source.title] };
@@ -133,96 +139,124 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
   if (source.link_url !== null) created.link_url = [null, source.link_url];
   if (category !== null && category !== undefined) created.category = [null, { id: category.id, name: category.name }];
 
-  const results = await db.batch([
-    // 1. 元を、読んだとおりの状態のときだけ論理削除する。読んでから書くまでに、ストーリーか親が変わったか、配下のタスクが付いたか、
-    //    完了したか、別の要求が先に変えたら 0 行（先の行も対応も書かない）
-    db.statement((q) =>
-      q
-        .updateTable('stories')
-        .set({ deleted_at: convertedAt, updated_at: convertedAt })
-        .where((eb) =>
-          eb.and([
-            eb('stories.id', '=', storyId),
-            eb('stories.workspace_id', '=', workspaceId),
-            eb('stories.deleted_at', 'is', null),
-            eb('stories.completed_at', 'is', null),
-            eb('stories.title', '=', source.title),
-            sameValue('stories.acceptance_criteria_md', source.acceptance_criteria_md),
-            sameValue('stories.body_md', source.body_md),
-            sameValue('stories.due_on', source.due_on),
-            sameValue('stories.start_on', source.start_on),
-            sameValue('stories.link_url', source.link_url),
-            sameValue('stories.created_by', source.created_by),
-            sameValue('stories.category_id', source.category_id),
-            sameValue('stories.epic_id', source.epic_id),
-            eb.exists(openWorkspace(q, organizationId, workspaceId)),
-            eb.not(
-              eb.exists(
-                eb
-                  .selectFrom('tasks')
-                  .select('tasks.id')
-                  .whereRef('tasks.story_id', '=', 'stories.id')
-                  .where('tasks.workspace_id', '=', workspaceId)
-                  .where('tasks.deleted_at', 'is', null),
-              ),
+  const update = db.statement((q) =>
+    q
+      .updateTable('stories')
+      .set(
+        targetType === undefined
+          ? { deleted_at: convertedAt, updated_at: convertedAt }
+          : { issue_type: targetType, body_md: body, acceptance_criteria_md: null, updated_at: convertedAt },
+      )
+      .where((eb) =>
+        eb.and([
+          eb('stories.id', '=', storyId),
+          eb('stories.workspace_id', '=', workspaceId),
+          eb('stories.deleted_at', 'is', null),
+          eb('stories.completed_at', 'is', null),
+          eb('stories.title', '=', source.title),
+          eb('stories.issue_type', '=', sourceType),
+          sameValue('stories.acceptance_criteria_md', source.acceptance_criteria_md),
+          sameValue('stories.body_md', source.body_md),
+          sameValue('stories.due_on', source.due_on),
+          sameValue('stories.start_on', source.start_on),
+          sameValue('stories.link_url', source.link_url),
+          sameValue('stories.created_by', source.created_by),
+          sameValue('stories.category_id', source.category_id),
+          sameValue('stories.epic_id', source.epic_id),
+          eb.exists(openWorkspace(q, organizationId, workspaceId)),
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('tasks')
+                .select('tasks.id')
+                .whereRef('tasks.story_id', '=', 'stories.id')
+                .where('tasks.workspace_id', '=', workspaceId)
+                .where('tasks.deleted_at', 'is', null),
             ),
-            // 親のエピックが、読んだときと同じ状態（完了していない。同じ区分。削除されていれば削除されたまま）
-            source.epic_id === null
-              ? eb.val(true)
-              : source.parent_epic_id === null
-                ? eb.exists(
-                    eb
-                      .selectFrom('epics as parent')
-                      .select('parent.id')
-                      .where('parent.id', '=', source.epic_id)
-                      .where('parent.workspace_id', '=', workspaceId)
-                      .where('parent.deleted_at', 'is not', null),
-                  )
-                : eb.exists(
-                    eb
-                      .selectFrom('epics as parent')
-                      .select('parent.id')
-                      .where('parent.id', '=', source.parent_epic_id)
-                      .where('parent.workspace_id', '=', workspaceId)
-                      .where('parent.deleted_at', 'is', null)
-                      .where('parent.completed_at', 'is', null)
-                      .where(sameValue('parent.category_id', source.epic_category_id)),
-                  ),
-            // 引き継ぐ区分が、今も振れる（削除されていない）
-            categoryId === null
-              ? eb.val(true)
-              : eb.exists(categoryRow(q, workspaceId, categoryId).select('categories.id')),
-          ]),
-        ),
-    ),
-    // 2. 先の行を作る。1 が元を削除したときだけ。作った人は元の作った人
-    insertConvertedStatement(db, kind, {
-      id: newId,
-      workspaceId,
-      title: source.title,
-      bodyMd: body,
-      dueOn: source.due_on,
-      startOn: source.start_on,
-      linkUrl: source.link_url,
-      categoryId,
-      createdBy: source.created_by,
-      position,
-      convertedAt,
-    }),
-    // 3〜6. 元と先の対応、お気に入りの付け替え、元の履歴（delete）、先の履歴（create）。先の行が書けたときだけ
-    ...conversionStatements(db, {
-      organizationId,
-      workspaceId,
-      actorUserId,
-      at,
-      convertedAt,
-      from: { kind: 'story', id: storyId, title: source.title },
-      to: { kind, id: newId },
-      created,
-    }),
-  ]);
+          ),
+          // 親のエピックが、読んだときと同じ状態（完了していない。同じ区分。削除されていれば削除されたまま）
+          source.epic_id === null
+            ? eb.val(true)
+            : source.parent_epic_id === null
+              ? eb.exists(
+                  eb
+                    .selectFrom('epics as parent')
+                    .select('parent.id')
+                    .where('parent.id', '=', source.epic_id)
+                    .where('parent.workspace_id', '=', workspaceId)
+                    .where('parent.deleted_at', 'is not', null),
+                )
+              : eb.exists(
+                  eb
+                    .selectFrom('epics as parent')
+                    .select('parent.id')
+                    .where('parent.id', '=', source.parent_epic_id)
+                    .where('parent.workspace_id', '=', workspaceId)
+                    .where('parent.deleted_at', 'is', null)
+                    .where('parent.completed_at', 'is', null)
+                    .where(sameValue('parent.category_id', source.epic_category_id)),
+                ),
+          // 引き継ぐ区分が、今も振れる（削除されていない）
+          categoryId === null
+            ? eb.val(true)
+            : eb.exists(categoryRow(q, workspaceId, categoryId).select('categories.id')),
+        ]),
+      ),
+  );
+  if (targetType !== undefined) {
+    const changes: Record<string, [unknown, unknown]> = { issue_type: [sourceType, targetType] };
+    if (source.acceptance_criteria_md !== null) {
+      changes.acceptance_criteria_md = [source.acceptance_criteria_md, null];
+      changes.body_md = [source.body_md, body];
+    }
+    const [result] = await db.batch([
+      update,
+      changeLogStatement(
+        db,
+        { entityType: 'story', workspaceId, entityId: storyId },
+        {
+          actorUserId,
+          at,
+          changes,
+          mergeTarget: undefined,
+        },
+      ),
+    ]);
+    if ((result?.changes ?? 0) > 0) return { story_id: storyId, kind: input.kind, id: storyId };
+  } else {
+    const position = await tailPositionOf(db, workspaceId, kind);
+    const newId = uuidv7(at);
+    const results = await db.batch([
+      update,
+      // 2. 先の行を作る。1 が元を削除したときだけ。作った人は元の作った人
+      insertConvertedStatement(db, kind, {
+        id: newId,
+        workspaceId,
+        title: source.title,
+        bodyMd: body,
+        dueOn: source.due_on,
+        startOn: source.start_on,
+        linkUrl: source.link_url,
+        categoryId,
+        createdBy: source.created_by,
+        position,
+        convertedAt,
+      }),
+      // 3〜6. 元と先の対応、お気に入りの付け替え、元の履歴（delete）、先の履歴（create）。先の行が書けたときだけ
+      ...conversionStatements(db, {
+        organizationId,
+        workspaceId,
+        actorUserId,
+        at,
+        convertedAt,
+        from: { kind: 'story', id: storyId, title: source.title, issueType: sourceType },
+        to: { kind, id: newId },
+        created,
+      }),
+    ]);
 
-  if ((results[0]?.changes ?? 0) > 0) return { story_id: storyId, kind, id: newId };
+    if ((results[0]?.changes ?? 0) > 0) return { story_id: storyId, kind: input.kind, id: newId };
+  }
 
   // 書けなかった。閉じたか、ストーリーが無いか、別の要求が先に変えた。読み直して理由を返す
   await throwIfClosed(db, workspaceId);
@@ -235,6 +269,9 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
       reason: 'changed' satisfies StoryConvertConflictReason,
       converted_to: { kind: converted.to_kind, id: converted.to_id },
     });
+  }
+  if (targetType !== undefined && current.issue_type === targetType) {
+    return { story_id: storyId, kind: input.kind, id: storyId };
   }
   throw new ApiError(409, 'conflict', { reason: convertBlockOf(current) ?? 'changed' });
 });

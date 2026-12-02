@@ -1,5 +1,6 @@
 // 種類の変更（task-convert、story-convert、epic-convert）が共通で使う、元と先の対応の読み取りと、書き込みの後ろ半分の文。
 // docs/data-model.md の kind_conversions と「書き込みの単位」の「種類の変更」
+import type { IssueType } from '../../shared/story.ts';
 import { generateKeyBetween } from 'fractional-indexing';
 import {
   backlogTasksUnder,
@@ -13,6 +14,16 @@ import { uuidv7 } from '../uuid.ts';
 import { changeLogColumns } from './write-guards.ts';
 
 export type ItemKind = 'epic' | 'story' | 'task';
+
+// API の行き先を、保存先の表と stories の課題タイプへ写す。
+export function conversionDestination(kind: ItemKind | 'bug' | 'issue_task'): {
+  kind: ItemKind;
+  issueType?: IssueType;
+} {
+  if (kind === 'bug') return { kind: 'story', issueType: 'bug' };
+  if (kind === 'issue_task') return { kind: 'story', issueType: 'task' };
+  return { kind };
+}
 
 const favoriteColumn = { task: 'task_id', story: 'story_id', epic: 'epic_id' } as const;
 
@@ -50,8 +61,8 @@ export type ConversionWrite = {
   actorUserId: string;
   at: Date;
   convertedAt: string;
-  from: { kind: ItemKind; id: string; title: string };
-  to: { kind: ItemKind; id: string };
+  from: { kind: ItemKind; id: string; title: string; issueType?: IssueType };
+  to: { kind: ItemKind; id: string; issueType?: IssueType };
   // 先の作成の履歴の欄（作成と同じ形の [前, 後]）。元の種類と ID（converted_from）はここで足す
   created: Record<string, [null, unknown]>;
 };
@@ -69,6 +80,12 @@ export function conversionStatements(db: OrganizationDb, write: ConversionWrite)
       .where('kind_conversions.from_kind', '=', from.kind)
       .where('kind_conversions.from_id', '=', from.id)
       .where('kind_conversions.to_id', '=', to.id);
+  const historyRef = (item: ConversionWrite['to']) => ({
+    id: item.id,
+    kind: item.kind,
+    title: from.title,
+    ...(item.issueType === undefined || item.issueType === 'story' ? {} : { issue_type: item.issueType }),
+  });
   const favoriteSet: { task_id?: string | null; story_id?: string | null; epic_id?: string | null } = {};
   favoriteSet[favoriteColumn[from.kind]] = null;
   favoriteSet[favoriteColumn[to.kind]] = to.id;
@@ -126,7 +143,7 @@ export function conversionStatements(db: OrganizationDb, write: ConversionWrite)
                 .val(
                   JSON.stringify({
                     deleted_at: [null, convertedAt],
-                    converted_to: [null, { id: to.id, kind: to.kind, title: from.title }],
+                    converted_to: [null, historyRef(to)],
                   }),
                 )
                 .as('changes_json'),
@@ -154,8 +171,8 @@ export function conversionStatements(db: OrganizationDb, write: ConversionWrite)
                 .val(
                   JSON.stringify({
                     ...write.created,
-                    ...(to.kind === 'story' ? { issue_type: [null, 'story'] } : {}),
-                    converted_from: [null, { id: from.id, kind: from.kind, title: from.title }],
+                    ...(to.kind === 'story' ? { issue_type: [null, to.issueType ?? 'story'] } : {}),
+                    converted_from: [null, historyRef(from)],
                   }),
                 )
                 .as('changes_json'),
@@ -224,6 +241,7 @@ export type ConvertedItem = {
   convertedAt: string;
   // ストーリーを置くエピック（ストーリーのときだけ）。親なしは null
   epicId?: string | null;
+  issueType?: IssueType;
 };
 
 // 先の行を作る文。書くのは元を論理削除する文が行を変えたときだけ。先のタスクは未着手で、担当、ポイント、スプリントは空。
@@ -239,6 +257,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
           'id',
           'workspace_id',
           'epic_id',
+          'issue_type',
           'title',
           'acceptance_criteria_md',
           'body_md',
@@ -257,6 +276,7 @@ export function insertConvertedStatement(db: OrganizationDb, kind: ItemKind, ite
               eb.val(id).as('id'),
               eb.val(workspaceId).as('workspace_id'),
               eb.val(item.epicId ?? null).as('epic_id'),
+              eb.val(item.issueType ?? 'story').as('issue_type'),
               eb.val(title).as('title'),
               eb.val(null).as('acceptance_criteria_md'),
               eb.val(bodyMd).as('body_md'),

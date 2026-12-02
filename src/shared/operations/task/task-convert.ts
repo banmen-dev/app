@@ -3,8 +3,8 @@ import { idSchema } from '../../id.ts';
 import { conflictReasonOf } from '../conflict-reason.ts';
 import { defineOperation } from '../define.ts';
 
-// 変えた先の種類。タスクはストーリーかエピックに変えられる
-export const taskConvertKinds = ['story', 'epic'] as const;
+// API の task はサブタスク、issue_task はストーリーと同じ階層のタスク。
+export const taskConvertKinds = ['story', 'epic', 'bug', 'issue_task'] as const;
 export type TaskConvertKind = (typeof taskConvertKinds)[number];
 
 // タスクの種類の変更を 409 の conflict で断った理由（details.reason）。
@@ -29,22 +29,22 @@ export function taskConvertConflictReasonOf(details: unknown): TaskConvertConfli
   return conflictReasonOf(details, taskConvertConflictReasons);
 }
 
-// タスクを、ストーリーかエピックに変える。行き先の表に作り直し、元のタスクは論理削除する（ID と URL が変わる）。
-// 引き継ぐのは、題、本文、期日、リンク、作った人、区分（親から引き継いでいた値）。ポイント、担当、依頼先、リポジトリ、今日やるの印は引き継がない。
-// 位置は、ストーリーなら元の親のストーリーが入っていたエピックの下の末尾（親なしなら親のないストーリーの末尾）、エピックなら最上段の末尾。
-// 元と先の対応（kind_conversions）、お気に入りの付け替え、変更の履歴（元に delete、先に create）を同時に書く。
-// 変えられるのは、作った人とリーダー（管理者を含む）。それ以外は 403 の forbidden。
-// 無いタスク（別の組織・別のワークスペース・削除済みを含む）は 404。権限より先に、存在で決める。
-// 変えた後の再送（変えた元のタスクを、もう一度変える）は 404 のまま、details に先の種類と ID（converted_to: { kind, id }）を添える。
-// 同時に届いて負けた側は 409（reason は changed）で、同じ converted_to を添える（先に通った要求の先の項目を引ける）。
-// 断る理由は taskConvertConflictReasons。何も書かれない
+// 種類間の変更、引き継ぐ値、エラーの詳細は docs/requirements.md の「種類の変更」。
 export const taskConvert = defineOperation({
   name: 'task-convert',
   description:
-    'タスクをストーリーかエピックに変える（行き先に作り直し、元は削除する）。作った人とリーダー（管理者を含む）だけが変えられる。完了、スプリントに入っている、取り込んだ、コメントか添付か削除していない決まった欄の値がある（削除した欄の値は元の行に残り先へ運ばれない）、置く先のエピックが完了しているタスクは変えられない',
+    'サブタスクをストーリー・バグ・タスク（kind: story、bug、issue_task）かエピックに作り直す。作った人とリーダー（管理者を含む）が変えられる。取り込んだサブタスクは対象外',
   mode: 'write',
   permission: 'member',
   workspace: true,
-  input: z.object({ workspace_id: idSchema, task_id: idSchema, kind: z.enum(taskConvertKinds) }),
-  output: z.object({ task_id: z.string(), kind: z.enum(taskConvertKinds), id: z.string() }),
+  input: z.object({
+    workspace_id: idSchema,
+    task_id: idSchema,
+    kind: z.enum(taskConvertKinds),
+  }),
+  output: z.object({
+    task_id: z.string(),
+    kind: z.enum(taskConvertKinds),
+    id: z.string(),
+  }),
 });

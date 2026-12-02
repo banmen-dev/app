@@ -1,6 +1,7 @@
 // 組織のホームの「最近の更新」の1件ごとの見せ方（recent-activity の結果を、辞書の言葉の文と日付ごとの区分にする）。
 // 辞書は引数（translate）で受け取り、画面の状態に頼らない（テストが画面なしで呼べる）
 import type { RecentActivityEntry } from '../shared/operations/organization/recent-activity.ts';
+import { issueTypeWord } from '../shared/story.ts';
 import type { DictionaryKey, TemplateParams } from '../shared/vocabulary.ts';
 import { historyFieldLabel } from './task-history.ts';
 import { formatTodayLabel } from './format-datetime.ts';
@@ -21,6 +22,12 @@ export function fieldLabels(fields: readonly string[], t: Translate): string[] {
 export function activitySentence(entry: RecentActivityEntry, t: Translate): string {
   const actor = entry.actor?.name ?? t('historyActorSystem');
   const done = t('done');
+  if ('issue_type_change' in entry.event && entry.event.issue_type_change !== undefined) {
+    const [from, to] = entry.event.issue_type_change;
+    const typeWord = (kind: typeof from) =>
+      t(kind === 'subtask' ? 'task' : kind === 'epic' ? 'epic' : issueTypeWord(kind));
+    return t('activityIssueTypeChanged', { actor, from: typeWord(from), to: typeWord(to) });
+  }
   switch (entry.event.kind) {
     case 'create':
       return t('activityCreated', { actor });

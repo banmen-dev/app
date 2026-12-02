@@ -3,6 +3,9 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { epicConvert, epicDetail, epicGet } from '../src/shared/operations/epic/index.ts';
+import { recentActivity } from '../src/shared/operations/organization/recent-activity.ts';
+import { taskConvert } from '../src/shared/operations/task/index.ts';
+import type { IssueType } from '../src/shared/story.ts';
 import { storyConvert, storyGet } from '../src/shared/operations/story/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
@@ -96,6 +99,184 @@ async function addFavorite(target: Target, column: 'task_id' | 'story_id' | 'epi
   );
   return db;
 }
+
+describe('ストーリー・バグ・タスクの種類の変更', () => {
+  function changeType(target: Target, storyId: string, from: IssueType, to: IssueType, person = target.member) {
+    return post(app, storyConvert, {
+      slug: target.slug,
+      token: person.token,
+      body: {
+        workspace_id: target.workspace.id,
+        story_id: storyId,
+        kind: to === 'task' ? 'issue_task' : to,
+        expected_issue_type: from,
+      },
+      env: testEnv,
+    });
+  }
+
+  test('全方向で同じ行とお気に入りを使い、履歴から変換前後の種類を読める', async () => {
+    const target = await createTarget();
+    const ws = target.workspace.id;
+    const epic = await createEpic(target.organization, ws, target.admin.userId!);
+    const story = await createStory(target.organization, ws, target.member.userId!, {
+      epic_id: epic.id,
+      position: 'a4',
+      body_md: '本文',
+      acceptance_criteria_md: '結果を確かめる',
+    });
+    const db = await addFavorite(target, 'story_id', story.id);
+
+    const types = ['story', 'bug', 'task', 'story', 'task', 'bug', 'story'] as const;
+    for (const [index, from] of types.slice(0, -1).entries()) {
+      const to = types[index + 1]!;
+      const response = await changeType(target, story.id, from, to, index % 2 === 0 ? target.member : target.leader);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        story_id: story.id,
+        kind: to === 'task' ? 'issue_task' : to,
+        id: story.id,
+      });
+      const updated = await rowsOf(target, 'stories');
+      expect(updated).toHaveLength(1);
+      expect(updated[0]).toMatchObject({
+        id: story.id,
+        issue_type: to,
+        epic_id: epic.id,
+        position: story.position,
+        acceptance_criteria_md: null,
+        body_md: '本文\n\n## 受け入れ基準\n\n結果を確かめる',
+        deleted_at: null,
+      });
+    }
+    const favorites = await db.rows(
+      db.statement((q) => q.selectFrom('favorites').selectAll().where('workspace_id', '=', ws)),
+    );
+    expect(favorites).toHaveLength(1);
+    expect(favorites[0]).toMatchObject({ story_id: story.id, task_id: null, epic_id: null });
+    expect(await conversionsOf(target)).toEqual([]);
+    const logs = await logsOf(target, 'story', story.id);
+    expect(logs).toHaveLength(6);
+    expect(logs).toEqual(expect.arrayContaining([expect.objectContaining({ action: 'update' })]));
+    expect(logs.map((log) => JSON.parse(log.changes_json).issue_type)).toEqual(
+      expect.arrayContaining([
+        ['story', 'bug'],
+        ['bug', 'task'],
+        ['task', 'story'],
+        ['story', 'task'],
+        ['task', 'bug'],
+        ['bug', 'story'],
+      ]),
+    );
+
+    const response = await post(app, recentActivity, {
+      slug: target.slug,
+      token: target.member.token,
+      body: {},
+      env: testEnv,
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      entries: expect.arrayContaining([
+        expect.objectContaining({
+          target: expect.objectContaining({ kind: 'story', id: story.id }),
+          event: expect.objectContaining({ kind: 'update', issue_type_change: ['bug', 'task'] }),
+        }),
+      ]),
+    });
+  });
+
+  test('別組織、他の人のバグ、完了済みの課題、完了済みの親、配下のあるタスクを断る', async () => {
+    const target = await createTarget();
+    const outside = await createTarget();
+    const ws = target.workspace.id;
+    const foreign = await createStory(outside.organization, outside.workspace.id, outside.member.userId!, {
+      issue_type: 'bug',
+    });
+    expect((await changeType(target, foreign.id, 'bug', 'task')).status).toBe(404);
+
+    const notOwned = await createStory(target.organization, ws, target.leader.userId!, { issue_type: 'bug' });
+    expect((await changeType(target, notOwned.id, 'bug', 'task')).status).toBe(403);
+
+    const completed = await createStory(target.organization, ws, target.member.userId!, {
+      issue_type: 'bug',
+      completed_at: '2026-11-20T00:00:00.000Z',
+      completed_by: target.member.userId!,
+    });
+    expect(await reasonOf(await changeType(target, completed.id, 'bug', 'story'))).toBe('completed');
+
+    const epic = await createEpic(target.organization, ws, target.leader.userId!, {
+      completed_at: '2026-11-20T00:00:00.000Z',
+      completed_by: target.leader.userId!,
+    });
+    const nested = await createStory(target.organization, ws, target.member.userId!, {
+      epic_id: epic.id,
+      issue_type: 'bug',
+    });
+    expect(await reasonOf(await changeType(target, nested.id, 'bug', 'task'))).toBe('parent_completed');
+
+    const parent = await createStory(target.organization, ws, target.member.userId!, { issue_type: 'task' });
+    await createTask(target.organization, ws, target.member.userId!, { story_id: parent.id });
+    expect(await reasonOf(await convertStory(target, parent.id, 'task'))).toBe('has_children');
+    expect(await reasonOf(await changeType(target, parent.id, 'task', 'story'))).toBe('has_children');
+    expect(await logsOf(target, 'story', parent.id)).toEqual([]);
+  });
+
+  test('同じ変換を再送しても履歴は1件で、古い種類で別の変換を頼むと断る', async () => {
+    const target = await createTarget();
+    const story = await createStory(target.organization, target.workspace.id, target.member.userId!);
+    const results = await Promise.all([
+      changeType(target, story.id, 'story', 'bug'),
+      changeType(target, story.id, 'story', 'bug'),
+    ]);
+    expect(results.map((result) => result.status)).toEqual([200, 200]);
+    const stale = await changeType(target, story.id, 'story', 'task');
+    expect(stale.status).toBe(409);
+    expect(await reasonOf(stale)).toBe('changed');
+    expect(await logsOf(target, 'story', story.id)).toHaveLength(1);
+  });
+
+  test('サブタスクからバグへ、バグからサブタスクへ変えると、行き先を作り直し履歴に種類が残る', async () => {
+    const target = await createTarget();
+    const ws = target.workspace.id;
+    const subtask = await createTask(target.organization, ws, target.member.userId!);
+    const upgraded = await post(app, taskConvert, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: ws, task_id: subtask.id, kind: 'bug' },
+      env: testEnv,
+    });
+    expect(upgraded.status).toBe(200);
+    const bug = (await upgraded.json()) as { id: string };
+    expect(bug.id).not.toBe(subtask.id);
+    expect((await rowsOf(target, 'stories'))[0]).toMatchObject({ id: bug.id, issue_type: 'bug' });
+
+    const downgraded = await convertStory(target, bug.id, 'task');
+    expect(downgraded.status).toBe(200);
+    const { id } = (await downgraded.json()) as { id: string };
+    expect(id).not.toBe(bug.id);
+    expect(JSON.parse((await logsOf(target, 'task', id))[0]!.changes_json).converted_from).toEqual([
+      null,
+      expect.objectContaining({ id: bug.id, kind: 'bug' }),
+    ]);
+  });
+
+  test('エピックからタスクに変えると stories に作り直す', async () => {
+    const target = await createTarget();
+    const ws = target.workspace.id;
+    const epic = await createEpic(target.organization, ws, target.member.userId!);
+    const result = await post(app, epicConvert, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: ws, epic_id: epic.id, kind: 'issue_task' },
+      env: testEnv,
+    });
+    expect(result.status).toBe(200);
+    const { id } = (await result.json()) as { id: string };
+    expect((await rowsOf(target, 'stories'))[0]).toMatchObject({ id, issue_type: 'task' });
+    expect(await rowsOf(target, 'tasks')).toEqual([]);
+  });
+});
 
 describe('story-convert', () => {
   test('ストーリーをタスクに変えると、題、本文、期日、リンク、作った人、区分が先に入り、元は削除され、対応と履歴が残る', async () => {
