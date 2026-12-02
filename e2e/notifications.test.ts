@@ -233,7 +233,7 @@ test('通知の読み込みを再試行でき、絞り込みを変えても既�
 test('通知の続きを読み、最後の通知まで読めたら終わりの案内にフォーカスする', async ({ page, context, baseURL }) => {
   await signIn(context, baseURL, 'admin');
   const title = 'ポイント付与のバッチを作る';
-  const older = [
+  const older: OutputOf<typeof notificationList>['notifications'] = [
     {
       id: '019a0000-0000-7000-8000-000000001801',
       kind: 'credential_expiring',
@@ -255,7 +255,7 @@ test('通知の続きを読み、最後の通知まで読めたら終わりの�
         issue_key: 'SCRUM-1',
       },
     },
-  ] satisfies OutputOf<typeof notificationList>['notifications'];
+  ];
   await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
     call.fulfill({
       notifications: call.input.before ? older : [warning],
