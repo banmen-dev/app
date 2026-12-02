@@ -26,6 +26,7 @@ test('運用者がプランを切り替え、請求管理者が新しい契約�
   await page.goto('/operator');
   await page.getByRole('button', { name: `「${name}」のプランを変える` }).click();
   const dialog = page.getByRole('dialog', { name: 'プランを変える' });
+  await expect(dialog).toContainText('今はチーム・月払いで');
   await dialog.getByRole('radio', { name: /^ビジネス/ }).check();
   await dialog.getByRole('radio', { name: '年払い' }).check();
 
@@ -43,8 +44,8 @@ test('運用者がプランを切り替え、請求管理者が新しい契約�
       has: billing.getByRole('heading', { name: `${name}の契約と使用量` }),
     });
     await expect(summary).toContainText('ビジネス・年払い');
-    await expect(summary).toContainText('1 / 30 人');
-    await expect(summary).toContainText('54 B / 110 GB');
+    await expect(summary.getByText('1 / 30 人', { exact: true })).toBeVisible();
+    await expect(summary.getByText('54 B / 110 GB', { exact: true })).toBeVisible();
   } finally {
     await billingContext.close();
   }
