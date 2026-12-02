@@ -1,7 +1,7 @@
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
-import { orgDb } from '../src/server/db/index.ts';
+import { insertNotifications, orgDb, previousStatementChanged } from '../src/server/db/index.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import { notificationList, notificationRead, notificationUnreadCount } from '../src/shared/operations/notification.ts';
 import { storyConvert } from '../src/shared/operations/story/index.ts';
@@ -85,6 +85,101 @@ describe('本人の通知', () => {
     expect(second.notifications).toHaveLength(1);
     expect(second.next).toBeNull();
     expect([...first.notifications, ...second.notifications].map((row) => row.id).sort()).toEqual(ids.sort());
+  });
+
+  test('出来事と同じ batch で通知を書き、種類ごとの payload を本人だけに返す', async () => {
+    const target = await createTarget();
+    const other = await createTarget();
+    const db = orgDb(env, target.organization.verified);
+    const task = await createTask(target.organization, target.workspace.id, target.member.userId!);
+    const assignedId = uuidv7();
+    const credentialId = uuidv7();
+    const foreignId = uuidv7();
+    const updateTask = db.statement((q) =>
+      q
+        .updateTable('tasks')
+        .set({ assignee_user_id: target.admin.userId! })
+        .where('workspace_id', '=', target.workspace.id)
+        .where('id', '=', task.id),
+    );
+    const assigned = insertNotifications(
+      db,
+      [[target.admin.userId!, assignedId]],
+      {
+        kind: 'assigned',
+        payload: {},
+        workspace_id: target.workspace.id,
+        task_id: task.id,
+        created_at: AT,
+      },
+      () => previousStatementChanged,
+    );
+    const [updated, sent] = await db.batch([
+      updateTask,
+      assigned,
+      insertNotifications(
+        db,
+        [
+          [target.admin.userId!, credentialId],
+          [other.admin.userId!, foreignId],
+        ],
+        {
+          kind: 'credential_expiring',
+          payload: { expires_on: '2026-12-31' },
+          created_at: AT,
+        },
+      ),
+    ]);
+    expect(updated.changes).toBe(1);
+    expect(sent.changes).toBe(1);
+    expect((await db.batch([updateTask, assigned]))[1].changes).toBe(0);
+    const rows = (await list(target)).notifications;
+    expect(rows).toHaveLength(2);
+    const assignedRow = rows.find((row) => row.id === assignedId);
+    expect(assignedRow?.payload).toEqual({});
+    expect(assignedRow).toMatchObject({
+      kind: 'assigned',
+      issue: { id: task.id, kind: 'task', workspace_id: target.workspace.id },
+    });
+    expect(rows.find((row) => row.id === credentialId)).toMatchObject({
+      kind: 'credential_expiring',
+      payload: { expires_on: '2026-12-31' },
+    });
+    expect((await list(other)).notifications).toEqual([]);
+    const foreignRead = await post(app, notificationRead, {
+      slug: other.slug,
+      token: other.admin.token,
+      body: { id: assignedId },
+    });
+    expect(foreignRead.status).toBe(404);
+  });
+
+  test('出来事の更新が0件なら同じ batch の通知も書かない', async () => {
+    const target = await createTarget();
+    const db = orgDb(env, target.organization.verified);
+    const [event, notification] = await db.batch([
+      db.statement((q) =>
+        q
+          .updateTable('tasks')
+          .set({ assignee_user_id: target.admin.userId! })
+          .where('workspace_id', '=', target.workspace.id)
+          .where('id', '=', uuidv7()),
+      ),
+      insertNotifications(
+        db,
+        [[target.admin.userId!, uuidv7()]],
+        {
+          kind: 'assigned',
+          payload: {},
+          workspace_id: target.workspace.id,
+          created_at: AT,
+        },
+        () => previousStatementChanged,
+      ),
+    ]);
+    expect(event.changes).toBe(0);
+    expect(notification.changes).toBe(0);
+    expect((await list(target)).notifications).toEqual([]);
   });
 
   test('課題が付いた通知は、所属中か管理できる同じ組織の課題だけを表示する', async () => {
