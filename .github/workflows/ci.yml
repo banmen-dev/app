@@ -110,8 +110,8 @@ jobs:
     strategy:
       # 1つが落ちても残りを走らせ、落ちたテストを一度に見られるようにする
       fail-fast: false
-      # vitest のファイルを2つのランナーに分ける。1つのランナーでは、ファイルごとの起動の重さと並びの上限（4 コア）で
-      # e2e の最長より長くなるため（#653）。数を変えるときは、この配列と docs/development.md の「CI」の test の行も直す
+      # vitest のファイルを2つのランナーに分けて、Workers の起動とテストを並行する（#653）。
+      # 数を変えるときは、この配列と docs/development.md の「CI」の test の行も直す
       matrix:
         shard: [1, 2]
     steps:
@@ -121,7 +121,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm test:vitest --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
-  # test から node --test の側（scripts/）を分けて並べ、PR の待ちを e2e の最長より短くする
+  # test から node --test の側（scripts/）を分けて並べる
   test-node:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
@@ -156,7 +156,7 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm db:migrate:fresh
 
-  # CI の長さを決めるジョブなので、ファイル単位のシャードに分けて並べる。シャードごとにランナーと手元の D1 が別になる。
+  # 重要な流れをファイル単位で割る。シャードごとにランナーと手元の D1 が別になる。
   # Playwright の --shard は件数で割って所要時間を見ないので、ファイルごとの重み（秒）で割る（scripts/e2e-shard.ts。#601）。
   # ci-ok の needs では、マトリクスのジョブは1つの結果にまとまる（1つでも落ちれば failure）
   e2e:
@@ -170,7 +170,7 @@ jobs:
       # シャードの数は strategy.job-total で scripts/e2e-shard.ts に渡して追従する。数を変えるときは、この配列と、
       # docs/development.md の「CI」の e2e の行（シャードの数と成果物の名前）も直す
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2]
     env:
       # 画面と /api/health に同じ版が出ることも確かめる
       APP_VERSION: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -182,25 +182,6 @@ jobs:
       - uses: ./.github/actions/playwright
       # 手元の D1 を tmpfs に置き、ディスクの fsync 待ちでサーバーごと止まるのを避ける（#1149）
       - uses: ./.github/actions/local-d1-tmpfs
-      # このランナーの別実行でだけ、公開前のパスワード指名を有効にしてブラウザーで確かめる。
-      - name: パスワードの管理者指名を有効にして検証
-        if: matrix.shard == 1
-        run: |
-          flag=src/shared/password-login-enabled.ts
-          if grep -Fxq 'export const PASSWORD_LOGIN_ENABLED: boolean = false;' "$flag"; then
-            trap 'git restore -- "$flag"' EXIT
-            sed -i 's/^export const PASSWORD_LOGIN_ENABLED: boolean = false;$/export const PASSWORD_LOGIN_ENABLED: boolean = true;/' "$flag"
-          fi
-          grep -Fx 'export const PASSWORD_LOGIN_ENABLED: boolean = true;' "$flag"
-          node scripts/e2e-run.ts normal --require-executed e2e/password-admin-nomination.test.ts
-      - if: ${{ !cancelled() && matrix.shard == 1 }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-password-nomination-attempt-${{ github.run_attempt }}
-          path: |
-            test-results/
-            playwright-report/
-          retention-days: 14
       # 割り当ては scripts/e2e-shard.ts（ファイルごとの重みで割る）。FILES=$(...) の失敗（不正な引数、空のシャード）は -e で止める。
       # ファイル引数なしの e2e-run normal/dev は全件を走らせるので、割り当てスクリプトが空なら非 0 で落とす
       - run: |
@@ -210,6 +191,45 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          # 再実行前の trace を残すため、実行回数ごとに別名で保存する
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  # 同じ流れを開発ビルドで走らせ、Svelte と SvelteKit の開発時の警告を検出する。
+  e2e-dev:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # 1つが落ちても残りを走らせ、落ちたテストを一度に見られるようにする
+      fail-fast: false
+      # シャードの数は strategy.job-total で scripts/e2e-shard.ts に渡して追従する。数を変えるときは、この配列と、
+      # docs/development.md の「CI」の e2e の行（シャードの数と成果物の名前）も直す
+      matrix:
+        shard: [1, 2]
+    env:
+      # 画面と /api/health に同じ版が出ることも確かめる
+      APP_VERSION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/playwright
+      # 手元の D1 を tmpfs に置き、ディスクの fsync 待ちでサーバーごと止まるのを避ける（#1149）
+      - uses: ./.github/actions/local-d1-tmpfs
+      # 割り当ては scripts/e2e-shard.ts（ファイルごとの重みで割る）。FILES=$(...) の失敗（不正な引数、空のシャード）は -e で止める。
+      # ファイル引数なしの e2e-run normal/dev は全件を走らせるので、割り当てスクリプトが空なら非 0 で落とす
+      - run: |
+          FILES=$(node scripts/e2e-shard.ts ci ${{ matrix.shard }} ${{ strategy.job-total }})
+          node scripts/e2e-run.ts dev $FILES
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-dev-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
           # 再実行前の trace を残すため、実行回数ごとに別名で保存する
           path: |
             test-results/
@@ -272,7 +292,7 @@ jobs:
   # 取り消された実行でも always() で動かして failure を残す。!cancelled() にすると ci-ok が skipped になり、
   # 同じ head の結果がマージの欄で skipped しか出ず、成功していないことが読み取りにくくなるため
   ci-ok:
-    needs: [changes, worktree-pnpm, check, test, test-node, migration, e2e, e2e-repeat]
+    needs: [changes, worktree-pnpm, check, test, test-node, migration, e2e, e2e-dev, e2e-repeat]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

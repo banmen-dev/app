@@ -96,10 +96,11 @@ describe('ci.yml の main の検査対象', () => {
     };
   };
 
-  test('開発ビルドのジョブと出力は ci.yml に無い', () => {
-    assert.ok(!Object.hasOwn(workflow.jobs, 'e2e-dev'));
-    assert.ok(!workflow.jobs['ci-ok'].needs.includes('e2e-dev'));
-    assert.ok(!Object.hasOwn(workflow.jobs.changes.outputs, 'dev_build'));
+  test('流れの通常・開発ビルドと繰り返しを ci-ok が集約する', () => {
+    for (const job of ['e2e', 'e2e-dev', 'e2e-repeat']) {
+      assert.ok(Object.hasOwn(workflow.jobs, job), job);
+      assert.ok(workflow.jobs['ci-ok'].needs.includes(job), job);
+    }
   });
 
   test('PR 以外では通常の検査を走らせ、繰り返しは飛ばす', (t) => {
@@ -175,9 +176,12 @@ describe('ciOkVerdict', () => {
       'test-node': { result: 'success' },
       migration: { result: 'success' },
       e2e: { result: 'success' },
+      'e2e-dev': { result: 'success' },
       'e2e-repeat': { result: 'skipped' },
     };
     assert.equal(ciOkVerdict(input).ok, true);
+    input['e2e-dev']!.result = 'failure';
+    assert.equal(ciOkVerdict(input).ok, false);
   });
 
   test('Object.prototype の名前（toString など）のジョブを、条件付きのジョブと取り違えない', () => {
@@ -245,6 +249,7 @@ describe('repeatFiles', () => {
     assert.deepEqual(
       repeatFiles([
         'e2e/members.test.ts',
+        'e2e/journey-member-management.test.ts',
         'src/lib/a.svelte',
         'e2e/fixtures.ts',
         'e2e/helpers.ts',
@@ -256,17 +261,18 @@ describe('repeatFiles', () => {
         'docs/development.md',
         'e2e/members.test.ts',
       ]),
-      ['e2e/members.test.ts'],
+      ['e2e/journey-member-management.test.ts', 'e2e/members.test.ts'],
     );
   });
 
-  test('定期実行へ移した横断の検査だけなら空', () => {
+  test('横断の検査と機能フラグが要る指名だけなら空', () => {
     assert.deepEqual(
       repeatFiles([
         'e2e/design-samples.test.ts',
         'e2e/a11y-open.test.ts',
         'e2e/layout-narrow.test.ts',
         'e2e/layout-narrower.test.ts',
+        'e2e/password-admin-nomination.test.ts',
       ]),
       [],
     );
