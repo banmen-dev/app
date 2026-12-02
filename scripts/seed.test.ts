@@ -168,7 +168,7 @@ describe('seedSql', () => {
 
 // 空の D1 に流して中身を数える。wrangler の手元の D1 を使うので数秒かかる
 describe('pnpm db:seed', () => {
-  test('2回流しても通り、組織10個と依頼先つきのタスク、全セッション、運用者と請求管理者が入る', () => {
+  test('2回流しても通り、組織と依頼先つきのタスク、全セッション、運用者と請求管理者が入る', () => {
     const persistTo = mkdtempSync(path.join(tmpdir(), 'banmen-seed-test-'));
     const root = fileURLToPath(new URL('..', import.meta.url));
     const wrangler = path.join(root, 'node_modules', '.bin', 'wrangler');
@@ -218,7 +218,7 @@ describe('pnpm db:seed', () => {
       assert.equal(result.status, 0, result.stderr);
       const [row] = (JSON.parse(result.stdout) as { results: Record<string, number>[] }[])[0].results;
       assert.deepEqual(row, {
-        organizations: 10,
+        organizations: 11,
         personal_organizations: 1,
         personal_delegatees: 2,
         delegated_tasks: 1,

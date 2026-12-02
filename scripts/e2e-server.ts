@@ -5,7 +5,7 @@ import { devPorts } from './dev-ports.ts';
 
 type Env = Record<string, string | undefined>;
 
-// サーバーの土台は package.json の preview と同じ。e2eServerCommand が架空鍵の専用フラグを足す。
+// サーバーの土台は package.json の preview と同じ。e2eServerCommand が架空鍵と seed 運用者の専用フラグを足す。
 // pnpm のスクリプトを通さずに動かす。
 // pnpm を通すと、pnpm がスクリプトを別のプロセスグループで動かし、終わりに Playwright がグループへ送る SIGKILL が
 // wrangler と workerd に届かず、サーバーが残ることがある

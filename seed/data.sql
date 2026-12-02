@@ -482,6 +482,18 @@ INSERT INTO billing_administrators (id, organization_id, account_id, status, inv
   ('019a0000-0000-7000-8000-000000001003', '019a0000-0000-7000-8000-000000000208', '019a0000-0000-7000-8000-000000000117', 'active', '019a0000-0000-7000-8000-000000000104', 1, '2026-10-02T00:00:00.000Z', '2026-10-03T00:00:00.000Z'),
   ('019a0000-0000-7000-8000-000000001004', '019a0000-0000-7000-8000-000000000209', '019a0000-0000-7000-8000-000000000117', 'active', '019a0000-0000-7000-8000-000000000104', 1, '2026-10-02T00:00:00.000Z', '2026-10-03T00:00:00.000Z');
 
+-- 請求の流れで、かえで製作所の人数と Wiki の使用量を上限と並べて読めるようにする。
+INSERT INTO users (id, organization_id, login_provider, login_subject, name, is_admin, created_at, updated_at) VALUES
+  ('019a0000-0000-7000-8000-000000000326', '019a0000-0000-7000-8000-000000000208', 'github', '9000000000000126', 'アオ', 1, '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z');
+INSERT INTO wiki_pages (id, organization_id, title, version, position, created_by, updated_by, created_at, updated_at, body_md) VALUES
+  ('019a0000-0000-7000-8000-000000000e01', '019a0000-0000-7000-8000-000000000208', '作業記録', 1, 'a0', '019a0000-0000-7000-8000-000000000326', '019a0000-0000-7000-8000-000000000326', '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z', '今月の記録');
+INSERT INTO wiki_page_revisions (page_id, version, title, body_md, saved_by, saved_at) VALUES
+  ('019a0000-0000-7000-8000-000000000e01', 1, '作業記録', '今月の記録', '019a0000-0000-7000-8000-000000000326', '2026-10-01T00:00:00.000Z');
+
+-- 運用者が停止と再開を確かめる専用の組織。ほかのテストが読む所属や請求の一覧に入れない。
+INSERT INTO organizations (id, slug, name, created_by_operator, created_at, updated_at) VALUES
+  ('019a0000-0000-7000-8000-00000000020a', 'sazanami', 'さざなみ制作室', 'github:9000000000000001', '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z');
+
 -- レビュー依頼の依頼回（#1314）。旧版の NULL も読めるが、見本は現在の保存形にそろえる。
 UPDATE task_sources SET review_cycle = 'seed-review-1' WHERE task_id = '019a0000-0000-7000-8000-0000000008a3';
 INSERT INTO review_request_cycles (task_id, review_cycle, created_at) VALUES

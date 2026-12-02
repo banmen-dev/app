@@ -147,7 +147,7 @@ test('dev.ts は足りない鍵の名前と直し方を標準エラーに出し�
     const wrangler = join(bin, 'wrangler');
     writeFileSync(wrangler, `#!${process.execPath}\nconsole.log('WRANGLER-STARTED');\n`);
     chmodSync(wrangler, 0o755);
-    // dev.ts が --var で渡す3つの鍵も example に置き、渡したときだけ数えないことを確かめる
+    // dev.ts が --var で渡す鍵も example に置き、渡したときだけ数えないことを確かめる
     writeFileSync(join(dir, '.dev.vars.example'), `${EXAMPLE}APP_VERSION=\nPUBLIC_ORIGIN=\n`);
     writeFileSync(join(dir, '.dev.vars'), 'OPERATOR_LOGIN_IDS=actual-sentinel\n');
     const run = (options: { testCredentials?: boolean; version?: string } = {}) => {
@@ -178,7 +178,14 @@ test('dev.ts は足りない鍵の名前と直し方を標準エラーに出し�
     const noVersion = run();
     assert.match(noVersion.stderr, /鍵が足りません: GITHUB_CLIENT_ID、CONNECTION_CREDENTIAL_KEYS、APP_VERSION\n/);
 
-    // --test-credentials は CONNECTION_CREDENTIAL_KEYS を --var で渡すので、その鍵は警告しない
+    writeFileSync(join(dir, '.dev.vars'), '# OPERATOR_LOGIN_IDS はテスト用の起動時だけ渡す\n');
+    const withoutOperator = run({ version: 'v-test' });
+    assert.match(
+      withoutOperator.stderr,
+      /鍵が足りません: OPERATOR_LOGIN_IDS、GITHUB_CLIENT_ID、CONNECTION_CREDENTIAL_KEYS\n/,
+    );
+
+    // --test-credentials で --var にある架空鍵と運用者 ID は、警告に含めない
     const withTestKeys = run({ testCredentials: true, version: 'v-test' });
     assert.equal(withTestKeys.status, 0, withTestKeys.stderr);
     assert.match(withTestKeys.stderr, /鍵が足りません: GITHUB_CLIENT_ID\n/);
