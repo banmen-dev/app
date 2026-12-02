@@ -52,7 +52,6 @@ test('完了の記録をタブから開き、月の種類、区分、月を切�
     await writer.close();
   }
 
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/${JOURNEY_ORG}/w/${workspace_id}`);
   const nav = page.getByRole('navigation', { name: 'ワークスペースの画面' });
   const tab = nav.getByRole('link', { name: '完了の記録', exact: true });
