@@ -16,6 +16,7 @@ import { createApp } from '../src/server/app.ts';
 import { orgDb, verifyWorkspace } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
+import { MAX_TIES } from '../src/server/operations/move-position.ts';
 import { storyUpdateOperation } from '../src/server/operations/story.ts';
 import { createCategory, createEpic, createStory, createTask } from './factories.ts';
 import { errorCodeOf, post } from './operations/harness.ts';
@@ -36,10 +37,16 @@ type StoryBody = {
   };
 };
 
-function create(target: Target, body: Record<string, unknown>, person: Person = target.member) {
+function create(
+  target: Target,
+  body: Record<string, unknown>,
+  person: Person = target.member,
+  requestEnv: Env = testEnv,
+) {
   return post(app, storyCreate, {
     slug: target.slug,
     token: person.token,
+    env: requestEnv,
     body: { workspace_id: target.workspace.id, ...body },
   });
 }
@@ -102,6 +109,179 @@ async function logsOf(target: Target, storyId: string) {
 }
 
 describe('story-create', () => {
+  test('読んだ同位置の並びが別の作成で変わったら 409 を返す', async () => {
+    const target = await createTarget();
+    const seed = (position: string) =>
+      createStory(target.organization, target.workspace.id, target.admin.userId!, { position });
+    const [a, b, c] = [(await seed('a0')).id, (await seed('a0')).id, (await seed('a0')).id].sort();
+    const tail = await seed('a1');
+    let insertedId: string | undefined;
+    const requestEnv = envWithD1Hooks(testEnv, {
+      afterBatch: async (sqls) => {
+        if (!sqls[0]?.startsWith('select "stories"."id", "stories"."position" from "stories"')) return;
+        const result = await create(target, { title: '先に書く行', after_story_id: b });
+        expect(result.status).toBe(200);
+        insertedId = storyCreate.output.parse(await result.json()).story.id;
+      },
+    });
+
+    const result = await create(target, { title: '後から書く行', after_story_id: a }, target.member, requestEnv);
+    expect(insertedId).toBeDefined();
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({ error: { code: 'conflict', details: { reason: 'changed' } } });
+    const response = await post(app, backlogTree, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: target.workspace.id },
+    });
+    const tree = backlogTree.output.parse(await response.json());
+    expect(tree.stories.map((row) => row.id)).toEqual([a, b, insertedId, c, tail.id]);
+  });
+
+  test.each([false, true])('親の有無（%s）ごとに先頭、同じ位置が続く行の直後、末尾へ作る', async (withParent) => {
+    const target = await createTarget();
+    const { organization, workspace, admin } = target;
+    const parent = withParent ? await createEpic(organization, workspace.id, admin.userId!) : null;
+    const epic_id = parent?.id ?? null;
+    const seed = (position: string) => createStory(organization, workspace.id, admin.userId!, { epic_id, position });
+    const ties = [(await seed('a0')).id, (await seed('a0')).id].sort();
+    const tail = await seed('a1');
+
+    const ids: string[] = [];
+    for (const [after_story_id, issue_type] of [
+      [null, 'task'],
+      [ties[0], 'bug'],
+      [undefined, 'story'],
+    ] as const) {
+      const result = await create(target, { title: '追加する課題', epic_id, issue_type, after_story_id });
+      expect(result.status).toBe(200);
+      const { story } = storyCreate.output.parse(await result.json());
+      expect(story).toMatchObject({ epic_id, issue_type });
+      ids.push(story.id);
+    }
+    const response = await post(app, backlogTree, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: workspace.id },
+    });
+    expect(response.status).toBe(200);
+    const tree = backlogTree.output.parse(await response.json());
+    const stories = withParent ? tree.epics.find((epic) => epic.id === epic_id)?.stories : tree.stories;
+    expect(stories?.map((row) => row.id)).toEqual([ids[0], ties[0], ids[1], ties[1], tail.id, ids[2]]);
+  });
+
+  test('並びの外や削除済みの行を指すと 404 で課題も履歴も増えない', async () => {
+    const target = await createTarget();
+    const foreign = await createTarget();
+    const parent = await createEpic(target.organization, target.workspace.id, target.admin.userId!);
+    const seed = (overrides: Parameters<typeof createStory>[3]) =>
+      createStory(target.organization, target.workspace.id, target.admin.userId!, overrides);
+    const deleted = await seed({ epic_id: parent.id, deleted_at: FROZEN_ISO });
+    const otherParent = await seed({});
+    const otherWorkspace = await createStory(target.organization, target.otherWorkspace.id, target.admin.userId!);
+    const otherOrganization = await createStory(foreign.organization, foreign.workspace.id, foreign.admin.userId!);
+    for (const id of [deleted.id, otherParent.id, otherWorkspace.id, otherOrganization.id]) {
+      const result = await create(target, { title: '追加', epic_id: parent.id, after_story_id: id });
+      expect(result.status).toBe(404);
+      expect(await errorCodeOf(result)).toBe('not_found');
+    }
+
+    const db = orgDb(env, target.organization.verified);
+    const [rows, logs] = await db.batch([
+      db.statement((q) =>
+        q.selectFrom('stories').select(['id', 'position']).where('workspace_id', '=', target.workspace.id),
+      ),
+      db.statement((q) =>
+        q
+          .selectFrom('change_logs')
+          .select('id')
+          .where('workspace_id', '=', target.workspace.id)
+          .where('organization_id', '=', target.organization.id)
+          .where('entity_type', '=', 'story'),
+      ),
+    ]);
+    expect(rows.rows.map((row) => row.id).sort()).toEqual([deleted.id, otherParent.id].sort());
+    expect(logs.rows).toEqual([]);
+  });
+
+  test.each([
+    ['位置を変える', 'conflict', 409],
+    ['別の親へ移す', 'not_found', 404],
+  ])('直前の行を読んだ後で別の要求が%sと、作成・履歴・振り直しを書かない', async (_name, code, status) => {
+    const target = await createTarget();
+    const seed = () => createStory(target.organization, target.workspace.id, target.admin.userId!);
+    const [after, tied] = [await seed(), await seed()].sort((a, b) => a.id.localeCompare(b.id));
+    const db = orgDb(env, target.organization.verified);
+    const parent = await createEpic(target.organization, target.workspace.id, target.admin.userId!);
+    const change = status === 409 ? { position: 'a2' } : { epic_id: parent.id };
+    let raced = false;
+    const requestEnv = envWithD1Hooks(testEnv, {
+      afterQuery: async (sql) => {
+        if (
+          raced ||
+          !sql.startsWith('select "stories"."id", "stories"."position" from "stories"') ||
+          sql.includes('order by')
+        )
+          return;
+        raced = true;
+        await db.run(
+          db.statement((q) =>
+            q
+              .updateTable('stories')
+              .set(change)
+              .where('id', '=', after!.id)
+              .where('workspace_id', '=', target.workspace.id),
+          ),
+        );
+      },
+    });
+    const result = await create(target, { title: '追加', after_story_id: after!.id }, target.member, requestEnv);
+    expect(raced).toBe(true);
+    expect(result.status).toBe(status);
+    expect(await result.json()).toMatchObject({
+      error: status === 409 ? { code, details: { reason: 'changed' } } : { code },
+    });
+
+    const [rows, logs] = await db.batch([
+      db.statement((q) =>
+        q.selectFrom('stories').select(['id', 'position']).where('workspace_id', '=', target.workspace.id),
+      ),
+      db.statement((q) =>
+        q
+          .selectFrom('change_logs')
+          .select('id')
+          .where('workspace_id', '=', target.workspace.id)
+          .where('organization_id', '=', target.organization.id)
+          .where('entity_type', '=', 'story'),
+      ),
+    ]);
+    expect(rows.rows.map((row) => row.id).sort()).toEqual([after!.id, tied!.id].sort());
+    expect(rows.rows.find((row) => row.id === tied!.id)?.position).toBe('a0');
+    expect(logs.rows).toEqual([]);
+  });
+
+  test('直前の行を指しても、閉じたワークスペースには作れない', async () => {
+    const target = await createTarget({ closed: true });
+    const after = await createStory(target.organization, target.workspace.id, target.admin.userId!);
+    for (const after_story_id of [after.id, null]) {
+      const result = await create(target, { title: '追加', after_story_id }, target.admin);
+      expect(result.status).toBe(409);
+      expect(await errorCodeOf(result)).toBe('workspace_closed');
+    }
+  });
+
+  test('同じ位置が上限を超えると 409 の ties を返す', async () => {
+    const target = await createTarget();
+    const ids: string[] = [];
+    for (let index = 0; index < MAX_TIES + 2; index++) {
+      ids.push((await createStory(target.organization, target.workspace.id, target.admin.userId!)).id);
+    }
+    const result = await create(target, { title: '追加', after_story_id: ids.sort()[0] });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({ error: { code: 'conflict', details: { reason: 'ties' } } });
+    expect(await storyCount(target)).toBe(ids.length);
+  });
+
   test('親のないストーリーを、親のないストーリーの末尾に書き、変更の履歴を残す', async () => {
     const target = await createTarget();
     const first = await create(target, {
@@ -279,12 +459,17 @@ describe('story-create', () => {
     async (_name, overrides) => {
       const target = await createTarget();
       const epic = await createEpic(target.organization, target.workspace.id, target.admin.userId!, overrides);
-      const res = await create(target, { title: 'x', epic_id: epic.id });
-      expect(res.status).toBe(409);
-      const body = (await res.json()) as { error: { code: string; details?: { reason?: string } } };
-      expect(body.error.code).toBe('conflict');
-      expect(body.error.details?.reason).toBe('parent_completed');
-      expect(await storyCount(target)).toBe(0);
+      const after = await createStory(target.organization, target.workspace.id, target.admin.userId!, {
+        epic_id: epic.id,
+      });
+      for (const after_story_id of [undefined, after.id]) {
+        const res = await create(target, { title: 'x', epic_id: epic.id, after_story_id });
+        expect(res.status).toBe(409);
+        expect(await res.json()).toMatchObject({
+          error: { code: 'conflict', details: { reason: 'parent_completed' } },
+        });
+      }
+      expect(await storyCount(target)).toBe(1);
     },
   );
 
