@@ -1,5 +1,6 @@
 import { now } from '../../shared/clock.ts';
 import { issueTypeSchema } from '../../shared/story.ts';
+import type { OutputOf } from '../../shared/operations/define.ts';
 import { notificationList, notificationRead, notificationUnreadCount } from '../../shared/operations/notification.ts';
 import type { OrganizationDb } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
@@ -180,7 +181,7 @@ function issueOf(row: {
   issue_title: string | null;
   issue_number: number | null;
   issue_type: string | null;
-}) {
+}): OutputOf<typeof notificationList>['notifications'][number]['issue'] {
   const { workspace_id, issue_kind, issue_id, issue_title } = row;
   if (workspace_id === null || issue_id === null || issue_title === null) return undefined;
   if (issue_kind !== 'task' && issue_kind !== 'epic' && issue_kind !== 'story') return undefined;
