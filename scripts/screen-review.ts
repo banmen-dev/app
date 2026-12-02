@@ -28,7 +28,12 @@ import {
   reviewImagePaths,
 } from './screen-review-images.ts';
 import { captureReviewMotion } from './screen-review-motion.ts';
-import { reviewCaptureTime, screenReviewOptions, screenReviewOutput } from './screen-review-options.ts';
+import {
+  reviewCaptureTime,
+  screenReviewOptions,
+  screenReviewOutput,
+  type ScreenReviewScreen,
+} from './screen-review-options.ts';
 import { launchChromium, localReviewRuntime, serveReference } from './screen-review-runtime.ts';
 
 const PIN_TITLE = '障害時の連絡手順を書く';
@@ -143,7 +148,99 @@ async function prepareMyGantt(browser: Browser, origin: string, fixedTime: Date)
   }
 }
 
-const screens = {
+const BACKLOG_BUG = '付与履歴で件数の表示がずれる';
+const BACKLOG_QUERY = '件数の表示';
+const BACKLOG_PATH = `/aoba/w/${GANTT_WORKSPACE}`;
+
+async function prepareBacklog(browser: Browser, origin: string) {
+  const context = await browser.newContext(STATIC_OPTIONS);
+  try {
+    await addSeedSessionCookie(context, origin, 'admin');
+    for (const [issue_type, title] of [
+      ['bug', BACKLOG_BUG],
+      ['task', '運用ツールの依存ライブラリを更新する'],
+    ]) {
+      const response = await context.request.post(`${origin}/api/aoba/${storyCreate.name}`, {
+        headers: { Origin: origin },
+        data: { workspace_id: GANTT_WORKSPACE, issue_type, title },
+      });
+      if (!response.ok()) throw new Error(`${storyCreate.name} に失敗しました（${response.status()}）`);
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function waitForIssueIcons(page: Page) {
+  const tree = page.locator('.tree');
+  for (const kind of ['epic', 'story', 'bug', 'issueTask', 'task'] as const) {
+    await tree
+      .getByRole('img', { name: word(kind), exact: true })
+      .first()
+      .waitFor();
+  }
+}
+
+type Screen = {
+  user?: Parameters<typeof addSeedSessionCookie>[2];
+  prepare?: (browser: Browser, origin: string, time: Date) => Promise<void>;
+  app: (page: Page, origin: string, time: Date) => Promise<void>;
+  reference: (page: Page, origin: string) => Promise<void>;
+};
+
+const screens: Record<ScreenReviewScreen, Screen> = {
+  backlog: {
+    prepare: prepareBacklog,
+    async app(page, origin, time) {
+      await page.clock.setFixedTime(time);
+      await page.goto(`${origin}${BACKLOG_PATH}`, { waitUntil: 'domcontentloaded' });
+      await waitForIssueIcons(page);
+    },
+    async reference(page, origin) {
+      await page.goto(`${origin}/backlog.html`, { waitUntil: 'domcontentloaded' });
+      await waitForIssueIcons(page);
+    },
+  },
+  'backlog-search': {
+    prepare: prepareBacklog,
+    async app(page, origin, time) {
+      await page.clock.setFixedTime(time);
+      await page.goto(`${origin}${BACKLOG_PATH}?q=${encodeURIComponent(BACKLOG_QUERY)}`, {
+        waitUntil: 'domcontentloaded',
+      });
+      const result = page.locator('.tree-row', { has: page.getByRole('link', { name: BACKLOG_BUG, exact: true }) });
+      await result.getByRole('img', { name: word('bug'), exact: true }).waitFor();
+    },
+    async reference(page, origin) {
+      await page.goto(`${origin}/backlog.html?q=${encodeURIComponent(BACKLOG_QUERY)}`, {
+        waitUntil: 'domcontentloaded',
+      });
+      const result = page.locator('.tree-row', { has: page.getByRole('link', { name: BACKLOG_BUG, exact: true }) });
+      await result.getByRole('img', { name: word('bug'), exact: true }).waitFor();
+    },
+  },
+  board: {
+    user: 'otherOrg',
+    async app(page, origin, time) {
+      await page.clock.setFixedTime(time);
+      await page.goto(`${origin}/hibari/w/019a0000-0000-7000-8000-000000000404/board`, {
+        waitUntil: 'domcontentloaded',
+      });
+      await page
+        .locator('.card-title-row')
+        .getByRole('img', { name: word('task'), exact: true })
+        .first()
+        .waitFor();
+    },
+    async reference(page, origin) {
+      await page.goto(`${origin}/sprint.html`, { waitUntil: 'domcontentloaded' });
+      await page
+        .locator('.card-title-row')
+        .getByRole('img', { name: word('task'), exact: true })
+        .first()
+        .waitFor();
+    },
+  },
   today: {
     prepare: prepareToday,
     async app(page: Page, origin: string, time: Date) {
@@ -183,7 +280,7 @@ const screens = {
 };
 
 async function captureList(
-  screen: (typeof screens)[keyof typeof screens],
+  screen: Screen,
   browser: Browser,
   appOrigin: string,
   referenceOrigin: string,
@@ -193,7 +290,7 @@ async function captureList(
   const originals = join(directory, 'originals');
   const pairs = join(directory, 'pairs');
   await Promise.all([mkdir(originals), mkdir(pairs)]);
-  await screen.prepare(browser, appOrigin, fixedTime);
+  await screen.prepare?.(browser, appOrigin, fixedTime);
   const comparison = await browser.newPage();
   const results = [];
   try {
@@ -206,7 +303,7 @@ async function captureList(
         const appContext = await browser.newContext({ ...STATIC_OPTIONS, viewport });
         const referenceContext = await browser.newContext({ ...STATIC_OPTIONS, viewport });
         try {
-          await addSeedSessionCookie(appContext, appOrigin, 'admin');
+          await addSeedSessionCookie(appContext, appOrigin, screen.user ?? 'admin');
           await setSeedTheme(appContext, appOrigin, theme);
           const app = await appContext.newPage();
           await screen.app(app, appOrigin, fixedTime);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { tick, untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -964,7 +965,8 @@
 
 {#snippet titleView(begin: ((event: Event) => void) | null)}
   <!-- tabindex="-1" は、開いたときに見出しへフォーカスを置くため（キーボードの Tab 順には入らない） -->
-  <h2 class="drawer-title" tabindex="-1" bind:this={heading}>
+  <h2 class="drawer-title issue-type-title" tabindex="-1" bind:this={heading}>
+    <IssueTypeIcon type="epic" />
     {#if begin !== null}
       <button class="edit-trigger" type="button" onclick={begin}>
         <span id={titleLabelId}>{epic?.title}</span>
@@ -995,7 +997,7 @@
   onrequestclose={() => void requestClose()}
 >
   {#snippet top()}
-    <span class="chip"><Icon name="flag" />{t('epic')}</span>
+    <span class="chip">{t('epic')}</span>
     {#if canWrite && epic !== null && menuItems.length > 0}
       <RowMenu title={epic.title} items={menuItems} />
     {/if}

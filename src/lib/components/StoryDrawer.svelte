@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { tick, untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
   import {
@@ -1206,7 +1207,8 @@
 
 {#snippet titleView(begin: ((event: Event) => void) | null)}
   <!-- tabindex="-1" は、開いたときに見出しへフォーカスを置くため（キーボードの Tab 順には入らない） -->
-  <h2 class="drawer-title" tabindex="-1" bind:this={heading}>
+  <h2 class="drawer-title issue-type-title" tabindex="-1" bind:this={heading}>
+    <IssueTypeIcon type={story?.issue_type ?? 'story'} />
     {#if begin !== null}
       <button class="edit-trigger" type="button" onclick={begin}>
         <span id={titleLabelId}>{story?.title}</span>

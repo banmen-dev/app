@@ -464,6 +464,7 @@ describe('sprint-board', () => {
     const sprint = await activeSprintWith(target, { goal: '依頼を3件受ける' });
     const story = await createStory(target.organization, target.workspace.id, target.member.userId!, {
       title: '見積もりの整理',
+      issue_type: 'bug',
     });
     await card(target, sprint.id, board.first.id, 'a1', { title: '二番目', story_id: story.id, points: 3 });
     await card(target, sprint.id, board.first.id, 'a0', { title: '先頭' });
@@ -504,7 +505,7 @@ describe('sprint-board', () => {
       ['遂行中の札'],
       ['終えた札'],
     ]);
-    expect(body.columns[0]!.tasks[1]!.story).toEqual({ id: story.id, title: '見積もりの整理' });
+    expect(body.columns[0]!.tasks[1]!.story).toEqual({ id: story.id, title: '見積もりの整理', issue_type: 'bug' });
     expect(body.columns[1]!.tasks[0]!.assignee).toMatchObject({ id: target.member.userId });
   });
 

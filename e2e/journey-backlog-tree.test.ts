@@ -51,6 +51,18 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   const story = journeyTitle('注文を検索できる');
   await addEpicRow(page, epic);
   await addStoryRow(page, story, epic);
+  const subtask = journeyTitle('注文の検索手順を確認する');
+  await addTaskRow(page, subtask, story);
+  const tree = page.locator('.tree');
+  for (const [name, glyph] of [
+    ['エピック', 'zap'],
+    ['ストーリー', 'book-open'],
+    ['サブタスク', 'list-tree'],
+  ]) {
+    const icon = tree.getByRole('img', { name, exact: true });
+    await expect(icon).toBeVisible();
+    await expect(icon.locator('use')).toHaveAttribute('href', `#i-${glyph}`);
+  }
 
   for (const [kind, rootTitle, nestedTitle] of [
     ['バグ', '注文の件数を直す', '注文日の表示を直す'],
@@ -67,12 +79,20 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
     const row = page.locator('.tree-row.is-story', {
       has: page.getByRole('link', { name: journeyTitle(nestedTitle), exact: true }),
     });
-    await expect(row.getByText(kind, { exact: true })).toBeVisible();
+    const icon = row.getByRole('img', { name: kind, exact: true });
+    await expect(icon).toBeVisible();
+    await expect(icon.locator('use')).toHaveAttribute('href', kind === 'バグ' ? '#i-bug' : '#i-square-check');
+    await expect(row.getByRole('link', { name: journeyTitle(nestedTitle), exact: true })).toHaveAccessibleDescription(
+      kind,
+    );
   }
 
   const filter = page.getByRole('combobox', { name: '課題の種類', exact: true });
   if (!(await filter.isVisible())) await page.getByRole('button', { name: '絞り込み', exact: true }).click();
+  await filter.focus();
   await filter.selectOption('bug');
+  await expect(filter).toBeFocused();
+  await expect(page.locator('.issue-type-filter use')).toHaveAttribute('href', '#i-bug');
   await expect(page.getByRole('link', { name: epic, exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: story, exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: journeyTitle('注文の件数を直す'), exact: true })).toBeVisible();
@@ -83,5 +103,6 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   await search.fill('注文日の表示');
   await search.press('Enter');
   await expect(status).toHaveText('1 件に絞りました');
+  await expect(tree.getByRole('img', { name: 'バグ', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: epic, exact: true })).toBeVisible();
 });

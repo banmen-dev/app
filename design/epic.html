@@ -19,7 +19,7 @@
 <script>
 "use strict";
 // エピックの詳細
-const { D, t, icon, esc, section, emptyState, pageHead, avatarOf, dueChip, progress, storyPts } = SQ;
+const { D, t, icon, issueTypeIcon, storyIconType, esc, section, emptyState, pageHead, avatarOf, dueChip, progress, storyPts } = SQ;
 // 引き出しで直した見本も、移動先の画面へ渡す（本番のデータ保存は行わない）。
 try {
   const preview = JSON.parse(sessionStorage.getItem("sq-design-epic-preview") || "null");
@@ -56,8 +56,8 @@ SQ.mount("epic", () => {
           const sp = storyPts(s);
           return `<div class="story-block">
             <div class="story-head">
-              ${issueType === "story" ? `<span class="kind is-story">${icon("check")}</span>` : ""}
-              <h3 class="story-title">${esc(st.title)}</h3><span class="tag">${t(issueType)}</span>
+              ${issueTypeIcon(storyIconType(st))}
+              <h3 class="story-title">${esc(st.title)}</h3>
               ${st.doneAt ? `<span class="chip is-done">${icon("check")}${t("done")}</span>` : ""}
               ${issueType === "story" || sp.all > 0 ? progress(sp.done, sp.all) : ""}
             </div>

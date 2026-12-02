@@ -124,7 +124,7 @@ describe('historyEntryView', () => {
     );
     expect(view.summary).toBe('作成した');
     expect(view.lines).toEqual([
-      { label: 'タイトル', text: '見積もりを送る' },
+      { label: 'タイトル', text: '見積もりを送る', issueType: 'subtask' },
       { label: '担当', text: '若葉 湊' },
     ]);
     expect(historyEntryView(entry({ action: 'create' }), 'UTC', t).summary).toBe('作成した');

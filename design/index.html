@@ -82,7 +82,7 @@
 <script src="image-crop.js"></script>
 <script>
 "use strict";
-const { D, t, icon, avatar, avatarOf, pts, dueChip, book, sprintNotice, load, capacityRows,
+const { D, t, icon, issueTypeIcon, avatar, avatarOf, pts, dueChip, book, sprintNotice, load, capacityRows,
   board, treeEpic, treeStory, completedTasks, progress, pageHead, esc, pane, paneList, dashboard, activity } = SQ;
 
 const COLORS = [
@@ -269,6 +269,9 @@ const SECTIONS = [
   ["icons", "アイコン", () => block("icons", "アイコン", "24px の格子に線だけで描く。icons.js を読み込むとスプライトが入る。",
     `<div class="field"><span class="field-label">すべて</span><div class="cat-grid" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">${(window.SQ_ICONS || []).map((n) => `<div class="icon-cell">${icon(n)}<span>${n}</span></div>`).join("")}</div></div>`,
     ["アイコンは文字の代わりにしない。意味のある操作には文字か aria-label を付ける。", "本番では、同じ描き方の OSS のアイコンセット（Lucide など）に置き換えてよい。"], `&lt;svg class="ico"&gt;&lt;use href="#i-sun"/&gt;&lt;/svg&gt;`)],
+  ["issue-types", "課題タイプ", () => block("issue-types", "課題タイプ", "題の前に置く、課題タイプごとの線画。",
+    `<div class="cat-row">${["epic", "story", "bug", "task", "subtask"].map((type) => issueTypeIcon(type, "visible")).join("")}</div>`,
+    ["単独の印は辞書の種類名で読み上げる。横に種類名を出すときは、文字だけを読み上げる。"], ".issue-type-icon / IssueTypeIcon.svelte")],
   ["mobile-navigation", "スマホのタブバー", () => block("mobile-navigation", "スマホのタブバーと浮きメニュー", "760px以下で下に浮くタブバー。今日やること、お気に入り、バックログ、すべてのメニューの順。各画面の見本をスマホ幅で開くと、最後のボタンから組織とワークスペースを切り替えられる。",
     `<div class="cat-mobile-navigation">${SQ.mobileTabsHtml("today", { live: false })}</div>`,
     ["現在地は背景と枠と点（data-selected）、aria-currentで示す。各タブは48px四方。", "押している間は中の絵だけを少し沈め、点は出るたびに小さく弾む。本番は押したタブへ移る間（読み込み中）だけ data-selected を行き先へ先に移し、aria-current は着くまで元のタブに残す。", "本番は760px以下で別の画面へ移るとき、次の画面を少し下から120msで重ねて出す（戻る・進むと動きを減らす設定では出さない）。", "右の48pxは起票シートを開く丸ボタン。所属先が無いときはバックログと起票を出さない。", "浮きメニューは背景を操作できなくし、Escと外を押すと閉じる。"], ".mobile-navigation .mobile-tabs .mobile-tab / .mobile-menu .mobile-menu-sheet")],

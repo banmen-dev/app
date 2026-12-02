@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from '../../../../../lib/components/IssueTypeIcon.svelte';
   import { tick, untrack } from 'svelte';
   import { useShortcut } from '../../../../../lib/shortcuts.svelte.ts';
   import { ariaKeyshortcuts, NEW_TASK_KEY } from '../../../../../lib/shortcut-keys.ts';
@@ -1627,6 +1628,13 @@
               {#each lanes as lane (lane.id)}
                 {@const name = laneName(lane.id, lane.label)}
                 {@const controls = `${laneId}-${filter.group}-${lane.id}`}
+                {@const issueType =
+                  lane.id === BOARD_FILTER_NONE || filter.group === 'assignee'
+                    ? undefined
+                    : filter.group === 'epic'
+                      ? 'epic'
+                      : (lane.columns.find((column) => column.tasks.length > 0)?.tasks[0]?.story?.issue_type ??
+                        'story')}
                 <section class="board-lane" role="group" aria-label={name} data-board-lane={lane.id}>
                   <h2 class="board-lane-head">
                     <button
@@ -1638,6 +1646,9 @@
                     >
                       <span class="board-lane-label">
                         <Icon name="chevron" />
+                        {#if issueType !== undefined}
+                          <IssueTypeIcon type={issueType} />
+                        {/if}
                         <span class="board-lane-name">{name}</span>
                         <span class="board-col-n">{t('boardGroupCount', { count: lane.count })}</span>
                       </span>

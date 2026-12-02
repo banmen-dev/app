@@ -1,5 +1,6 @@
 <script lang="ts">
   import { issueTypeWord } from '../../shared/story.ts';
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import type { Snippet } from 'svelte';
   import type { BacklogStory, BacklogTask } from '../../shared/operations/task/backlog-tree.ts';
   import type { DropRow } from '../backlog-drop.ts';
@@ -86,6 +87,7 @@
   } = $props();
 
   const dropRow = $derived<DropRow>({ kind: 'story', id: story.id });
+  const issueLabel = $derived(t(issueTypeWord(story.issue_type)));
   const tailRow = $derived<DropRow>({ kind: 'tail', parent: 'story', id: story.id });
   const hasGrip = $derived(onMove !== undefined && dnd !== undefined);
   const dropMark = $derived(dnd?.markOf(dropRow));
@@ -104,11 +106,11 @@
   }
 
   const bodyId = $props.id();
+  const issueTypeId = `${bodyId}-issue-type`;
   const remainingId = `${bodyId}-remaining`;
   const blockedId = `${bodyId}-blocked`;
   let expanded = $state(true);
   const finished = $derived(story.completed_at !== null);
-  const issueLabel = $derived(t(issueTypeWord(story.issue_type)));
 
   // 旧版で付いた配下も表示し、利用者が見つけて別の親へ移せるようにする。
   const showChildren = $derived(
@@ -216,17 +218,14 @@
     {:else}
       <span aria-hidden="true"></span>
     {/if}
-    {#if story.issue_type === 'story'}
-      <span class="kind is-story" title={issueLabel}><Icon name="check" /></span>
-    {:else}
-      <span aria-hidden="true"></span>
-    {/if}
+    <IssueTypeIcon id={issueTypeId} type={story.issue_type} />
     <span class="tree-title">
       <!-- 押しても、一覧のスクロールとフォーカスの位置は動かさない（引き出しが閉じたとき、data-story-id で探してフォーカスを戻す） -->
       <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面が resolve した経路に ?story=<ID> を足したもの -->
-      <a class="tree-link" {href} data-story-id={story.id} data-sveltekit-reset="false">{story.title}</a>
+      <a class="tree-link" {href} data-story-id={story.id} aria-describedby={issueTypeId} data-sveltekit-reset="false">
+        {story.title}
+      </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      <span class="tag">{issueLabel}</span>
       <!-- 区分は親のないストーリーにだけ出す（エピックの下では、エピックの行に出ている区分を引き継ぐ） -->
       {#if !nested && story.category !== null}
         <DefinitionChip kind="category" name={story.category.name} />

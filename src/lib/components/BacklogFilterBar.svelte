@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { untrack } from 'svelte';
   import {
     FILTER_ME,
@@ -178,6 +179,8 @@
     { value: FILTER_NONE, label: t('delegateeNone') },
   ]);
 
+  const selectedIssueType = $derived(issueTypes.find((type) => type === selected.issueType));
+
   const selects = $derived<{ key: FilterSelectKey; label: string; options: Option[]; unloaded: boolean }[]>([
     { key: 'assignee', label: t('assignee'), options: assigneeOptions, unloaded: false },
     { key: 'category', label: t('category'), options: categoryOptions, unloaded: definitionsFailed },
@@ -194,6 +197,21 @@
       : [{ key: 'delegatee' as const, label: t('delegatee'), options: delegateeOptions, unloaded: delegateesFailed }]),
   ]);
 </script>
+
+{#snippet filterSelect(select: (typeof selects)[number])}
+  <select class="select" aria-label={select.label} bind:value={selected[select.key]} onchange={send}>
+    <option value="">{t('filterAll', { label: select.label })}</option>
+    {#each select.options as option (option.value)}
+      <option value={option.value}>{option.label}</option>
+    {/each}
+    {#if selected[select.key] !== '' && !select.options.some((option) => option.value === selected[select.key])}
+      <!-- 一覧を読めなかった区分とリポジトリは、消えたかどうか分からないので「選んでいる値」で残す -->
+      <option value={selected[select.key]}>
+        {select.unloaded ? t('filterSelectedUnloaded') : t('filterUnknown')}
+      </option>
+    {/if}
+  </select>
+{/snippet}
 
 <div class="toolbar is-collapsible" role="search" aria-label={t('filterLabel', { backlog: t('backlog') })}>
   <label class="search">
@@ -214,18 +232,14 @@
   </label>
   <NarrowDisclosure label={selectedCount ? t('backlogFiltersCount', { count: selectedCount }) : t('backlogFilters')}>
     {#each selects as select (select.key)}
-      <select class="select" aria-label={select.label} bind:value={selected[select.key]} onchange={send}>
-        <option value="">{t('filterAll', { label: select.label })}</option>
-        {#each select.options as option (option.value)}
-          <option value={option.value}>{option.label}</option>
-        {/each}
-        {#if selected[select.key] !== '' && !select.options.some((option) => option.value === selected[select.key])}
-          <!-- 一覧を読めなかった区分とリポジトリは、消えたかどうか分からないので「選んでいる値」で残す -->
-          <option value={selected[select.key]}>
-            {select.unloaded ? t('filterSelectedUnloaded') : t('filterUnknown')}
-          </option>
-        {/if}
-      </select>
+      {#if select.key === 'issueType'}
+        <span class="issue-type-filter">
+          {#if selectedIssueType !== undefined}<IssueTypeIcon type={selectedIssueType} label="hidden" />{/if}
+          {@render filterSelect(select)}
+        </span>
+      {:else}
+        {@render filterSelect(select)}
+      {/if}
     {/each}
   </NarrowDisclosure>
   {#if filtering}

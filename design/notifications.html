@@ -52,7 +52,7 @@ SQ.mount("notifications", () => {
       <label><input type="radio" name="f" data-filter="unread" ${unreadOnly ? "checked" : ""}><span>未読だけ</span></label></div></div>
     ${loading ? SQ.emptyState("clock", "読み込んでいます") : list.length ? `<ul class="feed">${list.map((n) => `<li class="${n.read ? "" : "is-unread"}">
         <span class="feed-icon">${icon(ICON[n.kind] || "bell")}</span>
-        <span class="feed-main"><span class="feed-text">${esc(n.text)}</span><span class="feed-at">${esc(n.at)}${n.read ? "" : "・未読"}</span>${n.kind === "storage" && D.organizations[0]?.admin ? `<span><a class="btn is-sm is-quiet" href="admin.html">組織の管理を開く</a></span>` : ""}</span>
+        <span class="feed-main"><span class="feed-text${n.task ? " issue-type-title" : ""}">${n.task ? SQ.issueTypeIcon("subtask") + `<span>${esc(n.text)}</span>` : esc(n.text)}</span><span class="feed-at">${esc(n.at)}${n.read ? "" : "・未読"}</span>${n.kind === "storage" && D.organizations[0]?.admin ? `<span><a class="btn is-sm is-quiet" href="admin.html">組織の管理を開く</a></span>` : ""}</span>
         ${n.read ? "" : `<button class="btn is-sm is-quiet" type="button" data-read="${D.notifications.indexOf(n)}">既読にする</button>`}
       </li>`).join("")}</ul>` : SQ.emptyState("bell", unreadOnly ? "未読の通知はありません" : "通知はまだありません")}
     ${!loading && more ? `<div class="form-actions"><button class="btn is-sm" type="button" data-more>続きを読む</button></div>` : !loading && limit > pageSize ? `<p class="action-note" tabindex="-1" id="notification-end">通知をすべて表示しました</p>` : ""}

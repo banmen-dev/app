@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { issueTypeWord } from '../../shared/story.ts';
+  import { displayIssueType } from '../issue-type-icon.ts';
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { tick, untrack } from 'svelte';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
@@ -269,19 +270,15 @@
                   data-activity-id={entry.id}
                   {...entry.target.kind === 'task' ? taskLinkAttrs(slug !== undefined) : {}}
                 >
-                  <b class="activity-title">{entry.target.title}</b>
+                  <b class="activity-title issue-type-title">
+                    <IssueTypeIcon type={displayIssueType(entry.target.kind, entry.target.issue_type)} />
+                    <span>{entry.target.title}</span>
+                  </b>
                   <span class="activity-text">{activitySentence(entry, t)}</span>
                   {#if entry.event.kind === 'comment' && entry.event.body !== ''}
                     <span class="activity-body">{entry.event.body}{entry.event.truncated ? '…' : ''}</span>
                   {/if}
                   <span class="activity-meta">
-                    <span class="chip">
-                      {t(
-                        entry.target.issue_type === undefined
-                          ? entry.target.kind
-                          : issueTypeWord(entry.target.issue_type),
-                      )}
-                    </span>
                     {#if entry.organization !== undefined}
                       <span class="tag">{organizationLabel(entry.organization)}</span>
                     {/if}

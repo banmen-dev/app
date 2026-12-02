@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { tick } from 'svelte';
   import { backlogQueryProblem } from '../../shared/backlog-filter.ts';
   import {
@@ -137,7 +138,9 @@
         {#each group.tasks as item (item.id)}
           {@const removeLabel = t('taskDependencyRemoveLabel', { title: item.title, relation: group.label })}
           <li>
-            <span class="party-list-text">{item.title}</span>
+            <span class="party-list-text issue-type-title">
+              <IssueTypeIcon type="subtask" /><span>{item.title}</span>
+            </span>
             <span class="chip" class:is-done={item.completed_at !== null}>
               {item.completed_at === null ? t('taskDependencyIncomplete') : t('done')}
             </span>

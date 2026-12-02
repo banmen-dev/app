@@ -1,4 +1,5 @@
 <script lang="ts">
+  import IssueTypeIcon from './IssueTypeIcon.svelte';
   import { untrack } from 'svelte';
   import { daysBetween } from '../../shared/due.ts';
   import type { GanttEndpoint, GanttPeriod } from '../../shared/gantt.ts';
@@ -123,12 +124,13 @@
           <tr>
             <th scope="row" class="gantt-title">
               <span class="gantt-title-in" style:--row-indent="var(--space-3)">
+                <IssueTypeIcon id={`${descriptionId}-${task.id}-issue-type`} type="subtask" />
                 <!-- eslint-disable svelte/no-navigation-without-resolve -- href は画面で resolve 済み -->
                 <a
                   href={taskHref(task.id)}
                   data-task-id={task.id}
                   title={task.title}
-                  aria-describedby={`${descriptionId}-${task.id}`}
+                  aria-describedby={`${descriptionId}-${task.id}-issue-type ${descriptionId}-${task.id}`}
                   data-sveltekit-reset="false"
                 >
                   <span>{task.title}</span>

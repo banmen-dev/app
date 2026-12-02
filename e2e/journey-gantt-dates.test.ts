@@ -28,7 +28,7 @@ test('メンバーはガントからタスクの期間を変え、読み直し�
       .getByRole('table', { name: 'ガントチャート' })
       .getByRole('link', { name: title, exact: true });
     const bar = page.locator(`[data-gantt-bar="${task.id}"]`);
-    await expect(taskLink).toHaveAccessibleDescription(`${startOn}から${dueOn}`);
+    await expect(taskLink).toHaveAccessibleDescription(`サブタスク、${startOn}から${dueOn}`);
     await taskLink.click();
 
     const drawer = page.getByRole('dialog', { name: title, exact: true });
@@ -46,7 +46,7 @@ test('メンバーはガントからタスクの期間を変え、読み直し�
     await expect(bar).toHaveAttribute('title', `${newStartOn}から${newDueOn}`);
 
     await page.reload();
-    await expect(taskLink).toHaveAccessibleDescription(`${newStartOn}から${newDueOn}`);
+    await expect(taskLink).toHaveAccessibleDescription(`サブタスク、${newStartOn}から${newDueOn}`);
     await expect(bar).toHaveAttribute('title', `${newStartOn}から${newDueOn}`);
   } finally {
     const deleted = await page.request.post(`/api/kaze/${taskDelete.name}`, {

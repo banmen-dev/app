@@ -29,7 +29,7 @@ if (D.stories.s1) Object.assign(D.stories, {
 // 絞り込みの帯。選択欄は1つだけ選ぶ select で、先頭が「すべて」、末尾が「なし」。担当は先頭に「自分」を置き、
 // 今所属している人の後に、離脱した人のうち未完了のタスクの担当に残っている人を「（離脱済み）」を添えて並べる。
 // 接続と取り込み元のプロジェクトやリポジトリの選択欄は、取り込み（#67）で同じ形に足す。
-// 課題の種類を選ぶと行を絞る。ほかの選択欄は、絞り込み中の操作だけを見せる
+// 課題の種類と題で行を絞る。ほかの選択欄は、絞り込み中の操作だけを見せる
 function filterBar(open) {
   const all = (label) => opt("", t("filterAll").replace("{label}", label));
   const opt = (value, label) => `<option value="${SQ.esc(value)}">${SQ.esc(label)}</option>`;
@@ -41,7 +41,7 @@ function filterBar(open) {
       <select class="select" id="f-cat" aria-label="${t("category")}">${all(t("category"))}${Object.entries(D.categories).map(([id, c]) => opt(id, c.name)).join("")}${opt("none", t("categoryNone").replace("{category}", t("category")))}</select>
       <select class="select" id="f-repo" aria-label="リポジトリ">${all("リポジトリ")}${Object.entries(D.repositories).map(([id, r]) => opt(id, r.name)).join("")}${opt("none", t("filterNoRepository"))}</select>
       <select class="select" id="f-epic" aria-label="${t("epic")}">${all(t("epic"))}${Object.entries(D.epics).map(([id, e]) => opt(id, e.title)).join("")}${opt("none", t("filterNoEpic").replace("{epic}", t("epic")))}</select>
-      <select class="select" id="f-type" aria-label="${t("issueType")}">${all(t("issueType"))}${opt("story", t("story"))}${opt("bug", t("bug"))}${opt("issueTask", t("issueTask"))}</select>
+      <span class="issue-type-filter"><span id="f-type-icon" hidden></span><select class="select" id="f-type" aria-label="${t("issueType")}">${all(t("issueType"))}${opt("story", t("story"))}${opt("bug", t("bug"))}${opt("issueTask", t("issueTask"))}</select></span>
 `)}
       <span class="toolbar-end" id="f-clear" hidden><button class="btn is-sm is-quiet" type="button">${icon("x")}${t("filterClear")}</button></span>
     </div>`;
@@ -64,13 +64,28 @@ document.addEventListener("input", (ev) => {
   document.getElementById("filter-order-note").hidden = !filtering;
   document.getElementById("totals-note").hidden = !filtering;
   const issueType = bar.querySelector("#f-type").value;
+  const marker = bar.querySelector("#f-type-icon");
+  marker.hidden = !issueType;
+  marker.innerHTML = issueType ? SQ.issueTypeIcon(SQ.storyIconType({ issueType }), "hidden") : "";
+  const fold = (value) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+  const query = fold(bar.querySelector("#q").value.trim());
+  const words = query.split(/\s+/).filter(Boolean);
+  const titleOf = (row) => row?.querySelector(".tree-link")?.textContent ?? "";
+  const matches = (...titles) => words.every((word) => titles.some((title) => fold(title).includes(word)));
+  document.querySelectorAll(".tree .entry").forEach((entry) => {
+    const story = titleOf(entry.closest("[data-sample-issue-type]"));
+    const epic = titleOf(entry.closest("[data-sample-epic]"));
+    entry.hidden = !matches(entry.querySelector(".entry-title").textContent, story, epic);
+  });
   document.querySelectorAll(".tree [data-sample-issue-type]").forEach((row) => {
-    row.hidden = Boolean(issueType && row.dataset.sampleIssueType !== issueType);
+    const found = matches(titleOf(row), titleOf(row.closest("[data-sample-epic]"))) || row.querySelector(".entry:not([hidden])");
+    row.hidden = !found || Boolean(issueType && row.dataset.sampleIssueType !== issueType);
   });
   document.querySelectorAll(".tree > [data-sample-epic]").forEach((epic) => {
-    epic.hidden = Boolean(issueType && !epic.querySelector("[data-sample-issue-type]:not([hidden])"));
+    epic.hidden = !epic.querySelector("[data-sample-issue-type]:not([hidden])") && (Boolean(issueType) || !matches(titleOf(epic)));
   });
-  document.querySelector(".tree > [data-sample-root-tasks]").hidden = Boolean(issueType);
+  const rootTasks = document.querySelector(".tree > [data-sample-root-tasks]");
+  rootTasks.hidden = Boolean(issueType || (query && !rootTasks.querySelector(".entry:not([hidden])")));
   // 「上へ」「下へ」を隠す（エピックの行は「親を移す」を持たないので、どちらも隠れる）
   document.querySelectorAll('.row-menu-list [data-order]:not([data-order="swap"])').forEach((b) => (b.closest("li").hidden = filtering));
   // つまみも隠す（ドラッグも隣を使う並べ替えなので、絞っている間は止める）
@@ -129,6 +144,12 @@ SQ.mount("backlog", () => {
     </section>
     ${SQ.attrChipExamples()}`;
 });
+const initialSearch = new URLSearchParams(location.search).get("q");
+if (initialSearch && document.querySelector("#q")) {
+  const search = document.querySelector("#q");
+  search.value = initialSearch;
+  search.dispatchEvent(new Event("input", { bubbles: true }));
+}
 </script>
 </body>
 </html>

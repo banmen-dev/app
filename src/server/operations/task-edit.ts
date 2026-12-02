@@ -1,6 +1,7 @@
 import { checkAttachments, attachmentChanges } from './attachment-save.ts';
 import { attachmentsReady, attachFilesStatement } from '../db/index.ts';
 import { now, todayIn } from '../../shared/clock.ts';
+import { issueTypeSchema } from '../../shared/story.ts';
 import { taskAssign, taskDelete, taskDetail, taskUpdate, type TaskDetail } from '../../shared/operations/task/index.ts';
 import { previousStatementChanged, type OrganizationDb, type VerifiedWorkspace } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
@@ -254,7 +255,13 @@ export const taskDetailOperation = implement(taskDetail, async ({ db, actor, wor
                   .on('epics.workspace_id', '=', workspace.workspaceId)
                   .on('epics.deleted_at', 'is', null),
               )
-              .select(['stories.id', 'stories.title', 'epics.id as epic_id', 'epics.title as epic_title'])
+              .select([
+                'stories.id',
+                'stories.title',
+                'stories.issue_type',
+                'epics.id as epic_id',
+                'epics.title as epic_title',
+              ])
               .where('stories.id', '=', task.story_id!)
               .where('stories.workspace_id', '=', workspace.workspaceId)
               .where('stories.deleted_at', 'is', null),
@@ -288,7 +295,10 @@ export const taskDetailOperation = implement(taskDetail, async ({ db, actor, wor
   return {
     task: detailOf(task, actor, workspace),
     column: column === undefined ? null : { id: column.id, name: column.name, is_done: column.is_done === 1 },
-    story: parent === undefined ? null : { id: parent.id, title: parent.title },
+    story:
+      parent === undefined
+        ? null
+        : { id: parent.id, title: parent.title, issue_type: issueTypeSchema.parse(parent.issue_type) },
     epic:
       parent?.epic_id == null || parent.epic_title === null ? null : { id: parent.epic_id, title: parent.epic_title },
     today_on: task.today_on,
