@@ -47,6 +47,7 @@ import {
 } from './connection.ts';
 import { attachmentDownloadOperation, attachmentUploadOperation } from './attachment.ts';
 import { operationListOperationFor } from './operation-list.ts';
+import { completionListOperation } from './completion-list.ts';
 import { backlogCompletedTasksOperation } from './backlog-completed-tasks.ts';
 import { invitationCreateOperation, invitationRevokeOperation, inviteeResolveOperation } from './invitation.ts';
 import {
@@ -287,6 +288,7 @@ const listedOperations: readonly ImplementedOperation[] = [
   taskCreateOperation,
   backlogTreeOperation,
   backlogCompletedTasksOperation,
+  completionListOperation,
   ganttViewOperation,
   inboxListOperation,
   inboxToBacklogOperation,

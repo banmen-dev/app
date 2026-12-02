@@ -11,6 +11,7 @@ const workspaceRoutes = [
   '/[slug]/w/[id]/inbox',
   '/[slug]/w/[id]/members',
   '/[slug]/w/[id]/plan',
+  '/[slug]/w/[id]/records',
   '/[slug]/w/[id]/settings',
   '/[slug]/w/[id]/wiki',
 ] as const;
@@ -35,7 +36,7 @@ export function isWorkspaceId(id: string | null | undefined): id is string {
 }
 
 // メニューの項目。左のメニューも浮きメニューも組織の画面だけを並べ、ワークスペースの機能（workspaceTabs）は画面の上のタブで移る（#1516）。
-// 見本の kit.js の PAGES は、見本だけの画面（エピック、積載量、記録など）も持つ。
+// 見本の kit.js の PAGES は、見本だけの画面（エピック、積載量など）も持つ。
 // href が null の項目は、画面がまだ無いのでメニューに出さない（今の定義には無いが、visibleNav は外す）（色を薄くして押せなくする形は、
 // 状態が色だけに頼り、コントラストも足りないので採らない）。画面を足したら href に経路の ID を入れる。
 // leaderOnly の項目は、メニューの対象ワークスペースのリーダーと管理者にだけ出す
@@ -108,7 +109,7 @@ export function isNavItemCurrent(label: DictionaryKey, href: string, current: st
 
 // ワークスペースの機能。どの幅でもワークスペースの画面の上のタブ（WorkspaceTabs）で移る。
 // （下の navSections が manage で節を分けて読む。）画面の検索の候補、パンくずの画面名、`g b`・`g s` も、
-// navSections を通してこの1つの定義を読む。並びはタブの並び。画面の無い機能（エピック、積載量、記録、アーカイブ、履歴）は載せない。
+// navSections を通してこの1つの定義を読む。並びはタブの並び。画面の無い機能（エピック、積載量、アーカイブ、履歴）は載せない。
 // leaderOnly の項目は、対象のワークスペースのリーダーと管理者にだけ出す。manage の項目は、画面の検索の候補などで「管理」の節に分ける
 export type WorkspaceTab = {
   icon: IconName;
@@ -124,6 +125,7 @@ export const workspaceTabs: readonly WorkspaceTab[] = [
   { icon: 'columns', label: 'board', href: '/[slug]/w/[id]/board' },
   { icon: 'calendar', label: 'plan', href: '/[slug]/w/[id]/plan' },
   { icon: 'calendar', label: 'ganttTab', href: '/[slug]/w/[id]/gantt' },
+  { icon: 'check', label: 'pageRecords', href: '/[slug]/w/[id]/records' },
   { icon: 'file', label: 'wiki', href: '/[slug]/w/[id]/wiki' },
   { icon: 'link', label: 'connection', href: '/[slug]/w/[id]/connections', manage: true },
   { icon: 'users', label: 'pageMembers', href: '/[slug]/w/[id]/members', manage: true },

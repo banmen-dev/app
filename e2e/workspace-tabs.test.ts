@@ -7,7 +7,7 @@ import { A11Y_THEMES, applyTheme, findA11yViolations, signIn, watchViolations } 
 
 const WORKSPACE = '/aoba/w/019a0000-0000-7000-8000-000000000401';
 const TASK = '019a0000-0000-7000-8000-000000000801';
-const ALL = ['受信箱', 'バックログ', 'ボード', '計画', 'ガント', 'Wiki', '接続', 'メンバー', '設定'];
+const ALL = ['受信箱', 'バックログ', 'ボード', '計画', 'ガント', '完了の記録', 'Wiki', '接続', 'メンバー', '設定'];
 
 const tabsOf = (page: Page) => page.getByRole('navigation', { name: 'ワークスペースの画面' });
 

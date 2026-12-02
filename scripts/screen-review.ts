@@ -34,6 +34,7 @@ import {
   screenReviewOutput,
   type ScreenReviewScreen,
 } from './screen-review-options.ts';
+import { seedBase, seedWeekDate } from './seed-dates.ts';
 import { launchChromium, localReviewRuntime, serveReference } from './screen-review-runtime.ts';
 
 const PIN_TITLE = '障害時の連絡手順を書く';
@@ -217,6 +218,23 @@ const screens: Record<ScreenReviewScreen, Screen> = {
       });
       const result = page.locator('.tree-row', { has: page.getByRole('link', { name: BACKLOG_BUG, exact: true }) });
       await result.getByRole('img', { name: word('bug'), exact: true }).waitFor();
+    },
+  },
+  records: {
+    async app(page, origin, time) {
+      await page.clock.setFixedTime(time);
+      const month = seedWeekDate(seedBase(time), -3).slice(0, 7);
+      await page.goto(`${origin}${BACKLOG_PATH}/records?month=${month}`, { waitUntil: 'domcontentloaded' });
+      await page
+        .getByRole('table', { name: word('pageRecords') })
+        .getByRole('cell')
+        .first()
+        .waitFor();
+    },
+    async reference(page, origin) {
+      await page.goto(`${origin}/records.html`, { waitUntil: 'domcontentloaded' });
+      await page.getByRole('heading', { level: 1, name: word('pageRecords') }).waitFor();
+      await page.getByRole('table').nth(1).getByRole('cell').first().waitFor();
     },
   },
   board: {
