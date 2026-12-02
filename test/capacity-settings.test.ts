@@ -19,12 +19,8 @@ const DECEMBER = '2025-12-31T23:59:59Z';
 const JANUARY = '2026-01-01T00:00:00Z';
 const FEBRUARY = '2026-02-01T00:00:00Z';
 const defaults = { daily_hours: 8, tolerance_percent: 12.5, working_weekdays: 62 };
-const januarySettings = {
-  effective_month: '2026-01',
-  daily_hours: 6.5,
-  tolerance_percent: 15,
-  working_weekdays: 42,
-};
+const januaryValues = { daily_hours: 6.5, tolerance_percent: 15, working_weekdays: 42 };
+const januarySettings = { effective_month: '2026-01', ...januaryValues };
 const period = { work_start_on: '2025-12-14', work_end_on: '2026-09-30' };
 
 afterEach(() => setFixedNow(undefined));
@@ -69,10 +65,10 @@ describe('積載量の基準', () => {
 
   test('同じ月に再度保存すると翌月の設定だけが更新され、翌月になってから適用される', async () => {
     const target = await createTarget();
-    const revised = { ...januarySettings, daily_hours: 7 };
+    const activeSettings = { ...januaryValues, daily_hours: 7 };
+    const revised = { effective_month: januarySettings.effective_month, ...activeSettings };
     expect(await expectOk(call(target, capacitySettingsUpdate, januarySettings))).toEqual(januarySettings);
     expect(await expectOk(call(target, capacitySettingsUpdate, revised))).toEqual(revised);
-    const { effective_month: _month, ...activeSettings } = revised;
     expect(await expectOk(call(target, capacitySettings))).toMatchObject({
       current: defaults,
       next: activeSettings,
@@ -88,9 +84,8 @@ describe('積載量の基準', () => {
 
   test('月をまたいで保存しても適用済みの基準を保持し、翌月以外への書き込みを断る', async () => {
     const target = await createTarget();
-    const februarySettings = { ...januarySettings, effective_month: '2026-02', daily_hours: 3 };
-    const { effective_month: _january, ...januaryValues } = januarySettings;
-    const { effective_month: _february, ...februaryValues } = februarySettings;
+    const februaryValues = { ...januaryValues, daily_hours: 3 };
+    const februarySettings = { effective_month: '2026-02', ...februaryValues };
     await expectOk(call(target, capacitySettingsUpdate, januarySettings));
     await expectError(call(target, capacitySettingsUpdate, februarySettings), 409, 'conflict');
     await expectOk(call(target, capacitySettingsUpdate, februarySettings, target.member, JANUARY));
