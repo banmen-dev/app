@@ -49,6 +49,11 @@ export const SEED_SESSIONS = {
     accountId: '019a0000-0000-7000-8000-000000000111',
     description: '今の版の規約に同意していない人（同意の行を持たない）。どの組織にも属さない',
   },
+  journeyFirstVisit: {
+    token: 'dev-seed-journey-first-00000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000125',
+    description: '未同意でどの組織にも属さない人（サク）。同意と自分用の組織作成の流れ専用',
+  },
   createOrg: {
     token: 'dev-seed-create-org-00000000000000000000000',
     accountId: '019a0000-0000-7000-8000-000000000112',
@@ -80,11 +85,16 @@ export const SEED_SESSIONS = {
     accountId: '019a0000-0000-7000-8000-000000000114',
     description: 'かぜラボのフウカの確認用端末（発行の知らせの e2e 専用）',
   },
-  // e2e のログアウトが消すための2本目。e2e は上のセッションを全ファイルで共有して並列に走るので、共有のものはログアウトしない
+  // ログアウトのテストがそれぞれ消す専用セッション。e2e を並列に走らせても共有のセッションは残る
   adminLogout: {
     token: 'dev-seed-admin-logout-000000000000000000000',
     accountId: '019a0000-0000-7000-8000-000000000101',
     description: 'admin と同じアカウントの2本目（e2e のログアウトが消す）',
+  },
+  journeyLogout: {
+    token: 'dev-seed-journey-logout-0000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000101',
+    description: 'admin と同じアカウントの、組織を切り替えてログアウトする流れ専用のセッション',
   },
   operatorLogout: {
     token: 'dev-seed-operator-logout-000000000000000000',
@@ -112,5 +122,20 @@ export const SEED_SESSIONS = {
     accountId: '019a0000-0000-7000-8000-000000000116',
     description:
       'くもラボの一般のユーザー（シオン）。e2e のプロフィール画像だけが、唯一のワークスペースを抜けて画像が消えることを確かめる',
+  },
+  journeyAdmin: {
+    token: 'dev-seed-journey-admin-00000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000118',
+    description: 'きり工房の管理者（エマ）。ワークスペースの流れ専用',
+  },
+  journeyLeader: {
+    token: 'dev-seed-journey-leader-0000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000119',
+    description: 'きり工房のリーダー（スイ）。ワークスペースの流れ専用',
+  },
+  journeyMember: {
+    token: 'dev-seed-journey-member-0000000000000000000',
+    accountId: '019a0000-0000-7000-8000-000000000120',
+    description: 'きり工房の一般のユーザー（ユナ）。ワークスペースの流れ専用',
   },
 } as const satisfies Record<string, SeedSession>;

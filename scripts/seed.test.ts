@@ -100,10 +100,10 @@ describe('seed の同意', () => {
     }
   });
 
-  test('unconsented 以外のセッションのアカウントは同意済みで、unconsented は同意の行を持たない', () => {
+  test('未同意のテスト用アカウント以外は今の版に同意済み', () => {
     const consented = new Set(seedConsentRows().map((row) => row.accountId));
     for (const [name, session] of Object.entries(SEED_SESSIONS)) {
-      assert.equal(consented.has(session.accountId), name !== 'unconsented', name);
+      assert.equal(consented.has(session.accountId), name !== 'unconsented' && name !== 'journeyFirstVisit', name);
     }
   });
 });
@@ -218,7 +218,7 @@ describe('pnpm db:seed', () => {
       assert.equal(result.status, 0, result.stderr);
       const [row] = (JSON.parse(result.stdout) as { results: Record<string, number>[] }[])[0].results;
       assert.deepEqual(row, {
-        organizations: 10,
+        organizations: 11,
         personal_organizations: 1,
         personal_delegatees: 2,
         delegated_tasks: 1,
