@@ -239,7 +239,7 @@
       {#if page.url.search}
         <a
           class="btn is-sm"
-          href={resolve('/[slug]/w/[id]/records', { slug: page.params.slug ?? '', id: data.workspace.id })}
+          href={resolve('/[slug]/w/[id]/records', { slug: page.params.slug ?? '', id: page.params.id ?? '' })}
         >
           {t('recordsClearFilters')}
         </a>
