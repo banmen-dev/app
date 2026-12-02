@@ -92,7 +92,7 @@ test('流れの一覧と既存 e2e の上限は、ファイル名と文書に対
   }
 
   const docs = readFileSync(new URL('../docs/development.md', import.meta.url), 'utf8');
-  const documented = [...docs.matchAll(/\|[ \t]*`e2e\/(journey-[a-z0-9-]+\.test\.ts)`[ \t]*\|/g)].map(
+  const documented = [...docs.matchAll(/^\|[ \t]*`e2e\/(journey-[a-z0-9-]+\.test\.ts)`[ \t]*\|/gm)].map(
     ([, file]) => file,
   );
   assert.deepEqual(documented, Object.keys(approved));

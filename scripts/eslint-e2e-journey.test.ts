@@ -21,17 +21,25 @@ describe('流れの e2e の lint', () => {
     'const { routeFromHAR: replace } = context; void replace;',
     "context['routeWebSocket']('**');",
     'page.setViewportSize({ width: 390, height: 844 });',
+    'page[`setViewportSize`]({ width: 390, height: 844 });',
     'document.body.getBoundingClientRect();',
     'getComputedStyle(document.body);',
     "expect(locator).toHaveCSS('display', 'grid');",
     'locator.boundingBox();',
     'expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);',
+    'expect(document.body.offsetHeight).toBe(44);',
     "page.emulateMedia({ colorScheme: 'dark' });",
     'test.use({ viewport: { width: 390, height: 844 } });',
+    "test.use({ colorScheme: 'dark' });",
+    'test.use({ isMobile: true });',
+    'browser.newContext({ viewport });',
+    "import { devices } from '@playwright/test'; test.use({ ...devices['iPhone 13'] });",
     "import { applyTheme as theme } from './helpers.ts'; void theme;",
     "import { expectNarrowLayout as narrow } from './helpers.ts'; void narrow;",
     "import { NARROW_VIEWPORT as viewport } from './screen-capture.ts'; void viewport;",
     "import { CAPTURE_THEMES as themes } from './screen-capture.ts'; void themes;",
+    "import { DESKTOP_VIEWPORT as viewport } from './screen-capture.ts'; void viewport;",
+    "import { A11Y_THEMES, LAYOUT_THEMES } from './helpers.ts'; void [A11Y_THEMES, LAYOUT_THEMES];",
     ...['setCaptureViewport', 'setSeedTheme', 'captureScreen'].map(
       (name) => `import { ${name} as capture } from './screen-capture.ts'; void capture;`,
     ),
@@ -39,7 +47,11 @@ describe('流れの e2e の lint', () => {
     "import AxeBuilder from '@axe-core/playwright'; void AxeBuilder;",
     "await import('@axe-core/playwright');",
     "import { openCatalog } from './design-samples.ts'; void openCatalog;",
+    "import { routeDesignCatalog, CATALOG_THEMES } from './design-samples.ts'; void [routeDesignCatalog, CATALOG_THEMES];",
     "await import('./design-samples.ts');",
+    "import { checkCatalogAccessibility } from './design-catalog-a11y.ts'; void checkCatalogAccessibility;",
+    "import { checkCatalogNavWrapping } from './design-catalog-nav-wrapping.ts'; void checkCatalogNavWrapping;",
+    "await import('./a11y-screen-fixtures.ts');",
   ];
 
   for (const code of prohibited) {
@@ -59,6 +71,9 @@ describe('流れの e2e の lint', () => {
           const saved = waitForResponses(page, '/api/me');
           await page.getByRole('button').click();
           await saved;
+          const next = page.getByRole('button', { name: '次へ' });
+          await next.scrollIntoViewIfNeeded();
+          await page.evaluate(() => { document.documentElement.scrollTop = 0; });
           const response = await page.request.post('/api/me');
           expect(response.ok()).toBeTruthy();
           await expect(page.getByRole('heading')).toBeVisible();
