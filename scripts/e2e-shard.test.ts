@@ -78,6 +78,22 @@ describe('assignShards', () => {
     assert.deepEqual(shards, [['big.test.ts'], ['x.test.ts', 'y.test.ts']]);
   });
 
+  test('2 シャードで、ワーカーの空き方に合わせた入れ替えで最長を短くする', () => {
+    const weights = {
+      'a.test.ts': 10,
+      'b.test.ts': 10,
+      'c.test.ts': 30,
+      'd.test.ts': 20,
+      'e.test.ts': 20,
+      'z.test.ts': 10,
+    };
+    const files = Object.keys(weights);
+    const weight = weightsOf(files, weights);
+    const seconds = (shards: string[][]) => shards.map((shard) => simulateSeconds(shard, weight));
+    assert.deepEqual(seconds(greedyShards(files, weight, CI_SHARDS)), [40, 30]);
+    assert.deepEqual(seconds(assignShards(files, weights, CI_SHARDS)), [30, 30]);
+  });
+
   test('名前がシェルの語に分けて崩れる形のファイルがあれば落とす', () => {
     for (const name of [
       'A.test.ts',
@@ -290,6 +306,14 @@ for (const suite of ['daily', 'dev']) {
     });
   });
 }
+
+test('現在の流れを 2 シャードに割った見積もりの差は、最も重いファイルの重み以内', () => {
+  const files = listE2eFiles().filter((file) => file.startsWith('journey-'));
+  const weights = readWeights();
+  const weight = weightsOf(files, weights);
+  const seconds = assignShards(files, weights, CI_SHARDS).map((shard) => simulateSeconds(shard, weight));
+  assert.ok(Math.max(...seconds) - Math.min(...seconds) <= Math.max(...weight.values()), JSON.stringify(seconds));
+});
 
 describe('node scripts/e2e-shard.ts', () => {
   const script = new URL('./e2e-shard.ts', import.meta.url).pathname;
