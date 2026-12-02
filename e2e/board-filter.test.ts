@@ -126,14 +126,14 @@ test('フィルターからストーリー、エピック、担当、区分を�
   await group('担当')
     .getByRole('checkbox', { name: /ミナト/ })
     .uncheck();
-  await group('ストーリー')
+  await group('課題')
     .getByRole('checkbox', { name: new RegExp(STORY.title) })
     .check();
   await expect(cards(page)).toHaveCount(2);
   await group('エピック')
     .getByRole('checkbox', { name: new RegExp(EPIC.title) })
     .uncheck();
-  await group('ストーリー')
+  await group('課題')
     .getByRole('checkbox', { name: new RegExp(STORY.title) })
     .uncheck();
   await group('区分').getByRole('checkbox', { name: /保守/ }).check();

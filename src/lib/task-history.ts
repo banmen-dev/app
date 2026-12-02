@@ -34,7 +34,7 @@ const FIELD_LABELS: ReadonlyMap<string, (t: Translate) => string> = new Map([
   ['body_md', (t: Translate) => t('fieldBody')],
   ['assignee', (t: Translate) => t('assignee')],
   ['delegatee', (t: Translate) => t('delegatee')],
-  ['story', (t: Translate) => t('historyFieldParent', { story: t('story') })],
+  ['story', (t: Translate) => t('historyFieldParent', { story: t('issue') })],
   ['category', (t: Translate) => t('category')],
   ['repository', (t: Translate) => t('repository')],
   ['sprint', (t: Translate) => t('sprint')],

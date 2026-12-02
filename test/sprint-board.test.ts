@@ -459,55 +459,61 @@ describe('sprint-board', () => {
     expect(await res.json()).toMatchObject({ sprint: null, columns: [] });
   });
 
-  test('列を完了の列が最後になる順に並べ、カードを列の中の並びで返し、完了したカードは完了の列に置く', async () => {
-    const { target, board } = await setup();
-    const sprint = await activeSprintWith(target, { goal: '依頼を3件受ける' });
-    const story = await createStory(target.organization, target.workspace.id, target.member.userId!, {
-      title: '見積もりの整理',
-      issue_type: 'bug',
-    });
-    await card(target, sprint.id, board.first.id, 'a1', { title: '二番目', story_id: story.id, points: 3 });
-    await card(target, sprint.id, board.first.id, 'a0', { title: '先頭' });
-    await card(target, sprint.id, board.second.id, 'a0', {
-      title: '遂行中の札',
-      assignee_user_id: target.member.userId,
-    });
-    await card(target, sprint.id, board.done.id, 'a0', {
-      title: '終えた札',
-      completed_at: '2026-10-21T00:00:00.000Z',
-    });
-    // 別のスプリントと削除したタスクは出ない
-    const other = await createSprint(target.organization, target.workspace.id, {
-      start_on: '2026-12-01',
-      end_on: '2026-12-14',
-    });
-    await card(target, other.id, board.first.id, 'a0', { title: '先のスプリントの札' });
-    await card(target, sprint.id, board.first.id, 'a2', { title: '消した札', deleted_at: '2026-10-21T00:00:00.000Z' });
+  test.each(['story', 'bug', 'task'] as const)(
+    '%s の題をカードに添え、列を完了の列が最後になる順に並べ、カードを列の中の並びで返し、完了したカードは完了の列に置く',
+    async (issue_type) => {
+      const { target, board } = await setup();
+      const sprint = await activeSprintWith(target, { goal: '依頼を3件受ける' });
+      const story = await createStory(target.organization, target.workspace.id, target.member.userId!, {
+        title: '見積もりの整理',
+        issue_type,
+      });
+      await card(target, sprint.id, board.first.id, 'a1', { title: '二番目', story_id: story.id, points: 3 });
+      await card(target, sprint.id, board.first.id, 'a0', { title: '先頭' });
+      await card(target, sprint.id, board.second.id, 'a0', {
+        title: '遂行中の札',
+        assignee_user_id: target.member.userId,
+      });
+      await card(target, sprint.id, board.done.id, 'a0', {
+        title: '終えた札',
+        completed_at: '2026-10-21T00:00:00.000Z',
+      });
+      // 別のスプリントと削除したタスクは出ない
+      const other = await createSprint(target.organization, target.workspace.id, {
+        start_on: '2026-12-01',
+        end_on: '2026-12-14',
+      });
+      await card(target, other.id, board.first.id, 'a0', { title: '先のスプリントの札' });
+      await card(target, sprint.id, board.first.id, 'a2', {
+        title: '消した札',
+        deleted_at: '2026-10-21T00:00:00.000Z',
+      });
 
-    const res = await call(target, sprintBoard, {});
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as {
-      sprint: { id: string; goal: string };
-      columns: {
-        name: string | null;
-        is_done: boolean;
-        tasks: { title: string; story: unknown; assignee: unknown }[];
-      }[];
-    };
-    expect(body.sprint).toMatchObject({ id: sprint.id, goal: '依頼を3件受ける', status: 'active' });
-    expect(body.columns.map((column) => [column.name, column.is_done])).toEqual([
-      ['出発前', false],
-      ['遂行中', false],
-      [null, true],
-    ]);
-    expect(body.columns.map((column) => column.tasks.map((task) => task.title))).toEqual([
-      ['先頭', '二番目'],
-      ['遂行中の札'],
-      ['終えた札'],
-    ]);
-    expect(body.columns[0]!.tasks[1]!.story).toEqual({ id: story.id, title: '見積もりの整理', issue_type: 'bug' });
-    expect(body.columns[1]!.tasks[0]!.assignee).toMatchObject({ id: target.member.userId });
-  });
+      const res = await call(target, sprintBoard, {});
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        sprint: { id: string; goal: string };
+        columns: {
+          name: string | null;
+          is_done: boolean;
+          tasks: { title: string; story: unknown; assignee: unknown }[];
+        }[];
+      };
+      expect(body.sprint).toMatchObject({ id: sprint.id, goal: '依頼を3件受ける', status: 'active' });
+      expect(body.columns.map((column) => [column.name, column.is_done])).toEqual([
+        ['出発前', false],
+        ['遂行中', false],
+        [null, true],
+      ]);
+      expect(body.columns.map((column) => column.tasks.map((task) => task.title))).toEqual([
+        ['先頭', '二番目'],
+        ['遂行中の札'],
+        ['終えた札'],
+      ]);
+      expect(body.columns[0]!.tasks[1]!.story).toEqual({ id: story.id, title: '見積もりの整理', issue_type });
+      expect(body.columns[1]!.tasks[0]!.assignee).toMatchObject({ id: target.member.userId });
+    },
+  );
 
   test('カードに期日とリポジトリの名前を添え、削除したリポジトリは添えない。週の始まりも返す', async () => {
     const { target, board } = await setup();

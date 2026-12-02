@@ -43,7 +43,7 @@ SQ.mount("today", () => {
   const opts = {
     compact: true,
     showWs: true, showSprint: true, showAssignee: { labelled: true },
-    showParent: false, showStatus: false, showCarry: false, showCategory: false,
+    showParent: true, showStatus: false, showCarry: false, showCategory: false,
     meta: (x) => carryDays(x) ? `<span class="props-note">${carryDays(x)}日前に印を付けた</span>` : "",
   };
   const hasWs = Object.keys(D.workspaces).length > 0;

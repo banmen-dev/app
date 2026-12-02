@@ -48,7 +48,13 @@ describe('completionFailureMessage', () => {
 describe('moveFailureMessage', () => {
   test('親が完了している移動は、動かした行の種類で文を変える', () => {
     expect(moveFailureMessage(conflict('parent_completed'), 'story')).toContain('エピック');
-    expect(moveFailureMessage(conflict('parent_completed'), 'task')).toContain('ストーリー');
+    expect(moveFailureMessage(conflict('parent_completed'), 'task')).toContain('課題');
+  });
+
+  test('サブタスクを親に移す場合は拒否の理由を伝える', () => {
+    expect(moveFailureMessage(conflict('subtask_cannot_have_children'), 'task')).toBe(
+      'サブタスクの下にはサブタスクを置けません。',
+    );
   });
 
   test('見つからないと、それ以外の失敗は決まった文', () => {

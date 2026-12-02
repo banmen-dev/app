@@ -78,7 +78,7 @@ const activitySheet = () => pane("p-activity", t("paneActivity"), SQ.activity([
 const myTodayEntry = (task, note = "") => {
   const organizationName = task.organization.kind === "personal" ? t("personalOrganizationName") : task.organization.name;
   // 本体の TaskEntry と同じ順（組織、ワークスペース）・同じ tag にする。
-  const opts = { showWs: false, showParent: false, showAssignee: true, lead: '<span aria-hidden="true"></span>',
+  const opts = { showWs: false, showParent: true, showAssignee: true, lead: '<span aria-hidden="true"></span>',
     actions: () => task.doneAt ? `<span class="hanko" role="img" aria-label="完了">${icon("check")}</span>` : "",
     meta: () => note };
   return entry(task, opts)

@@ -1,5 +1,7 @@
+import type { IssueType } from '../shared/story.ts';
+
 // 起票で選べる親と担当。完了した親と、今所属していない担当は外す。
-type Story = { id: string; title: string; completed_at: string | null };
+type Story = { id: string; title: string; issue_type?: IssueType; completed_at: string | null };
 type Epic = { completed_at: string | null; stories: readonly Story[] };
 type Person = { id: string; name: string; current: boolean };
 type EpicChoice = { id: string; title: string; finished: boolean };

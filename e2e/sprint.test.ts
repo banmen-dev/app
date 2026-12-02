@@ -992,7 +992,7 @@ test.describe('カードのドラッグ', () => {
       await sent;
       try {
         await cardOf(page, done.title).press('Alt+ArrowLeft');
-        await expect(statusOf(page, '完了したストーリーの下のサブタスクは戻せません。')).toBeVisible();
+        await expect(statusOf(page, '完了した課題の下のサブタスクは戻せません。')).toBeVisible();
       } finally {
         release();
       }
@@ -1052,7 +1052,7 @@ test.describe('カードのドラッグ', () => {
     });
     const blockedReason = statusOf(
       page,
-      '完了したストーリーの下のサブタスクは戻せません。先にストーリーの完了を取り消してください。一覧を読み直します',
+      '完了した課題の下のサブタスクは戻せません。先に課題の完了を取り消してください。一覧を読み直します',
     );
     await dragTo(page, grabOf(page, locked), headOf(page, 'レビュー'), 'middle');
     await expect(blockedReason).toBeVisible();

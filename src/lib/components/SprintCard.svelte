@@ -496,10 +496,8 @@
         class="card-parent is-action"
         data-story-filter={task.story.id}
         type="button"
-        aria-label={t('sprintStoryFilterLabel', {
-          story: t(issueIconWord(task.story.issue_type ?? 'story')),
-          title: task.story.title,
-        })}
+        aria-label={t('sprintStoryFilterLabel', { story: t('issue'), title: task.story.title })}
+        aria-description={t(issueIconWord(task.story.issue_type ?? 'story'))}
         title={task.story.title}
         onfocus={() => onstoryfocus?.(task.story!.id)}
         onblur={() => onstoryfocus?.(null)}

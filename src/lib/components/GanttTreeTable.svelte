@@ -5,6 +5,7 @@
   import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
   import { epicGet } from '../../shared/operations/epic/index.ts';
   import { storyGet } from '../../shared/operations/story/index.ts';
+  import { taskCreateConflictReasonOf } from '../../shared/operations/task/index.ts';
   import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
   import { callOperation } from '../api.ts';
   import { BacklogDnd } from '../backlog-dnd.svelte.ts';
@@ -100,19 +101,19 @@
   const epicChoicesById = $derived(new SvelteMap(epicChoices.map((epic) => [epic.id, epic])));
   const storiesById = $derived(new SvelteMap(storyChoices.map((story) => [story.id, story])));
   const openEpics = $derived(epicChoices.filter((epic) => !epic.completed));
-  const subtaskParents = $derived(storyChoices.filter((story) => (story.issue_type ?? 'story') === 'story'));
   const openStories = $derived(
-    subtaskParents
+    storyChoices
       .filter((story) => !story.completed)
       .map((story) => ({
         id: story.id,
         title: story.title,
+        issue_type: story.issue_type,
         group: story.epic_id === null ? null : (epicChoicesById.get(story.epic_id) ?? null),
       })),
   );
-  const completedStoryReason = () => t('ganttMoveParentDone', { story: t('story'), done: t('done') });
+  const completedStoryReason = () => t('ganttMoveParentDone', { story: t('issue'), done: t('done') });
   const completedEpicReason = () => t('ganttMoveEpicDone', { epic: t('epic'), story: t('story'), done: t('done') });
-  const storyCreateReason = () => t('ganttCreateParentDone', { story: t('story'), task: t('task'), done: t('done') });
+  const storyCreateReason = () => t('ganttCreateParentDone', { story: t('issue'), task: t('task'), done: t('done') });
   const dnd = new BacklogDnd({
     index: () => index,
     enabled: () => edit?.canMove === true && !moving,
@@ -134,7 +135,7 @@
       if (
         parent &&
         parent !== current.taskParent.get(item.id) &&
-        subtaskParents.some((choice) => choice.id === parent && choice.completed)
+        storyChoices.some((choice) => choice.id === parent && choice.completed)
       ) {
         showToast(completedStoryReason(), 'alert');
       }
@@ -279,7 +280,7 @@
           disabled: moving || (current === ROOT && (task ? openStories.length : openEpics.length) === 0),
           reason: blocked
             ? completedEpicReason()
-            : task && current === ROOT && openStories.length === 0 && subtaskParents.length > 0
+            : task && current === ROOT && openStories.length === 0 && storyChoices.length > 0
               ? completedStoryReason()
               : undefined,
           onselect: (trigger) => (task ? taskParentDialog : storyParentDialog)?.show(trigger, row, current || null),
@@ -289,7 +290,9 @@
     if (row.can_delete) {
       items.push({
         key: 'delete',
-        label: t(`${row.kind}Delete`, { [row.kind]: t(row.kind) }),
+        label: t(`${row.kind}Delete`, {
+          [row.kind]: row.kind === 'story' ? t(issueTypeWord(row.issue_type ?? 'story')) : t(row.kind),
+        }),
         icon: 'trash',
         danger: true,
         onselect: (trigger, keyboard) => void remove(row, trigger, keyboard),
@@ -312,6 +315,10 @@
     if (result.error?.code === 'workspace_closed') {
       editing.onstale();
       return t('workspaceClosedReadOnly', { workspace: t('workspace') });
+    }
+    if (result.status === 409 && taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
+      await editing.reload();
+      return t('subtaskCannotHaveChildren', { task: t('task') });
     }
     if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
       showToast(storyCreateReason(), 'alert');
@@ -364,6 +371,7 @@
       deleteDialog?.show(
         {
           kind: row.kind,
+          issueType: row.kind === 'story' ? row.issue_type : undefined,
           id: row.id,
           title: row.title,
           stories: 'stories' in children ? children.stories : 0,
@@ -456,7 +464,7 @@
                 {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
                   <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>
                 {/if}
-                {#if row.hasChildren || (canDraft && row.kind === 'story' && (row.issue_type ?? 'story') === 'story' && !row.done)}
+                {#if row.hasChildren || (canDraft && row.kind === 'story' && !row.done)}
                   <button
                     class="tree-caret"
                     type="button"
@@ -581,7 +589,7 @@
       bind:this={taskParentDialog}
       lazyOptions
       parents={openStories}
-      restriction={subtaskParents.length > openStories.length ? completedStoryReason() : undefined}
+      restriction={storyChoices.length > openStories.length ? completedStoryReason() : undefined}
       onmove={(row, parent) =>
         void saveMove(
           { kind: 'task', id: row.id },

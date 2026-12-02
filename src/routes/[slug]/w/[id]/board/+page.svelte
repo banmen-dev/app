@@ -255,7 +255,7 @@
       .then(() =>
         announce(
           onlyStory
-            ? t('sprintStoryFilterInvalid', { story: t('story') })
+            ? t('sprintStoryFilterInvalid', { story: t('issue') })
             : t('boardFilterInvalid', { board: t('board') }),
         ),
       )
@@ -349,7 +349,11 @@
     if (onlyGroupChanged) {
       const group = next.group;
       const name =
-        group === undefined ? t('boardGroupNone') : group === 'assignee' ? t('boardGroupAssignee') : t(group);
+        group === undefined
+          ? t('boardGroupNone')
+          : group === 'assignee'
+            ? t('boardGroupAssignee')
+            : t(group === 'story' ? 'issue' : group);
       await announce(t('boardGroupApplied', { group: name }));
       return;
     }
@@ -369,7 +373,7 @@
     focusedStory = null;
     await applyFilter(
       { ...filter, story: [id] },
-      t('sprintStoryFilterApplied', { story: t('story'), title: title ?? '' }),
+      t('sprintStoryFilterApplied', { story: t('issue'), title: title ?? '' }),
     );
   }
 
@@ -393,7 +397,7 @@
       replace: true,
       reset: false,
     });
-    await announce(onlyStory ? t('sprintStoryFilterCleared', { story: t('story') }) : t('boardFilterCleared'));
+    await announce(onlyStory ? t('sprintStoryFilterCleared', { story: t('issue') }) : t('boardFilterCleared'));
     await tick();
     if (previousStory !== null) {
       const parent = document.querySelector<HTMLElement>(`[data-story-filter="${CSS.escape(previousStory)}"]`);
@@ -735,10 +739,15 @@
       const current = columns.flatMap((column) => column.tasks).find((item) => item.id === task.id);
       if (current === undefined || current.completed_at !== null || document.querySelector('dialog[open]') !== null)
         return;
-      parentChoices = result.data.stories.map((story) => ({ id: story.id, title: story.title, group: story.epic }));
+      parentChoices = result.data.stories.map((story) => ({
+        id: story.id,
+        title: story.title,
+        issue_type: story.issue_type,
+        group: story.epic,
+      }));
       // 親が無く、選べるストーリーも無ければ、空の選択欄を開かずに理由を知らせる
       if (current.story === null && parentChoices.length === 0) {
-        showToast(t('cardParentNoChoices', { story: t('story'), backlog: t('backlog') }), 'alert');
+        showToast(t('cardParentNoChoices', { story: t('issue'), backlog: t('backlog') }), 'alert');
         return;
       }
       await tick();
@@ -760,13 +769,16 @@
     // 外れるとき（区分で絞っているときは、引き継ぐ区分を画面で決められないので外れるものとする）だけ、通ってから読み直して消し、
     // フォーカスを道具の帯の「すべてクリア」（無ければ検索の欄）へ移す。外れないときは、先にカードの親の表示を替える。
     // 区分とエピックを読み直すため、どちらも通ったら読み直す
-    const patch = { story: story === null ? null : { id: story.id, title: story.title }, epic: story?.group ?? null };
+    const patch = {
+      story: story === null ? null : { id: story.id, title: story.title, issue_type: story.issue_type },
+      epic: story?.group ?? null,
+    };
     const leaving =
       isBoardFiltering(filter) && (filter.category.length > 0 || !cardMatches({ ...task, ...patch }, filter));
     const message =
       story === null
         ? t('moveAnnouncedRoot', { title: task.title })
-        : t('moveAnnouncedUnder', { title: task.title, story: t('story'), parent: story.title });
+        : t('moveAnnouncedUnder', { title: task.title, story: t('issue'), parent: story.title });
     if (!leaving) {
       patchCard(task.id, patch);
       void announce(message);
@@ -1054,7 +1066,7 @@
 
   // 断られた戻しの理由。409 の conflict は、サーバーが details.reason に載せた理由で分ける
   function reopenFailureMessage(details: unknown): string {
-    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('story') };
+    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('issue') };
     switch (taskReopenConflictReasonOf(details)) {
       case 'not_completed':
         return t('taskReopenNotDone', words);
@@ -1231,9 +1243,16 @@
         void reloadBoard();
         return t('sprintBoardAddNotActive', { sprint: t('sprint'), task: t('task') });
       }
+      if (
+        result.status === 409 &&
+        taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children'
+      ) {
+        void reloadBoard();
+        return t('subtaskCannotHaveChildren', { task: t('task') });
+      }
       if (sentStoryId !== null && result.status === 409 && result.error?.code === 'conflict') {
         void reloadBoard();
-        return t('treeAddTaskParentDone', { story: t('story'), done: t('done'), task: t('task') });
+        return t('treeAddTaskParentDone', { story: t('issue'), done: t('done'), task: t('task') });
       }
       if (result.status === 404) {
         void reloadBoard();
@@ -1246,7 +1265,7 @@
                 task: t('task'),
               })
             : t('sprintBoardAddStoryAssigneeGone', {
-                story: t('story'),
+                story: t('issue'),
                 sprint: t('sprint'),
                 column: t('column'),
                 assignee: t('assignee'),
@@ -1256,7 +1275,7 @@
         return sentStoryId === null
           ? t('sprintBoardAddGone', { sprint: t('sprint'), column: t('column'), task: t('task') })
           : t('sprintBoardAddStoryGone', {
-              story: t('story'),
+              story: t('issue'),
               sprint: t('sprint'),
               column: t('column'),
               task: t('task'),
@@ -1613,7 +1632,7 @@
                           {/snippet}
                         </DraftRow>
                         {#if storyId !== null}<p class="action-note" id="story-create-{column.id}">
-                            {t('sprintStoryCreateUnder', { story: t('story') })}
+                            {t('sprintStoryCreateUnder', { story: t('issue') })}
                           </p>{/if}
                       </div>
                     {/if}

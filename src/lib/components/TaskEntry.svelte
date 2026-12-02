@@ -1,5 +1,6 @@
 <script lang="ts">
   import IssueTypeIcon from './IssueTypeIcon.svelte';
+  import type { IssueType } from '../../shared/story.ts';
   import TodayMarkButton from './TodayMarkButton.svelte';
   import { flashRow } from '../flash-row.ts';
   import { resolve } from '$app/paths';
@@ -33,7 +34,7 @@
   // 断られたとき（完了した、所属を外れた、終了した、消えた）は理由をトーストで知らせて元の値に戻す。通ったら応答の欄だけを反映し、
   // 行と親の集計を直す。完了にした行のチップは押せず、理由が読める。担当の候補は、開くたびに member-list で読む（読めなければ「担当なし」だけを選べ、
   // 「もう一度試す」を添える）。渡さない行（今日やること）は、今までどおりの表示だけ。
-  // 親は、その機能の Issue で足す。先頭の枠（.entry の1列目）には、onToggleToday を渡すと今日やるの印の太陽のボタン（.sun）を置く。
+  // 親の題を渡した行はメタ情報に出す。先頭の枠（.entry の1列目）には、onToggleToday を渡すと今日やるの印の太陽のボタン（.sun）を置く。
   // 押された状態（aria-pressed）が marked で、押すと onToggleToday を呼ぶ。完了にした行と、onToggleToday を渡さない行（書き込めない行）は、枠を空の要素で埋める。
   // 完了にした行に onReopen を渡すと、完了の印の横に「戻す」（.link-btn。TaskDrawer の完了の帯と同じ）を出す。渡さない行（戻せない行、書き込めない行）には出さない。
   // pending の間は、太陽、完了、戻すのどれも押しても無視する（aria-disabled）。
@@ -91,6 +92,7 @@
     taskQuery = '?task=',
     workspaceId,
     workspaceName,
+    parent,
     organization,
     metaChip,
     metaText,
@@ -120,6 +122,7 @@
     taskQuery?: string;
     workspaceId?: string;
     workspaceName?: string;
+    parent?: { title: string; issue_type?: IssueType } | null;
     // 全組織のダッシュボードでは、この組織のバックログへ移る（操作は渡さない）。
     organization?: { slug: string; name: string };
     metaChip?: string;
@@ -608,10 +611,19 @@
       </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
     </span>
-    {#if organization !== undefined || workspaceName !== undefined || (attrs === undefined && (task.repository !== null || category !== null)) || task.sprint !== null || metaChip !== undefined || metaText !== undefined}
+    {#if organization !== undefined || workspaceName !== undefined || parent != null || (attrs === undefined && (task.repository !== null || category !== null)) || task.sprint !== null || metaChip !== undefined || metaText !== undefined}
       <span class="entry-meta">
         {#if organization !== undefined}<span class="tag">{organization.name}</span>{/if}
         {#if workspaceName !== undefined}<span class="tag">{workspaceName}</span>{/if}
+        {#if parent != null}
+          <span class="props-note issue-type-title">
+            <IssueTypeIcon type={parent.issue_type ?? 'story'} />
+            <span>
+              <span class="visually-hidden">{t('taskParentTitle', { title: parent.title })}</span>
+              <span aria-hidden="true">{parent.title}</span>
+            </span>
+          </span>
+        {/if}
         {#if task.sprint !== null}
           <DefinitionChip kind="sprint" name={sprintLabel(task.sprint, t)} mono={task.sprint.name === null} />
         {/if}

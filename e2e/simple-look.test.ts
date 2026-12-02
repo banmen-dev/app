@@ -35,6 +35,7 @@ function row(id: string, overrides: Partial<TodayTask> = {}): TodayTask {
     delegatee: null,
     repository: null,
     sprint: null,
+    story: null,
     ...overrides,
   };
 }

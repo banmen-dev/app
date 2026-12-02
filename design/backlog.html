@@ -25,6 +25,10 @@ if (D.stories.s1) Object.assign(D.stories, {
       b1: { epic: "e1", issueType: "bug", title: "付与履歴で件数の表示がずれる", ac: [] },
       it1: { epic: null, issueType: "issueTask", title: "運用ツールの依存ライブラリを更新する", ac: [] },
 });
+if (D.stories.b1 && D.stories.it1) D.tasks.push(
+  { id: "sub-b1", ws: "wa", story: "b1", title: "件数の集計条件を直す", who: "u1", pts: 2, creator: "u1" },
+  { id: "sub-it1", ws: "wa", story: "it1", title: "更新後の動作を確かめる", who: "u3", pts: 1, creator: "u3" },
+);
 
 // 絞り込みの帯。選択欄は1つだけ選ぶ select で、先頭が「すべて」、末尾が「なし」。担当は先頭に「自分」を置き、
 // 今所属している人の後に、離脱した人のうち未完了のタスクの担当に残っている人を「（離脱済み）」を添えて並べる。

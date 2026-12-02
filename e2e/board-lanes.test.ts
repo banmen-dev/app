@@ -40,11 +40,12 @@ test('グループを選び、折りたたみと起票の書きかけを保ち�
   await draft.fill('書きかけの題');
   await expect(select).toHaveValue('');
   for (const [label, missing] of [
-    ['ストーリー', '親なし'],
+    ['課題', '親なし'],
     ['エピック', 'エピックなし'],
     ['担当者', '担当なし'],
   ]) {
     await select.selectOption({ label });
+    await expect(page.getByRole('status').filter({ hasText: `グループを「${label}」に変更しました` })).toBeVisible();
     await expect(lane(page, missing)).toBeVisible();
     await expect(page.locator('.board-lane').last()).toHaveAttribute('aria-label', missing);
   }

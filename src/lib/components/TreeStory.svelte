@@ -112,11 +112,6 @@
   let expanded = $state(true);
   const finished = $derived(story.completed_at !== null);
 
-  // 旧版で付いた配下も表示し、利用者が見つけて別の親へ移せるようにする。
-  const showChildren = $derived(
-    story.issue_type === 'story' || story.open_task_count > 0 || story.completed_task_count > 0 || tasks.length > 0,
-  );
-
   export function expand(): void {
     expanded = true;
   }
@@ -204,20 +199,16 @@
         <Icon name="grip" />
       </span>
     {/if}
-    {#if showChildren}
-      <button
-        class="tree-caret"
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={bodyId}
-        aria-label={expanded ? t('treeClose', { title: story.title }) : t('treeOpen', { title: story.title })}
-        onclick={() => (expanded = !expanded)}
-      >
-        <Icon name="chevron" />
-      </button>
-    {:else}
-      <span aria-hidden="true"></span>
-    {/if}
+    <button
+      class="tree-caret"
+      type="button"
+      aria-expanded={expanded}
+      aria-controls={bodyId}
+      aria-label={expanded ? t('treeClose', { title: story.title }) : t('treeOpen', { title: story.title })}
+      onclick={() => (expanded = !expanded)}
+    >
+      <Icon name="chevron" />
+    </button>
     <IssueTypeIcon id={issueTypeId} type={story.issue_type} />
     <span class="tree-title">
       <!-- 押しても、一覧のスクロールとフォーカスの位置は動かさない（引き出しが閉じたとき、data-story-id で探してフォーカスを戻す） -->
@@ -235,11 +226,9 @@
       {/if}
     </span>
     <span class="tree-end">
-      {#if showChildren}
-        <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
-          {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
-        </span>
-      {/if}
+      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
+        {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
+      </span>
       {#if finished}
         <!-- tabindex="-1" は、取り消せないとき（閉じたワークスペース）に、完了にした後のフォーカスを置くため -->
         <span
@@ -285,33 +274,31 @@
       {/if}
     </span>
   </div>
-  {#if showChildren}
-    <div class="tree-children" id={bodyId} hidden={!expanded}>
-      {#each tasks as task (task.id)}
-        {@render row(task)}
-      {/each}
-      {#if story.completed_task_count > 0}
-        {#if completedContext !== undefined}
-          <CompletedTasks
-            {...completedContext}
-            storyId={story.id}
-            storyTitle={story.title}
-            count={story.completed_task_count}
-            {dnd}
-            {tailRow}
-          />
-        {:else}
-          <!-- 絞り込み中は開く操作を出さず、件数の1行だけにする -->
-          <p class="tree-folded" data-drop={dnd?.markOf(tailRow)} {@attach dnd?.target(tailRow)}>
-            {t('storyFolded', { done: t('done'), count: story.completed_task_count })}
-          </p>
-        {/if}
-      {:else if tasks.length === 0}
+  <div class="tree-children" id={bodyId} hidden={!expanded}>
+    {#each tasks as task (task.id)}
+      {@render row(task)}
+    {/each}
+    {#if story.completed_task_count > 0}
+      {#if completedContext !== undefined}
+        <CompletedTasks
+          {...completedContext}
+          storyId={story.id}
+          storyTitle={story.title}
+          count={story.completed_task_count}
+          {dnd}
+          {tailRow}
+        />
+      {:else}
+        <!-- 絞り込み中は開く操作を出さず、件数の1行だけにする -->
         <p class="tree-folded" data-drop={dnd?.markOf(tailRow)} {@attach dnd?.target(tailRow)}>
-          {t('storyNoTasks', { task: t('task') })}
+          {t('storyFolded', { done: t('done'), count: story.completed_task_count })}
         </p>
       {/if}
-      {@render addRow?.()}
-    </div>
-  {/if}
+    {:else if tasks.length === 0}
+      <p class="tree-folded" data-drop={dnd?.markOf(tailRow)} {@attach dnd?.target(tailRow)}>
+        {t('storyNoTasks', { task: t('task') })}
+      </p>
+    {/if}
+    {@render addRow?.()}
+  </div>
 </div>

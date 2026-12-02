@@ -132,7 +132,7 @@ test('スクラムの言葉: 開閉は caret のボタンだけが受け持ち�
     await expect(body).toBeHidden();
   }
 
-  // 旧版では種類の列を参照せずに親を選べた。子が残ったまま新版で読む応答でも木を開閉できる。
+  // 配下にサブタスクを持つバグでも、ストーリーと同じ操作で木を開閉できる。
   await rewriteOperation(page, backlogTree, { slug: 'aoba' }, (output) => ({
     ...output,
     stories: output.stories.map((story) => (story.title === parent ? { ...story, issue_type: 'bug' as const } : story)),

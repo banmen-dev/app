@@ -215,7 +215,7 @@ test('断られたら理由がトーストで出て、カードは元の列と�
   await failOperation(page, taskMove, { slug: 'aoba' }, 409, 'conflict', { details: { reason: 'parent_completed' } });
   await chooseParent(page, '戻る札', '検索を速くする');
   await expect(
-    page.locator('.toasts:visible .toast').filter({ hasText: '完了したストーリーの下へは移せません' }),
+    page.locator('.toasts:visible .toast').filter({ hasText: '完了した課題の下へは移せません' }),
   ).toBeVisible();
   await expect(card.locator('.card-parent')).toHaveCount(0);
 });
@@ -226,7 +226,7 @@ test('親もストーリーも無いカードの「親を変更」は、ダイ�
   await rowMenuToggle(page, 'ひとりの札').click();
   await rowMenuItem(page, 'ひとりの札', '親を変更').click();
   await choices;
-  await expect(page.locator('.toasts:visible .toast', { hasText: '親にできるストーリーがありません' })).toBeVisible();
+  await expect(page.locator('.toasts:visible .toast', { hasText: '親にできる課題がありません' })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -246,7 +246,7 @@ test('絞り込み中に最後のカードを別の親へ移して断られた�
   await failOperation(page, taskMove, { slug: 'aoba' }, 409, 'conflict', { details: { reason: 'parent_completed' } });
   await chooseParent(page, '絞った札', '検索を速くする');
   await expect(
-    page.locator('.toasts:visible .toast').filter({ hasText: '完了したストーリーの下へは移せません' }),
+    page.locator('.toasts:visible .toast').filter({ hasText: '完了した課題の下へは移せません' }),
   ).toBeVisible();
   await expect(page).toHaveURL(filtered);
   await expect(card.locator('.card-parent')).toHaveText('通知を整える');
@@ -271,7 +271,7 @@ test('絞り込み中に別の親へ移して通ると、カードが絞り込�
   await chooseParent(page, '外す札', '検索を速くする');
   expect((await moved).ok()).toBe(true);
   await expect(
-    page.locator('.toasts:visible .toast', { hasText: '「外す札」をストーリー「検索を速くする」の末尾へ移しました' }),
+    page.locator('.toasts:visible .toast', { hasText: '「外す札」を課題「検索を速くする」の末尾へ移しました' }),
   ).toBeVisible();
   await expect(cardOf(page, '外す札')).toHaveCount(0);
   await expect(page).toHaveURL(filtered);
@@ -292,7 +292,7 @@ test('絞り込み中に最後のカードを別の親へ移して通ると、�
   await chooseParent(page, '最後の札', '検索を速くする');
   expect((await moved).ok()).toBe(true);
   await expect(
-    page.locator('.toasts:visible .toast', { hasText: '「最後の札」をストーリー「検索を速くする」の末尾へ移しました' }),
+    page.locator('.toasts:visible .toast', { hasText: '「最後の札」を課題「検索を速くする」の末尾へ移しました' }),
   ).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]story=/);
   await expect(page.getByRole('button', { name: 'すべてクリア', exact: true })).toHaveCount(0);

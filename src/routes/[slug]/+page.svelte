@@ -229,7 +229,7 @@
 
   // 戻せなかった理由（TaskDrawer の「戻す」と同じ文）
   function reopenFailureMessage(details: unknown): string {
-    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('story') };
+    const words = { task: t('task'), done: t('done'), sprint: t('sprint'), story: t('issue') };
     switch (taskReopenConflictReasonOf(details)) {
       case 'not_completed':
         return t('taskReopenNotDone', words);
@@ -288,6 +288,7 @@
         clock={{ today: task.today, weekStart: task.week_start }}
         workspaceId={task.workspace_id}
         workspaceName={task.workspace_name}
+        parent={task.story}
         metaChip={options.markDueToday && task.due_on === task.today ? t('dueIsToday') : undefined}
         metaText={options.delegated && task.delegatee !== null
           ? t('delegatedTo', { delegatee: t('delegatee'), name: task.delegatee.name })

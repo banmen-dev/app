@@ -62,7 +62,7 @@ for (const kind of ['task', 'story'] as const) {
     await expect(sheet.getByLabel('本文', { exact: true })).toBeFocused();
     await expect(sheet.getByText('ファイルを選ぶ', { exact: true })).toHaveCount(0);
     if (kind === 'task') {
-      const parent = sheet.getByRole('button', { name: /^親のストーリー:/ });
+      const parent = sheet.getByRole('button', { name: /^親の課題:/ });
       await expect(parent).not.toHaveAttribute('aria-disabled', 'true');
       await parent.click();
       await sheet.getByRole('menuitemradio', { name: target.story.title, exact: true }).click();
@@ -342,7 +342,7 @@ test('404 の後で候補から消えた親を解除し、親なしで再送で�
   await page.getByRole('button', { name: '起票', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: '起票', exact: true });
   await sheet.getByLabel('タイトル', { exact: true }).fill('親を読み直して作る');
-  const parent = sheet.getByRole('button', { name: /^親のストーリー:/ });
+  const parent = sheet.getByRole('button', { name: /^親の課題:/ });
   await expect(parent).not.toHaveAttribute('aria-disabled', 'true');
   await parent.click();
   await sheet.getByRole('menuitemradio', { name: story.title, exact: true }).click();
@@ -353,7 +353,7 @@ test('404 の後で候補から消えた親を解除し、親なしで再送で�
   await submit.dispatchEvent('click');
   expect(sends).toBe(1);
   releaseChoices();
-  await expect(parent).toHaveAccessibleName('親のストーリー: 未設定');
+  await expect(parent).toHaveAccessibleName('親の課題: 未設定');
   await sheet.getByRole('button', { name: '作る', exact: true }).click();
   await expect(sheet).not.toBeVisible();
   // 作成後の非同期の再読み込みまで確かめ、route.fetch の途中で context を閉じない。

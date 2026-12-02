@@ -40,6 +40,7 @@ function row(id: string, overrides: Partial<TodayTask> = {}): TodayTask {
     delegatee: null,
     repository: null,
     sprint: null,
+    story: null,
     ...overrides,
   };
 }
@@ -47,7 +48,11 @@ function row(id: string, overrides: Partial<TodayTask> = {}): TodayTask {
 const ALL_SECTIONS = [
   row('期日切れの遅い方', { due_on: '2026-11-02' }),
   row('期日切れの早い方', { due_on: '2026-11-01', workspace_id: WORKSPACE_B.id, workspace_name: WORKSPACE_B.name }),
-  row('今日付けた印', { today_on: TODAY, due_on: '2026-11-04' }),
+  row('今日付けた印', {
+    today_on: TODAY,
+    due_on: '2026-11-04',
+    story: { id: 'parent-bug', title: '表示件数のずれを直す' },
+  }),
   row('三日前に付けた印', { today_on: '2026-11-01', carry_days: 3, due_on: '2026-11-20' }),
   row('今日が期日', { due_on: TODAY, workspace_id: WORKSPACE_B.id, workspace_name: WORKSPACE_B.name }),
   row('金曜が期日', { due_on: '2026-11-06' }),
@@ -141,6 +146,7 @@ test('区分の中は期日の早い順で、今日やると決めたものは�
   const titles = (name: string) => region(page, name).locator('.entry-title');
   await expect(titles('期日切れ')).toHaveText(['期日切れの早い方', '期日切れの遅い方']);
   await expect(titles('今日やると決めたもの')).toHaveText(['三日前に付けた印', '今日付けた印']);
+  await expect(region(page, '今日やると決めたもの').getByText('表示件数のずれを直す', { exact: true })).toBeVisible();
   await expect(titles('今週が期日')).toHaveText(['今日が期日', '金曜が期日']);
   await expect(titles('今日の完了')).toHaveText(['今日完了した']);
   // 未完了の 7 行に、太陽（印）と完了のボタンが出る。印が付いた行だけ押された状態
