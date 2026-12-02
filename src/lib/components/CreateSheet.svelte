@@ -6,8 +6,9 @@
   import { callOperation } from '../api.ts';
   import { modalState, showToast } from '../toast.svelte.ts';
   import { focusPageHeading } from '../focus-heading.ts';
+  import { parentOptionTitle } from '../parent-options.ts';
   import { t } from '../vocabulary.svelte.ts';
-  import { backlogTree, taskCreate } from '../../shared/operations/task/index.ts';
+  import { backlogTree, taskCreate, taskCreateConflictReasonOf } from '../../shared/operations/task/index.ts';
   import { storyCreate } from '../../shared/operations/story/index.ts';
   import type { OutputOf } from '../../shared/operations/define.ts';
   import { TASK_POINT_VALUES } from '../../shared/task.ts';
@@ -44,6 +45,7 @@
   const dirty = $derived(!!(title || body || storyId || epicId || assignee || points || due));
   const choices = $derived(creationChoices(tree));
   const stories = $derived(choices.stories);
+  const selectedStory = $derived(stories.find((story) => story.id === storyId));
   const epics = $derived(choices.epics);
   const people = $derived(choices.people);
   const locked = $derived(busy ? t('storyCreating') : loading ? t('loading') : undefined);
@@ -184,16 +186,19 @@
         : await callOperation(storyCreate, { ...common, epic_id: epicId || null, due_on: due || null }, { slug });
     busy = false;
     if (!result.ok) {
+      const parentConflict = result.status === 409 ? taskCreateConflictReasonOf(result.error?.details) : undefined;
       failure =
-        result.status === 403 || result.error?.code === 'workspace_closed'
-          ? t('createSheetUnavailable')
-          : result.status === 404
-            ? t('createSheetGone')
-            : result.status === 409
-              ? t('createSheetConflict')
-              : result.status === 400
-                ? t('storyBadRequest')
-                : t('createSheetFailed');
+        parentConflict === 'subtask_cannot_have_children'
+          ? t('subtaskCannotHaveChildren', { task: t('task') })
+          : result.status === 403 || result.error?.code === 'workspace_closed'
+            ? t('createSheetUnavailable')
+            : result.status === 404
+              ? t('createSheetGone')
+              : result.status === 409
+                ? t('createSheetConflict')
+                : result.status === 400
+                  ? t('storyBadRequest')
+                  : t('createSheetFailed');
       reconciling = result.status === 404 || result.status === 409;
       await tick();
       failureNote?.focus();
@@ -319,13 +324,13 @@
         <div class="create-sheet-attrs">
           {#if kind === 'task'}
             <AttrChip
-              attr={t('taskParent', { story: t('story') })}
-              text={stories.find((s) => s.id === storyId)?.title ?? t('taskParentNone')}
+              attr={t('taskParent', { story: t('issue') })}
+              text={selectedStory === undefined ? t('taskParentNone') : parentOptionTitle(selectedStory)}
               unset={!storyId}
               current={storyId}
               options={[
                 { value: '', text: t('taskParentNone') },
-                ...stories.map((s) => ({ value: s.id, text: s.title })),
+                ...stories.map((s) => ({ value: s.id, text: parentOptionTitle(s) })),
               ]}
               onselect={(value) => (storyId = value)}
               {locked}

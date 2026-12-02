@@ -5,12 +5,14 @@ import { describe, expect, test } from 'vitest';
 import { setFixedNow } from '../src/shared/clock.ts';
 import {
   storyChoices,
+  storyComplete,
   storyConvert,
+  storyDelete,
   storyCreate,
   storyGet,
   storyUpdate,
 } from '../src/shared/operations/story/index.ts';
-import { backlogTree, taskCreate, taskMove } from '../src/shared/operations/task/index.ts';
+import { backlogTree, taskComplete, taskCreate, taskMove } from '../src/shared/operations/task/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb, verifyWorkspace } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
@@ -1028,31 +1030,99 @@ describe('同じ階層の課題の種類', () => {
     expect(await errorCodeOf(response)).toBe('workspace_closed');
   });
 
-  test('旧版でバグに付いたサブタスクは読み取れ、並べ替えと親の取り外しができる', async () => {
+  test.each(['bug', 'task'] as const)('%s の下で作成・並べ替え・移動・完了・削除ができる', async (issue_type) => {
     const target = await createTarget();
-    const author = target.admin.userId!;
-    const bug = await createStory(target.organization, target.workspace.id, author, { issue_type: 'bug' });
-    const task = await createTask(target.organization, target.workspace.id, author, { story_id: bug.id });
-    const second = await createTask(target.organization, target.workspace.id, author, {
-      story_id: bug.id,
-      position: 'a1',
-    });
-    const scoped = { slug: target.slug, token: target.member.token };
-    const context = { workspace_id: target.workspace.id };
-    async function readChildren() {
-      const tree = await post(app, backlogTree, { ...scoped, body: { ...context, issue_type: 'bug' } });
-      expect(tree.status).toBe(200);
-      return backlogTree.output.parse(await tree.json()).stories[0]?.tasks.map((row) => row.id);
+    const author = target.member.userId!;
+    const organization = target.organization;
+    const workspace_id = target.workspace.id;
+    const parent = await createStory(organization, workspace_id, author, { issue_type });
+    const otherParent = await createStory(organization, workspace_id, author, { issue_type });
+    const postAsMember = (operation: Parameters<typeof post>[1], body: Record<string, unknown>) =>
+      post(app, operation, { slug: target.slug, token: target.member.token, body: { workspace_id, ...body } });
+    async function addChild(title: string) {
+      const response = await postAsMember(taskCreate, { story_id: parent.id, title });
+      expect(response.status).toBe(200);
+      return taskCreate.output.parse(await response.json()).task.id;
     }
-    expect(await readChildren()).toEqual([task.id, second.id]);
-    const reordered = await post(app, taskMove, {
-      ...scoped,
-      body: { ...context, task_id: task.id, story_id: bug.id, after_task_id: second.id },
-    });
+    async function readTree() {
+      const response = await postAsMember(backlogTree, {});
+      expect(response.status).toBe(200);
+      return backlogTree.output.parse(await response.json());
+    }
+    const childIds = async (id: string) =>
+      (await readTree()).stories.find((row) => row.id === id)?.tasks.map((row) => row.id);
+
+    const first = await addChild('最初の作業');
+    const second = await addChild('次の作業');
+    expect(await childIds(parent.id)).toEqual([first, second]);
+    const reordered = await postAsMember(taskMove, { task_id: first, story_id: parent.id, after_task_id: second });
     expect(reordered.status).toBe(200);
-    expect(await readChildren()).toEqual([second.id, task.id]);
-    const moved = await post(app, taskMove, { ...scoped, body: { ...context, task_id: task.id, story_id: null } });
+    expect(await childIds(parent.id)).toEqual([second, first]);
+
+    const blocked = await postAsMember(storyComplete, { story_id: parent.id });
+    expect(blocked.status).toBe(409);
+    const moved = await postAsMember(taskMove, { task_id: first, story_id: otherParent.id });
     expect(moved.status).toBe(200);
+    expect(await childIds(otherParent.id)).toEqual([first]);
+    expect((await postAsMember(taskComplete, { task_id: second })).status).toBe(200);
+    expect((await postAsMember(storyComplete, { story_id: parent.id })).status).toBe(200);
+    expect((await postAsMember(taskCreate, { title: '追加の作業', story_id: parent.id })).status).toBe(409);
+    expect((await postAsMember(taskMove, { task_id: first, story_id: parent.id })).status).toBe(409);
+
+    expect((await postAsMember(storyDelete, { story_id: otherParent.id, children: 'keep' })).status).toBe(200);
+    expect((await readTree()).tasks.map((row) => row.id)).toContain(first);
+    expect((await postAsMember(storyDelete, { story_id: parent.id, children: 'delete' })).status).toBe(200);
+    const db = orgDb(env, organization.verified);
+    const deletedChild = await db.first(
+      db.statement((q) =>
+        q.selectFrom('tasks').select('deleted_at').where('workspace_id', '=', workspace_id).where('id', '=', second),
+      ),
+    );
+    expect(deletedChild?.deleted_at).toEqual(expect.any(String));
+  });
+
+  test('同じワークスペースのサブタスクを親にすると 409、組織やワークスペースが違えば 404', async () => {
+    const target = await createTarget();
+    const outside = await createTarget();
+    const workspace_id = target.workspace.id;
+    const author = target.member.userId!;
+    const child = await createTask(target.organization, workspace_id, author);
+    const local = await createTask(target.organization, workspace_id, author);
+    const inbox = await createTask(target.organization, workspace_id, author, { is_imported: 1, tray: 'inbox' });
+    const archive = await createTask(target.organization, workspace_id, author, { is_imported: 1, tray: 'archive' });
+    const deleted = await createTask(target.organization, workspace_id, author, { deleted_at: FROZEN_ISO });
+    const otherWorkspace = await createStory(target.organization, target.otherWorkspace.id, author, {
+      issue_type: 'bug',
+    });
+    const otherOrganization = await createStory(outside.organization, outside.workspace.id, outside.member.userId!, {
+      issue_type: 'task',
+    });
+    const foreignSubtask = await createTask(outside.organization, outside.workspace.id, outside.member.userId!);
+    const scoped = { slug: target.slug, token: target.member.token };
+
+    const visibleSubtasks = new Set([local.id, inbox.id, archive.id]);
+    for (const story_id of [
+      ...visibleSubtasks,
+      deleted.id,
+      otherWorkspace.id,
+      otherOrganization.id,
+      foreignSubtask.id,
+    ]) {
+      for (const response of [
+        await post(app, taskCreate, { ...scoped, body: { workspace_id, story_id, title: '新規の作業' } }),
+        await post(app, taskMove, { ...scoped, body: { workspace_id, story_id, task_id: child.id } }),
+      ]) {
+        if (visibleSubtasks.has(story_id)) {
+          expect(response.status).toBe(409);
+          expect(await response.json()).toMatchObject({
+            error: { code: 'conflict', details: { reason: 'subtask_cannot_have_children' } },
+          });
+        } else {
+          expect(response.status).toBe(404);
+          expect(await errorCodeOf(response)).toBe('not_found');
+        }
+      }
+    }
   });
 
   test.each(['bug', 'task'] as const)(
@@ -1062,7 +1132,6 @@ describe('同じ階層の課題の種類', () => {
       const author = target.admin.userId!;
       const epic = await createEpic(target.organization, target.workspace.id, author);
       const existing = await createStory(target.organization, target.workspace.id, author);
-      const subtask = await createTask(target.organization, target.workspace.id, author);
       const other = await createTarget();
       const otherEpic = await createEpic(other.organization, other.workspace.id, other.admin.userId!);
 
@@ -1087,13 +1156,6 @@ describe('同じ階層の課題の種類', () => {
           body: { ...context, story_id: story.id, kind: 'epic' },
         });
         expect(converted.status).toBe(404);
-        for (const result of [
-          await post(app, taskCreate, { ...scoped, body: { ...context, story_id: story.id, title: '子' } }),
-          await post(app, taskMove, { ...scoped, body: { ...context, story_id: story.id, task_id: subtask.id } }),
-        ]) {
-          expect(result.status).toBe(404);
-          expect(await errorCodeOf(result)).toBe('not_found');
-        }
         const foreign = await post(app, storyGet, {
           slug: other.slug,
           token: other.member.token,
@@ -1122,10 +1184,18 @@ describe('同じ階層の課題の種類', () => {
       expect(filtered.epics[0]!.stories.map((row) => [row.id, row.issue_type])).toEqual([[ids[0], issue_type]]);
       expect(filtered.stories.map((row) => [row.id, row.issue_type])).toEqual([[ids[1], issue_type]]);
       expect(filtered.tasks).toEqual([]);
-      expect(filtered.choices.stories?.map((row) => row.id)).toEqual([existing.id]);
+      expect(filtered.choices.stories?.map((row) => [row.id, row.issue_type])).toEqual([
+        [ids[0], issue_type],
+        [existing.id, undefined],
+        [ids[1], issue_type],
+      ]);
       const choices = await post(app, storyChoices, { ...scoped, body: context });
       expect(choices.status).toBe(200);
-      expect(storyChoices.output.parse(await choices.json()).stories.map((row) => row.id)).toEqual([existing.id]);
+      expect(storyChoices.output.parse(await choices.json()).stories.map((row) => [row.id, row.issue_type])).toEqual([
+        [ids[0], issue_type],
+        [existing.id, undefined],
+        [ids[1], issue_type],
+      ]);
       expect((await readTree('story')).stories.map((row) => row.id)).toEqual([existing.id]);
     },
   );

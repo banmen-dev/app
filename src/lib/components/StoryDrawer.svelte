@@ -1118,6 +1118,7 @@
     deleteDialog?.show(
       {
         kind: 'story',
+        issueType: story.issue_type,
         id: story.id,
         title: story.title,
         stories: 0,

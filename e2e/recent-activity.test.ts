@@ -259,6 +259,7 @@ async function expectContinuationSurvivesTodayReload(page: Page, options: { prel
     delegatee: null,
     repository: null,
     sprint: null,
+    story: null,
   };
   await routeOperation(page, today, { slug: 'aoba' }, (call) => {
     todayCalls++;

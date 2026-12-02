@@ -4,6 +4,7 @@
   import { DELETE_OTHERS_CHILDREN_REASON, type DeleteChildrenMode } from '../../shared/operations/delete-children.ts';
   import { epicDelete, epicGet } from '../../shared/operations/epic/index.ts';
   import { storyDelete, storyGet } from '../../shared/operations/story/index.ts';
+  import { issueTypeWord, type IssueType } from '../../shared/story.ts';
   import { callOperation } from '../api.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Dialog from './Dialog.svelte';
@@ -26,6 +27,7 @@
   type Outcome = 'deleted' | 'gone' | 'closed';
   type Target = {
     kind: 'epic' | 'story';
+    issueType?: IssueType;
     id: string;
     title: string;
     // 配下の件数。エピックはストーリーとタスク（その下のもの）、ストーリーはタスク
@@ -228,7 +230,7 @@
 
   // 配下の扱いの説明。配下が無ければその旨、あれば選んでいる扱いの説明（画面に出す文と同じ）
   function childrenText(current: Target, children: DeleteChildrenMode): string {
-    const values = { ...words, stories: current.stories, tasks: current.tasks };
+    const values = { ...words, story: storyLabel(current), stories: current.stories, tasks: current.tasks };
     const empty = current.kind === 'epic' ? current.stories === 0 : current.tasks === 0;
     if (empty) {
       return current.kind === 'epic'
@@ -241,6 +243,7 @@
     return children === 'keep' ? t('storyDeleteKeepHint', values) : t('storyDeleteAllHint', values);
   }
 
+  const storyLabel = (current: Target) => t(issueTypeWord(current.issueType ?? 'story'));
   const status = $derived(submitting ? t('taskDeleting') : loading ? t('loading') : announcement);
   const counts = $derived({ stories: target?.stories ?? 0, tasks: target?.tasks ?? 0 });
   const words = $derived({
@@ -258,7 +261,7 @@
   danger
   dismissible={!submitting}
   title={target?.kind === 'story'
-    ? t('storyDeleteTitle', { story: t('story') })
+    ? t('storyDeleteTitle', { story: storyLabel(target) })
     : t('epicDeleteTitle', { epic: t('epic') })}
 >
   <!-- タイトルは自由に付けられるので、長いタイトルや区切りのないタイトルでも折り返す -->
@@ -280,7 +283,7 @@
             <b>{t('treeDeleteKeep')}</b><span>
               {target.kind === 'epic'
                 ? t('epicDeleteKeepHint', { ...words, ...counts })
-                : t('storyDeleteKeepHint', { ...words, ...counts })}
+                : t('storyDeleteKeepHint', { ...words, ...counts, story: storyLabel(target) })}
             </span>
           </div>
         </label>

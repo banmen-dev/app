@@ -1046,6 +1046,8 @@ export const dictionary = defineDictionary({
   taskCreateFailed: '作れませんでした。もう一度試してください。',
   // 親の選択欄。選べるのは、親のないストーリー。{story} {done} は、辞書の言葉を画面が渡す
   taskParent: '親の{story}',
+  taskParentTitle: '親の題: {title}',
+  taskParentOption: '{title}（{kind}）',
   // {title} は親のストーリーの題
   taskCreatedUnder: '{story}「{title}」の末尾に足しました',
 
@@ -1127,6 +1129,7 @@ export const dictionary = defineDictionary({
   moveParentDone: '{done}した{story}の下へは移せません。一覧を読み直します',
   // 動かした行か、直前の行か、親が見つからなかった（404）。どれが消えたかは分からない
   moveGone: '一覧が変わったため移せませんでした。一覧を読み直します',
+  subtaskCannotHaveChildren: '{task}の下には{task}を置けません。',
   moveTaskDone: 'この{task}は{done}しています。一覧を読み直します',
   // 動かしている間に一覧が読み直され、まだ送っていなかった移動を捨てたとき
   moveReloaded:
@@ -2863,7 +2866,6 @@ export const dictionary = defineDictionary({
   boardFiltersCount: 'フィルター（{count}）',
   boardFiltersLabel: 'フィルター（{count} 件選択中）',
   boardFilterDialog: '{board}のフィルター',
-  boardFilterNoStory: '{story}なし',
   boardFilterNoChoices: '選べるものはありません',
   boardFilterClearAll: 'すべてクリア',
   boardFilterCleared: '絞り込みをすべて外しました',

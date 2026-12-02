@@ -34,6 +34,9 @@ type Row = {
   sprint_status: string | null;
   // 完了を戻せるか（reopenable）の判定に使う。削除したスプリントは結ばないので、task_sprint_id があって sprint_status が無ければ削除したスプリント
   task_sprint_id: string | null;
+  story_id: string | null;
+  story_title: string | null;
+  story_deleted_at: string | null;
   story_completed_at: string | null;
 };
 
@@ -108,6 +111,9 @@ function todayTaskQuery(
       's.end_on as sprint_end_on',
       's.status as sprint_status',
       't.sprint_id as task_sprint_id',
+      'st.id as story_id',
+      'st.title as story_title',
+      'st.deleted_at as story_deleted_at',
       'st.completed_at as story_completed_at',
     ])
     .where('m.user_id', '=', userId)
@@ -196,6 +202,10 @@ export async function readToday(
         row.sprint_id === null
           ? null
           : { id: row.sprint_id, name: row.sprint_name, start_on: row.sprint_start_on!, end_on: row.sprint_end_on! },
+      story:
+        row.story_id !== null && row.story_title !== null && row.story_deleted_at === null
+          ? { id: row.story_id, title: row.story_title }
+          : null,
       // 完了したタスクの印は区分に使わない（docs/data-model.md）ので、持ち越しの日数も出さない
       carry_days: row.completed_at === null ? carryDays(todayDate, row.today_on) : 0,
       sprint_active: row.sprint_status === 'active',

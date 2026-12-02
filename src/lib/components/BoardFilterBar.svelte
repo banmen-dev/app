@@ -124,13 +124,13 @@
   );
 
   const labels = $derived<Record<BoardFilterKey, string>>({
-    story: t('story'),
+    story: t('issue'),
     epic: t('epic'),
     assignee: t('assignee'),
     category: t('category'),
   });
   const noneLabels = $derived<Record<BoardFilterKey, string>>({
-    story: t('boardFilterNoStory', { story: t('story') }),
+    story: t('boardGroupNoParent'),
     epic: t('filterNoEpic', { epic: t('epic') }),
     assignee: t('unassigned'),
     category: t('categoryNone', { category: t('category') }),

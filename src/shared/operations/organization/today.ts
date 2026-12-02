@@ -24,6 +24,7 @@ export const todayTaskSchema = z.object({
   delegatee: z.object({ id: z.string(), name: z.string() }).nullable(),
   repository: z.object({ id: z.string(), name: z.string() }).nullable(),
   sprint: sprintRefSchema.nullable(),
+  story: z.object({ id: z.string(), title: z.string() }).nullable().default(null),
 });
 export type TodayTask = z.output<typeof todayTaskSchema>;
 

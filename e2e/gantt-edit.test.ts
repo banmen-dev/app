@@ -55,9 +55,10 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
 
   const first = '受付の画面を直す';
   const second = '確認メールを送る';
-  const parent = '申し込みを受けられる';
+  const parent = '申し込み時の表示を直す';
+  await post(storyCreate.name, { workspace_id, title: parent, issue_type: 'bug' });
   await addRoot('エピック', '申し込みを改善する');
-  await addRoot('ストーリー', parent);
+  await addRoot('ストーリー', '申し込みを受けられる');
   await addRoot('サブタスク', first);
   const childDraft = table.getByRole('textbox', { name: `サブタスクを足す: ${parent}` });
   await childDraft.fill(second);
@@ -71,7 +72,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await rowMenuToggle(table, closed.title).press('Enter');
   const blockedCreate = rowMenuItem(table, closed.title, 'サブタスクを足す');
   await expect(blockedCreate).toBeDisabled();
-  await expect(blockedCreate).toHaveAccessibleDescription('このストーリーは完了したため、サブタスクを足せません。');
+  await expect(blockedCreate).toHaveAccessibleDescription('この課題は完了したため、サブタスクを足せません。');
   await blockedCreate.press('Escape');
 
   await row(first).getByRole('button', { name: '担当: 未設定' }).click();
@@ -91,9 +92,13 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await expect(firstMove).toHaveValue(parentId!);
   await firstMove.press('Escape');
 
+  await rowMenuToggle(table, parent).press('Enter');
+  await expect(rowMenuItem(table, parent, 'このバグを削除する')).toBeVisible();
+  await page.keyboard.press('Escape');
+
   const grip = row(first).locator('.grip');
   await dragTo(page, grip, row(closed.title), 'middle');
-  await expect(page.getByRole('status').filter({ hasText: '完了したストーリーの下へは移せません。' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: '完了した課題の下へは移せません。' })).toBeVisible();
   await expect(tasks).toHaveText([second, first]);
   await dragTo(page, grip, row(parent), 'middle', async () => {
     await expect(row(parent)).toHaveAttribute('data-drop', 'into');
@@ -129,7 +134,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   const dialog = page.getByRole('dialog', { name: `「${second}」の親を移す` });
   await expect(dialog.getByRole('option', { name: closed.title })).toHaveCount(0);
   await expect(dialog.getByRole('combobox', { name: '移す先' })).toHaveAccessibleDescription(
-    /完了したストーリーの下へは移せません/,
+    /完了した課題の下へは移せません/,
   );
   const moved = waitForResponses(page, '/task-move');
   await dialog.getByRole('button', { name: '移す', exact: true }).press('Enter');
