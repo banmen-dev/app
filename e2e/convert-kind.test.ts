@@ -8,7 +8,7 @@ import { expect, test } from './fixtures.ts';
 import { commentCreate, taskConvert } from '../src/shared/operations/task/index.ts';
 import { backlogTree } from '../src/shared/operations/task/backlog-tree.ts';
 import { taskDetail } from '../src/shared/operations/task/task-detail.ts';
-import { failOperation, rewriteOperation } from './operations.ts';
+import { rewriteOperation, routeOperation } from './operations.ts';
 import {
   addEpicRow,
   addStoryRow,
@@ -165,22 +165,36 @@ test('変換を断られた理由を出し、使える行き先は選び直せ�
   await expect(page.locator('a[data-task-id]', { hasText: '仕様を確かめる' })).toBeVisible();
   await expect(dialog).toBeHidden();
 
-  const unroute = await failOperation(page, taskConvert, AOBA, 409, 'conflict', {
-    details: { reason: 'parent_completed' },
+  const pendingTitle = '置く先が完了したときに選び直す';
+  await addTaskRow(page, pendingTitle);
+  // サブタスクの読み取り後、書き込みまでにエピックが完了した応答を再現する
+  let requests = 0;
+  const unroute = await routeOperation(page, taskConvert, AOBA, (call) => {
+    requests++;
+    return call.fail(409, 'conflict', { details: { reason: 'parent_completed' } });
   });
-  const blocked = await openConvert(page, '仕様を確かめる');
-  await blocked.getByRole('radio', { name: 'ストーリー', exact: true }).check();
+  const blocked = await openConvert(page, pendingTitle);
   const blockedSubmit = blocked.getByRole('button', { name: '変える', exact: true });
   await blockedSubmit.click();
   await expect(blocked.getByRole('alert')).toContainText('置く先のエピック');
   await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'true');
   await expect(blockedSubmit).toHaveAccessibleDescription(/変える先を選び直してください/);
-  await expect(blocked.getByRole('radio', { name: 'エピック', exact: true })).not.toBeChecked();
-  await blocked.getByRole('radio', { name: 'エピック', exact: true }).check();
-  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'false');
-  await blocked.getByRole('button', { name: 'やめる' }).click();
-  await expect(blocked).toBeHidden();
+  await expect(blocked.getByText('引き継がれないもの', { exact: true })).toHaveCount(0);
+  for (const name of ['ストーリー', 'バグ', 'タスク']) {
+    await expect(blocked.getByRole('radio', { name, exact: true })).toBeDisabled();
+  }
+  const epicTarget = blocked.getByRole('radio', { name: 'エピック', exact: true });
+  await expect(epicTarget).not.toBeChecked();
+  await blockedSubmit.click({ force: true });
+  await expect(blocked).toBeVisible();
+  expect(requests).toBe(1);
+
   await unroute();
+  await epicTarget.check();
+  await expect(blockedSubmit).toHaveAttribute('aria-disabled', 'false');
+  await blockedSubmit.click();
+  await expect(blocked).toBeHidden();
+  await expect(page.locator('a[data-epic-id]', { hasText: pendingTitle })).toBeFocused();
 });
 
 test('変える前のタスクの URL を開くと、変えた先のストーリーの引き出しが開く', async ({ page }) => {

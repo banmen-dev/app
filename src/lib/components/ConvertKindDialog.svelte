@@ -218,7 +218,15 @@
     }
   }
 
-  const status = $derived(submitting ? t('convertKindSubmitting') : loading ? t('convertKindLoading') : '');
+  const status = $derived(
+    submitting
+      ? t('convertKindSubmitting')
+      : loading
+        ? t('convertKindLoading')
+        : chooseAgain
+          ? t('convertKindChooseAgain')
+          : '',
+  );
   const lost = $derived(sourceWord === null || chosen === null ? [] : lostLines(sourceWord, chosen));
 </script>
 
@@ -261,22 +269,22 @@
           <span class="field-hint" id={reasonId}>{reasonText}</span>
         {/if}
         {#if chooseAgain}
-          <span class="field-hint" id={chooseAgainId} role="status">{t('convertKindChooseAgain')}</span>
+          <span class="field-hint" id={chooseAgainId}>{t('convertKindChooseAgain')}</span>
         {/if}
       </div>
       <div class="field">
         <span class="field-label">{t('convertKindCarried')}</span>
         <span class="field-hint">{carriedText()}</span>
       </div>
-      <div class="field">
-        <span class="field-label">{t('convertKindLost')}</span>
-        {#each lost as line (line)}
-          <span class="field-hint">{line}</span>
-        {:else}
-          <span class="field-hint">{t('convertKindLostNone')}</span>
-        {/each}
-      </div>
       {#if chosen !== null}
+        <div class="field">
+          <span class="field-label">{t('convertKindLost')}</span>
+          {#each lost as line (line)}
+            <span class="field-hint">{line}</span>
+          {:else}
+            <span class="field-hint">{t('convertKindLostNone')}</span>
+          {/each}
+        </div>
         <p class="field-hint" id={outcomeHintId}>{t(sameLevel ? 'convertKindSameLevelHint' : 'convertKindHint')}</p>
       {/if}
     {/if}

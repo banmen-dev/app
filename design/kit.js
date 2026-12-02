@@ -3248,7 +3248,6 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       issueTask: ["story", "bug", "task", "epic"],
       epic: ["story", "task", "bug", "issueTask"],
     }[source];
-    const initial = targets.includes(opts.to) ? opts.to : targets[0];
     const lost = (target) => [
       ...(source === "task" ? [`${t("points")}、${t("assignee")}、${t("delegatee")}、${t("repository")}、${t("todayMark")}の印`] : []),
       ...(source === "story" ? ["受け入れ基準の欄（本文の末尾に写すので、内容は残ります）"] : []),
@@ -3267,24 +3266,46 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const children = kind === "epic" ? t("story") : t("task");
     const reason = opts.block === "completed" ? `${t("done")}しているため、種類を変えられません。先に${t("done")}を取り消してください`
       : opts.block === "has_children" ? `配下に${children}があるため、種類を変えられません。先に配下を別の親へ移すか、削除してください` : "";
+    const chooseAgain = Boolean(opts.chooseAgain);
+    const canChoose = !reason && (!opts.alert || chooseAgain);
+    const initial = canChoose && !chooseAgain ? (targets.includes(opts.to) ? opts.to : targets[0]) : null;
+    const alert = opts.alert ?? (chooseAgain
+      ? `置く先の${t("epic")}が${t("done")}しているため、${t("story")}・${t("bug")}・${t("issueTask")}には変えられません` : "");
+    const reasonId = reason ? "d-conv-reason" : "d-conv-alert";
+    const hintId = chooseAgain ? "d-conv-again" : initial ? "d-conv-hint" : reasonId;
     openDialog(`「${esc(item.title)}」の種類を変える`,
       `<div class="field"><span class="field-label" id="d-conv-label">変える先</span>
-         <div class="choice-list" role="radiogroup" aria-labelledby="d-conv-label">
-           ${targets.map((k) => `<label class="choice"><input type="radio" name="d-conv" value="${k}"${k === initial && !reason ? " checked" : ""}${reason ? ` disabled aria-describedby="d-conv-reason"` : ""}><div><b>${t(k)}</b></div></label>`).join("")}
-         </div>${reason ? `<span class="field-hint" id="d-conv-reason">${reason}</span>` : ""}</div>
+         <div class="choice-list" role="radiogroup" aria-labelledby="d-conv-label"${chooseAgain ? ' aria-describedby="d-conv-again"' : ""}>
+           ${targets.map((k) => {
+             const disabled = !canChoose || (chooseAgain && k !== "epic");
+             return `<label class="choice"><input type="radio" name="d-conv" value="${k}"${k === initial ? " checked" : ""}${disabled ? ` disabled aria-describedby="${reasonId}"` : ""}><div><b>${t(k)}</b></div></label>`;
+           }).join("")}
+         </div>
+         ${reason ? `<span class="field-hint" id="d-conv-reason">${reason}</span>` : ""}
+         ${chooseAgain ? '<span class="field-hint" id="d-conv-again">変える先を選び直してください。</span>' : ""}</div>
        <div class="field"><span class="field-label">引き継ぐもの</span><span class="field-hint">題、本文、${t("due")}、リンク、${t("requester")}、${t("category")}</span></div>
-       <div class="field" id="d-conv-lost">${lostMarkup(initial)}</div>
-       ${reason ? "" : `<p class="field-hint" id="d-conv-hint">${urlHint(initial)}</p>`}
-       ${opts.alert ? `<div class="callout is-danger" role="alert">${icon("alert")}<span>${opts.alert}</span></div>` : ""}`,
-      `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button>${reason
-        ? `<button class="btn is-primary" type="button" aria-disabled="true" aria-describedby="d-conv-reason">変える</button>`
-        : `<button class="btn is-primary" type="button" data-close-dialog id="d-conv-submit" aria-describedby="d-conv-hint" data-toast="${message(initial)}">変える</button>`}`);
-    if (reason) return;
-    for (const input of document.querySelectorAll('input[name="d-conv"]')) {
+       <div class="field" id="d-conv-lost"${initial ? "" : " hidden"}>${initial ? lostMarkup(initial) : ""}</div>
+       <p class="field-hint" id="d-conv-hint"${initial ? "" : " hidden"}>${initial ? urlHint(initial) : ""}</p>
+       ${alert ? `<div class="callout is-danger" role="alert" id="d-conv-alert">${icon("alert")}<span>${alert}</span></div>` : ""}`,
+      `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button>
+       <button class="btn is-primary" type="button" id="d-conv-submit" aria-describedby="${hintId}"${initial ? ` data-close-dialog data-toast="${message(initial)}"` : ' aria-disabled="true"'}>変える</button>`);
+    if (!canChoose) return;
+    const lostField = document.getElementById("d-conv-lost");
+    const hint = document.getElementById("d-conv-hint");
+    const submit = document.getElementById("d-conv-submit");
+    for (const input of document.querySelectorAll('input[name="d-conv"]:enabled')) {
       input.addEventListener("change", () => {
-        document.getElementById("d-conv-lost").innerHTML = lostMarkup(input.value);
-        document.getElementById("d-conv-hint").textContent = urlHint(input.value);
-        document.getElementById("d-conv-submit").dataset.toast = message(input.value);
+        lostField.innerHTML = lostMarkup(input.value);
+        lostField.hidden = false;
+        hint.textContent = urlHint(input.value);
+        hint.hidden = false;
+        const again = document.getElementById("d-conv-again");
+        if (again) again.hidden = true;
+        input.closest('[role="radiogroup"]').removeAttribute("aria-describedby");
+        submit.setAttribute("aria-describedby", hint.id);
+        submit.removeAttribute("aria-disabled");
+        submit.dataset.closeDialog = "";
+        submit.dataset.toast = message(input.value);
       });
     }
   }
@@ -3572,6 +3593,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     convertKind: (el) => convertKindDialog(el?.dataset?.convertKind || "task", el?.dataset?.convertId || "t1", { to: el?.dataset?.convertTo }),
     convertStoryHasChildren: () => convertKindDialog("story", "s4", { block: "has_children" }),
     convertEpicCompleted: () => convertKindDialog("epic", "e1", { block: "completed" }),
+    convertChooseAgain: () => convertKindDialog("task", "t1", { chooseAgain: true }),
     convertTaskComments: () => convertKindDialog("task", tasksWhere((x) => x.story && !x.doneAt)[0].id,
       { alert: `コメントがある${t("task")}は、種類を変えられません。コメントは変えた先へ移せないためです` }),
     deleteEpic: (el) => treeDeleteDialog("epic", el?.dataset?.treeDeleteId || "e1"),
