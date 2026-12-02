@@ -78,9 +78,7 @@ describe('チーム導入のワークスペース準備', () => {
       responses.map(async (response) => (await response.json()) as { workspace_id: string }),
     );
     expect(first).toEqual(second);
-    expect(await workspaces(target)).toEqual([
-      { id: first!.workspace_id, name: 'チームのサブタスク', closed_at: null },
-    ]);
+    expect(await workspaces(target)).toEqual([{ id: first!.workspace_id, name: 'チームの仕事', closed_at: null }]);
     expect(await (await prepare(target)).json()).toEqual(first);
     const db = orgDb(env, target.organization.verified);
     const members = await db.rows(
@@ -133,14 +131,15 @@ describe('チーム導入のワークスペース準備', () => {
     expect(await workspaces(target)).toHaveLength(1);
   });
 
-  test('開いた自分のリーダー所属を再利用し、新しい行を足さない', async () => {
+  test('開いた自分のリーダー所属を再利用し、保存済みの名前を保つ', async () => {
     const target = await team();
-    const workspace = await createWorkspace(target.organization, target.admin.userId!);
+    const name = 'チームのタスク';
+    const workspace = await createWorkspace(target.organization, target.admin.userId!, { name });
     await createMembership(target.organization, workspace.id, target.admin.userId!, { role: 'leader' });
     const response = await prepare(target);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ workspace_id: workspace.id });
-    expect(await workspaces(target)).toHaveLength(1);
+    expect(await workspaces(target)).toEqual([{ id: workspace.id, name, closed_at: null }]);
   });
 
   test.each(['closed', 'member', 'none'] as const)('既存が%sのみなら409で断り、作り足さない', async (state) => {

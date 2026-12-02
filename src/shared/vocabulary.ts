@@ -215,8 +215,7 @@ export const dictionary = defineDictionary({
   onboardingInviteChoiceLiveNote:
     '個人用はこのまま使い始められます。チームで使う場合は、組織と招待先のワークスペースを作ります。チーム利用はあとからでも始められます。',
   onboardingStartPersonal: '個人用で使い始める',
-  onboardingTeamCreateNote:
-    'チームの{organization}は30日間のお試しで作成します。招待先として「{workspaceName}」というワークスペースも作ります。',
+  onboardingTeamCreateNote: 'チームの{organization}は30日間のお試しで作成します。招待先のワークスペースも用意します。',
   onboardingCreateTeam: '組織を作って進む',
   onboardingInviteLiveLead: 'Googleアカウントで参加するメンバーの招待リンクを作りましょう。',
   onboardingGoogleEmails: '招待するGoogleアカウントのメールアドレス',
@@ -801,7 +800,7 @@ export const dictionary = defineDictionary({
   // 押すと対象（{task}、{story}、{epic}）の詳細を開く。見本は design/kit.js の DICT
   paneActivity: '最近の更新',
   activityEmptyTitle: 'まだ更新はありません',
-  activityEmptyText: '所属する{workspace}の{task}、{story}、{epic}の変更とコメントが、ここに新しい順に並びます。',
+  activityEmptyText: '{task}・{story}・{epic}の変更とコメントが、ここに新しい順に並びます。',
   // 所属する閉じていないワークスペースが無いとき。案内はワークスペースの面に出すので、ここは線画の無い短い1行にして案内を重ねない
   activityEmptyNoWorkspaceText: '{workspace}に所属すると、{task}、{story}、{epic}の更新がここに並びます。',
   activityCreated: '{actor}が作成した',

@@ -61,14 +61,14 @@ describe('前後のタスクへ移るボタン', () => {
     expect(body).not.toContain('drawer-steps');
   });
 
-  test('前後のボタンの呼び名は、渡さなければタスク、渡せばその言葉（ストーリーの引き出し）', () => {
+  test('前後のボタンの呼び名は、渡さなければサブタスク、渡せばその言葉（ストーリーの引き出し）', () => {
     const base = { adjacent: { hasPrev: true, hasNext: true }, onstep: () => {} };
     expect(html(base)).toContain('aria-label="前のサブタスク"');
     const story = html({ ...base, noun: 'ストーリー' });
     expect(story).toContain('aria-label="前のストーリー"');
     expect(story).toContain('aria-label="次のストーリー"');
     expect(story).toContain('aria-label="前後のストーリー"');
-    expect(story).not.toContain('サブタスク');
+    expect(story).not.toContain('タスク');
   });
 });
 

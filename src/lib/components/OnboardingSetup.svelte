@@ -17,7 +17,6 @@
   import { accountProfileSave, onboardingStatus } from '../../shared/operations/session/onboarding.ts';
   import { me } from '../../shared/operations/session/index.ts';
   import { accountProfileSchema } from '../../shared/account-profile.ts';
-  import { DEFAULT_ONBOARDING_WORKSPACE_NAME } from '../../shared/workspace.ts';
   import {
     createMyOrganization,
     createPersonalOrganization,
@@ -425,9 +424,7 @@
               </div>
               <p class="field-hint" id="setup-team-hint">{t('createMyOrganizationSlugHint')}</p>
             </div>
-            <p class="field-hint">
-              {t('onboardingTeamCreateNote', { ...words, workspaceName: DEFAULT_ONBOARDING_WORKSPACE_NAME })}
-            </p>
+            <p class="field-hint">{t('onboardingTeamCreateNote', words)}</p>
             <div class="onboarding-actions">
               <button class="btn is-primary" type="submit" aria-disabled={busy}>
                 {t(busy ? 'onboardingSaving' : teamCreated ? 'retry' : 'onboardingCreateTeam')}

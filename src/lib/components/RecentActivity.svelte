@@ -251,7 +251,7 @@
       icon="clock"
       art="notice"
       title={t('activityEmptyTitle')}
-      text={t('activityEmptyText', { workspace: t('workspace'), task: t('task'), story: t('story'), epic: t('epic') })}
+      text={t('activityEmptyText', { task: t('task'), story: t('story'), epic: t('epic') })}
     />
   {:else}
     <div class="activity">
