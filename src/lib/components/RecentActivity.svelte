@@ -270,10 +270,10 @@
                   data-activity-id={entry.id}
                   {...entry.target.kind === 'task' ? taskLinkAttrs(slug !== undefined) : {}}
                 >
-                  <b class="activity-title issue-type-title">
+                  <span class="issue-type-title">
                     <IssueTypeIcon type={displayIssueType(entry.target.kind, entry.target.issue_type)} />
-                    <span>{entry.target.title}</span>
-                  </b>
+                    <b class="activity-title">{entry.target.title}</b>
+                  </span>
                   <span class="activity-text">{activitySentence(entry, t)}</span>
                   {#if entry.event.kind === 'comment' && entry.event.body !== ''}
                     <span class="activity-body">{entry.event.body}{entry.event.truncated ? '…' : ''}</span>

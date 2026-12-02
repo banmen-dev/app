@@ -1056,7 +1056,7 @@
   // 空の案内、読み込み中の骨組み、失敗の案内は呼び出し側が置く（カタログの「面とダッシュボード」）
   function activity(days, { more = false, moreFailed = false } = {}) {
     const row = (r) => `<li><a class="activity-row" href="${esc(r.href)}">
-        <b class="activity-title issue-type-title">${issueTypeIcon(r.kind === "task" ? "subtask" : r.kind)}<span>${esc(r.title)}</span></b>
+        <span class="issue-type-title">${issueTypeIcon(r.kind === "task" ? "subtask" : r.kind)}<b class="activity-title">${esc(r.title)}</b></span>
         <span class="activity-text">${esc(r.text)}</span>
         ${r.body ? `<span class="activity-body">${esc(r.body)}${r.truncated ? "…" : ""}</span>` : ""}
         <span class="activity-meta">${r.org ? `<span class="tag">${esc(r.org)}</span>` : ""}<span class="tag">${esc(r.ws)}</span><time datetime="${esc(r.at)}">${esc(r.time)}</time></span>
