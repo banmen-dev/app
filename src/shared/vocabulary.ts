@@ -2521,7 +2521,7 @@ export const dictionary = defineDictionary({
   convertBlockedHasDependencies:
     '前後の関係がある{task}は、種類を変えられません。相手がアーカイブや受信箱にある場合は、バックログに戻してから関係を外してください',
   convertBlockedHasFieldValues: '決まった欄に値がある{task}は、種類を変えられません。先に欄の値を消してください',
-  convertBlockedParentCompleted: '置く先の{epic}が{done}しているため、ストーリー・バグ・タスクには変えられません',
+  convertBlockedParentCompleted: '置く先の{epic}が{done}しているため、{story}・{bug}・{issueTask}には変えられません',
   convertBlockedParentCompletedStory:
     '親の{epic}が{done}しているため、種類を変えられません。先に{epic}の{done}を取り消してください',
   convertBlockedTooLong:

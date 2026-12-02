@@ -81,6 +81,7 @@ test('同じ階層では URL とお気に入りを保ち、階層を変えると
   await star.click();
   await expect(star).toHaveAttribute('aria-pressed', 'true');
   await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
 
   for (const [from, to] of [
     ['ストーリー', 'バグ'],
@@ -102,6 +103,7 @@ test('同じ階層では URL とお気に入りを保ち、階層を変えると
   await expect(star).toHaveAttribute('aria-pressed', 'true');
 
   await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
 
   const toEpic = '会員の登録を簡単にする';
   await addStoryRow(page, toEpic);

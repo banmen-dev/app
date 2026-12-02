@@ -75,6 +75,8 @@ export function blockText(block: ConvertBlock, kind: ItemKind): string {
     done: t('done'),
     task: t('task'),
     story: t('story'),
+    bug: t('bug'),
+    issueTask: t('issueTask'),
     epic: t('epic'),
     sprint: t('sprint'),
     children: kind === 'epic' ? t('story') : t('task'),
