@@ -480,6 +480,8 @@ INSERT INTO users (id, organization_id, login_provider, login_subject, name, is_
   ('019a0000-0000-7000-8000-000000000318', '019a0000-0000-7000-8000-000000000208', 'github', '9000000000000118', 'アオ', 1, '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z');
 INSERT INTO wiki_pages (id, organization_id, title, version, position, created_by, updated_by, created_at, updated_at, body_md) VALUES
   ('019a0000-0000-7000-8000-000000000e01', '019a0000-0000-7000-8000-000000000208', '作業記録', 1, 'a0', '019a0000-0000-7000-8000-000000000318', '019a0000-0000-7000-8000-000000000318', '2026-10-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z', '今月の記録');
+INSERT INTO wiki_page_revisions (page_id, version, title, body_md, saved_by, saved_at) VALUES
+  ('019a0000-0000-7000-8000-000000000e01', 1, '作業記録', '今月の記録', '019a0000-0000-7000-8000-000000000318', '2026-10-01T00:00:00.000Z');
 
 -- 運用者が停止と再開を確かめる専用の組織。ほかのテストが読む所属や請求の一覧に入れない。
 INSERT INTO organizations (id, slug, name, created_by_operator, created_at, updated_at) VALUES

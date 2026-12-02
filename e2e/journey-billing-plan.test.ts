@@ -28,7 +28,7 @@ test('運用者がプランを切り替え、請求管理者が新しい契約�
       });
       await expect(summary).toContainText('ビジネス・年払い');
       await expect(summary).toContainText('1 / 30 人');
-      await expect(summary).toContainText('27 B / 110 GB');
+      await expect(summary).toContainText('54 B / 110 GB');
     } finally {
       await billingContext.close();
     }
