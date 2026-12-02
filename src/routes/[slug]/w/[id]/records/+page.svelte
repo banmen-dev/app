@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { resolve } from '$app/paths';
   import { navigating, page } from '$app/state';
   import EmptyState from '../../../../../lib/components/EmptyState.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
@@ -236,7 +237,12 @@
   <LoadFailed inShell>
     {#snippet extra()}
       {#if page.url.search}
-        <a class="btn is-sm" href="?">{t('recordsClearFilters')}</a>
+        <a
+          class="btn is-sm"
+          href={resolve('/[slug]/w/[id]/records', { slug: page.params.slug ?? '', id: data.workspace.id })}
+        >
+          {t('recordsClearFilters')}
+        </a>
       {/if}
     {/snippet}
   </LoadFailed>

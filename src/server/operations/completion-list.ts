@@ -1,8 +1,7 @@
-import type { QueryCreator } from 'kysely';
 import { monthIn, startOfDayIn } from '../../shared/clock.ts';
 import { addDays } from '../../shared/due.ts';
 import { COMPLETION_PAGE_SIZE, completionList } from '../../shared/operations/task/completion-list.ts';
-import type { OrganizationTables } from '../db/index.ts';
+import type { OrganizationTables, QueryCreator } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
 
