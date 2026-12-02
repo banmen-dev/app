@@ -1,4 +1,3 @@
-import { generateKeyBetween } from 'fractional-indexing';
 import { now } from '../../shared/clock.ts';
 import { epicCreate, epicGet, epicMove, epicUpdate, type EpicDetail } from '../../shared/operations/epic/index.ts';
 import { type OrganizationDb, type OrganizationTables, type QueryCreator } from '../db/index.ts';
@@ -23,6 +22,7 @@ import { issueKeyOf, issueKeyStatement } from './issue-key.ts';
 import { notFoundOf } from './kind-conversion.ts';
 import {
   MAX_TIES,
+  createPositionWindow,
   moveConflict,
   placeAfter,
   placeFirst,
@@ -128,28 +128,25 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
   // 区分は、同じワークスペースの削除していない区分だけ。読んで名前を履歴に残し、書く文にも同じ条件を入れる
   const category = input.category_id === null ? null : await readCategoryRef(db, workspaceId, input.category_id);
 
-  // 位置はエピックの末尾。完了したエピックも並びに残っているので、それも含めた末尾に置く
-  const last = await db.first(
-    db.statement((q) =>
-      q
-        .selectFrom('epics')
-        .select('epics.position')
-        .where('epics.workspace_id', '=', workspaceId)
-        .where('epics.deleted_at', 'is', null)
-        .orderBy('epics.position', 'desc')
-        .limit(1),
-    ),
-  );
+  const afterId = input.after_epic_id;
+  if (afterId != null) await throwIfClosed(db, workspaceId);
   const at = now();
   const createdAt = at.toISOString();
   const epicId = uuidv7(at);
-  const position = generateKeyBetween(last?.position ?? null, null);
+  const { plan, after } = await planEpicMove(db, workspaceId, epicId, afterId);
 
   const created: Record<string, [null, unknown]> = { title: [null, input.title] };
   for (const field of EDITABLE_FIELDS) {
     if (field !== 'title' && input[field] !== null) created[field] = [null, input[field]];
   }
   if (category !== null) created.category = [null, category];
+
+  const createdRow = (from: Pick<QueryCreator<OrganizationTables>, 'selectFrom'>) =>
+    from
+      .selectFrom('epics')
+      .select('epics.id')
+      .where('epics.id', '=', epicId)
+      .where('epics.workspace_id', '=', workspaceId);
 
   const [inserted, , keyResult] = await db.batch([
     db.statement((q) =>
@@ -184,14 +181,28 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
               // 依頼主は作った人。変える操作は #65 で足す
               eb.val(actorUserId).as('requester_user_id'),
               eb.val(actorUserId).as('created_by'),
-              eb.val(position).as('position'),
+              eb.val(plan.position).as('position'),
               eb.val(createdAt).as('created_at'),
               eb.val(createdAt).as('updated_at'),
             ])
             .where((eb) => eb.exists(openWorkspace(eb, organizationId, workspaceId)))
             .$if(category !== null, (qb) =>
               qb.where((eb) => eb.exists(categoryRow(eb, workspaceId, category!.id).select('categories.id'))),
-            ),
+            )
+            .$if(after !== null, (qb) => {
+              const { lastPosition, expected } = createPositionWindow(after!, plan);
+              const current = siblingEpics(q, workspaceId, epicId)
+                .where('epics.position', '>=', after!.position)
+                .where('epics.position', '<=', lastPosition)
+                .where((eb) => eb.or([eb('epics.position', '>', after!.position), eb('epics.id', '>=', after!.id)]))
+                .select((eb) =>
+                  eb.fn
+                    .agg<string>('json_group_array', [eb.fn('json_array', ['epics.position', 'epics.id'])])
+                    .orderBy('epics.position')
+                    .orderBy('epics.id'),
+                );
+              return qb.where((eb) => eb(current, '=', expected));
+            }),
         ),
     ),
     // 作った行があるときだけ履歴を書く
@@ -212,23 +223,33 @@ export const epicCreateOperation = implement(epicCreate, async ({ db, actor, wor
               eb.val(JSON.stringify(created)).as('changes_json'),
               eb.val(createdAt).as('created_at'),
             ])
-            .where((eb) =>
-              eb.exists(
-                eb
-                  .selectFrom('epics')
-                  .select('epics.id')
-                  .where('epics.id', '=', epicId)
-                  .where('epics.workspace_id', '=', workspaceId),
-              ),
-            ),
+            .where((eb) => eb.exists(createdRow(q))),
         ),
     ),
     issueKeyStatement(db, workspaceId, 'epics', epicId),
+    ...plan.renumber.map((row) =>
+      db.statement((q) =>
+        q
+          .updateTable('epics')
+          .set({ position: row.to, updated_at: createdAt })
+          .where('id', '=', row.id)
+          .where('workspace_id', '=', workspaceId)
+          .where('position', '=', row.from)
+          .where('deleted_at', 'is', null)
+          .where((eb) => eb.exists(createdRow(q))),
+      ),
+    ),
   ]);
 
-  // 読んでから書くまでに、ワークスペースが閉じたか、区分が削除されたら何も入らない
   if (inserted.changes === 0) {
     await throwIfClosed(db, workspaceId);
+    if (category !== null) await readCategoryRef(db, workspaceId, category.id);
+    if (after !== null) {
+      const latest = await db.first(
+        db.statement((q) => siblingEpics(q, workspaceId, epicId).select('epics.id').where('epics.id', '=', after.id)),
+      );
+      if (latest !== undefined) throw moveConflict('changed');
+    }
     throw new ApiError(404, 'not_found');
   }
   const key = keyResult.rows[0];

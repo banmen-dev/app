@@ -4,10 +4,13 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { setFixedNow } from '../src/shared/clock.ts';
 import { epicCreate, epicGet, epicUpdate } from '../src/shared/operations/epic/index.ts';
+import { backlogTree } from '../src/shared/operations/task/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb, verifyWorkspace } from '../src/server/db/index.ts';
+import { envWithD1Hooks } from '../src/server/db/testing.ts';
 import { epicUpdateOperation } from '../src/server/operations/epic.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
+import { MAX_TIES } from '../src/server/operations/move-position.ts';
 import { createCategory, createEpic } from './factories.ts';
 import { errorCodeOf, post } from './operations/harness.ts';
 import { createTarget, testEnv, type Person, type Target } from './operations/world.ts';
@@ -18,10 +21,16 @@ type EpicBody = {
   epic: { id: string; title: string; body_md: string | null; due_on: string | null; link_url: string | null };
 };
 
-function create(target: Target, body: Record<string, unknown>, person: Person = target.member) {
+function create(
+  target: Target,
+  body: Record<string, unknown>,
+  person: Person = target.member,
+  requestEnv: Env = testEnv,
+) {
   return post(app, epicCreate, {
     slug: target.slug,
     token: person.token,
+    env: requestEnv,
     body: { workspace_id: target.workspace.id, ...body },
   });
 }
@@ -89,6 +98,163 @@ function seeded(target: Target) {
 }
 
 describe('epic-create', () => {
+  test('読んだ同位置の並びが別の作成で変わったら 409 を返す', async () => {
+    const target = await createTarget();
+    const seed = (position: string) =>
+      createEpic(target.organization, target.workspace.id, target.admin.userId!, { position });
+    const [a, b, c] = [(await seed('a0')).id, (await seed('a0')).id, (await seed('a0')).id].sort();
+    const tail = await seed('a1');
+    let insertedId: string | undefined;
+    const requestEnv = envWithD1Hooks(testEnv, {
+      afterBatch: async (sqls) => {
+        if (!sqls[0]?.startsWith('select "epics"."id", "epics"."position" from "epics"')) return;
+        const result = await create(target, { title: '先に書く行', after_epic_id: b });
+        expect(result.status).toBe(200);
+        insertedId = epicCreate.output.parse(await result.json()).epic.id;
+      },
+    });
+
+    const result = await create(target, { title: '後から書く行', after_epic_id: a }, target.member, requestEnv);
+    expect(insertedId).toBeDefined();
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({ error: { code: 'conflict', details: { reason: 'changed' } } });
+    const response = await post(app, backlogTree, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: target.workspace.id },
+    });
+    const tree = backlogTree.output.parse(await response.json());
+    expect(tree.epics.map((row) => row.id)).toEqual([a, b, insertedId, c, tail.id]);
+  });
+
+  test('先頭、同じ位置が続く行の直後、末尾へ作る', async () => {
+    const target = await createTarget();
+    const seed = (position: string) =>
+      createEpic(target.organization, target.workspace.id, target.admin.userId!, { position });
+    const ties = [(await seed('a0')).id, (await seed('a0')).id].sort();
+    const tail = await seed('a1');
+
+    const ids: string[] = [];
+    for (const after_epic_id of [null, ties[0], undefined]) {
+      const result = await create(target, { title: '追加するエピック', after_epic_id });
+      expect(result.status).toBe(200);
+      ids.push(epicCreate.output.parse(await result.json()).epic.id);
+    }
+    const response = await post(app, backlogTree, {
+      slug: target.slug,
+      token: target.member.token,
+      body: { workspace_id: target.workspace.id },
+    });
+    expect(response.status).toBe(200);
+    const { epics } = backlogTree.output.parse(await response.json());
+    expect(epics.map((row) => row.id)).toEqual([ids[0], ties[0], ids[1], ties[1], tail.id, ids[2]]);
+  });
+
+  test('並びの外や削除済みの行を指すと 404 で課題も履歴も増えない', async () => {
+    const target = await createTarget();
+    const foreign = await createTarget();
+    const seed = (overrides: Parameters<typeof createEpic>[3]) =>
+      createEpic(target.organization, target.workspace.id, target.admin.userId!, overrides);
+    const deleted = await seed({ deleted_at: FROZEN_ISO });
+    const otherWorkspace = await createEpic(target.organization, target.otherWorkspace.id, target.admin.userId!);
+    const otherOrganization = await createEpic(foreign.organization, foreign.workspace.id, foreign.admin.userId!);
+    for (const id of [deleted.id, otherWorkspace.id, otherOrganization.id]) {
+      const result = await create(target, { title: '追加', after_epic_id: id });
+      expect(result.status).toBe(404);
+      expect(await errorCodeOf(result)).toBe('not_found');
+    }
+
+    const db = orgDb(env, target.organization.verified);
+    const [rows, logs] = await db.batch([
+      db.statement((q) =>
+        q.selectFrom('epics').select(['id', 'position']).where('workspace_id', '=', target.workspace.id),
+      ),
+      db.statement((q) =>
+        q
+          .selectFrom('change_logs')
+          .select('id')
+          .where('workspace_id', '=', target.workspace.id)
+          .where('organization_id', '=', target.organization.id)
+          .where('entity_type', '=', 'epic'),
+      ),
+    ]);
+    expect(rows.rows.map((row) => row.id).sort()).toEqual([deleted.id]);
+    expect(logs.rows).toEqual([]);
+  });
+
+  test.each([
+    ['位置を変える', { position: 'a2' }, 409, 'conflict'],
+    ['削除する', { deleted_at: FROZEN_ISO }, 404, 'not_found'],
+  ])('直前の行を読んだ後で別の要求が%sと、作成・履歴・振り直しを書かない', async (_name, change, status, code) => {
+    const target = await createTarget();
+    const seed = () => createEpic(target.organization, target.workspace.id, target.admin.userId!);
+    const [after, tied] = [await seed(), await seed()].sort((a, b) => a.id.localeCompare(b.id));
+    const db = orgDb(env, target.organization.verified);
+    let raced = false;
+    const requestEnv = envWithD1Hooks(testEnv, {
+      afterQuery: async (sql) => {
+        if (
+          raced ||
+          !sql.startsWith('select "epics"."id", "epics"."position" from "epics"') ||
+          sql.includes('order by')
+        )
+          return;
+        raced = true;
+        await db.run(
+          db.statement((q) =>
+            q
+              .updateTable('epics')
+              .set(change)
+              .where('id', '=', after!.id)
+              .where('workspace_id', '=', target.workspace.id),
+          ),
+        );
+      },
+    });
+    const result = await create(target, { title: '追加', after_epic_id: after!.id }, target.member, requestEnv);
+    expect(raced).toBe(true);
+    expect(result.status).toBe(status);
+    expect(await result.json()).toMatchObject({
+      error: status === 409 ? { code, details: { reason: 'changed' } } : { code },
+    });
+
+    const [rows, logs] = await db.batch([
+      db.statement((q) =>
+        q.selectFrom('epics').select(['id', 'position']).where('workspace_id', '=', target.workspace.id),
+      ),
+      db.statement((q) =>
+        q
+          .selectFrom('change_logs')
+          .select('id')
+          .where('workspace_id', '=', target.workspace.id)
+          .where('organization_id', '=', target.organization.id)
+          .where('entity_type', '=', 'epic'),
+      ),
+    ]);
+    expect(rows.rows.map((row) => row.id).sort()).toEqual([after!.id, tied!.id].sort());
+    expect(rows.rows.find((row) => row.id === tied!.id)?.position).toBe('a0');
+    expect(logs.rows).toEqual([]);
+  });
+
+  test('直前の行を指しても、閉じたワークスペースには作れない', async () => {
+    const target = await createTarget({ closed: true });
+    const after = await createEpic(target.organization, target.workspace.id, target.admin.userId!);
+    const result = await create(target, { title: '追加', after_epic_id: after.id }, target.admin);
+    expect(result.status).toBe(409);
+    expect(await errorCodeOf(result)).toBe('workspace_closed');
+  });
+
+  test('同じ位置が上限を超えると 409 の ties を返す', async () => {
+    const target = await createTarget();
+    const ids: string[] = [];
+    for (let index = 0; index < MAX_TIES + 2; index++) {
+      ids.push((await createEpic(target.organization, target.workspace.id, target.admin.userId!)).id);
+    }
+    const result = await create(target, { title: '追加', after_epic_id: ids.sort()[0] });
+    expect(result.status).toBe(409);
+    expect(await result.json()).toMatchObject({ error: { code: 'conflict', details: { reason: 'ties' } } });
+  });
+
   test('エピックの末尾に、依頼主は作った人、クリア報酬は中で書き、変更の履歴を残す', async () => {
     const target = await createTarget();
     const first = await create(target, {

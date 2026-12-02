@@ -1,4 +1,4 @@
-// 手で並べ替える並び（position）で、移す行の新しい位置を決める。タスク、ストーリー、エピックの移動が使う。
+// 手で並べ替える並び（position）で、作る行や移す行の新しい位置を決める。
 // 並びは position、id の順（同じ値の行は id の順）。読み取りは各操作が、移す先の中から移す行を除いて行う
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import type { MoveConflictReason } from '../../shared/operations/task/task-move.ts';
@@ -39,5 +39,13 @@ export function placeAfter(after: Positioned, ties: readonly Positioned[], next:
   return {
     position: keys[0]!,
     renumber: ties.map((row, index) => ({ id: row.id, from: row.position, to: keys[index + 1]! })),
+  };
+}
+
+// 作成時に照合する範囲。ここに別の行が増えたり、同じ値の行が動いたりすると、読んだ計画で別の行を追い越してしまう。
+export function createPositionWindow(after: Positioned, plan: MovePlan) {
+  return {
+    lastPosition: plan.renumber.at(-1)?.to ?? plan.position,
+    expected: JSON.stringify([[after.position, after.id], ...plan.renumber.map((row) => [row.from, row.id])]),
   };
 }
