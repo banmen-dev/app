@@ -10,7 +10,7 @@ import { previousStatementChanged, purgeNotDue, type CommonTables, type Expressi
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
 import { logOperatorChange } from './operator-change-log.ts';
-import { readOrganizationWithContract } from './operator-plan.ts';
+import { readOrganizationWithContract } from './organization-plan-write.ts';
 
 export const organizationStorageUpdateOperation = implement(
   organizationStorageUpdate,

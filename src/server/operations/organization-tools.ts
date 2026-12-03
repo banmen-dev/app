@@ -20,6 +20,15 @@ import {
   type ScopeCandidate,
 } from '../import/index.ts';
 import { syncConnection, type SyncResult } from '../import/sync.ts';
+import { ApiError } from '../errors.ts';
+import {
+  readOrganizationWithContract,
+  writeOrganizationPlan,
+  type ExpectedContract,
+  type PlanWriteResult,
+} from './organization-plan-write.ts';
+import type { SelfServePlan } from '../../shared/operations/organization/organization-plan-change.ts';
+import type { BillingInterval } from '../../shared/organization-plan.ts';
 import {
   commonDb,
   markAttachmentQuotaCheck,
@@ -44,6 +53,14 @@ export type OrganizationTools = {
   workspaceDeleteEnabled(): boolean;
   // 自分の組織の契約と、今効いている人数と添付ファイルの上限（組織の管理の画面のプランの節）
   readOrganizationPlan(): Promise<OrganizationPlanRow>;
+  // 管理者が自分の組織の契約を定額プランと支払いの周期に変える（共通の表の organization_contracts と organizations）。
+  // 書く規則は運用者の契約の変更と同じ（organization-plan-write.ts）。個別の契約の組織は 409 の conflict（reason: custom_contract）。
+  // 履歴は返した changes を、処理が組織の change_logs に書く
+  changeOrganizationPlan(
+    terms: { plan: SelfServePlan; billing_interval: BillingInterval },
+    expected: ExpectedContract,
+    at: Date,
+  ): Promise<PlanWriteResult>;
   // 組織の管理者が選ぶ、取り込み元の応答の保存設定
   readSourcePayloadSetting(): Promise<boolean>;
   updateSourcePayloadSetting(stores: boolean): Promise<void>;
@@ -110,6 +127,21 @@ export function organizationTools(
       return configured === 'true' || isLoopbackHttpOrigin(env.PUBLIC_ORIGIN);
     },
     readOrganizationPlan: () => member(() => readOrganizationPlanRow(env, db)),
+    changeOrganizationPlan: (terms, expected, at) =>
+      admin(async () => {
+        const common = commonDb(env);
+        // slug は入った組織のもの。読んだ行が入った組織でなければ（読む間に slug が付け替わった）、存在しないものとして扱う
+        const current = await readOrganizationWithContract(common, slug);
+        if (current.id !== db.organizationId) throw new ApiError(404, 'not_found');
+        if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
+        return writeOrganizationPlan(
+          common,
+          current,
+          { ...terms, custom_member_limit: null, custom_attachment_quota_bytes: null },
+          expected,
+          at,
+        );
+      }),
     readSourcePayloadSetting: () =>
       admin(async () => {
         const common = commonDb(env);

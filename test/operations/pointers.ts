@@ -445,6 +445,8 @@ export const pointers: Pointers = {
   'organization-history': { noReference: {} },
   'source-payload-setting': { noReference: {} },
   'source-payload-setting-update': { noReference: { stores_source_payload: true } },
+  // 組織の契約は URL の slug の組織で決まる。未契約の組織に定額プランを付ける
+  'organization-plan-change': { noReference: { plan: 'team', billing_interval: 'monthly', expected: null } },
   // 組織のユーザーの管理。呼ぶたびに対象の組織に別の人を作る（別の組織の対象を渡すと、その組織の人を指して 404）
   'user-list': { noReference: {} },
   'user-admin-update': async (target) => ({
