@@ -111,12 +111,16 @@ async function prepareGantt(browser: Browser, origin: string, fixedTime: Date) {
   }
 }
 
-async function appGantt(page: Page, origin: string, fixedTime: Date) {
+async function openGantt(page: Page, origin: string, fixedTime: Date) {
   await page.clock.setFixedTime(fixedTime);
   await page.goto(`${origin}/aoba/w/${GANTT_WORKSPACE}/gantt`, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { level: 1, name: word('ganttTitle'), exact: true }).waitFor();
   await page.getByRole('link', { name: GANTT_TASK, exact: true }).waitFor();
   await page.locator('.gantt-today-label').waitFor();
+}
+
+async function appGantt(page: Page, origin: string, fixedTime: Date) {
+  await openGantt(page, origin, fixedTime);
   const gap = page.getByRole('button', { name: word('ganttAddAboveRow', { title: GANTT_INSERT_BEFORE }), exact: true });
   if (page.viewportSize()!.width > 760) {
     await gap.hover();
@@ -142,7 +146,8 @@ async function checkGanttDraftAlignment(page: Page) {
   await page.waitForFunction(() => {
     const row = document.querySelector('.gantt-insert-draft');
     if (!row?.parentElement) return false;
-    const index = Array.from(row.parentElement.children).indexOf(row);
+    const rows = row.closest('table')?.querySelectorAll('tbody tr, tfoot tr');
+    const index = rows ? Array.from(rows).indexOf(row) : -1;
     const lane = document.querySelectorAll('.gantt-body > .gantt-lane')[index];
     if (!lane) return false;
     const left = row.getBoundingClientRect();
@@ -338,6 +343,27 @@ const screens: Record<ScreenReviewScreen, Screen> = {
   },
 };
 
+async function showGanttFooter(page: Page) {
+  await page.locator('.gantt-root-create').click();
+  if (page.viewportSize()!.width <= 760) {
+    // 最下段と凡例が固定メニューの上に見える、スクロール末尾を撮る。
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  }
+  await checkGanttDraftAlignment(page);
+}
+
+const ganttFooter: Screen = {
+  prepare: prepareGantt,
+  async app(page, origin, time) {
+    await openGantt(page, origin, time);
+    await showGanttFooter(page);
+  },
+  async reference(page, origin) {
+    await page.goto(`${origin}/gantt.html?view=editing`, { waitUntil: 'domcontentloaded' });
+    await showGanttFooter(page);
+  },
+};
+
 async function captureList(
   screen: Screen,
   browser: Browser,
@@ -486,7 +512,7 @@ async function main() {
     await runtime.resetSeed();
     await runtime.start();
     const images = await captureList(
-      screens[options.screen],
+      options.state === 'footer' ? ganttFooter : screens[options.screen],
       browser,
       runtime.origin,
       reference.origin,

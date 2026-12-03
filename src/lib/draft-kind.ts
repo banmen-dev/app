@@ -1,11 +1,9 @@
-// バックログの木の末尾の空の行で、最後に選んだ種類。端末の見た目の好みなので、ブラウザの localStorage に覚える（ワークスペースをまたいで同じ）。
-export const draftKinds = ['epic', 'story', 'task'] as const;
-export type DraftKind = (typeof draftKinds)[number];
+// バックログとガントで最後に選んだ起票の種類。ワークスペースをまたいで端末の localStorage に覚える。
 export const backlogDraftKinds = ['epic', 'story', 'bug', 'issueTask', 'task'] as const;
 export type BacklogDraftKind = (typeof backlogDraftKinds)[number];
 
 // 初めて開いたとき、または覚えた値が読めないときの種類
-export const defaultDraftKind: DraftKind = 'task';
+const defaultDraftKind = 'task';
 export const draftKindKey = 'banmen-backlog-draft-kind';
 
 function storage(): Storage | null {
@@ -16,23 +14,10 @@ function storage(): Storage | null {
   }
 }
 
-export function isDraftKind(value: unknown): value is DraftKind {
-  return typeof value === 'string' && (draftKinds as readonly string[]).includes(value);
-}
-
-export function readDraftKind(): DraftKind {
-  try {
-    const value = storage()?.getItem(draftKindKey);
-    return isDraftKind(value) ? value : defaultDraftKind;
-  } catch {
-    return defaultDraftKind;
-  }
-}
-
 export function readBacklogDraftKind(): BacklogDraftKind {
   try {
     const value = storage()?.getItem(draftKindKey);
-    return value === 'bug' || value === 'issueTask' || isDraftKind(value) ? value : defaultDraftKind;
+    return backlogDraftKinds.find((kind) => kind === value) ?? defaultDraftKind;
   } catch {
     return defaultDraftKind;
   }

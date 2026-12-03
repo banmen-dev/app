@@ -87,6 +87,7 @@
   });
   const collapsed = $derived(filtering ? filteredCollapsed : treeCollapsed);
   const canDraft = $derived(edit !== undefined && !arranged);
+  const canDraftAtRoot = $derived(edit !== undefined && filter.group === undefined);
 
   function displayRow(row: GanttRow) {
     return {
@@ -270,7 +271,18 @@
   style:--gantt-days={axis.days}
   style:--gantt-min-day={scaleLayout.dayWidth}
 >
-  <GanttTreeTable {view} {rows} {sections} {canDraft} {href} {edit} {collapsed} {heights} bind:insertBefore />
+  <GanttTreeTable
+    {view}
+    {rows}
+    {sections}
+    {canDraft}
+    {canDraftAtRoot}
+    {href}
+    {edit}
+    {collapsed}
+    {heights}
+    bind:insertBefore
+  />
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (横に送れる時間軸にキーボードで入る) -->
   <div class="gantt-scroll" role="group" tabindex="0" aria-label={t('ganttAxis')} bind:this={scroller}>
     <div class="gantt-time" bind:this={timeline}>
@@ -326,7 +338,7 @@
             </div>
           {/each}
         {/each}
-        {#if canDraft}
+        {#if canDraftAtRoot}
           <div class="gantt-lane" style:height={draftHeight(GANTT_ROOT_DRAFT_ID)}></div>
         {/if}
         <GanttDependencies

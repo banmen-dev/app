@@ -10,7 +10,7 @@
   import { callOperation } from '../api.ts';
   import { BacklogDnd } from '../backlog-dnd.svelte.ts';
   import { ROOT, resolveDrop, type DragItem, type Drop, type DropRow } from '../backlog-drop.ts';
-  import { draftKinds, isDraftKind, readBacklogDraftKind, readDraftKind, writeDraftKind } from '../draft-kind.ts';
+  import { backlogDraftKinds, readBacklogDraftKind, writeDraftKind, type BacklogDraftKind } from '../draft-kind.ts';
   import { focusIsFree, focusPageHeading } from '../focus-heading.ts';
   import { ganttDetailHref, type GanttRow } from '../gantt-display.ts';
   import {
@@ -51,6 +51,7 @@
     rows,
     sections,
     canDraft,
+    canDraftAtRoot,
     href,
     edit,
     collapsed,
@@ -61,6 +62,7 @@
     rows: GanttTableRow[];
     sections: GanttSection<GanttTableRow>[];
     canDraft: boolean;
+    canDraftAtRoot: boolean;
     href: string;
     edit?: GanttEditing;
     collapsed: SvelteSet<string>;
@@ -78,8 +80,15 @@
   const narrow = new MediaQuery('(max-width: 760px)');
   const medium = new MediaQuery('(max-width: 1000px)');
   const compact = $derived(narrow.current || (edit !== undefined && medium.current));
-  let rootKind = $state(readDraftKind());
-  const rootDraft = new DraftRowState();
+  type CreateDraft<Kind extends BacklogDraftKind = BacklogDraftKind> = {
+    kind: Kind;
+    due: string | null;
+    draft: DraftRowState;
+  };
+  let root = $state<CreateDraft>();
+  let rootTrigger = $state<HTMLButtonElement>();
+  let rootCell = $state<HTMLTableCellElement>();
+  let rememberedRootKind = readBacklogDraftKind();
   // 折り畳みで行を外しても入力と送信状態を残す。入れ物の変更を描画の依存にはしない。
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const storyDrafts = new Map<string, DraftRowState>();
@@ -92,13 +101,6 @@
     }
     return draft;
   }
-  function chooseKind(kind: GanttRow['kind']) {
-    rootKind = kind;
-    rememberedInsertKind = kind;
-    rootDraft.error = null;
-    writeDraftKind(kind);
-  }
-
   let rememberedInsertKind = readBacklogDraftKind();
   const gaps = $derived(edit?.canMove ? ganttGaps(rows, collapsed) : undefined);
   const nextGap = $derived.by(() => {
@@ -114,32 +116,62 @@
     }
     return below;
   });
-  let insertion = $state<{
-    aboveId: string;
-    belowId: string | null;
-    positions: GanttInsertPosition[];
-    kind: GanttInsertKind;
-    due: string | null;
-    draft: DraftRowState;
-    trigger: HTMLButtonElement;
-    triggerRow: string;
-    workspaceId: string | undefined;
-    following?: GanttFollowingRow;
-    leftWhileSending?: boolean;
-  }>();
+  let insertion = $state<
+    CreateDraft<GanttInsertKind> & {
+      aboveId: string;
+      belowId: string | null;
+      positions: GanttInsertPosition[];
+      trigger: HTMLButtonElement;
+      triggerRow: string;
+      workspaceId: string | undefined;
+      following?: GanttFollowingRow;
+      leftWhileSending?: boolean;
+    }
+  >();
+  const rootBlocked = $derived(
+    edit?.stale ? t('ganttRefreshFailed') : insertion?.draft.sending ? t('treeAddSending') : undefined,
+  );
   let insertInput = $state<ReturnType<typeof DraftRow>>();
   let insertCell = $state<HTMLTableCellElement>();
 
-  function chooseInsertKind(kind: GanttInsertKind) {
-    if (!insertion) return;
-    insertion.kind = kind;
-    insertion.draft.error = null;
-    rememberedInsertKind = kind;
+  function chooseKind(form: CreateDraft, kind: BacklogDraftKind) {
+    form.kind = kind;
+    form.draft.error = null;
+    rememberedRootKind = kind;
+    if (kind !== 'task') rememberedInsertKind = kind;
     writeDraftKind(kind);
   }
 
+  async function openRootDraft() {
+    if (rootBlocked) return;
+    clearInsertion(false);
+    root = { kind: rememberedRootKind, due: null, draft: new DraftRowState() };
+    await tick();
+    insertInput?.focus();
+    if (narrow.current) rootCell?.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function rootKeydown(event: KeyboardEvent) {
+    if (!root || event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (root.draft.sending) return;
+    root = undefined;
+    await tick();
+    rootTrigger?.focus();
+  }
+
+  async function addAtRoot(title: string) {
+    const current = root;
+    if (!current) return t('ganttRefreshFailed');
+    const error = await add(current.kind, title, null, current.due);
+    if (error === null) current.due = null;
+    return error;
+  }
+
   async function openInsertion(gap: GanttGap, trigger: HTMLButtonElement, triggerRow: string) {
-    if (insertion?.draft.sending) return;
+    if (insertion?.draft.sending || root?.draft.sending) return;
+    root = undefined;
     const remembered = readBacklogDraftKind();
     const preferred = remembered === 'task' ? rememberedInsertKind : remembered;
     const kind = gap.positions.find((position) => position.kind === preferred)?.kind ?? gap.positions[0]!.kind;
@@ -196,6 +228,10 @@
     }
   });
 
+  $effect(() => {
+    if (!canDraftAtRoot) root = undefined;
+  });
+
   function insertionKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
@@ -228,7 +264,7 @@
     if (!alive || insertion !== current || !edit?.canMove) return t('ganttRefreshFailed');
     const result =
       followingStatus === null
-        ? await createGanttRow(editing, position.kind === 'epic' ? 'epic' : 'story', title, null, position, current.due)
+        ? await createGanttRow(editing, position.kind, title, null, position, current.due)
         : undefined;
     if (!alive || insertion !== current) return null;
 
@@ -309,7 +345,6 @@
     return null;
   }
 
-  const draftLabels = { epic: 'treeAddEpic', story: 'treeAddStory', task: 'treeAddTask' } as const;
   let moving = $state(false);
   let readingDelete = false;
   let alive = true;
@@ -483,7 +518,7 @@
             key,
             label: t(label),
             icon: 'plus',
-            disabled: insertion?.draft.sending,
+            disabled: insertion?.draft.sending || root?.draft.sending,
             onselect: (trigger) => void openInsertion(gap, trigger, row.id),
           });
       }
@@ -541,14 +576,21 @@
     return items;
   }
 
-  async function add(kind: GanttRow['kind'], title: string, storyId: string | null = null) {
+  async function add(kind: BacklogDraftKind, title: string, storyId: string | null, due?: string | null) {
+    const failure = kind === 'epic' ? 'epicCreateFailed' : kind === 'task' ? 'taskCreateFailed' : 'storyCreateFailed';
     const editing = edit;
-    if (!editing) return t(`${kind}CreateFailed`);
+    if (!editing) return t(failure);
     if (editing.stale) return t('ganttRefreshFailed');
-    const result = await createGanttRow(editing, kind, title, storyId);
+    const result = await createGanttRow(editing, kind, title, storyId, undefined, due);
     if (!alive) return null;
     if (result.ok) {
-      if (!(await editing.reload(false)) && alive) showToast(t('ganttCreateReloadFailed'), 'alert');
+      const refreshed = await editing.reload(false);
+      if (!alive) return null;
+      if (!refreshed) {
+        showToast(t('ganttCreateReloadFailed'), 'alert');
+      } else if (storyId === null) {
+        showToast(t('createSheetCreated', { kind: t(kind), title }), 'check');
+      }
       return null;
     }
     if (result.status === 401) editing.onstale();
@@ -566,7 +608,7 @@
       if (alive && focusIsFree()) focusPageHeading();
       return storyCreateReason();
     }
-    return t(`${kind}CreateFailed`);
+    return t(failure);
   }
 
   async function remove(row: GanttRow, trigger: HTMLElement, keyboard: boolean) {
@@ -665,6 +707,54 @@
   {/if}
 {/snippet}
 
+{#snippet createForm(
+  form: CreateDraft,
+  kinds: readonly BacklogDraftKind[],
+  label: string,
+  inactive: boolean,
+  create: (title: string) => Promise<string | null>,
+  focusAfterSubmit: () => boolean,
+)}
+  <DraftRow
+    bind:this={insertInput}
+    draft={form.draft}
+    {inactive}
+    {label}
+    placeholder={t('ganttInsertPlaceholder')}
+    hint={form.kind === 'story' ? t('storyTitleDraftHint', { example: t('storyTitleExample') }) : undefined}
+    submitLabel={t('ganttCreate')}
+    {focusAfterSubmit}
+    problem={(title) => ganttTitleProblem(form.kind, title)}
+    {create}
+  >
+    {#snippet lead(locked)}
+      <select
+        class="select"
+        aria-label={t('treeAddKind')}
+        value={form.kind}
+        disabled={locked}
+        onchange={(event) => {
+          const kind = kinds.find((choice) => choice === event.currentTarget.value);
+          if (kind) chooseKind(form, kind);
+        }}
+      >
+        {#each kinds.length === 0 ? [form.kind] : kinds as kind (kind)}
+          <option value={kind}>{t(kind)}</option>
+        {/each}
+      </select>
+    {/snippet}
+    {#snippet attrs(sending)}
+      <div class="draft-attrs">
+        <DraftDue
+          bind:due={form.due}
+          clock={{ today: view.today, weekStart: view.week_start }}
+          locked={sending ? t('treeAddSending') : inactive ? t('ganttRefreshFailed') : undefined}
+        />
+      </div>
+    {/snippet}
+  </DraftRow>
+{/snippet}
+
 <table
   class="gantt-table"
   aria-label={t('ganttTitle')}
@@ -699,51 +789,14 @@
                 if (insertion) insertion.leftWhileSending = false;
               }}
             >
-              <DraftRow
-                bind:this={insertInput}
-                draft={insertion.draft}
-                inactive={!edit?.canMove || insertion.positions.length === 0}
-                label={t('ganttInsert')}
-                placeholder={t('ganttInsertPlaceholder')}
-                hint={insertion.kind === 'story'
-                  ? t('storyTitleDraftHint', { example: t('storyTitleExample') })
-                  : undefined}
-                submitLabel={t('ganttCreate')}
-                focusAfterSubmit={() => insertion?.leftWhileSending !== true}
-                problem={(title) => ganttTitleProblem(insertion?.kind === 'epic' ? 'epic' : 'story', title)}
-                create={insert}
-              >
-                {#snippet lead(locked)}
-                  <select
-                    class="select"
-                    aria-label={t('treeAddKind')}
-                    value={insertion?.kind}
-                    disabled={locked}
-                    onchange={(event) => {
-                      const choice = insertion?.positions.find(({ kind }) => kind === event.currentTarget.value);
-                      if (choice) chooseInsertKind(choice.kind);
-                    }}
-                  >
-                    {#if insertion && insertion.positions.length === 0}
-                      <option value={insertion.kind}>{t(insertion.kind)}</option>
-                    {/if}
-                    {#each insertion?.positions ?? [] as { kind } (kind)}
-                      <option value={kind}>{t(kind)}</option>
-                    {/each}
-                  </select>
-                {/snippet}
-                {#snippet attrs(sending)}
-                  {#if insertion}
-                    <div class="draft-attrs">
-                      <DraftDue
-                        bind:due={insertion.due}
-                        clock={{ today: view.today, weekStart: view.week_start }}
-                        locked={sending ? t('treeAddSending') : !edit?.canMove ? t('ganttRefreshFailed') : undefined}
-                      />
-                    </div>
-                  {/if}
-                {/snippet}
-              </DraftRow>
+              {@render createForm(
+                insertion,
+                insertion.positions.map(({ kind }) => kind),
+                t('ganttInsert'),
+                !edit?.canMove || insertion.positions.length === 0,
+                insert,
+                () => insertion?.leftWhileSending !== true,
+              )}
             </td>
           </tr>
         {:else if row.kind === 'draft'}
@@ -777,7 +830,7 @@
                   type="button"
                   tabindex="-1"
                   aria-label={t('ganttAddAboveRow', { title: row.title })}
-                  aria-disabled={insertion?.draft.sending}
+                  aria-disabled={insertion?.draft.sending || root?.draft.sending}
                   onclick={(event) => void openInsertion(gap, event.currentTarget, row.id)}
                 >
                   <span><Icon name="plus" /></span>
@@ -848,63 +901,41 @@
       {/each}
     </tbody>
   {/each}
-  {#if edit && canDraft}
+  {#if edit && canDraftAtRoot}
     <tfoot>
       <tr
         class="gantt-draft gantt-root-draft"
+        class:gantt-insert-draft={root !== undefined}
         data-drop={rootDrop ? dnd.markOf(rootDrop) : undefined}
         {@attach measureDraft(GANTT_ROOT_DRAFT_ID)}
         {@attach rootDrop ? dnd.target(rootDrop) : undefined}
       >
-        <td colspan={compact ? 1 : 3}>
-          <DraftRow
-            draft={rootDraft}
-            inactive={edit.stale}
-            label={t(draftLabels[rootKind], { [rootKind]: t(rootKind) })}
-            placeholder={compact
-              ? t('ganttDraftPlaceholder')
-              : rootKind === 'story'
-                ? t('storyTitleExample')
-                : undefined}
-            hint={rootKind === 'story' ? t('storyTitleDraftHint', { example: t('storyTitleExample') }) : undefined}
-            problem={(title) => ganttTitleProblem(rootKind, title)}
-            create={(title) => add(rootKind, title)}
-          >
-            {#snippet lead(sending)}
-              {#if compact}
-                <select
-                  class="select"
-                  aria-label={t('treeAddKind')}
-                  value={rootKind}
-                  disabled={sending}
-                  onchange={(event) => {
-                    const kind = event.currentTarget.value;
-                    if (isDraftKind(kind)) chooseKind(kind);
-                  }}
-                >
-                  {#each draftKinds as kind (kind)}
-                    <option value={kind}>{t(kind)}</option>
-                  {/each}
-                </select>
-              {:else}
-                <div class="segmented" role="radiogroup" aria-label={t('treeAddKind')}>
-                  {#each draftKinds as kind (kind)}
-                    <label>
-                      <input
-                        type="radio"
-                        name={`${descriptionId}-draft-kind`}
-                        value={kind}
-                        checked={rootKind === kind}
-                        disabled={sending}
-                        onchange={() => chooseKind(kind)}
-                      />
-                      <span>{t(kind)}</span>
-                    </label>
-                  {/each}
-                </div>
-              {/if}
-            {/snippet}
-          </DraftRow>
+        <td colspan={compact ? 1 : 3} bind:this={rootCell} onkeydown={rootKeydown}>
+          {#if root}
+            {@render createForm(
+              root,
+              backlogDraftKinds,
+              t('ganttRootCreate'),
+              edit.stale,
+              addAtRoot,
+              () => rootCell?.contains(document.activeElement) === true,
+            )}
+          {:else}
+            <button
+              class="btn is-sm is-quiet gantt-root-create"
+              type="button"
+              bind:this={rootTrigger}
+              aria-label={t('ganttRootCreateButton')}
+              aria-disabled={rootBlocked !== undefined}
+              aria-describedby={rootBlocked ? `${descriptionId}-root-blocked` : undefined}
+              onclick={openRootDraft}
+            >
+              <Icon name="plus" />{t('ganttCreate')}
+            </button>
+            {#if rootBlocked}
+              <p class="field-hint" id={`${descriptionId}-root-blocked`}>{rootBlocked}</p>
+            {/if}
+          {/if}
         </td>
       </tr>
     </tfoot>

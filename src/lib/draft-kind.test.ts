@@ -1,12 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  defaultDraftKind,
-  draftKinds,
-  draftKindKey,
-  isDraftKind,
-  readDraftKind,
-  writeDraftKind,
-} from './draft-kind.ts';
+import { backlogDraftKinds, draftKindKey, readBacklogDraftKind, writeDraftKind } from './draft-kind.ts';
 
 function fakeStorage(initial: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(initial));
@@ -31,20 +24,17 @@ describe('draft-kind', () => {
   });
 
   it('初めて開いたときはタスク', () => {
-    expect(defaultDraftKind).toBe('task');
-    expect(readDraftKind()).toBe('task');
+    expect(readBacklogDraftKind()).toBe('task');
   });
 
-  it('選んだ種類を覚えて、読み直しても返す', () => {
-    writeDraftKind('epic');
-    expect(readDraftKind()).toBe('epic');
-    writeDraftKind('story');
-    expect(readDraftKind()).toBe('story');
+  it.each(backlogDraftKinds)('種類 %s を覚えて、読み直しても返す', (kind) => {
+    writeDraftKind(kind);
+    expect(readBacklogDraftKind()).toBe(kind);
   });
 
   it('知らない値はタスクに戻す', () => {
-    vi.stubGlobal('localStorage', fakeStorage({ [draftKindKey]: 'bug' }));
-    expect(readDraftKind()).toBe('task');
+    vi.stubGlobal('localStorage', fakeStorage({ [draftKindKey]: 'sprint' }));
+    expect(readBacklogDraftKind()).toBe('task');
   });
 
   it('localStorage に触れない端末でも、読むとタスク、書いても落ちない', () => {
@@ -56,17 +46,11 @@ describe('draft-kind', () => {
         throw new Error('denied');
       },
     });
-    expect(readDraftKind()).toBe('task');
+    expect(readBacklogDraftKind()).toBe('task');
     expect(() => writeDraftKind('story')).not.toThrow();
   });
 
-  it('並びはエピック、ストーリー、タスク', () => {
-    expect([...draftKinds]).toEqual(['epic', 'story', 'task']);
-  });
-
-  it('種類かどうかを見分ける', () => {
-    expect(isDraftKind('story')).toBe(true);
-    expect(isDraftKind('sprint')).toBe(false);
-    expect(isDraftKind(null)).toBe(false);
+  it('並びはエピック、ストーリー、バグ、タスク、サブタスク', () => {
+    expect([...backlogDraftKinds]).toEqual(['epic', 'story', 'bug', 'issueTask', 'task']);
   });
 });

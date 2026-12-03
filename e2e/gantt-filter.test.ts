@@ -60,6 +60,22 @@ test('ガントを絞ってまとめ、共有 URL で復元し、日付なしの
   await expect(link(undated)).toHaveCount(0);
   await expect(link(epic.title)).toBeVisible();
   await expect(link(story.title)).toBeVisible();
+  const create = table.locator('tfoot').getByRole('button', { name: '末尾に課題を作成', exact: true });
+  await create.press('Enter');
+  const draft = table.getByRole('textbox', { name: '末尾に課題を追加' });
+  await expect(draft).toBeFocused();
+  const hiddenTitle = '画面を整える';
+  await table.locator('tfoot').getByRole('button', { name: '期日: 未設定' }).press('Enter');
+  const createDue = table.locator('tfoot input[type="date"]');
+  await createDue.fill(today);
+  await createDue.press('Enter');
+  await draft.fill(hiddenTitle);
+  await draft.press('Enter');
+  await expect(page.getByRole('status').filter({ hasText: `「${hiddenTitle}」を作りました` })).toBeVisible();
+  await expect(link(hiddenTitle)).toHaveCount(0);
+  await expect(draft).toHaveValue('');
+  await draft.press('Escape');
+  await expect(create).toBeFocused();
 
   await page.getByRole('checkbox', { name: '完了を隠す' }).check();
   await expect(link(done)).toHaveCount(0);
@@ -77,6 +93,7 @@ test('ガントを絞ってまとめ、共有 URL で復元し、日付なしの
   await grouping.selectOption('category');
   await expect(table.getByRole('rowgroup', { name: '提供準備' }).getByRole('link', { name: target })).toBeVisible();
   await expect(link(epic.title)).toHaveCount(0);
+  await expect(table.locator('tfoot')).toHaveCount(0);
 
   const shared = await context.newPage();
   await shared.goto(page.url());

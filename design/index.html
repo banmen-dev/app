@@ -460,7 +460,7 @@ const SECTIONS = [
     `<div class="field"><span class="field-label">月初の週表示</span><a href="gantt.html?view=month-start">12月の見出しと「今日」の札を確かめる</a></div>` +
     `<div class="field"><span class="field-label">広い幅の全体（週の目盛り）。エピックは課題タイプの色、ほかは操作の色。破線の縁は補った端、菱形は片方の日付だけの行、細い縦線は今日、依存は直角の線と矢じり</span>${SQ.ganttToolbar("week")}${SQ.gantt(SQ.D.gantt, { scale: "week" })}${SQ.ganttLegend()}</div>` +
     `<div class="field"><span class="field-label">サブタスクの前後関係</span><a href="gantt.html?view=dependencies">矢印、日程の食い違いの警告、畳まれた相手の印、バーの持ち手</a></div>` +
-    `<div class="field"><span class="field-label">編集できる左表</span><a href="gantt.html?view=editing">起票欄、担当チップ、行メニューを幅を変えて確かめる</a> <a href="gantt.html?view=editing&amp;insert=1">行の間の起票欄を開く</a>${SQ.gantt(SQ.D.gantt, { editing: true, insertBefore: false })}</div>` +
+    `<div class="field"><span class="field-label">編集できる左表</span><a href="gantt.html?view=editing">起票欄、担当チップ、行メニューを幅を変えて確かめる</a> <a href="gantt.html?view=editing&amp;insert=1">行の間の起票欄を開く</a>${SQ.gantt(SQ.D.gantt, { editing: true, insertBefore: false, footerHref: "gantt.html?view=editing&create=1" })}</div>` +
     `<div class="field"><span class="field-label">絞り込みとグループ</span><a href="gantt.html?view=filtered&amp;group=assignee&amp;hideDone=1">担当でまとめ、完了を隠した状態と日付なし一覧</a></div>` +
     `<div class="field"><span class="field-label">自分のガント</span><a href="gantt.html?view=personal">ワークスペースごとに並ぶ自分の担当</a>${SQ.gantt(SQ.D.myGantt, { personal: true })}</div>` +
     `<div class="field"><span class="field-label">日の目盛り（曜日、土日の破線、組織の休日の実線と菱形。名前と期間は「休日とスプリントの詳細」で読める）</span>${SQ.gantt(SQ.D.gantt, { scale: "day", collapsed: new Set(["e2", "s2"]) })}</div>` +
