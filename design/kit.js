@@ -851,8 +851,9 @@
     const story = issueType === "story";
     const example = draftTitlePlaceholder(key, issueType, placeholder ?? `${label}（題を打って Enter）`);
     const hintId = `${id}-hint`;
+    const draftInput = kind === "insert" ? "data-gantt-insert-title" : `data-draft="${kind}:${key}"`;
     return `<div class="draft-row${lead ? " is-lead" : ""}" data-draft-row>${icon("plus")}${lead || ""}<label class="visually-hidden" for="${id}">${esc(label)}</label>` +
-      `<input class="input" id="${id}" data-draft="${kind}:${key}" placeholder="${esc(example)}" autocomplete="off" enterkeyhint="done"${story ? ` aria-describedby="${hintId}"` : ""}>` +
+      `<input class="input" id="${id}" ${draftInput} placeholder="${esc(example)}" autocomplete="off" enterkeyhint="done"${story ? ` aria-describedby="${hintId}"` : ""}>` +
       `${action}${issueType ? `<p class="field-hint draft-hint${kind === "new-story" ? " draft-hint-on-focus" : ""}" id="${hintId}"${story ? "" : " hidden"}>${esc(storyTitleHint(true))}</p>` : ""}</div>`;
   }
   // バックログの木の末尾の、種類（エピック、ストーリー、タスク）を選べる1つの空の行（本番の木の末尾の DraftRow。#1645）。
@@ -1888,7 +1889,6 @@
     const submit = `<button class="btn is-sm is-primary" type="button" data-gantt-insert-submit>${t("ganttCreate")}</button>`;
     const due = t("due");
     return draftRow("insert", "gantt-gap", t("ganttInsert"), t("ganttInsertPlaceholder"), lead, selected, submit)
-      .replace('data-draft="insert:gantt-gap"', 'data-gantt-insert-title')
       + `<div class="draft-attrs"><span class="row-menu attr-chip">
         <button class="chip chip-btn is-unset" type="button" data-gantt-insert-due-chip aria-haspopup="dialog" aria-expanded="false" aria-label="${due}: 未設定"><span class="chip-text">${due}</span>${icon("chevron")}</button>
         <div class="account-menu-list row-menu-list attr-panel" role="dialog" data-gantt-insert-due-panel aria-label="${due}を選ぶ" hidden>
