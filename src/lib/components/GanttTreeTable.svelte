@@ -586,9 +586,7 @@
       if (!refreshed) {
         showToast(t('ganttCreateReloadFailed'), 'alert');
       } else if (storyId === null) {
-        const { data } = result;
-        const id = ('epic' in data ? data.epic : 'story' in data ? data.story : data.task).id;
-        if (!rows.some((row) => row.id === id)) showToast(t('createSheetCreated', { kind: t(kind), title }), 'check');
+        showToast(t('createSheetCreated', { kind: t(kind), title }), 'check');
       }
       return null;
     }
