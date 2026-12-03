@@ -1,3 +1,5 @@
+import { operationPath } from '../src/shared/operations/define.ts';
+import { workspaceClose } from '../src/shared/operations/workspace/index.ts';
 import { expect, test } from './fixtures.ts';
 import {
   addEpicRow,
@@ -7,6 +9,7 @@ import {
   chooseTreeKind,
   rowMenuItem,
   rowMenuToggle,
+  signIn,
   waitForResponses,
 } from './helpers.ts';
 import { journeyTitle, openMemberBacklog } from './task-journey-fixture.ts';
@@ -52,6 +55,64 @@ test('エピック・ストーリー・タスクを起票し、並べ替えと�
   await page.reload();
   await expect(children).toHaveText([review, draft, publish]);
   await expect(rootTasks).toHaveCount(0);
+});
+
+test('ストーリーの詳細で足したサブタスクが配下の末尾と木に並ぶ', async ({ page, baseURL }) => {
+  await openMemberBacklog(page, baseURL, '詳細からの起票');
+  const parent = journeyTitle('発送日を確認できる');
+  const first = journeyTitle('発送日を調べる');
+  const second = journeyTitle('発送日を連絡する');
+  await addStoryRow(page, parent);
+  await addTaskRow(page, first, parent);
+
+  const tree = page.locator('.tree');
+  await tree.getByRole('link', { name: parent, exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: parent, exact: true });
+  const section = drawer.getByRole('region', { name: 'サブタスク', exact: true });
+  const field = section.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
+  await expect(page).toHaveURL((url) => url.searchParams.has('story'));
+  const url = new URL(page.url());
+  await field.fill(second);
+  await field.press('Enter');
+
+  await expect(section.getByRole('link')).toHaveText([first, second]);
+  await expect(field).toHaveValue('');
+  await expect(field).toBeFocused();
+  await field.fill('まだ送っていない題');
+  await section.getByRole('link', { name: first, exact: true }).click();
+  const discard = page.getByRole('dialog', { name: '書きかけを捨てますか' });
+  await discard.getByRole('button', { name: '書き続ける' }).click();
+  await expect(field).toHaveValue('まだ送っていない題');
+  await field.press('Escape');
+  await expect(field).toHaveValue('');
+  await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
+  const group = page.locator('.tree > .tree-group', {
+    has: page.getByRole('link', { name: parent, exact: true }),
+  });
+  await expect(group.locator('.entry-title')).toHaveText([first, second]);
+
+  const third = journeyTitle('発送日を記録する');
+  await page.goto(`${url.pathname}/gantt${url.search}`);
+  await expect(section.getByRole('link')).toHaveText([first, second]);
+  await field.fill(third);
+  await field.press('Enter');
+  await expect(section.getByRole('link')).toHaveText([first, second, third]);
+  await expect(field).toHaveValue('');
+  await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
+  const gantt = page.getByRole('table', { name: 'ガントチャート', exact: true });
+  await expect(gantt.getByRole('link', { name: third, exact: true })).toBeVisible();
+
+  await signIn(page.context(), baseURL, 'admin');
+  const closed = await page.request.post(operationPath(workspaceClose, 'aoba'), {
+    headers: { Origin: url.origin },
+    data: { workspace_id: url.pathname.split('/').at(-1) },
+  });
+  await expect(closed).toBeOK();
+  await page.goto(url.href);
+  await expect(section.getByRole('link')).toHaveText([first, second, third]);
+  await expect(field).toHaveCount(0);
 });
 
 test('バグとタスクを起票し、種類で絞り込む', async ({ page, baseURL }) => {
@@ -105,6 +166,14 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   ]) {
     await tree.getByRole('link', { name: title, exact: true }).click();
     const drawer = page.getByRole('dialog', { name: title, exact: true });
+    if (kind !== 'エピック') {
+      const subtask = journeyTitle(`${kind}の内容を確認する`);
+      const field = drawer.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
+      await field.fill(subtask);
+      await field.press('Enter');
+      await expect(drawer.getByRole('link', { name: subtask, exact: true })).toBeVisible();
+      await expect(field).toHaveValue('');
+    }
     await drawer.getByRole('heading', { level: 2 }).getByRole('button', { name: title }).click();
     const field = drawer.getByRole('group', { name: 'タイトル', exact: true });
     await expect(field.getByRole('img', { name: kind, exact: true })).toBeVisible();

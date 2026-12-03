@@ -42,7 +42,7 @@
     revision: unknown;
     root?: boolean;
     dnd?: BacklogDnd;
-    tailRow: DropRow;
+    tailRow?: DropRow;
   } = $props();
   const bodyId = $props.id();
   let expanded = $state(false);
@@ -79,6 +79,7 @@
 
   function open(id: string): void {
     const url = new URL(page.url.href);
+    url.searchParams.delete('story');
     url.searchParams.set('task', id);
     const href = taskDetailHref(url.href);
     if (drawerState.mode === 'tab') {
@@ -138,13 +139,13 @@
 <button
   bind:this={toggleButton}
   class="tree-folded"
-  class:is-root={root}
+  class:is-root={root || tailRow === undefined}
   type="button"
   aria-expanded={expanded}
   aria-controls={bodyId}
   aria-label={toggleName}
-  data-drop={dnd?.markOf(tailRow)}
-  {@attach dnd?.target(tailRow)}
+  data-drop={tailRow && dnd?.markOf(tailRow)}
+  {@attach tailRow ? dnd?.target(tailRow) : undefined}
   onclick={toggle}
 >
   <Icon name="chevron" />

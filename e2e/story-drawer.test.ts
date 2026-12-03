@@ -12,6 +12,7 @@ import { operationPath } from '../src/shared/operations/define.ts';
 import { categoryCreate } from '../src/shared/operations/definition/category.ts';
 import { storyGet } from '../src/shared/operations/story/story-get.ts';
 import { storyUpdate } from '../src/shared/operations/story/story-update.ts';
+import { taskCreate } from '../src/shared/operations/task/index.ts';
 import { routeOperation } from './operations.ts';
 import {
   addEpicRow,
@@ -341,6 +342,47 @@ test('引き出しから「完了にする」と「取り消す」ができる�
 
   // 配下の無いストーリーは完了にできる。完了の印と日時が出て、木の行にも完了の印が付き、フォーカスは印へ移る
   const drawer = await openStory(page, '配下のないストーリー');
+  const subtaskDraft = drawer.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
+  await expect(subtaskDraft).toBeVisible();
+  await expect(page).toHaveURL((url) => url.searchParams.has('story'));
+  const parentId = new URL(page.url()).searchParams.get('story');
+  const rejectCreate = await routeOperation(page, taskCreate, { slug: 'aoba' }, async ({ input, fail }) => {
+    expect(input.story_id).toBe(parentId);
+    await fail(400, 'invalid_input');
+  });
+  await subtaskDraft.fill('まだ作れないサブタスク');
+  await subtaskDraft.press('Enter');
+  const subtaskSection = drawer.getByRole('region', { name: 'サブタスク', exact: true });
+  await expect(subtaskSection.getByRole('alert')).toContainText('タイトルに使えない文字');
+  await expect(subtaskDraft).toHaveValue('まだ作れないサブタスク');
+  await subtaskDraft.press('Escape');
+  await expect(subtaskDraft).toHaveValue('');
+  await rejectCreate();
+
+  const sending = Promise.withResolvers<void>();
+  const respond = Promise.withResolvers<void>();
+  const rejectAfterClose = await routeOperation(page, taskCreate, { slug: 'aoba' }, async ({ fail }) => {
+    sending.resolve();
+    await respond.promise;
+    await fail(500, 'internal');
+  });
+  try {
+    await subtaskDraft.fill('閉じる直前に送ったサブタスク');
+    await subtaskDraft.press('Enter');
+    await sending.promise;
+    await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+    await expect(drawer).toBeHidden();
+  } finally {
+    respond.resolve();
+  }
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: '作れませんでした。もう一度試してください。' })
+      .filter({ visible: true }),
+  ).toBeVisible();
+  await rejectAfterClose();
+  await openStory(page, '配下のないストーリー');
   const completed = waitForResponses(page, '/story-complete');
   await drawer.getByRole('button', { name: '完了にする' }).click();
   await completed;
@@ -349,6 +391,7 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await expect(mark).toBeFocused();
   await expect(drawer.getByText(/^完了 \d{4}/)).toBeVisible();
   await expect(drawer.locator('.chip.is-ok')).toHaveText('完了');
+  await expect(subtaskDraft).toHaveCount(0);
   await expect(
     page
       .locator('.tree-group', { has: page.getByRole('link', { name: '配下のないストーリー', exact: true }) })
@@ -362,6 +405,7 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await expect(page.getByRole('status').filter({ hasText: 'ストーリーの完了を取り消しました' })).toBeVisible();
   await expect(drawer.getByRole('button', { name: '完了にする' })).toBeFocused();
   await expect(drawer.getByRole('img', { name: '完了' })).toHaveCount(0);
+  await expect(subtaskDraft).toBeVisible();
 });
 
 test('絞り込みで木から外れたストーリーと、バックログ以外の画面で開いたストーリーでも、完了の帯が出る', async ({

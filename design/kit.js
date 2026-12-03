@@ -1578,7 +1578,7 @@
       empty: `<p class="completed-status" role="status"></p><p class="completed-status">${t("done")}した${t("task")}はありません</p>`,
       more: `<p class="completed-status" role="status"></p><div class="completed-status"><button class="btn is-sm" type="button">さらに見る</button></div>`,
     }[opts.status] || `<p class="completed-status" role="status"></p>`;
-    return `<button class="tree-folded${opts.root ? " is-root" : ""}" type="button" aria-expanded="${open}" aria-controls="${id}"${opts.title ? ` aria-label="${esc(named(open ? opened : closed))}"` : ""} data-completed-toggle="${id}" data-closed="${esc(closed)}" data-opened="${esc(opened)}" data-title="${esc(opts.title || "")}"${dropAttr(opts.tail || {})}>${icon("chevron")}<span>${esc(open ? opened : closed)}</span></button>
+    return `<button class="tree-folded${opts.root || opts.inDrawer ? " is-root" : ""}" type="button" aria-expanded="${open}" aria-controls="${id}"${opts.title ? ` aria-label="${esc(named(open ? opened : closed))}"` : ""} data-completed-toggle="${id}" data-closed="${esc(closed)}" data-opened="${esc(opened)}" data-title="${esc(opts.title || "")}"${dropAttr(opts.tail || {})}>${icon("chevron")}<span>${esc(open ? opened : closed)}</span></button>
       <div id="${id}" class="completed-list" role="group" aria-label="${esc(groupName)}"${open ? "" : " hidden"}>${rows}${status}</div>`;
   }
   // バックログの木。opts.order を渡すと、ストーリーの行に「上へ」「下へ」（order.parent が真で opts.blocked が偽なら「親を移す」も）を、
@@ -2660,6 +2660,19 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const off = blocked || remaining > 0;
     return `<div class="done-bar">${note}<button class="btn is-primary" type="button" data-story-done aria-disabled="${off}"${off ? ` aria-describedby="${blocked ? ids.blocked : `${ids.remaining} ${ids.reason}`}"` : ""}>${icon("check")}${t("complete")}</button></div>`;
   }
+  function storySubtasksHtml(st, readOnly) {
+    const children = tasksWhere((x) => x.story === drawer.id);
+    const open = children.filter((x) => !x.doneAt);
+    const done = children.filter((x) => x.doneAt);
+    const label = `${t("task")}を足す`;
+    return `<section class="field" aria-labelledby="drawer-subtasks-title">
+      <h3 class="section-title" id="drawer-subtasks-title">${t("task")}</h3>
+      ${open.length ? `<div role="list">${open.map((x) => `<div class="entry" role="listitem"><span aria-hidden="true"></span><span class="entry-main"><span class="issue-type-title">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}<a class="entry-title" href="#" data-task="${x.id}">${titleOf(x)}</a></span></span></div>`).join("")}</div>` : ""}
+      ${done.length ? completedTasks(`drawer-${drawer.id}`, done, { title: st.title, inDrawer: true }) : ""}
+      ${children.length ? "" : `<p class="props-note">${t("task")}はまだありません</p>`}
+      ${readOnly || st.doneAt ? "" : draftRow("drawer-story", drawer.id, label)}
+    </section>`;
+  }
   function storyDrawerHtml() {
     const st = D.stories[drawer.id];
     const ro = drawerReadOnly();
@@ -2687,6 +2700,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       </dl>
       ${issueType === "story" ? storyAcHtml(st) : ""}
       ${drawerBodyHtml(st)}
+      ${storySubtasksHtml(st, ro)}
       ${issueType === "story" && !ro && !st.doneAt && !drawer.parentFinished && page?.current === "backlog" && window.SQTaskTemplates?.canApply() ? `<div class="form-actions"><button class="btn" type="button" data-template-apply="${esc(drawer.id)}">${t("taskTemplate")}から${t("task")}を足す</button></div>` : ""}
       ${storyDoneBarHtml(st, remaining)}
       ${!ro && !drawer.canDelete ? `<div class="form-actions"><span class="field-hint">削除できるのは作った人と${t("leader")}です。</span></div>` : ""}`;
@@ -2755,6 +2769,8 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   // 直している欄の今の入力。再描画しても書きかけを残すため、描き直す前に写す
   function captureDrafts() {
     document.querySelectorAll("#drawer [data-drawer-input]").forEach((input) => { drawer.drafts[input.dataset.drawerInput] = input.value; });
+    const subtask = document.getElementById(`draft-drawer-story-${drawer.id}`);
+    if (subtask) drawer.drafts.subtask = subtask.value;
     const fresh = document.querySelector("#drawer [data-comment-new]"), edit = document.querySelector("#drawer [data-comment-input]");
     if (fresh) drawer.drafts.comment = fresh.value;
     if (edit) drawer.drafts.commentEdit = edit.value;
@@ -2769,6 +2785,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     // コメントは、新しいコメントの欄に文字があるときと、直している途中で直す前の本文と違うとき
     const editingComment = drawer.commentEditing !== null ? (D.comments[x.id] || [])[drawer.commentEditing] : null;
     if ((drawer.drafts.comment ?? "").trim() !== "") return true;
+    if ((drawer.drafts.subtask ?? "").trim() !== "") return true;
     if (editingComment && (drawer.drafts.commentEdit ?? editingComment.body).trim() !== editingComment.body.trim()) return true;
     return Object.keys(saved).some((name) => (drawer.drafts[name] ?? saved[name]).trim() !== saved[name].trim());
   }
@@ -2930,7 +2947,14 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     if (!el) return;
     el.classList.add("is-motion"); scrim.classList.add("is-motion");
     applyDrawerSize(el);
-    if (drawer.id) { captureDrafts(); el.innerHTML = drawerHtml(); el.hidden = false; scrim.hidden = location.pathname.endsWith("/task.html"); }
+    if (drawer.id) {
+      captureDrafts();
+      el.innerHTML = drawerHtml();
+      const subtask = document.getElementById(`draft-drawer-story-${drawer.id}`);
+      if (subtask) subtask.value = drawer.drafts.subtask ?? "";
+      el.hidden = false;
+      scrim.hidden = location.pathname.endsWith("/task.html");
+    }
     else { el.innerHTML = ""; el.hidden = true; scrim.hidden = true; }
     const ctx = document.querySelector("#assist-panel .assist-context");
     if (ctx) ctx.outerHTML = assistCtx();
@@ -3144,7 +3168,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     // ボードの列では、作る前に選んだ担当と期日を付け、選択を空に戻す（#1501）
     const choice = kind === "col" ? draftChoices[key] || {} : {};
     if (kind === "col") delete draftChoices[key];
-    const x = { id: `n${++draftSeq}`, ws: "wa", title, story: kind === "story" ? key : null, sprint: kind === "col" ? "sp14" : null, col: kind === "col" ? key : null, who: choice.who || null, due: choice.due || null, pts: null, creator: D.me, fieldsEmpty: true };
+    const x = { id: `n${++draftSeq}`, ws: "wa", title, story: kind === "story" || kind === "drawer-story" ? key : null, sprint: kind === "col" ? "sp14" : null, col: kind === "col" ? key : null, who: choice.who || null, due: choice.due || null, pts: null, creator: D.me, fieldsEmpty: true };
     D.tasks.push(x);
     // redraw() は値のある空の行を控えて戻すので、足した題が戻らないよう、描き直す前にこの欄だけ空にする
     input.value = "";
