@@ -917,6 +917,12 @@ GitHub の Organization を `scrum-guild-dev` から `banmen-dev` に改名す�
 
 ベータの間（2026-12-03 から）は会員が作る組織に期限を付けず、マイグレーション `0058_clear_trials_for_beta.sql` で停止していない組織の期限も外したので、この処理は止める組織を見つけない。`0058` を当てる前に期限で止まった組織は、運用の画面で再開する（再開で期限も空になる）。正式の開始でお試しを戻すと、また動く。
 
+`0058` を当ててから新しい版に切り替わるまでの間（と、`0058` の後に版を戻した間）は、古い版が期限付きの組織を作りうる。`0058` は1回しか当たらないので、新しい版を出した後に Cloudflare の D1 のコンソールで次を流し、行が残っていれば同じ UPDATE（`UPDATE organizations SET trial_ends_on = NULL WHERE trial_ends_on IS NOT NULL AND suspended_at IS NULL;`）を当て直す。
+
+```sql
+SELECT id, slug, trial_ends_on FROM organizations WHERE trial_ends_on IS NOT NULL AND suspended_at IS NULL;
+```
+
 Workers Logs で `job: "suspend-expired-trials"` のログを見る。
 
 - `level: "info"`: 止めた組織の件数（`suspended`）。止める組織が無い回は何も出ない
