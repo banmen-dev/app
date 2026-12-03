@@ -38,7 +38,8 @@ export async function verifyStripeSignature(
   if (timestamp === undefined || !UNIX_SECONDS.test(timestamp)) return false;
   const seconds = Number(timestamp);
   if (!Number.isSafeInteger(seconds) || seconds <= 0) return false;
-  if (Math.abs(Math.floor(now.getTime() / 1000) - seconds) > STRIPE_SIGNATURE_TOLERANCE_SECONDS) return false;
+  // now が Invalid Date（NaN）でも通さないよう、許す側の条件で比べる
+  if (!(Math.abs(Math.floor(now.getTime() / 1000) - seconds) <= STRIPE_SIGNATURE_TOLERANCE_SECONDS)) return false;
 
   const key = await crypto.subtle.importKey(
     'raw',

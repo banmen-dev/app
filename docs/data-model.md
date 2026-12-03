@@ -381,7 +381,7 @@
 | stripe_subscription_id | TEXT | NULL 可、`CHECK` で `NULL` か `sub_` で始まる値（接頭辞だけは不可）。空でない値は部分一意索引（`stripe_customers_subscription`、`WHERE stripe_subscription_id IS NOT NULL`）で一意 | Stripe のサブスクリプションの ID。結ぶ前は NULL。NULL の行は何行でも置ける |
 | created_at、updated_at | TEXT | NOT NULL、`CHECK (length(x) = 24 AND x GLOB '????-??-??T??:??:??.???Z')` | ISO のミリ秒つきの UTC（`organization_contracts` と同じ形） |
 
-- 結ぶのは `linkStripeCustomer`（`src/server/db/stripe.ts`）。戻り値は `linked`、`already_linked`（同じ組織と同じ顧客の2回目。行を変えない）、`customer_taken`（顧客が別の組織に結ばれている）、`organization_linked_elsewhere`（組織が別の顧客に結ばれている）。後ろの2つは何も変えない。読んでから書く間に別のリクエストが先に結んだときは、`ON CONFLICT DO NOTHING` で書かれず、読み直して結果を決める。顧客から組織は `organizationIdOfStripeCustomer`、組織から顧客と契約の ID は `stripeCustomerOf` で引く。
+- 結ぶのは `linkStripeCustomer`（`src/server/db/stripe.ts`）。戻り値は `linked`、`already_linked`（同じ組織と同じ顧客の2回目。行を変えない）、`customer_taken`（顧客が別の組織に結ばれている）、`organization_linked_elsewhere`（組織が別の顧客に結ばれている。顧客も別の組織に結ばれているときもこちら）、`organization_not_found`（組織の行が無い）。後ろの3つは何も変えない。顧客の ID が `cus_` と英数字の形でなければ `RangeError` を投げる。戻り値は内部の分岐に使い、利用者への応答にそのまま出さない（別の組織の顧客があることを伝えないため）。読んでから書く間に別のリクエストが先に結んだときは、`ON CONFLICT DO NOTHING` で書かれず、読み直して結果を決める。顧客から組織は `organizationIdOfStripeCustomer`、組織から顧客と契約の ID は `stripeCustomerOf` で引く。
 - 組織の ID は呼び出し側が確かめた値を渡す（Checkout を始める操作は組織の管理者の権限を確かめてから結ぶ。webhook は署名を確かめてから、Stripe の顧客に持たせた組織の ID を使う）。
 - 組織を消す手順（`scripts/purge-organization-sql.ts`）は、`organizations` を指す外部キーがあるので、この表の行を `organizations` の行より前に消す必要がある。消す文は `organization_contracts` の後、`organizations` の前に置く（`stripe_events` は組織に結ばないので消さない）。Stripe 側の顧客とサブスクリプションは消さない。
 

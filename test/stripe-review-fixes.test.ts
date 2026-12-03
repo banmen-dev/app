@@ -1,12 +1,13 @@
 // Stripe の土台（Issue #1901）の自己点検で直した点のテスト。v1 の候補の上限、Stripe の呼び出しの時間切れと path の検査、
 // 処理を持たない type で記録だけしたイベントを後から足した処理で拾うこと、イベントの ID と type の長さの上限
 import { env as workerEnv } from 'cloudflare:workers';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { StripeApiError, stripeClient } from '../src/server/billing/stripe-client.ts';
 import { verifyStripeSignature } from '../src/server/billing/stripe-signature.ts';
 import type { StripeEventHandler } from '../src/server/billing/stripe-webhook.ts';
-import { recordStripeEvent, stripeEventState } from '../src/server/db/index.ts';
+import { commonDb, linkStripeCustomer, recordStripeEvent, stripeEventState } from '../src/server/db/index.ts';
+import { createOrganization } from './factories.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import {
   FAKE_STRIPE_WEBHOOK_SECRET,
@@ -21,11 +22,13 @@ const T = unixSeconds(NOW);
 const PATH = '/api/billing/stripe/webhook';
 const newEventId = () => `evt_FAKE${crypto.randomUUID().replaceAll('-', '')}`;
 
+let infoSpy: MockInstance<typeof console.info>;
+let errorSpy: MockInstance<typeof console.error>;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
-  vi.spyOn(console, 'info').mockImplementation(() => {});
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  infoSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+  errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -159,9 +162,167 @@ describe('処理を持たない type で記録だけしたイベント', () => {
   });
 });
 
-describe('stripe_events の CHECK', () => {
+describe('stripe_events と stripe_customers の CHECK', () => {
+  const common = () => commonDb(workerEnv);
+  const insertEvent = (values: { id: string; type?: string; is_handled?: number }) => {
+    const db = common();
+    return db.batch([
+      db.statement((q) =>
+        q.insertInto('stripe_events').values({ type: 'invoice.paid', received_at: NOW.toISOString(), ...values }),
+      ),
+    ]);
+  };
+  const insertCustomer = async (customer: string, subscription: string | null) => {
+    const organization = await createOrganization();
+    const db = common();
+    return db.batch([
+      db.statement((q) =>
+        q.insertInto('stripe_customers').values({
+          organization_id: organization.id,
+          stripe_customer_id: customer,
+          stripe_subscription_id: subscription,
+          created_at: NOW.toISOString(),
+          updated_at: NOW.toISOString(),
+        }),
+      ),
+    ]);
+  };
+
+  test('接頭辞だけの ID は書けない', async () => {
+    await expect(insertEvent({ id: 'evt_' })).rejects.toThrow();
+    await expect(insertCustomer('cus_', null)).rejects.toThrow();
+    await expect(insertCustomer(`cus_FAKE${crypto.randomUUID().replaceAll('-', '')}`, 'sub_')).rejects.toThrow();
+  });
+
+  test('イベントの ID は 255 字まで', async () => {
+    await expect(insertEvent({ id: `evt_${'c'.repeat(251)}` })).resolves.toBeDefined();
+    await expect(insertEvent({ id: `evt_${'d'.repeat(252)}` })).rejects.toThrow();
+  });
+
+  test('is_handled は 0 か 1', async () => {
+    await expect(insertEvent({ id: newEventId(), is_handled: 2 })).rejects.toThrow();
+    await expect(insertEvent({ id: newEventId(), is_handled: 0 })).resolves.toBeDefined();
+  });
+
   test('空の type と 256 字の type は書けない', async () => {
     await expect(recordStripeEvent(workerEnv, { id: newEventId(), type: '', at: NOW })).rejects.toThrow();
     await expect(recordStripeEvent(workerEnv, { id: newEventId(), type: 'z'.repeat(256), at: NOW })).rejects.toThrow();
+  });
+});
+
+describe('linkStripeCustomer の結果', () => {
+  const newCustomer = () => `cus_FAKE${crypto.randomUUID().replaceAll('-', '')}`;
+
+  test('無い組織は organization_not_found で、例外にしない', async () => {
+    await expect(
+      linkStripeCustomer(workerEnv, { organizationId: crypto.randomUUID(), customerId: newCustomer(), at: NOW }),
+    ).resolves.toBe('organization_not_found');
+  });
+
+  test.each(['bad1', 'cus_', 'CUS_x', 'cus_a-b'])('顧客の ID が %s なら RangeError', async (customerId) => {
+    const organization = await createOrganization();
+    await expect(
+      linkStripeCustomer(workerEnv, { organizationId: organization.id, customerId, at: NOW }),
+    ).rejects.toThrow(RangeError);
+  });
+
+  test('組織も顧客も別に結ばれているときは organization_linked_elsewhere', async () => {
+    const a = await createOrganization();
+    const b = await createOrganization();
+    const cusA = newCustomer();
+    const cusB = newCustomer();
+    await linkStripeCustomer(workerEnv, { organizationId: a.id, customerId: cusA, at: NOW });
+    await linkStripeCustomer(workerEnv, { organizationId: b.id, customerId: cusB, at: NOW });
+    await expect(linkStripeCustomer(workerEnv, { organizationId: a.id, customerId: cusB, at: NOW })).resolves.toBe(
+      'organization_linked_elsewhere',
+    );
+  });
+});
+
+describe('署名の時刻と、シークレットの前後の空白', () => {
+  test('now が Invalid Date なら通さない', async () => {
+    const payload = '{}';
+    const header = `t=1,v1=${await hmacSha256Hex(FAKE_STRIPE_WEBHOOK_SECRET, `1.${payload}`)}`;
+    await expect(
+      verifyStripeSignature(payload, header, FAKE_STRIPE_WEBHOOK_SECRET, new Date(Number.NaN)),
+    ).resolves.toBe(false);
+  });
+
+  async function post(env: Env, signature: string, raw: string) {
+    const app = createApp(implementedOperations, { fetcher: vi.fn<typeof fetch>() });
+    return app.request(PATH, { method: 'POST', body: raw, headers: { 'Stripe-Signature': signature } }, env);
+  }
+
+  test('末尾に改行の付いたシークレットでも、正しく署名したイベントを受ける', async () => {
+    const raw = JSON.stringify({ id: newEventId(), type: 'invoice.paid', data: { object: {} } });
+    const res = await post(
+      stripeEnv({ STRIPE_WEBHOOK_SECRET: `${FAKE_STRIPE_WEBHOOK_SECRET}\n` }),
+      await stripeSignature(raw, T),
+      raw,
+    );
+    expect(res.status).toBe(200);
+  });
+
+  test('空白だけのシークレットは未設定と同じ 503', async () => {
+    const raw = JSON.stringify({ id: newEventId(), type: 'invoice.paid', data: { object: {} } });
+    const res = await post(stripeEnv({ STRIPE_WEBHOOK_SECRET: '   ' }), await stripeSignature(raw, T), raw);
+    expect(res.status).toBe(503);
+  });
+});
+
+describe('webhook のログの中身', () => {
+  const EMAIL = 'kaede-billing@example.test';
+  async function send(handlers: Partial<Record<string, StripeEventHandler>>, body: Record<string, unknown>) {
+    const app = createApp(implementedOperations, { fetcher: vi.fn<typeof fetch>(), stripeHandlers: handlers });
+    const raw = JSON.stringify(body);
+    return app.request(
+      PATH,
+      { method: 'POST', body: raw, headers: { 'Stripe-Signature': await stripeSignature(raw, T) } },
+      stripeEnv(),
+    );
+  }
+  const infoLines = () => infoSpy.mock.calls.map((call) => String(call[0]));
+
+  test('イベントの ID、type、metadata の組織の ID を出す', async () => {
+    const organizationId = crypto.randomUUID();
+    const body = {
+      id: newEventId(),
+      type: 'invoice.paid',
+      data: { object: { metadata: { organization_id: organizationId } } },
+    };
+    expect((await send({}, body)).status).toBe(200);
+    expect(JSON.parse(infoLines().at(-1)!)).toMatchObject({ eventId: body.id, type: 'invoice.paid', organizationId });
+  });
+
+  test('client_reference_id の組織の ID も出す', async () => {
+    const organizationId = crypto.randomUUID();
+    const body = {
+      id: newEventId(),
+      type: 'checkout.session.completed',
+      data: { object: { client_reference_id: organizationId } },
+    };
+    expect((await send({}, body)).status).toBe(200);
+    expect(JSON.parse(infoLines().at(-1)!)).toMatchObject({ organizationId });
+  });
+
+  test('UUID でない値は組織の ID として出さない', async () => {
+    const body = { id: newEventId(), type: 'invoice.paid', data: { object: { metadata: { organization_id: EMAIL } } } };
+    expect((await send({}, body)).status).toBe(200);
+    const line = infoLines().at(-1)!;
+    expect(JSON.parse(line)).toMatchObject({ organizationId: null });
+    expect(line).not.toContain(EMAIL);
+  });
+
+  test('処理が投げた例外の名前が決まった名前でなければ UnknownError', async () => {
+    const body = { id: newEventId(), type: 'invoice.paid', data: { object: {} } };
+    const handler: StripeEventHandler = async () => {
+      throw Object.assign(new Error('x'), { name: EMAIL });
+    };
+    expect((await send({ 'invoice.paid': handler }, body)).status).toBe(500);
+    const lines = errorSpy.mock.calls.map((call) => String(call[0]));
+    expect(lines.join('\n')).not.toContain(EMAIL);
+    expect(lines.map((line) => JSON.parse(line) as Record<string, unknown>)).toContainEqual(
+      expect.objectContaining({ result: 'failed', errorName: 'UnknownError', eventId: body.id }),
+    );
   });
 });

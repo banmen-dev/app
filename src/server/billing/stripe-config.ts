@@ -32,5 +32,8 @@ export function stripePriceId(env: Env, plan: StripePlan, interval: StripeInterv
 // シークレットの読み出し（空と未設定は undefined）
 export function stripeSecret(env: Env, name: 'STRIPE_SECRET_KEY' | 'STRIPE_WEBHOOK_SECRET'): string | undefined {
   const value: unknown = name in env ? (env as unknown as Record<string, unknown>)[name] : undefined;
-  return typeof value === 'string' && value !== '' ? value : undefined;
+  // `echo ... | wrangler secret put` で末尾に改行が付いた値も使えるよう、前後の空白を除く。空白だけの値は未設定と同じ
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
 }

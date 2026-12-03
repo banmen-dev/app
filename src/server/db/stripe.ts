@@ -3,7 +3,10 @@
 import { commonDb } from './entries.ts';
 
 export type StripeCustomerLink = { organizationId: string; customerId: string; at: Date };
-export type StripeCustomerLinkResult = 'linked' | 'already_linked' | 'customer_taken' | 'organization_linked_elsewhere';
+export type StripeCustomerLinkResult =
+  'linked' | 'already_linked' | 'customer_taken' | 'organization_linked_elsewhere' | 'organization_not_found';
+
+const STRIPE_CUSTOMER_ID = /^cus_[A-Za-z0-9]+$/;
 
 // 受けたイベントの ID があるか。ID はそのままの値で比べる（=）
 export async function hasStripeEvent(env: Env, id: string): Promise<boolean> {
@@ -52,9 +55,14 @@ export async function markStripeEventHandled(env: Env, id: string): Promise<void
 // （customer_taken は別の組織の顧客があることを伝えてしまう。別の組織の ID は無いときと同じ 404 にする決まり）。同じ組で2回目は already_linked、顧客が別の組織に結ばれていれば customer_taken、
 // 組織が別の顧客に結ばれていれば organization_linked_elsewhere（どちらも何も変えない）。
 // 読んでから書く間に別のリクエストが先に結んだときは、一意の制約で書かれず（changes が 0）、読み直して結果を決める
+// 組織が無ければ（消された組織の古い ID など）organization_not_found。顧客の ID が cus_ の形でなければ RangeError を投げる
+// （呼び出し側の誤りで、Stripe から届いた値は先に形を確かめる）。組織と顧客の両方が別に結ばれているときは organization_linked_elsewhere
 export async function linkStripeCustomer(env: Env, link: StripeCustomerLink): Promise<StripeCustomerLinkResult> {
+  if (!STRIPE_CUSTOMER_ID.test(link.customerId)) throw new RangeError('Stripe の顧客の ID の形が合わない');
   const settled = await settledLink(env, link);
   if (settled !== undefined) return settled;
+  // 無い組織に INSERT すると外部キーの例外になるので、先に確かめる（消す手順は停止から日を置いてから流すので、確かめてから書く間に消えることは考えない）
+  if (!(await organizationExists(env, link.organizationId))) return 'organization_not_found';
   const db = commonDb(env);
   const at = link.at.toISOString();
   const [result] = await db.batch([
@@ -119,4 +127,12 @@ export async function stripeCustomerOf(
     ),
   );
   return row === undefined ? null : { customerId: row.stripe_customer_id, subscriptionId: row.stripe_subscription_id };
+}
+
+async function organizationExists(env: Env, organizationId: string): Promise<boolean> {
+  const db = commonDb(env);
+  const row = await db.first(
+    db.statement((q) => q.selectFrom('organizations').select('id').where('id', '=', organizationId)),
+  );
+  return row !== undefined;
 }
