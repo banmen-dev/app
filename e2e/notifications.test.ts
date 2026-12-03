@@ -297,6 +297,9 @@ test('通知の続きを読み、最後の通知まで読めたら終わりの�
     },
   ];
   let allRead = false;
+  await routeOperation(page, notificationUnreadCount, { slug: 'aoba' }, (call) =>
+    call.fulfill({ unread_count: allRead ? 0 : 2 }),
+  );
   await routeOperation(page, notificationReadAll, { slug: 'aoba' }, (call) => {
     allRead = true;
     return call.fulfill({ read_at: warning.created_at, unread_count: 0 });
