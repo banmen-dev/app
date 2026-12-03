@@ -58,6 +58,8 @@ const KEPT_COMMON_TABLES = [
   'rate_limits',
   'password_credentials',
   'account_consents',
+  // 受けた Stripe のイベントの ID の記録。組織に結ばない
+  'stripe_events',
 ];
 
 // purge_on に入れる UTC の日付。消す SQL の条件は SQL の date('now') と比べる。ここで日付を作ってから SQL を流すまでに
@@ -227,6 +229,15 @@ async function fillOrganization(organization: Awaited<ReturnType<typeof createOr
         billing_interval: 'monthly',
         extra_10gb_units: 1,
         extra_50gb_units: 0,
+        created_at: AT,
+        updated_at: AT,
+      }),
+    ),
+    common.statement((q) =>
+      q.insertInto('stripe_customers').values({
+        organization_id: organization.id,
+        stripe_customer_id: `cus_FAKE${crypto.randomUUID().replaceAll('-', '')}`,
+        stripe_subscription_id: `sub_FAKE${crypto.randomUUID().replaceAll('-', '')}`,
         created_at: AT,
         updated_at: AT,
       }),
