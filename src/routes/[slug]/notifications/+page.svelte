@@ -55,6 +55,7 @@
     const before = more ? next : null;
     if (more && (loading || before === null)) return;
     const applyCount = notifications()?.observe();
+    readAllDone = false;
     loading = true;
     if (more) moreFailed = false;
     else failed = false;
@@ -93,7 +94,6 @@
     next = null;
     ended = false;
     moreFailed = false;
-    readAllDone = false;
     untrack(() => void load());
     // 絞り込みや再訪を先に表示する。表示中の一覧だけ、先に送った既読が終わった後でもう一度読む。
     const pending = untrack(() => count?.pendingWrite);

@@ -163,6 +163,7 @@ test('未読だけで表示中を既読にしてから、残りをすべて既�
   const empty = page.getByText('未読の通知はありません', { exact: true });
   await expect(empty).toHaveCount(0);
   await expect(page.getByText('表示中の通知はすべて既読です。続きの通知があります。', { exact: true })).toBeVisible();
+  await expect(page.getByText('すべての通知を既読にしました。', { exact: true })).toHaveCount(0);
 
   const more = page.getByRole('button', { name: '続きを読む', exact: true });
   await more.click();
@@ -295,16 +296,26 @@ test('通知の続きを読み、最後の通知まで読めたら終わりの�
       },
     },
   ];
-  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
-    call.fulfill({
-      notifications: call.input.before ? older : [warning],
+  let allRead = false;
+  await routeOperation(page, notificationReadAll, { slug: 'aoba' }, (call) => {
+    allRead = true;
+    return call.fulfill({ read_at: warning.created_at, unread_count: 0 });
+  });
+  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) => {
+    const rows = call.input.before ? older : [warning];
+    return call.fulfill({
+      notifications: allRead ? rows.map((row) => ({ ...row, read_at: row.read_at ?? warning.created_at })) : rows,
       next: call.input.before ? null : { id: warning.id, created_at: warning.created_at },
-      unread_count: 2,
-    }),
-  );
+      unread_count: allRead ? 0 : 2,
+    });
+  });
   await page.goto('/aoba/notifications');
+  await page.getByRole('button', { name: 'すべて既読にする', exact: true }).click();
+  const completed = page.getByText('すべての通知を既読にしました。', { exact: true });
+  await expect(completed).toHaveRole('status');
   await page.getByRole('button', { name: '続きを読む', exact: true }).click();
   await expect(page.locator('.feed li')).toHaveCount(3);
+  await expect(completed).toHaveCount(0);
   await expect(page.getByText('通知をすべて表示しました', { exact: true })).toBeFocused();
   const link = page.getByRole('link', { name: title });
   await expect(link).toHaveAccessibleDescription('サブタスク 課題 ID SCRUM-1');
