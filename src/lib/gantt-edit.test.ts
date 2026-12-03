@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { epicCreate, epicGet } from '../shared/operations/epic/index.ts';
 import { storyCreate, storyGet } from '../shared/operations/story/index.ts';
 import { taskCreate } from '../shared/operations/task/index.ts';
-import { createGanttRow, ganttFollowingRowStatus, type GanttEditing } from './gantt-edit.ts';
+import { createGanttRow, ganttFollowingRowStatus, ganttTitleProblem, type GanttEditing } from './gantt-edit.ts';
 
 const { callOperation } = vi.hoisted(() => ({ callOperation: vi.fn() }));
 vi.mock('./api.ts', () => ({ callOperation }));
@@ -53,6 +53,13 @@ describe('ガントの起票操作', () => {
   ] as const)('最下段の種類 %s は位置を指定せず期日つきで作る', async (kind, operation, fields) => {
     await createGanttRow(edit, kind, input.title, null, undefined, '2026-12-08');
     expect(callOperation).toHaveBeenCalledWith(operation, { ...input, ...fields, due_on: '2026-12-08' }, options);
+  });
+
+  it.each(['bug', 'issueTask'] as const)('種類 %s の題をストーリーと同じ規則で検査する', (kind) => {
+    expect(ganttTitleProblem(kind, input.title)).toBeNull();
+    const title = '題'.repeat(201);
+    expect(ganttTitleProblem(kind, title)).toMatch(/200/);
+    expect(ganttTitleProblem(kind, title)).toBe(ganttTitleProblem('story', title));
   });
 
   it('従来のサブタスク欄は位置と期日を省く', async () => {
