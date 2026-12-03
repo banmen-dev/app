@@ -384,6 +384,12 @@ export const dictionary = defineDictionary({
   notificationQuotaWarning:
     '組織の添付ファイルと Wiki の合計が上限の80%を超えました（使用量 {used}／上限 {quota}）。不要なファイルを消すか、運用者に上限の変更を依頼してください。',
   notificationUnknown: '通知があります',
+  notificationConnectionFailed: '取り込みに失敗しました',
+  notificationCredentialExpiring: '取り込みに使う認証情報の有効期限を確認してください',
+  notificationCredentialExpiresOn: '取り込みに使う認証情報の有効期限は {date} です',
+  notificationPartyAssigned: '討伐隊に割り振られました',
+  notificationRewardChanged: 'クリア報酬が変わりました',
+  notificationThanked: '感謝が届きました',
   notificationAssigned: '担当に設定されました',
   notificationComment: 'コメントが届きました',
   notificationSourceReopened: '取り込み元で再開しました',
@@ -817,6 +823,29 @@ export const dictionary = defineDictionary({
   pageSettings: '設定',
   pageHistory: '変更の履歴',
   groupManage: '管理',
+
+  // 完了の記録
+  recordsPageName: '{name}の{records}',
+  recordsMonth: '月',
+  recordsMonthInvalid: '月は YYYY-MM の形で入力してください。例 2026-10',
+  recordsMonthKind: '月の数え方',
+  recordsCompletedMonth: '完了した月',
+  recordsBillingMonth: '計上月',
+  recordsAllCategories: '{category}：すべて',
+  recordsDeletedCategory: '{name}（削除済み）',
+  recordsCompletedAt: '完了日時',
+  recordsCompletedBy: '完了にした人',
+  recordsCount: '件数',
+  recordsTotal: '合計',
+  recordsCategoryTotals: '{category}ごとの集計',
+  recordsEmpty: 'この条件の完了の記録はありません',
+  recordsPageEmpty: 'このページに記録はありません',
+  recordsNoValue: '—',
+  recordsNote: '記録には、完了にした人と、完了した時点の{assignee}、{points}、{sprint}、{category}が残ります。',
+  recordsClearFilters: '絞り込みを外す',
+  recordsPageRange: '{total} 件中 {first}〜{last} 件',
+  recordsPreviousPage: '前のページ',
+  recordsNextPage: '次のページ',
 
   // 今日やること
   // 組織のホームの、自分のタスクの面の見出し。画面の見出し（pageToday）と文言は同じだが、役目が違うので分ける

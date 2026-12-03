@@ -2,6 +2,7 @@ import { taskDelegate } from './task-delegate.ts';
 // バックログの木と、タスクの作成、読み取り、変更、担当の変更、今日やるの印、完了、完了を戻す、削除、移動、変更の履歴、コメントの操作の定義
 import type { AnyOperationDefinition } from '../define.ts';
 import { backlogCompletedTasks } from './backlog-completed-tasks.ts';
+import { completionList } from './completion-list.ts';
 import { backlogTree } from './backlog-tree.ts';
 import { ganttView } from './gantt-view.ts';
 import { archiveList, archiveToInbox, taskArchive } from './archive.ts';
@@ -28,6 +29,7 @@ export {
   taskArchive,
   backlogTree,
   backlogCompletedTasks,
+  completionList,
   ganttView,
   inboxList,
   inboxToBacklog,
@@ -109,6 +111,7 @@ export const taskOperations: readonly AnyOperationDefinition[] = [
   taskCreate,
   backlogTree,
   backlogCompletedTasks,
+  completionList,
   ganttView,
   inboxList,
   inboxToBacklog,
