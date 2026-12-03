@@ -562,6 +562,8 @@
 
 ワークスペースを作るときに、作った月で 4 の行を入れる。
 
+`workspace-point-rate-list` は、適用開始月の新しい順に履歴を返し、ワークスペースのタイムゾーンで今月以前の最新の行を今月の値として返す。`workspace-point-rate-set` は翌月以降の行を作るか更新する。D1 が書く時点でも適用開始前であることを確かめる。適用が始まった月には 409 の `conflict`（`point_rate_month_started`）を返す。設定した月と時間の前後を `change_logs`（`entity_type = 'workspace'`、`action = 'update'`、`point_rate: [前, 後]`）に同じ `batch()` で記録する。新規の月の「前」は `null`。同じ月に同じ値を送ったときは書き込まない。
+
 ### workspace_holidays
 
 | 列 | 型 | 制約 | 説明 |

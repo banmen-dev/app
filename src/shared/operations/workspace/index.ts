@@ -17,6 +17,7 @@ import { workspaceSprintNamingUpdate } from './workspace-sprint-naming-update.ts
 import { workspaceIssuePrefixSet } from './workspace-issue-prefix-set.ts';
 import { workspaceDodUpdate } from './workspace-dod-update.ts';
 import { workspaceLeaderCandidates } from './workspace-leader-candidates.ts';
+import { workspacePointRateList, workspacePointRateSet } from './workspace-point-rate.ts';
 import { workspaceList } from './workspace-list.ts';
 import { workspaceReopen } from './workspace-reopen.ts';
 import { onboardingWorkspacePrepare } from './onboarding-workspace-prepare.ts';
@@ -37,6 +38,8 @@ export {
   workspaceDodUpdate,
   workspaceSprintNamingUpdate,
   workspaceIssuePrefixSet,
+  workspacePointRateList,
+  workspacePointRateSet,
   workspaceInfo,
   workspaceLeaderCandidates,
   workspaceList,
@@ -59,6 +62,8 @@ export const workspaceOperations: readonly AnyOperationDefinition[] = [
   workspaceDodUpdate,
   workspaceSprintNamingUpdate,
   workspaceIssuePrefixSet,
+  workspacePointRateList,
+  workspacePointRateSet,
   inviteeResolve,
   invitationCreate,
   invitationRevoke,

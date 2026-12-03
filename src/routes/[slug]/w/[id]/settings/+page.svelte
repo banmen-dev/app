@@ -14,6 +14,7 @@
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import Setting from '../../../../../lib/components/Setting.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
+  import WorkspacePointRateSetting from '../../../../../lib/components/WorkspacePointRateSetting.svelte';
   import WorkspaceDeleteSetting from '../../../../../lib/components/WorkspaceDeleteSetting.svelte';
   import WorkspaceStateSetting from '../../../../../lib/components/WorkspaceStateSetting.svelte';
   import { t } from '../../../../../lib/vocabulary.svelte.ts';
@@ -22,7 +23,7 @@
 
   // ワークスペースの設定の画面（design/settings.html）。今あるのは列（ColumnsSetting）、決まった欄（DefinitionsSetting の kind = 'field'）、
   // 命名ルール（SprintNamingSetting）、完成の定義（DodSetting）、区分とリポジトリの節で、
-  // ほかの節（一般、換算比率、ワークスペースの休日）は、それぞれの Issue で .settings の中に、見本の順に足す。
+  // ほかの節（一般、ワークスペースの休日）は、それぞれの Issue で .settings の中に、見本の順に足す。
   // 完成の定義は枠の値（workspace.definitionOfDone）を出し、保存したら枠（app:workspace）を読み直す。
   // 開けるのはリーダーと管理者だけ。一般のメンバーが URL で開いたら「入れない」の案内と、バックログへ戻るリンクを出す（メニューにも出さない）。
   // 閉じたワークスペースでは通常の設定を読み取り専用で出し、管理者には再開の操作を出す（枠が読み取り専用の帯を出す）。
@@ -143,6 +144,7 @@
   let namingDirty = $state(false);
   let dodDirty = $state(false);
   let issuePrefixDirty = $state(false);
+  let pointRateDirty = $state(false);
   let dirtyWorkspaceId: string | null = null;
   $effect.pre(() => {
     const id = workspace?.id ?? null;
@@ -151,6 +153,7 @@
     namingDirty = false;
     dodDirty = false;
     issuePrefixDirty = false;
+    pointRateDirty = false;
   });
   // ---- 書きかけのまま移るときの確かめ（TaskDrawer と同じ扱い） ----
   let discardDialog = $state<ReturnType<typeof ConfirmDialog>>();
@@ -163,7 +166,8 @@
     }
   });
   beforeNavigate((navigation) => {
-    if (leaving || workspace?.closedAt !== null || !(namingDirty || dodDirty || issuePrefixDirty)) return;
+    if (leaving || workspace?.closedAt !== null || !(namingDirty || dodDirty || issuePrefixDirty || pointRateDirty))
+      return;
     if (navigation.to === null) {
       navigation.cancel();
       return;
@@ -250,7 +254,7 @@
           {slug}
           {workspace}
           {stateUnconfirmed}
-          hasDraft={namingDirty || dodDirty || issuePrefixDirty}
+          hasDraft={namingDirty || dodDirty || issuePrefixDirty || pointRateDirty}
           onrefresh={refreshWorkspaceState}
         />
       {/if}
@@ -342,6 +346,17 @@
           />
         </div>
       {/if}
+      <div inert={stateUnconfirmed}>
+        <WorkspacePointRateSetting
+          {slug}
+          workspaceId={workspace.id}
+          value={data.pointRates}
+          {canWrite}
+          ondirty={(dirty) => (pointRateDirty = dirty)}
+          onreload={() => invalidate('app:workspace-settings')}
+          onstale={stale}
+        />
+      </div>
       {#if isAdmin && workspace.deleteEnabled}
         <WorkspaceDeleteSetting {slug} {workspace} {stateUnconfirmed} />
       {/if}

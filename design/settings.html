@@ -269,11 +269,15 @@ SQ.mount("settings", () => `
       orderList(Object.values(D.repositories).map((r) => ({ html: `<span class="order-main"><input class="input" value="${esc(r.name)}" aria-label="名前"><select class="select" aria-label="結ぶ取り込み元の入る先"><option ${r.source ? "" : "selected"}>結ばない</option>${D.connections.filter((c) => c.provider === "github").flatMap((c) => c.scope.items).map((it) => `<option ${it === r.source ? "selected" : ""}>${esc(it)}（GitHub）</option>`).join("")}</select></span>` }))) +
       `<div><button class="btn is-sm" type="button">${icon("plus")}リポジトリを足す</button></div>`)}
     ${setting(`${t("points")}の換算`, `${t("capacity")}で、${t("points")}を時間に直す比率。適用を始める月を付けて変えるので、過去の月の値は動きません。`, `
-      <div class="form-row">
-        <label class="field" for="rate"><span class="field-label">1 ${t("points")} あたり（時間）</span><input class="input" id="rate" type="number" value="4" min="0.5" step="0.5"></label>
-        <label class="field" for="rate-from"><span class="field-label">適用を始める月</span><input class="input" id="rate-from" value="2026-11"></label>
-      </div>
-      <div class="table-wrap"><table class="table"><thead><tr><th>適用を始めた月</th><th class="is-num">1 ${t("points")}</th></tr></thead><tbody>${D.pointRates.map(([m, h]) => `<tr><td class="mono">${m}</td><td class="is-num">${h} 時間</td></tr>`).join("")}</tbody></table></div>`)}
+      <p>現在は 1 ポイントあたり 4 時間です。</p>
+      ${workspace.closed ? "" : `<div class="form">
+        <div class="form-row is-start">
+          <label class="field" for="rate"><span class="field-label">1 ポイントあたり（時間）</span><input class="input" id="rate" type="number" step="any"></label>
+          <label class="field" for="rate-from"><span class="field-label">適用を始める月</span><input class="input" id="rate-from" type="month" min="2026-11" value="2026-11"><span class="field-hint">2026-11 以降の月を選べます。</span></label>
+        </div>
+        <div class="form-actions"><button class="btn is-primary" type="button" data-toast="換算比率を保存しました。">換算比率を保存する</button></div>
+      </div>`}
+      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">適用を始める月</th><th scope="col" class="is-num">1 ポイントあたり（時間）</th></tr></thead><tbody>${D.pointRates.map(([m, h]) => `<tr><td class="mono">${m}</td><td class="is-num">${h} 時間</td></tr>`).join("")}</tbody></table></div>`)}
     ${setting(`${t("workspace")}の休日`, `この${t("workspace")}だけの休日。組織の休日（祝日など）は管理者が登録します。`, `
       <ul class="party-list">${D.workspaceHolidays.map(([d, n]) => `<li><span class="mono">${d}</span><span class="party-list-text">${esc(n)}</span><button class="icon-btn is-danger party-list-end" type="button" aria-label="${d} を消す">${icon("trash")}</button></li>`).join("")}</ul>
       <div class="form-row"><label class="field" for="hd"><span class="field-label">日付</span><input class="input" id="hd" type="date"></label><label class="field" for="hn"><span class="field-label">名前</span><input class="input" id="hn"></label><button class="btn" type="button">足す</button></div>`)}
