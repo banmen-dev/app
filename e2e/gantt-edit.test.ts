@@ -74,6 +74,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   const story = '申し込みを受けられる';
   const bug = '申し込み後の表示を直す';
   const task = '申し込み手順を整える';
+  const olderTask = '過去の受付手順を確認する';
   const olderDue = addDays(today, -200);
   await addRoot('epic', '申し込みの手順を決める');
   await addRoot('epic', epic);
@@ -83,7 +84,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await post(storyComplete.name, { workspace_id, story_id: closed.id });
 
   await post(storyCreate.name, { workspace_id, title: parent, issue_type: 'bug', due_on: due });
-  await post(taskCreate.name, { workspace_id, title: '過去の受付手順を確認する', due_on: olderDue });
+  await post(taskCreate.name, { workspace_id, title: olderTask, due_on: olderDue });
   await addRoot('story', story);
   await addRoot('bug', bug);
   await addRoot('issueTask', task);
@@ -96,7 +97,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     { title: task, issue_type: 'task', due_on: due },
   ]);
   expect(created.tasks).toMatchObject([
-    { title: '過去の受付手順を確認する', due_on: olderDue },
+    { title: olderTask, due_on: olderDue },
     { title: first, due_on: due },
   ]);
   await rootInput.press('Escape');
@@ -167,7 +168,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   const nav = page.getByRole('navigation', { name: 'ワークスペースの画面' });
   const tree = page.locator('.tree');
   await nav.getByRole('link', { name: 'バックログ', exact: true }).click();
-  await expect(tree.locator('[data-task-id]')).toHaveText([first, second]);
+  await expect(tree.locator('[data-task-id]')).toHaveText([first, second, olderTask]);
   await expect(tree.getByRole('button', { name: '担当: ミナト' })).toBeVisible();
   await nav.getByRole('link', { name: 'ガント', exact: true }).click();
 
