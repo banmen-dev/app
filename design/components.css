@@ -199,7 +199,7 @@ h1, h2, h3 { text-wrap: balance; }
 .org-menu-list[hidden], .account-menu-list[hidden] { display: none; }
 /* 開くときだけ押した場所から短く出す。hidden への切り替えには退場の待ちを入れない。
    配置用の transform と干渉しないよう、動きには個別の translate を使う。 */
-:is(.org-menu-list, .account-menu-list):not(.row-menu-list, .attr-panel):not([hidden]) {
+:is(.org-menu-list, .account-menu-list):not(.row-menu-list):not([hidden]) {
   opacity: 1; translate: 0 0;
   transition: opacity var(--duration-fast) var(--ease-out), translate var(--duration-fast) var(--ease-out);
   @starting-style { opacity: 0; translate: 0 -4px; }
@@ -2361,7 +2361,7 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 /* 引き出しの帯の「⋯」（ストーリーの引き出しの親を移すと削除）は、ホバーする行が無いので常に出す */
 /* 見出しと引き出しの操作は、行のホバーに関わらず常に出す */
 :is(.drawer, .page-actions) .row-menu-btn { opacity: 1; }
-:is(.row-menu-list, .attr-panel) { position: fixed; z-index: 30; width: max-content; min-width: 12rem; max-width: min(20rem, calc(100vw - 2 * var(--space-4))); }
+.row-menu-list { position: fixed; z-index: 30; width: max-content; min-width: 12rem; max-width: min(20rem, calc(100vw - 2 * var(--space-4))); }
 .row-menu-list .menu-item { display: flex; align-items: center; gap: var(--space-2); }
 .row-menu-list .menu-item .ico { flex: none; color: var(--color-muted); }
 .row-menu-list .menu-item.is-danger { color: var(--color-danger); }

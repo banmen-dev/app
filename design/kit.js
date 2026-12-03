@@ -1891,7 +1891,7 @@
       .replace('data-draft="insert:gantt-gap"', 'data-gantt-insert-title')
       + `<div class="draft-attrs"><span class="row-menu attr-chip">
         <button class="chip chip-btn is-unset" type="button" data-gantt-insert-due-chip aria-haspopup="dialog" aria-expanded="false" aria-label="${due}: 未設定"><span class="chip-text">${due}</span>${icon("chevron")}</button>
-        <div class="account-menu-list attr-panel" role="dialog" data-gantt-insert-due-panel aria-label="${due}を選ぶ" hidden>
+        <div class="account-menu-list row-menu-list attr-panel" role="dialog" data-gantt-insert-due-panel aria-label="${due}を選ぶ" hidden>
           <input class="input" type="date" aria-label="${due}" data-gantt-insert-due>
           <button class="menu-item" type="button" data-gantt-insert-clear>${t("dueClear")}</button>
         </div>
@@ -2979,8 +2979,10 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   }
   // ---- 行の「⋯」とチップの一覧 ----
   // 開いているメニューを閉じる。keep は今押した開閉のボタン（同じ押下で下で切り替える）。target が項目なら、元のボタンにフォーカスを戻す
+  // ガントの起票欄の期日は同じ外観を使い、日付入力のキーと開閉は専用の処理で扱う。
+  const rowMenuList = ".row-menu-list:not([data-gantt-insert-due-panel])";
   function closeRowMenus(keep, target) {
-    document.querySelectorAll(".row-menu-list:not([hidden])").forEach((list) => {
+    document.querySelectorAll(`${rowMenuList}:not([hidden])`).forEach((list) => {
       const toggle = list.parentElement.querySelector("[data-row-menu]");
       if (toggle === keep) return;
       list.hidden = true; toggle.setAttribute("aria-expanded", "false");
@@ -3007,12 +3009,12 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   addEventListener("resize", closeAllRowMenus);
   // スクロールでは閉じず、開いているメニューを押したボタンに合わせて置き直す
   addEventListener("scroll", (ev) => {
-    if (ev.target.closest?.(".row-menu-list")) return;
-    document.querySelectorAll(".row-menu-list:not([hidden])").forEach((list) => placeRowMenu(list.parentElement.querySelector("[data-row-menu]"), list));
+    if (ev.target.closest?.(rowMenuList)) return;
+    document.querySelectorAll(`${rowMenuList}:not([hidden])`).forEach((list) => placeRowMenu(list.parentElement.querySelector("[data-row-menu]"), list));
   }, true);
   // メニューの中のキー。上下で項目を移り、Esc で閉じて元のボタンへ戻る。Tab は閉じてから普通に移る
   function rowMenuKey(ev) {
-    const list = ev.target.closest && ev.target.closest(".row-menu-list");
+    const list = ev.target.closest && ev.target.closest(rowMenuList);
     const toggle = ev.target.closest && ev.target.closest("[data-row-menu][aria-expanded='true']");
     if (!list && !toggle) {
       const closed = ev.key === "ArrowDown" && ev.target.matches && ev.target.matches("[data-row-menu][aria-expanded='false']");
