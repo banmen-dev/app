@@ -1893,7 +1893,7 @@
         <button class="chip chip-btn is-unset" type="button" data-gantt-insert-due-chip aria-haspopup="dialog" aria-expanded="false" aria-label="${due}: 未設定"><span class="chip-text">${due}</span>${icon("chevron")}</button>
         <div class="account-menu-list row-menu-list attr-panel" role="dialog" data-gantt-insert-due-panel aria-label="${due}を選ぶ" hidden>
           <input class="input" type="date" aria-label="${due}" data-gantt-insert-due>
-          <button class="menu-item" type="button" data-gantt-insert-clear>${t("dueClear")}</button>
+          <button class="menu-item" type="button" data-gantt-insert-clear hidden>${t("dueClear")}</button>
         </div>
       </span></div>`;
   }
@@ -2978,9 +2978,9 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     item.addEventListener("mouseleave", resume); item.addEventListener("focusout", resume);
   }
   // ---- 行の「⋯」とチップの一覧 ----
-  // 開いているメニューを閉じる。keep は今押した開閉のボタン（同じ押下で下で切り替える）。target が項目なら、元のボタンにフォーカスを戻す
   // ガントの起票欄の期日は同じ外観を使い、日付入力のキーと開閉は専用の処理で扱う。
   const rowMenuList = ".row-menu-list:not([data-gantt-insert-due-panel])";
+  // 開いているメニューを閉じる。keep は今押した開閉のボタン（同じ押下で下で切り替える）。target が項目なら、元のボタンにフォーカスを戻す
   function closeRowMenus(keep, target) {
     document.querySelectorAll(`${rowMenuList}:not([hidden])`).forEach((list) => {
       const toggle = list.parentElement.querySelector("[data-row-menu]");

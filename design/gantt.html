@@ -134,6 +134,7 @@ function showInsertDue(attrs, date) {
   const text = date ? `${Number(date.slice(5, 7))}/${Number(date.slice(8))}` : label;
   chip.querySelector(".chip-text").textContent = text;
   chip.classList.toggle("is-unset", !date);
+  attrs.querySelector("[data-gantt-insert-clear]").hidden = !date;
   chip.setAttribute("aria-label", `${label}: ${date ? text : "未設定"}`);
 }
 
@@ -157,7 +158,7 @@ function openInsertDue(chip) {
 const openDuePanel = () => document.querySelector("[data-gantt-insert-due-panel]:not([hidden])");
 addEventListener("scroll", (event) => {
   const panel = openDuePanel();
-  if (panel && !panel.contains(event.target)) placeInsertDue(panel);
+  if (panel && (!(event.target instanceof Node) || !panel.contains(event.target))) placeInsertDue(panel);
 }, true);
 addEventListener("resize", () => {
   const panel = openDuePanel();
