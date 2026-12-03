@@ -58,7 +58,8 @@ SQ.mount("notifications", () => {
     ${pageHead("", "通知", [["", "bell", "未読", unread]])}
     <div class="toolbar"><div class="segmented" role="radiogroup" aria-label="表示">
       <label><input type="radio" name="f" data-filter="all" ${unreadOnly ? "" : "checked"}><span>すべて</span></label>
-      <label><input type="radio" name="f" data-filter="unread" ${unreadOnly ? "checked" : ""}><span>未読だけ</span></label></div></div>
+      <label><input type="radio" name="f" data-filter="unread" ${unreadOnly ? "checked" : ""}><span>未読だけ</span></label></div>
+      ${unread > 0 ? `<button class="btn is-sm" type="button" data-read-all ${loading ? "disabled" : ""}>すべて既読にする</button>` : ""}</div>
     ${loading ? SQ.emptyState("clock", "読み込んでいます") : list.length ? `<ul class="feed">${list.map((n) => `<li class="${n.read ? "" : "is-unread"}">
         <span class="feed-icon">${icon(n.kind === "attachment_quota_warning" ? "clip" : "bell")}</span>
         <span class="feed-main">${noticeText(n)}<span class="feed-at">${esc(n.at)}${n.read ? "" : "・未読"}</span>${n.kind === "attachment_quota_warning" && D.organizations[0]?.admin ? `<span><a class="btn is-sm is-quiet" href="admin.html">組織の管理を開く</a></span>` : ""}</span>
@@ -71,6 +72,11 @@ announceResults();
 scheduleLoading();
 
 document.addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-read-all]")) {
+    for (const notice of D.notifications) notice.read = true;
+    SQ.redraw(); announceResults();
+    document.querySelector("[data-filter]:checked")?.focus();
+  }
   const r = ev.target.closest("[data-read]");
   if (r) {
     D.notifications[+r.dataset.read].read = true;

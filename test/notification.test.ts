@@ -3,10 +3,16 @@ import { describe, expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { insertNotifications, orgDb, previousStatementChanged } from '../src/server/db/index.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
-import { notificationList, notificationRead, notificationUnreadCount } from '../src/shared/operations/notification.ts';
+import {
+  notificationList,
+  notificationRead,
+  notificationReadAll,
+  notificationUnreadCount,
+} from '../src/shared/operations/notification.ts';
 import { storyConvert } from '../src/shared/operations/story/index.ts';
 import { taskConvert } from '../src/shared/operations/task/index.ts';
-import { AT, createTask, uuidv7 } from './factories.ts';
+import { afterFirstQuery } from './auth/helpers.ts';
+import { AT, createTask, createUser, uuidv7 } from './factories.ts';
 import { post } from './operations/harness.ts';
 import { createTarget, type Target } from './operations/world.ts';
 
@@ -37,6 +43,103 @@ async function list(target: Target, input = {}) {
 }
 
 describe('本人の通知', () => {
+  test('組織に入った直後に本人が無効化されたら、一括既読を保存しない', async () => {
+    const target = await createTarget();
+    const id = await add(target);
+    const db = orgDb(env, target.organization.verified);
+    const racing = afterFirstQuery(
+      env,
+      (sql) => sql.startsWith('select "id", "is_admin", "disabled_at", "credentials_not_before" from "users"'),
+      async () => {
+        await db.batch([
+          db.statement((q) =>
+            q
+              .updateTable('users')
+              .set({ disabled_at: AT })
+              .where('id', '=', target.admin.userId!)
+              .where('organization_id', '=', target.organization.id),
+          ),
+        ]);
+      },
+    );
+    const response = await post(app, notificationReadAll, {
+      slug: target.slug,
+      token: target.admin.token,
+      body: {},
+      env: racing,
+    });
+    expect(response.status).toBe(404);
+    const saved = await db.rows(
+      db.statement((q) =>
+        q
+          .selectFrom('notifications')
+          .select('read_at')
+          .where('id', '=', id)
+          .where('user_id', '=', target.admin.userId!),
+      ),
+    );
+    expect(saved).toEqual([{ read_at: null }]);
+  });
+
+  test('同じ組織の本人宛てだけを、一覧のページをまたいですべて既読にできる', async () => {
+    const target = await createTarget();
+    const other = await createTarget();
+    const elsewhere = await createUser(other.organization, {
+      account_id: target.member.accountId,
+      login_provider: target.member.login.provider,
+      login_subject: target.member.login.subject,
+      is_admin: 1,
+    });
+    const userId = target.member.userId!;
+    const db = orgDb(env, target.organization.verified);
+    await db.batch(
+      Array.from({ length: 51 }, () =>
+        db.statement((q) =>
+          q.insertInto('notifications').values({ id: uuidv7(), user_id: userId, kind: 'assigned', created_at: AT }),
+        ),
+      ),
+    );
+    const alreadyRead = await add(target, userId, AT);
+    await add(target);
+    await add(other, elsewhere.id);
+
+    const memberList = async (slug: string, body = {}) => {
+      const response = await post(app, notificationList, { slug, token: target.member.token, body });
+      expect(response.status).toBe(200);
+      return notificationList.output.parse(await response.json());
+    };
+    const unread = await memberList(target.slug, { unread_only: true });
+    expect(unread.unread_count).toBe(51);
+    expect(unread.next).not.toBeNull();
+    expect(unread.notifications).toHaveLength(50);
+
+    const readAll = async () => {
+      const response = await post(app, notificationReadAll, {
+        slug: target.slug,
+        token: target.member.token,
+        body: {},
+      });
+      expect(response.status).toBe(200);
+      return notificationReadAll.output.parse(await response.json());
+    };
+    const saved = await readAll();
+    expect(saved.unread_count).toBe(0);
+    expect(await memberList(target.slug, { unread_only: true })).toEqual({
+      notifications: [],
+      next: null,
+      unread_count: 0,
+    });
+    expect((await readAll()).unread_count).toBe(0);
+
+    const first = await memberList(target.slug);
+    const second = await memberList(target.slug, { before: first.next });
+    const all = [...first.notifications, ...second.notifications];
+    expect(all).toHaveLength(52);
+    for (const row of all) expect(row.read_at).toBe(row.id === alreadyRead ? AT : saved.read_at);
+    expect((await list(target)).unread_count).toBe(1);
+    expect((await memberList(other.slug)).unread_count).toBe(1);
+  });
+
   test('件数だけを取得すると未読の本人宛てだけを数える', async () => {
     const target = await createTarget();
     const other = await createTarget();

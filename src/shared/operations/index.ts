@@ -9,6 +9,7 @@ import {
 } from './billing.ts';
 import { favoriteList, favoriteSet } from './favorite.ts';
 import { notificationList, notificationRead, notificationUnreadCount } from './notification.ts';
+import { notificationReadAll } from './notification.ts';
 import { wikiOperations } from './wiki/index.ts';
 // 本番の操作の定義の一覧。組織の分離のテストと権限のテストはこの一覧を回す（test/operation-registry-production-<番号>.test.ts。操作の名前で塊に分けて回す）。
 // 仮の操作はテストの中で定義し、ここに入れない
@@ -35,6 +36,7 @@ export const operations: readonly AnyOperationDefinition[] = [
   billingOrganizationSummary,
   notificationList,
   notificationRead,
+  notificationReadAll,
   notificationUnreadCount,
   feedbackSubmit,
   favoriteList,
