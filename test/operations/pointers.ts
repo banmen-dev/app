@@ -209,6 +209,12 @@ export const pointers: Pointers = {
   'billing-organization-summary': async (_target, caller) => ({
     slug: (await billingFor(caller)).organization.slug,
   }),
+  'billing-plan-change': async (_target, caller) => ({
+    slug: (await billingFor(caller)).organization.slug,
+    plan: 'team',
+    billing_interval: 'monthly',
+    expected: null,
+  }),
   'billing-admin-invite': async (_target, caller) => ({
     slug: (await billingFor(caller)).organization.slug,
     account_id: (await createAccount()).id,

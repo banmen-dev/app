@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import { idSchema } from '../id.ts';
 import { organizationKinds } from '../organization-kind.ts';
-import { organizationPlans } from '../organization-plan.ts';
+import { billingIntervals, organizationPlans } from '../organization-plan.ts';
 import { defineOperation } from './define.ts';
 import { organizationContract } from './operator/organization-plan-update.ts';
+import { selfServePlans } from './organization/organization-plan-change.ts';
 
 const slug = z.string().min(1).max(63);
 const administrator = z.object({
@@ -88,6 +89,30 @@ export const billingOrganizationSummary = defineOperation({
     member_limit: z.number().int(),
     attachment_quota_bytes: z.number().int(),
     usage: z.object({ seats_used: z.number().int(), attachment_used_bytes: z.number().int() }),
+  }),
+});
+// 承諾済みの請求管理者が、担当組織の契約を定額プランと支払いの周期に変える。規則は組織の管理者の organization-plan-change と同じ
+// （上限を契約から決める、お試しを終える、追加容量の口数は残す、expected の照合と同時の変更の 409、自分用と個別の契約は 409、
+// 停止中は 403 の organization_suspended）。担当外は存在しない組織と同じ 404。業務データは返さない。
+// 変更の履歴は、組織の change_logs に請求管理者の操作として残す（billing_account_id）
+export const billingPlanChange = defineOperation({
+  name: 'billing-plan-change',
+  description:
+    '承諾済みの請求管理者が、担当組織の契約を定額プラン（スモール、チーム、ビジネス、プロ）と支払いの周期に変え、人数と添付ファイルの上限をプランの値にする。ベータの間は無料。expected は画面が見ていた前の契約（未契約なら null）で、今の契約と違えば 409。自分用と個別の契約の組織は 409',
+  mode: 'write',
+  rateLimit: { max: 30, windowSeconds: 600 },
+  permission: 'login',
+  cookieOnly: true,
+  input: z.object({
+    slug,
+    plan: z.enum(selfServePlans),
+    billing_interval: z.enum(billingIntervals),
+    expected: organizationContract.nullable(),
+  }),
+  output: z.object({
+    contract: organizationContract,
+    member_limit: z.number().int(),
+    attachment_quota_bytes: z.number().int(),
   }),
 });
 export const billingAdminInvite = defineOperation({

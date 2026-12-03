@@ -17,6 +17,8 @@ export function historyActorName(actor: HistoryEntry['actor'], translate: Transl
       return actor.name ?? translate('orgHistoryUnknownPerson');
     case 'operator':
       return translate('orgHistoryActorOperator');
+    case 'billing_admin':
+      return translate('orgHistoryActorBillingAdmin');
     case 'system':
       return translate('orgHistoryActorSystem');
   }

@@ -1,0 +1,65 @@
+// 請求の画面の契約と使用量（BillingSummary.svelte）を svelte/server で HTML にして、プランを変えるボタンと問い合わせの案内の出し分けを確かめる
+import { render } from 'svelte/server';
+import { expect, test } from 'vitest';
+import BillingSummary from './BillingSummary.svelte';
+
+const GIB = 1024 ** 3;
+type Props = Parameters<typeof render<typeof BillingSummary>>[1] extends { props?: infer P } ? P : never;
+type Summary = Props['summary'];
+
+const base: Summary = {
+  kind: 'team',
+  state: 'active',
+  purge_on: null,
+  purge_due: false,
+  trial_ends_on: null,
+  contract: {
+    plan: 'team',
+    billing_interval: 'monthly',
+    extra_10gb_units: 0,
+    extra_50gb_units: 0,
+    custom_member_limit: null,
+    custom_attachment_quota_bytes: null,
+  },
+  member_limit: 15,
+  attachment_quota_bytes: 30 * GIB,
+  usage: { seats_used: 4, attachment_used_bytes: GIB },
+};
+const onchange = () => {};
+const bodyOf = (summary: Summary, withChange = true) =>
+  render(BillingSummary, { props: { summary, ...(withChange ? { onchange } : {}) } })
+    .body.replace(/<!--.*?-->/gs, '')
+    .replaceAll(' ', ' ');
+
+test('利用中のチーム用の組織は、プランを変えるボタンとベータの間は無料であること、追加容量の問い合わせを出す', () => {
+  const body = bodyOf(base);
+  expect(body).toContain('プランを変える');
+  expect(body).toContain('ベータの間は、どのプランも無料です。');
+  expect(body).toContain('追加容量を足すときと、51 人以上の個別の契約にするときは');
+});
+
+test('未契約の組織も変えられる', () => {
+  expect(bodyOf({ ...base, contract: null })).toContain('プランを変える');
+});
+
+test('変える道が無い（onchange が無い）ときはボタンを出さない', () => {
+  expect(bodyOf(base, false)).not.toContain('プランを変える');
+});
+
+test('停止中、解約で停止、個別の契約、自分用の組織はボタンを出さず、運用者への問い合わせを出す', () => {
+  for (const state of ['suspended', 'cancelled'] as const) {
+    const body = bodyOf({ ...base, state });
+    expect(body).not.toContain('プランを変える');
+    expect(body).toContain('プラン、支払いの周期、追加容量を変えるときは、運用者に問い合わせてください。');
+  }
+  const custom = bodyOf({
+    ...base,
+    contract: { ...base.contract!, plan: 'custom', custom_member_limit: 80, custom_attachment_quota_bytes: 200 * GIB },
+    member_limit: 80,
+  });
+  expect(custom).not.toContain('プランを変える');
+  expect(custom).toContain('個別の契約です。');
+  const personal = bodyOf({ ...base, kind: 'personal', contract: null, member_limit: 1 });
+  expect(personal).not.toContain('プランを変える');
+  expect(personal).toContain('容量を足すときは、運用者に問い合わせてください。');
+});

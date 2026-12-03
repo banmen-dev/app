@@ -2154,6 +2154,8 @@ export const dictionary = defineDictionary({
   orgPlanChangeStorage: '添付ファイルと Wiki の合計は {storage}（上限 {quota}）です。',
   orgPlanChangeStorageLoading: '添付ファイルと Wiki の合計を読み込んでいます。',
   orgPlanChangeHistoryNote: 'プランの変更は{organization}の変更の履歴に、あなたの操作として残ります。',
+  billingPlanChangeHistoryNote: 'プランの変更は{organization}の変更の履歴に、請求管理者の操作として残ります。',
+  billingPlanChangeUnavailable: 'プランを変えられませんでした。担当でなくなったか、組織が停止しています。',
   orgPlanChangeDone: 'プランを変えました',
   orgPlanChangeConflict:
     '契約の状態が変わっていたため、変えませんでした。今の契約を読み直したので、確かめてからもう一度選んでください。',
@@ -2364,6 +2366,7 @@ export const dictionary = defineDictionary({
   orgHistoryColumnActor: 'した人',
   orgHistoryColumnEvent: '内容',
   orgHistoryActorOperator: '運用者',
+  orgHistoryActorBillingAdmin: '請求管理者',
   orgHistoryActorSystem: '自動の処理',
   // 人の行が無い（まとめて消えた）か、まだ名前の分からない人
   orgHistoryUnknownPerson: '名前の分からない人',

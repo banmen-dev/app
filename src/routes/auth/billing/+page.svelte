@@ -10,6 +10,11 @@
   import ConfirmDialog from '../../../lib/components/ConfirmDialog.svelte';
   import Icon from '../../../lib/components/Icon.svelte';
   import BillingSummary from '../../../lib/components/BillingSummary.svelte';
+  import AdminPlanDialog from '../../../lib/components/admin/AdminPlanDialog.svelte';
+  import { showToast } from '../../../lib/toast.svelte.ts';
+  import { loginUrl } from '../../../lib/login-redirect.ts';
+  import { page } from '$app/state';
+  import type { PlanChangeOutcome } from '../../../lib/components/admin/admin-plan-change.ts';
   import { billingStateKeys, planName } from '../../../lib/plan-terms.ts';
   import { callOperation, type ApiResult } from '../../../lib/api.ts';
   import { t } from '../../../lib/vocabulary.svelte.ts';
@@ -141,6 +146,36 @@
     }
   }
 
+  // 担当組織のプランの変更（組織の管理のプランの節と同じダイアログ）。開いたときの契約、人数と合計は読んだ紙の値を渡す。
+  // 変えた後と、先に変えられていたときは読み直す
+  let planDialog = $state<ReturnType<typeof AdminPlanDialog>>();
+  function openPlanDialog(trigger: HTMLElement): void {
+    const summary = data.selected?.summary;
+    if (!summary) return;
+    planDialog?.show(
+      {
+        contract: summary.contract,
+        member_limit: summary.member_limit,
+        attachment_quota_bytes: summary.attachment_quota_bytes,
+        seats_used: summary.usage.seats_used,
+        storage_used: summary.usage.attachment_used_bytes,
+        trial: summary.trial_ends_on !== null,
+      },
+      trigger,
+    );
+  }
+  function finishPlanChange(outcome: PlanChangeOutcome | 'reload'): void {
+    if (outcome === 'unauthenticated') {
+      window.location.assign(loginUrl(page.url));
+      return;
+    }
+    if (outcome === 'done') showToast(t('orgPlanChangeDone'), 'check');
+    else if (outcome === 'state_changed') showToast(t('orgPlanChangeConflict'), 'alert');
+    else if (outcome === 'custom_contract') showToast(t('orgPlanChangeCustom'), 'alert');
+    else if (outcome === 'unavailable') showToast(t('billingPlanChangeUnavailable'), 'alert');
+    void invalidateAll().catch(() => {});
+  }
+
   async function remove(slug: string, id: string, name: string, trigger: HTMLElement) {
     if (busy) return;
     removeName = name;
@@ -193,7 +228,7 @@
           <p id="billing-status-summary" class:field-error={retryFailed} role="status">
             {retrying ? t('billingSummaryRetrying') : retryFailed ? t('billingSummaryRetryFailed') : ''}
           </p>
-        {:else}<BillingSummary summary={selected.summary} />{/if}
+        {:else}<BillingSummary summary={selected.summary} onchange={openPlanDialog} />{/if}
       </GateSheet>
       <GateSheet title={t('billingAdministrators', { name: organizationName(selected) })}>
         <div class="form-actions"><a class="btn" href={resolve('/auth/billing')}>{t('billingBack')}</a></div>
@@ -379,3 +414,8 @@
 >
   <p>{t('billingRemoveText', { name: removeName })}</p>
 </ConfirmDialog>
+{#if !data.failed && data.selected?.kind === 'team'}
+  {#key data.selected.slug}
+    <AdminPlanDialog bind:this={planDialog} slug={data.selected.slug} billing onfinish={finishPlanChange} />
+  {/key}
+{/if}

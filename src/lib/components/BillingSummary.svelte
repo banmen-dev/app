@@ -10,11 +10,17 @@
   // 請求画面の「契約と使用量」（design/billing.html の summary）。担当組織の契約、利用の状態、人数と容量の使用量を上限と並べて出す。
   // 使用量は組織全体の合計の2値だけで、内訳やワークスペースの名前は受け取らない（docs/requirements.md の「請求管理者（#1241）」）。
   // 契約の語は組織の管理のプランの節（PlanDetails.svelte）と同じ。個別契約は人数と標準容量も添える（planTermsText）。
-  // 変えるのは運用者なので、問い合わせの案内を出す
+  // チーム用の組織は、定額プランと支払いの周期を「プランを変える」で自分で変えられる（onchange。docs/requirements.md の「請求管理者」）。
+  // 追加容量と個別の契約は運用者が変えるので、問い合わせの案内を出す（組織の管理のプランの節と同じ）
   type Summary = OutputOf<typeof billingOrganizationSummary>;
-  let { summary }: { summary: Summary } = $props();
+  let { summary, onchange }: { summary: Summary; onchange?: (trigger: HTMLElement) => void } = $props();
 
   const contract = $derived(summary.contract);
+  const custom = $derived(contract?.plan === 'custom');
+  // 停止中は変えられない（サーバーも 403 で断る）
+  const changeable = $derived(
+    summary.kind === 'team' && !custom && summary.state === 'active' && onchange !== undefined,
+  );
   const extras = $derived(
     contract === null
       ? []
@@ -112,6 +118,24 @@
   </p>
 {:else if contract === null}<p class="props-note">{t('orgPlanNoneNote')}</p>{/if}
 <p class="props-note">{t('billingUsageNote', { organization: t('organization') })}</p>
+{#if changeable}
+  <p class="props-note">{t('orgPlanBetaFree')}</p>
+  <div class="form-actions">
+    <button class="btn" type="button" onclick={(event) => onchange?.(event.currentTarget)}>
+      {t('orgPlanChangeAction')}
+    </button>
+  </div>
+{/if}
 <div class="callout is-info">
-  <Icon name="mail" /><span>{t(summary.kind === 'personal' ? 'orgPlanContactPersonal' : 'orgPlanContact')}</span>
+  <Icon name="mail" /><span>
+    {t(
+      summary.kind === 'personal'
+        ? 'orgPlanContactPersonal'
+        : custom
+          ? 'orgPlanContactCustom'
+          : summary.state === 'active'
+            ? 'orgPlanContactExtra'
+            : 'orgPlanContact',
+    )}
+  </span>
 </div>
