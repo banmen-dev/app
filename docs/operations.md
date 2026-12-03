@@ -332,6 +332,7 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 
 - 請求のフラグは `wrangler.jsonc` の vars の `STRIPE_BILLING_ENABLED`（既定 `"false"`）。`"true"` のときだけオンで、空、`"TRUE"`、`"1"`、未設定はすべてオフ。オフの間は Stripe を一切呼ばず（fetch しない）、webhook の受け口 `POST /api/billing/stripe/webhook` は、シークレットも署名も見ずに 404 の `not_found` を返す。**本番はオフのまま置く。フラグを `"true"` に替える版は、正式の開始の Release でだけ出す**（この Issue の Release では替えない）。`wrangler secret put` で `STRIPE_*` を入れても、フラグがオフなら何も起きない
 - シークレットは2つ。`wrangler secret put STRIPE_SECRET_KEY` と `wrangler secret put STRIPE_WEBHOOK_SECRET`（か、ダッシュボードの Worker の Settings → Variables and Secrets で Type を `Secret`。`Variable` で入れると Workers Builds の次のデプロイで消える。上の「シークレット」）。値は git、ログ、Issue、PR に書かない。フラグがオンでもシークレットが空か未設定なら、webhook は 503 の `unavailable`、Stripe の client は作らない（呼ばない）。`/api/health` は Stripe を検査しない
+- API の版。client は `Stripe-Version` を送らず、Stripe のアカウントの既定の版に従う（`src/server/billing/stripe-client.ts`）。既定の版は、ダッシュボード（Developers → Overview の API version）で上げるまで変わらない。上げるときは、先にテストモードで上げ、Checkout とポータルの流れと webhook の処理を通して、応答とイベントの形が変わっていないかを確かめてから、本番（ライブモード）を上げる。webhook のイベントの形も、登録の Endpoint の API version で決まるので、同じ順で上げる
 - Price の対応は vars の `STRIPE_PRICES`（JSON の文字列）。キーは `team:monthly`、`team:yearly`、`business:monthly`、`business:yearly`、値は Stripe の Price の ID（`price_` で始まる）。Price の ID は秘密でないので vars に置く。形が合わないキーは対応なしとして扱い、例外にしない
 
 webhook の登録（Stripe のダッシュボード → Developers → Webhooks → Add endpoint。本番とテストモードは別に登録する）。

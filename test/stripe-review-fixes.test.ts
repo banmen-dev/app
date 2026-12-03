@@ -77,18 +77,23 @@ describe('Stripe の client', () => {
     expect((error as StripeApiError).status).toBe(0);
   });
 
-  test.each(['/customers?expand[]=x', '/customers#x', '/customers/cus_%41', '/customers/x/../../v1/refunds'])(
-    'path に %s を含むと送らない',
-    async (path) => {
-      const fetcher = okFetcher();
-      const error = await stripeClient(stripeEnv(), fetcher)!
-        .request('GET', path)
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(StripeApiError);
-      expect((error as StripeApiError).status).toBe(0);
-      expect(fetcher).not.toHaveBeenCalled();
-    },
-  );
+  test.each([
+    '/customers?expand[]=x',
+    '/customers#x',
+    '/customers/cus_%41',
+    '/customers/x/../../v1/refunds',
+    '/customers/x/.\t./.\n./v1/refunds',
+    '/customers/x/.\r./v1/refunds',
+    '/customers/x y',
+  ])('path に %s を含むと送らない', async (path) => {
+    const fetcher = okFetcher();
+    const error = await stripeClient(stripeEnv(), fetcher)!
+      .request('GET', path)
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(StripeApiError);
+    expect((error as StripeApiError).status).toBe(0);
+    expect(fetcher).not.toHaveBeenCalled();
+  });
 
   test('Idempotency-Key に改行があると、送らずに status 0 の StripeApiError', async () => {
     const fetcher = okFetcher();
