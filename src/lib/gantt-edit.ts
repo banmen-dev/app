@@ -89,16 +89,16 @@ export function ganttTitleProblem(kind: DragItem['kind'], title: string): string
 }
 
 // 作成 API が検査するのは直前の行。隙間の下の行は送信前に読み直す。
-export async function ganttFollowingRowStatus(edit: GanttEditing, row: GanttFollowingRow): Promise<number> {
+export async function ganttFollowingRowStatus(edit: GanttEditing, row: GanttFollowingRow): Promise<number | null> {
   const workspace_id = edit.workspaceId;
   const options = { slug: edit.slug };
   if (row.kind === 'epic') {
     const result = await callOperation(epicGet, { workspace_id, epic_id: row.id }, options);
-    return result.ok ? 200 : result.status;
+    return result.ok ? null : result.status;
   }
   const result = await callOperation(storyGet, { workspace_id, story_id: row.id }, options);
   if (!result.ok) return result.status;
-  return result.data.story.epic_id === row.parentId ? 200 : 409;
+  return result.data.story.epic_id === row.parentId ? null : 409;
 }
 
 export async function createGanttRow(

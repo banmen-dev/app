@@ -224,10 +224,10 @@
     const position = current?.positions.find(({ kind }) => kind === current.kind);
     if (!editing?.canMove) return t('ganttRefreshFailed');
     if (!current || !position) return t('ganttInsertPositionGone');
-    const followingStatus = current.following ? await ganttFollowingRowStatus(editing, current.following) : 200;
+    const followingStatus = current.following ? await ganttFollowingRowStatus(editing, current.following) : null;
     if (!alive || insertion !== current || !edit?.canMove) return t('ganttRefreshFailed');
     const result =
-      followingStatus === 200
+      followingStatus === null
         ? await createGanttRow(editing, position.kind === 'epic' ? 'epic' : 'story', title, null, position, current.due)
         : undefined;
     if (!alive || insertion !== current) return null;
