@@ -72,8 +72,8 @@ test('カードの親ボタンと、同じ親/別の親の強調状態を描く'
   assert.match(render.card(second, undefined, { highlightStory: 'story' }), /is-story-dimmed/);
   const card = render.card(first, undefined, {});
   assert.match(card, /data-story-filter="story"/);
-  assert.match(card, /class="card-title-row">.*role="img" aria-label="task".*#i-list-tree/);
-  assert.match(card, /data-story-filter="story"[^>]*>.*aria-hidden="true".*#i-book-open/);
+  assert.match(card, /class="card-title-row">.*role="img" aria-label="task".*#i-corner-down-right/);
+  assert.match(card, /data-story-filter="story"[^>]*>.*aria-hidden="true".*#i-bookmark/);
 });
 test('ボードの絞り込みは道具の帯に条件と解除操作を持ち、件数とポイントも可視カードだけになる', () => {
   const toolbar = render.boardToolbar('sprint', { story: 'story' });

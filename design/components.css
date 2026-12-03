@@ -26,7 +26,11 @@ h1, h2, h3 { text-wrap: balance; }
 }
 .issue-type-icon { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; }
 .issue-type-icon > .ico { width: var(--text-lg); height: var(--text-lg); }
-.issue-type-icon.is-epic > .ico { color: var(--color-gold); }
+.issue-type-icon.is-epic > .ico { color: var(--color-type-epic); }
+.issue-type-icon.is-story > .ico { color: var(--color-type-story); }
+.issue-type-icon.is-bug > .ico { color: var(--color-type-bug); }
+.issue-type-icon.is-task > .ico { color: var(--color-type-task); }
+.issue-type-icon.is-subtask > .ico { color: var(--color-type-subtask); }
 .issue-type-title { display: flex; align-items: baseline; gap: var(--space-1); min-width: 0; }
 .issue-type-title > :not(.issue-type-icon) { min-width: 0; }
 .issue-type-title > .entry-title { flex: 1; }
@@ -1428,7 +1432,7 @@ button.tree-folded[aria-expanded="true"] .ico { transform: rotate(90deg); }
 .completed-status:empty { padding: 0; }
 .kind { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: var(--radius-1); border: 1px solid currentColor; }
 .kind .ico { width: 13px; height: 13px; }
-.kind.is-epic { color: var(--color-gold); background: var(--color-gold-soft); }
+.kind.is-epic { color: var(--color-type-epic); background: var(--color-type-epic-soft); }
 .kind.is-story { color: var(--color-accent); background: var(--color-accent-soft); }
 /* 一覧の幅が狭いとき（メニューの横で 760px を少し超える幅など）は、画面の幅でなく一覧の幅で、行の右端（期日、ポイント、担当、
    並べ替え、完了の操作）を題の下へ折り返す。右端が横に並んだままだと、題の列が数文字の幅に縮むため */
@@ -2989,7 +2993,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 /* ===== ガントチャート（.gantt） =====
    左の表（題の木、担当、状態）と右の時間軸を並べる。行の高さは左右で同じ（--gantt-row）。
    1日の幅 --gantt-day は目盛り（data-scale）で替わり、バーと印と背景の帯は、開始の日数 --from と日数 --span から位置を決める。
-   色は役割どおりに使う: 未完了は操作の色、エピックは金、完了は完了の色、期日切れは危険の色。色だけで示さず、アイコンと文字、破線と菱形でも示す */
+   色は役割どおりに使う: 未完了は操作の色、エピックは課題タイプの色、完了は完了の色、期日切れは危険の色。色だけで示さず、アイコンと文字、破線と菱形でも示す */
 .gantt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .gantt { --gantt-day: var(--space-4); --gantt-row: var(--space-8); --gantt-axis: var(--space-6); display: grid; grid-template-columns: auto minmax(0, 1fr); background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-1); overflow: hidden; }
 .gantt[data-scale="day"] { --gantt-day: var(--space-8); }
@@ -3041,11 +3045,11 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-today { position: absolute; top: 0; bottom: 0; inset-inline-start: calc((var(--from) + 0.5) * var(--gantt-day)); border-inline-start: 2px solid var(--color-gold); pointer-events: none; z-index: 1; }
 .gantt-today-label { position: absolute; top: var(--space-half); inset-inline-start: calc((var(--from) + 0.5) * var(--gantt-day)); translate: -50% 0; z-index: 3; padding: 0 var(--space-1); background: var(--color-gold-soft); border: 1px solid var(--color-gold); border-radius: var(--radius-1); font-size: var(--text-xs); line-height: calc(var(--gantt-axis) - 2 * var(--space-half) - 2px); color: var(--color-gold); white-space: nowrap; pointer-events: none; }
 
-/* バー。未完了は操作の色、エピックは金。補った端は破線の太い縁、完了と期日切れはアイコンと文字を添える */
+/* バー。未完了は操作の色、エピックは課題タイプの色。補った端は破線の太い縁、完了と期日切れはアイコンと文字を添える */
 .gantt-bar { position: absolute; z-index: 2; top: var(--space-1); bottom: var(--space-1); inset-inline-start: calc(var(--from) * var(--gantt-day)); width: calc(var(--span) * var(--gantt-day)); display: flex; align-items: center; gap: var(--space-1); box-sizing: border-box; padding: 0 var(--space-1); overflow: hidden; white-space: nowrap; font-size: var(--text-xs); text-decoration: none; color: var(--color-accent); background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: var(--radius-1); }
 .gantt-bar .ico { flex: none; width: 12px; height: 12px; }
 .gantt-bar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.gantt-bar.is-epic { color: var(--color-gold); background: var(--color-gold-soft); border-color: var(--color-gold); }
+.gantt-bar.is-epic { color: var(--color-type-epic); background: var(--color-type-epic-soft); border-color: var(--color-type-epic); }
 .gantt-bar.is-done { color: var(--color-done); background: var(--color-ok-soft); border-color: var(--color-done); }
 .gantt-bar.is-overdue { color: var(--color-danger); background: var(--color-danger-soft); border-color: var(--color-danger); }
 .gantt-bar.is-start-filled { border-inline-start: 2px dashed; }

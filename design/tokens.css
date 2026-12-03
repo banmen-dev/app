@@ -83,9 +83,15 @@
   --color-accent-soft: #e8effc;
   --color-stamp: #cf222e;       /* 通知の数と未読の点 */
   --color-done: var(--color-ok);  /* 完了の印とクリア */
-  --color-gold: #8a5a00;        /* 今日やるの印、エピックの区分と貼り紙、クリアの演出 */
+  --color-gold: #8a5a00;        /* 今日やるの印とガントの今日の目印 */
   --color-favorite: #997000;  /* お気に入りの塗った星だけ */
   --color-gold-soft: #f6ecd6;
+  --color-type-epic: #8a35c9;
+  --color-type-story: #4f7a0c;
+  --color-type-bug: #c0185a;
+  --color-type-task: #4a3fc8;
+  --color-type-subtask: #0e7c8c;
+  --color-type-epic-soft: #f6edfc;
 
   /* ---- 色: 状態 ---- */
   --color-danger: #b42318;
@@ -140,6 +146,12 @@
     --color-gold: #e3b341;
     --color-favorite: #f5cc45;  /* お気に入りの塗った星だけ */
     --color-gold-soft: #3a2e12;
+    --color-type-epic: #c08af0;
+    --color-type-story: #a6d65a;
+    --color-type-bug: #f37199;
+    --color-type-task: #9b95f5;
+    --color-type-subtask: #5cc6d6;
+    --color-type-epic-soft: #30213e;
     --color-danger: #ff8178;
     --color-danger-soft: #3d1f1d;
     --color-warn: #f0a85a;
@@ -169,6 +181,12 @@
   --color-gold: #e3b341;
   --color-favorite: #f5cc45;  /* お気に入りの塗った星だけ */
   --color-gold-soft: #3a2e12;
+  --color-type-epic: #c08af0;
+  --color-type-story: #a6d65a;
+  --color-type-bug: #f37199;
+  --color-type-task: #9b95f5;
+  --color-type-subtask: #5cc6d6;
+  --color-type-epic-soft: #30213e;
   --color-danger: #ff8178;
   --color-danger-soft: #3d1f1d;
   --color-warn: #f0a85a;

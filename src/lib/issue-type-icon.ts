@@ -6,10 +6,10 @@ export type IssueIconType = IssueType | 'epic' | 'subtask';
 
 export const issueTypeIcons = {
   epic: 'zap',
-  story: 'book-open',
+  story: 'bookmark',
   bug: 'bug',
   task: 'square-check',
-  subtask: 'list-tree',
+  subtask: 'corner-down-right',
 } as const satisfies Record<IssueIconType, IconName>;
 
 // API の kind は保存先を指し、課題タイプとは別に持つ。tasks の行はサブタスク。
