@@ -32,6 +32,7 @@
   const reading = $derived(notifications()?.pendingWrite != null);
   let readFailureScope = $state.raw<ReturnType<typeof notifications>>(null);
   const readFailed = $derived(readFailureScope !== null && readFailureScope === notifications());
+  let readAllDone = $state(false);
   let ended = $state(false);
   let endNote = $state<HTMLElement>();
   let generation = 0;
@@ -92,6 +93,7 @@
     next = null;
     ended = false;
     moreFailed = false;
+    readAllDone = false;
     untrack(() => void load());
     // 絞り込みや再訪を先に表示する。表示中の一覧だけ、先に送った既読が終わった後でもう一度読む。
     const pending = untrack(() => count?.pendingWrite);
@@ -113,6 +115,7 @@
     const finish = count.beginWrite();
     if (!finish) return;
     readFailureScope = null;
+    readAllDone = false;
     try {
       const result =
         id === null
@@ -124,6 +127,7 @@
       }
       count.afterWrite(result.data.unread_count);
       if (token !== generation) return;
+      readAllDone = id === null;
       const focused = document.activeElement;
       rows = rows.map((row) =>
         row.id === id || (id === null && row.read_at === null) ? { ...row, read_at: result.data.read_at } : row,
@@ -222,7 +226,7 @@
 </div>
 
 <span class="visually-hidden" role="status">
-  {loading ? t('loading') : reading ? t('notificationReading') : ''}
+  {loading ? t('loading') : reading ? t('notificationReading') : readAllDone ? t('notificationReadAllDone') : ''}
 </span>
 {#if failed || moreFailed}
   <div class="callout is-warn" role="alert">

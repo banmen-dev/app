@@ -74,8 +74,11 @@ scheduleLoading();
 document.addEventListener("click", (ev) => {
   if (ev.target.closest("[data-read-all]")) {
     for (const notice of D.notifications) notice.read = true;
+    if (unreadOnly) limit = pageSize;
     SQ.redraw(); announceResults();
-    document.querySelector("[data-filter]:checked")?.focus();
+    const heading = document.querySelector("#content h1");
+    heading?.setAttribute("tabindex", "-1");
+    heading?.focus();
   }
   const r = ev.target.closest("[data-read]");
   if (r) {

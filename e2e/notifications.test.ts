@@ -59,51 +59,6 @@ test.describe('広いタッチ画面', () => {
   });
 });
 
-test('未読だけの一覧で一括既読を再試行すると、続きの未読も件数から消える', async ({ page, context, baseURL }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await signIn(context, baseURL, 'admin');
-  await routeOperation(page, notificationUnreadCount, { slug: 'aoba' }, (call) => call.fulfill({ unread_count: 51 }));
-  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
-    call.input.before
-      ? call.fail(500, 'internal')
-      : call.fulfill({
-          notifications: [warning],
-          next: { id: warning.id, created_at: warning.created_at },
-          unread_count: 51,
-        }),
-  );
-  let attempted = false;
-  await routeOperation(page, notificationReadAll, { slug: 'aoba' }, async (call) => {
-    if (!attempted) {
-      attempted = true;
-      await call.fail(500, 'internal');
-      return;
-    }
-    await call.fulfill({ read_at: warning.created_at, unread_count: 0 });
-  });
-
-  await page.goto('/aoba/notifications');
-  await page.getByRole('radio', { name: '未読だけ' }).check();
-  const readAll = page.getByRole('button', { name: 'すべて既読にする', exact: true });
-  const more = page.getByRole('button', { name: '続きを読む' });
-  const bell = page.locator('.topbar .shell-notifications');
-  await expect(more).toBeEnabled();
-  await more.click();
-  const loadError = page.getByText('通知を読み込めませんでした。もう一度試してください。', { exact: true });
-  await expect(loadError).toBeVisible();
-  await readAll.click();
-  await expect(page.getByText('既読にできませんでした。もう一度試してください。', { exact: true })).toBeVisible();
-  await expect(bell).toHaveAccessibleName('通知（未読 51 件）');
-  await expect(more).toBeVisible();
-  await readAll.click();
-  await expect(page.getByText('未読の通知はありません', { exact: true })).toBeVisible();
-  await expect(bell).toHaveAccessibleName('通知（未読 0 件）');
-  await expect(readAll).toHaveCount(0);
-  await expect(more).toHaveCount(0);
-  await expect(loadError).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: '通知', level: 1 })).toBeFocused();
-});
-
 test('通知の容量警告から管理へ移れ、既読にすると未読だけの一覧から外れる', async ({ page, context, baseURL }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(context, baseURL, 'admin');
@@ -176,24 +131,58 @@ test('初回と絞り込み切替の読み込み中には、画面にも状態�
   await expect(page.locator('.feed li')).toHaveCount(1);
 });
 
-test('未読の現在のページを既読にしても、続きがある間は未読がないと言わない', async ({ page, context, baseURL }) => {
+test('未読だけで表示中を既読にしてから、残りをすべて既読にする', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(context, baseURL, 'admin');
+  await routeOperation(page, notificationUnreadCount, { slug: 'aoba' }, (call) => call.fulfill({ unread_count: 2 }));
   await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
-    call.fulfill({
-      notifications: [warning],
-      next: { id: warning.id, created_at: warning.created_at },
-      unread_count: 2,
-    }),
+    call.input.before
+      ? call.fail(500, 'internal')
+      : call.fulfill({
+          notifications: [warning],
+          next: { id: warning.id, created_at: warning.created_at },
+          unread_count: 2,
+        }),
   );
   await routeOperation(page, notificationRead, { slug: 'aoba' }, (call) =>
     call.fulfill({ id: warning.id, read_at: warning.created_at, unread_count: 1 }),
   );
+  let attempted = false;
+  await routeOperation(page, notificationReadAll, { slug: 'aoba' }, async (call) => {
+    if (!attempted) {
+      attempted = true;
+      await call.fail(500, 'internal');
+      return;
+    }
+    await call.fulfill({ read_at: warning.created_at, unread_count: 0 });
+  });
+
   await page.goto('/aoba/notifications');
   await page.getByRole('radio', { name: '未読だけ' }).check();
   await page.getByRole('button', { name: '既読にする', exact: true }).click();
-  await expect(page.getByText('未読の通知はありません', { exact: true })).toHaveCount(0);
+  const empty = page.getByText('未読の通知はありません', { exact: true });
+  await expect(empty).toHaveCount(0);
   await expect(page.getByText('表示中の通知はすべて既読です。続きの通知があります。', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '続きを読む', exact: true })).toBeVisible();
+
+  const more = page.getByRole('button', { name: '続きを読む', exact: true });
+  await more.click();
+  const loadError = page.getByText('通知を読み込めませんでした。もう一度試してください。', { exact: true });
+  await expect(loadError).toBeVisible();
+  const readAll = page.getByRole('button', { name: 'すべて既読にする', exact: true });
+  const bell = page.locator('.topbar .shell-notifications');
+  await readAll.click();
+  await expect(page.getByText('既読にできませんでした。もう一度試してください。', { exact: true })).toBeVisible();
+  await expect(bell).toHaveAccessibleName('通知（未読 1 件）');
+  await expect(more).toBeVisible();
+  await readAll.click();
+
+  await expect(empty).toBeVisible();
+  await expect(bell).toHaveAccessibleName('通知（未読 0 件）');
+  await expect(readAll).toHaveCount(0);
+  await expect(more).toHaveCount(0);
+  await expect(loadError).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '通知', level: 1 })).toBeFocused();
+  await expect(page.getByText('すべての通知を既読にしました。', { exact: true })).toHaveRole('status');
 });
 
 test('既読を保存している間に別の操作へフォーカスを移したら、保存の成功で奪い返さない', async ({

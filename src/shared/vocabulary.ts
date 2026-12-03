@@ -378,6 +378,7 @@ export const dictionary = defineDictionary({
   notificationLoadFailed: '通知を読み込めませんでした。もう一度試してください。',
   notificationRead: '既読にする',
   notificationReadAll: 'すべて既読にする',
+  notificationReadAllDone: 'すべての通知を既読にしました。',
   notificationReading: '既読にしています',
   notificationReadFailed: '既読にできませんでした。もう一度試してください。',
   notificationMore: '続きを読む',
