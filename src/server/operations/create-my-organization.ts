@@ -110,7 +110,7 @@ export const createMyOrganizationOperation = implement(
     const createdAt = now();
     const created = await account.createOrganization({ slug: input.slug, name: input.name, now: createdAt });
     if (created === 'slug_taken') throw new ApiError(409, 'conflict', { reason: 'slug_taken' });
-    if (created === 'trial_limit') throw new ApiError(409, 'conflict', { reason: 'trial_limit' });
+    if (created === 'trial_limit' || created === 'team_limit') throw new ApiError(409, 'conflict', { reason: created });
 
     try {
       await writeFirstAdmin(

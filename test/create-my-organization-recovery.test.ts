@@ -162,12 +162,12 @@ describe('組織の DB の書き込みが失敗する', () => {
 });
 
 describe('再送と重なり', () => {
-  test('同じアカウントが別の slug を送ると 409（trial_limit）', async () => {
+  test('同じアカウントが別の slug を送ると 409（team_limit）', async () => {
     const member = await newAccount();
     expect((await create(member, newSlug())).status).toBe(200);
     const res = await create(member, newSlug());
     expect(res.status).toBe(409);
-    expect(((await res.json()) as { error: { details: unknown } }).error.details).toEqual({ reason: 'trial_limit' });
+    expect(((await res.json()) as { error: { details: unknown } }).error.details).toEqual({ reason: 'team_limit' });
     expect(await organizationsOf(member.accountId)).toHaveLength(1);
   });
 
@@ -185,6 +185,7 @@ describe('再送と重なり', () => {
   });
 });
 
+// 正式の後（お試しの日数が 30）の期限の書き方。ベータの間は操作がお試しの日数に null を渡す
 describe('お試しの期限の境', () => {
   test.each([
     ['月をまたぐ', '2026-12-02T23:59:59.000Z', '2027-01-01'],
@@ -200,9 +201,38 @@ describe('お試しの期限の境', () => {
       name: '青葉工房',
       accountId: account.id,
       now: new Date(at),
+      trialDays: 30,
     });
     expect(typeof created).toBe('object');
     expect((await organizationRow(slug))?.trial_ends_on).toBe(expected);
+  });
+});
+
+describe('お試しの日数の有無と上限', () => {
+  const insert = (accountId: string, trialDays: number | null) =>
+    insertSelfCreatedOrganization(testEnv, {
+      slug: newSlug(),
+      name: '青葉工房',
+      accountId,
+      now: new Date('2026-12-03T00:00:00.000Z'),
+      trialDays,
+    });
+
+  test('お試しがあるときは、お試し中の組織を持てば trial_limit で、期限の無い組織だけなら作れる', async () => {
+    const account = await createAccount();
+    expect(typeof (await insert(account.id, 30))).toBe('object');
+    expect(await insert(account.id, 30)).toBe('trial_limit');
+    const other = await createAccount();
+    await createOrganization({ created_by_account_id: other.id, trial_ends_on: null });
+    expect(typeof (await insert(other.id, 30))).toBe('object');
+  });
+
+  test('お試しが無いときは、期限を付けず、自分で作ったチーム用の組織を持てば team_limit', async () => {
+    const account = await createAccount();
+    const created = await insert(account.id, null);
+    expect(typeof created).toBe('object');
+    expect(await insert(account.id, null)).toBe('team_limit');
+    expect((await organizationsOf(account.id)).map((row) => row.trial_ends_on)).toEqual([null]);
   });
 });
 

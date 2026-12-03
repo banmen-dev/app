@@ -150,7 +150,10 @@
   </div>
   {#if error?.field === 'form'}<div bind:this={formCallout} class="callout is-warn" role="alert" tabindex="-1">
       <Icon name="alert" /><span>
-        {t(error.key, words)}{#if error.key === 'createMyOrganizationTrialLimit'}
+        {t(
+          error.key,
+          words,
+        )}{#if error.key === 'createMyOrganizationTrialLimit' || error.key === 'createMyOrganizationTeamLimit'}
           <a href={resolve('/')} data-sveltekit-reload>{t('createMyOrganizationTrialLimitLink', words)}</a>{/if}
       </span>
     </div>{/if}

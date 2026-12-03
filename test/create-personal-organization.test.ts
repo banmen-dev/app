@@ -339,20 +339,20 @@ describe('お試し中の組織の上限とは数えが別', () => {
     expect((await create(member, newSlug())).status).toBe(200);
   });
 
-  test('お試しの上限（trial_limit）には、自分用は数えられない', async () => {
+  test('チーム用の組織の上限（ベータの間は team_limit）には、自分用は数えられない', async () => {
     const member = await newMember();
     expect((await create(member, newSlug())).status).toBe(200);
     expect(
       (await post(app, createMyOrganization, { token: member.token, body: { slug: newSlug(), name: 'A 工房' } }))
         .status,
     ).toBe(200);
-    // お試しの2つ目は、今まで通り trial_limit
+    // 自分で作るチーム用の2つ目は、team_limit
     const third = await post(app, createMyOrganization, {
       token: member.token,
       body: { slug: newSlug(), name: 'B 工房' },
     });
     expect(third.status).toBe(409);
-    expect(await detailsOf(third)).toEqual({ reason: 'trial_limit' });
+    expect(await detailsOf(third)).toEqual({ reason: 'team_limit' });
   });
 
   test('お試しの組織が上限（trial_limit）に当たっている人も、自分用は作れる', async () => {

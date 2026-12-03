@@ -371,7 +371,7 @@
   onboardingReturnOrganizations: "ダッシュボードに戻る",
   onboardingInviteChoiceLiveNote: "個人用はこのまま使い始められます。チームで使う場合は、組織と招待先のワークスペースを作ります。チーム利用はあとからでも始められます。",
   onboardingStartPersonal: "個人用で使い始める",
-  onboardingTeamCreateNote: "チームの{organization}は30日間のお試しで作成します。招待先のワークスペースも用意します。",
+  onboardingTeamCreateNote: "チームの{organization}を作成します。ベータの間は無料で、期限はありません。招待先のワークスペースも用意します。",
   onboardingCreateTeam: "組織を作って進む",
   onboardingInviteLiveLead: "Googleアカウントで参加するメンバーの招待リンクを作りましょう。",
   onboardingGoogleEmails: "招待するGoogleアカウントのメールアドレス",
@@ -409,7 +409,7 @@
   onboardingOrganizationName: "{organization}の名前",
   onboardingOrganizationExample: "ひばり工房",
   onboardingUrlHint: "URL の表示例です。このアドレスは作成されません。",
-  onboardingOrganizationNote: "本登録では、{organization}を作ると30日間のお試しが始まります。この見本では作成も課金も行いません。",
+  onboardingOrganizationNote: "本登録では、{organization}を作るとすぐに使い始められます（ベータの間は無料で、期限はありません）。この見本では作成も課金も行いません。",
   onboardingCreatePreview: "作成後の画面を見る",
   onboardingName: "表示する名前",
   onboardingNameExample: "ユイ",
@@ -3825,7 +3825,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     // 会員が自分の組織を作る（本番の CreateMyOrganizationDialog。組織の選択の「組織を作る」から開く）。
     // slug の規則、「あとから変えられません」、できあがる URL を欄の下に常に出す。成功したら /<slug> へ移る（見本は移らない）
     createMyOrganization: () => openDialog(`自分の${t("organization")}を作る`,
-      `<p>あなたが${t("admin")}になり、30日間のお試しで始めます。お試し中の${t("organization")}は、1つのアカウントにつき1つまでです。</p>
+      `<p>あなたが${t("admin")}になります。ベータの間は無料で、期限はありません。自分で作れるチーム用の${t("organization")}は、1つのアカウントにつき1つまでです。</p>
        <div class="field"><label class="field-label" for="d-ms">URL の名前（slug）</label><input class="input mono" id="d-ms" placeholder="例: sakura-dev" autocomplete="off" spellcheck="false" aria-describedby="d-ms-hint d-ms-url"><span class="field-hint" id="d-ms-hint">英小文字、数字、ハイフンで 2〜40 字。あとから変えられません。</span><span class="field-hint" id="d-ms-url">${t("organization")}の URL は banmen.ucan-lab.workers.dev/&lt;slug&gt;/ になります。</span></div>
        <div class="field"><label class="field-label" for="d-mn">${t("organization")}の名前</label><input class="input" id="d-mn" placeholder="例: さくら開発" autocomplete="organization" aria-describedby="d-mn-hint"><span class="field-hint" id="d-mn-hint">80 字までです。</span></div>`,
       `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button><button class="btn is-primary" type="button" data-close-dialog data-toast="見本のため、${t("organization")}は作りません">${t("organization")}を作る</button>`),

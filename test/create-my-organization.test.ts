@@ -18,7 +18,13 @@ import { createFakeGithub } from './auth/fake-github.ts';
 import { githubUser } from './auth/helpers.ts';
 import { consentRecord } from '../src/shared/operations/session/consent.ts';
 import { PRIVACY_VERSION, TERMS_VERSION } from '../src/lib/legal/versions.ts';
-import { createAccount, createAccountLogin, createOrganization, createSessionWithToken } from './factories.ts';
+import {
+  createAccount,
+  createAccountLogin,
+  createOrganization,
+  createPersonalOrganizationRow,
+  createSessionWithToken,
+} from './factories.ts';
 import { bearerFor } from './operations/api-token.ts';
 import { errorCodeOf, post } from './operations/harness.ts';
 import {
@@ -33,7 +39,6 @@ import {
 const github = createFakeGithub();
 const app = createApp(implementedOperations, { fetcher: github.fetcher });
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_MEMBER_LIMIT = 15;
 const DEFAULT_ATTACHMENT_QUOTA_BYTES = 32212254720;
 
@@ -94,11 +99,6 @@ async function expectConflict(res: Response, reason: (typeof createMyOrganizatio
   expect(body.error.details).toEqual({ reason });
 }
 
-// 作った日の UTC の日付の30日後。日付をまたぐ瞬間に走っても落ちないよう、呼ぶ前と後の両方を許す
-function trialEndsOnCandidates(before: number, after: number): string[] {
-  return [before, after].map((at) => new Date(at + 30 * DAY_MS).toISOString().slice(0, 10));
-}
-
 describe('定義', () => {
   test('ログインしていれば呼べる書き込みで、アカウントと操作ごとに10分に30回まで', () => {
     expect(createMyOrganization).toMatchObject({
@@ -112,16 +112,15 @@ describe('定義', () => {
     expect(createMyOrganization).not.toHaveProperty('skipsConsent');
   });
 
-  test('断る理由は slug_taken と trial_limit', () => {
-    expect(createMyOrganizationConflictReasons).toEqual(['slug_taken', 'trial_limit']);
+  test('断る理由は slug_taken と trial_limit と team_limit', () => {
+    expect(createMyOrganizationConflictReasons).toEqual(['slug_taken', 'trial_limit', 'team_limit']);
   });
 });
 
 describe('組織の無い会員が作る', () => {
-  test('slug と名前を返し、組織の行に作った人、self-service、30日後のお試しの期限、小さい組織の既定を書く', async () => {
+  test('slug と名前を返し、組織の行に作った人、self-service、小さい組織の既定を書き、ベータの間はお試しの期限を付けない', async () => {
     const member = await newMember();
     const slug = newSlug();
-    const before = Date.now();
     const writes: string[] = [];
     const res = await post(app, createMyOrganization, {
       token: member.token,
@@ -131,7 +130,6 @@ describe('組織の無い会員が作る', () => {
     const inserts = writes.filter((sql) => sql.startsWith('insert into "organizations"'));
     expect(inserts).toHaveLength(1);
     expect(inserts[0]).not.toMatch(/vocabulary/i);
-    const after = Date.now();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ slug, name: '青葉工房' });
 
@@ -144,8 +142,8 @@ describe('組織の無い会員が作る', () => {
       attachment_quota_bytes: DEFAULT_ATTACHMENT_QUOTA_BYTES,
       suspended_at: null,
       purge_on: null,
+      trial_ends_on: null,
     });
-    expect(trialEndsOnCandidates(before, after)).toContain(row?.trial_ends_on);
   });
 
   test('名前の前後の空白は落として保存する', async () => {
@@ -369,15 +367,15 @@ describe('入力を断る', () => {
   });
 });
 
-describe('お試し中の組織は1アカウントにつき1つまで', () => {
-  test('2つ目は 409 の conflict（trial_limit）で、組織の行が増えない', async () => {
+describe('ベータの間、自分で作れるチーム用の組織は1アカウントにつき1つまで', () => {
+  test('2つ目は 409 の conflict（team_limit）で、組織の行が増えない', async () => {
     const member = await newMember();
     const first = newSlug();
     expect((await create(member, first)).status).toBe(200);
     const count = await organizationCount();
 
     const second = newSlug();
-    await expectConflict(await create(member, second), 'trial_limit');
+    await expectConflict(await create(member, second), 'team_limit');
     expect(await organizationCount()).toBe(count);
     expect(await organizationRow(second)).toBeUndefined();
     expect((await organizationsOf(member.accountId)).map((row) => row.slug)).toEqual([first]);
@@ -390,43 +388,28 @@ describe('お試し中の組織は1アカウントにつき1つまで', () => {
     expect((await create(second, newSlug())).status).toBe(200);
   });
 
-  test('お試しの期限が NULL の組織（払って使い続ける）しか持たない人は、作れる', async () => {
+  test('期限の無い組織（契約して使い続ける組織、期限を外した組織）も、自分で作ったチーム用なら数える', async () => {
     const member = await newMember();
     await createOrganization({ created_by_account_id: member.accountId, trial_ends_on: null });
-    const slug = newSlug();
-    expect((await create(member, slug)).status).toBe(200);
-    expect((await organizationRow(slug))?.created_by_account_id).toBe(member.accountId);
+    await expectConflict(await create(member, newSlug()), 'team_limit');
   });
 
-  test('期限の列が NULL になったら、次のお試しの組織を作れる', async () => {
-    const member = await newMember();
-    expect((await create(member, newSlug())).status).toBe(200);
-    const db = commonDb(env);
-    await db.run(
-      db.statement((q) =>
-        q
-          .updateTable('organizations')
-          .set({ trial_ends_on: null })
-          .where('created_by_account_id', '=', member.accountId),
-      ),
-    );
-    expect((await create(member, newSlug())).status).toBe(200);
-  });
-
-  test('期限の日付が過ぎていても、列が NULL でなければ数える（期限での停止は別の仕事）', async () => {
-    const member = await newMember();
-    await createOrganization({ created_by_account_id: member.accountId, trial_ends_on: '2020-01-01' });
-    await expectConflict(await create(member, newSlug()), 'trial_limit');
-  });
-
-  test('停止した組織でも、期限の列が NULL でなければ数える', async () => {
+  test('停止した組織も数える', async () => {
     const member = await newMember();
     await createOrganization({
       created_by_account_id: member.accountId,
-      trial_ends_on: '2099-01-01',
+      trial_ends_on: null,
       suspended_at: '2026-10-20T00:00:00.000Z',
     });
-    await expectConflict(await create(member, newSlug()), 'trial_limit');
+    await expectConflict(await create(member, newSlug()), 'team_limit');
+  });
+
+  test('自分用の組織は数えない', async () => {
+    const member = await newMember();
+    await createPersonalOrganizationRow(member.accountId);
+    const slug = newSlug();
+    expect((await create(member, slug)).status).toBe(200);
+    expect((await organizationRow(slug))?.created_by_account_id).toBe(member.accountId);
   });
 
   test('運用者が作った組織の管理者であることは数えない', async () => {
@@ -435,7 +418,7 @@ describe('お試し中の組織は1アカウントにつき1つまで', () => {
     expect((await create(person, newSlug())).status).toBe(200);
   });
 
-  test('slug が重なり、しかもお試しの上限にも当たるときは、どちらかの理由で 409 になり、行は増えない', async () => {
+  test('slug が重なり、しかも上限にも当たるときは、どちらかの理由で 409 になり、行は増えない', async () => {
     const member = await newMember();
     const first = newSlug();
     expect((await create(member, first)).status).toBe(200);
@@ -456,7 +439,7 @@ describe('同時に送る', () => {
     const statuses = responses.map((res) => res.status).sort();
     expect(statuses).toEqual([200, ...Array.from({ length: n - 1 }, () => 409)]);
     for (const res of responses.filter((r) => r.status === 409)) {
-      expect(((await res.json()) as ErrorBody).error.details).toEqual({ reason: 'trial_limit' });
+      expect(((await res.json()) as ErrorBody).error.details).toEqual({ reason: 'team_limit' });
     }
     const created = await organizationsOf(member.accountId);
     expect(created).toHaveLength(1);

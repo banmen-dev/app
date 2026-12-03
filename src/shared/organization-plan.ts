@@ -11,6 +11,12 @@ export type OrganizationPlan = (typeof organizationPlans)[number];
 export const teamPlans = ['small', 'team', 'business', 'pro', 'custom'] as const;
 export type TeamPlan = (typeof teamPlans)[number];
 
+// 会員が自分で作るチーム用の組織のお試しの日数。null はお試しの期限を付けない（ベータの間。2026-12-03 に人が決めた）。
+// null の間は、1アカウントにつき自分で作れるチーム用の組織を1つまでにする（自分用は別に数える）。
+// 正式の開始で 30 に戻す（docs/business.md の「契約と支払いの管理」）。戻すときは、組織を作る画面の案内の文（辞書の
+// onboardingTeamCreateNote などの「期限なし」の文）も30日のお試しの文に戻す
+export const SELF_SERVICE_TRIAL_DAYS: number | null = null;
+
 export const billingIntervals = ['monthly', 'yearly'] as const;
 export type BillingInterval = (typeof billingIntervals)[number];
 
