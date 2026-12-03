@@ -110,6 +110,7 @@ export const screens: Screen[] = [
   { route: '/[slug]/w/[id]/members', operations: [w('member-list')] },
   { route: '/[slug]/w/[id]/inbox', operations: [w('inbox-list')] },
   { route: '/[slug]/w/[id]/archive', operations: [w('archive-list')] },
+  { route: '/[slug]/w/[id]/records', operations: [w('completion-list')] },
   {
     route: '/[slug]/w/[id]/connections',
     operations: [w('column-list'), w('connection-list')],

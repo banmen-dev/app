@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
-const screens = ['today', 'gantt', 'my-gantt', 'backlog', 'backlog-search', 'board'] as const;
+const screens = ['today', 'gantt', 'my-gantt', 'backlog', 'backlog-search', 'board', 'records'] as const;
 export type ScreenReviewScreen = (typeof screens)[number];
 
 type ScreenReviewOptions = {
@@ -21,7 +21,7 @@ export function screenReviewOptions(args: string[]): ScreenReviewOptions {
   const screen = screens.find((candidate) => candidate === screenArg);
   if (screen === undefined || states.some((state) => state !== 'list') || states.length > 1)
     throw new Error(
-      '使い方: pnpm screen-review <today|gantt|my-gantt|backlog|backlog-search|board> [list] [--round <1–3>] [--exclusions <ファイル>]',
+      '使い方: pnpm screen-review <today|gantt|my-gantt|backlog|backlog-search|board|records> [list] [--round <1–3>] [--exclusions <ファイル>]',
     );
   if (!/^[123]$/.test(values.round)) throw new Error('--round は 1、2、3 のいずれかを指定してください');
   return { screen, state: 'list', round: values.round, exclusions: values.exclusions };

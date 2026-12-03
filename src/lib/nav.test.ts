@@ -65,7 +65,7 @@ test.each(['task', 'story', 'epic'] as const)('workspaceを欠いた%sのお気�
 test('ワークスペースのタブは、受信箱からメンバーの順に並べ、設定は管理者かリーダーにだけ出す', () => {
   const labels = (options: { isAdmin?: boolean; isLeader?: boolean }) =>
     visibleWorkspaceTabs(options).map((tab) => tab.label);
-  const common = ['inbox', 'backlog', 'board', 'plan', 'ganttTab', 'wiki', 'connection', 'pageMembers'];
+  const common = ['inbox', 'backlog', 'board', 'plan', 'ganttTab', 'pageRecords', 'wiki', 'connection', 'pageMembers'];
   expect(labels({})).toEqual(common);
   expect(labels({ isLeader: true })).toEqual([...common, 'pageSettings']);
   expect(labels({ isAdmin: true })).toEqual([...common, 'pageSettings']);
@@ -78,7 +78,15 @@ test('画面の検索の候補はタブと同じ定義から作り、左のメ�
   // 検索の候補などの節の振り分け（「管理」の下は接続、メンバー、設定）
   const labelsOf = (sections: typeof inMenu, heading: string) =>
     sections.find((section) => section.heading === heading)?.items.map((item) => item.label);
-  expect(labelsOf(inMenu, 'workspace')).toEqual(['inbox', 'backlog', 'board', 'plan', 'ganttTab', 'wiki']);
+  expect(labelsOf(inMenu, 'workspace')).toEqual([
+    'inbox',
+    'backlog',
+    'board',
+    'plan',
+    'ganttTab',
+    'pageRecords',
+    'wiki',
+  ]);
   expect(labelsOf(inMenu, 'groupManage')).toEqual(['connection', 'pageMembers', 'pageSettings']);
   const asAdmin = visibleNav(undefined, { ...options, isLeader: false, isAdmin: true });
   expect(labelsOf(asAdmin, 'groupManage')).toEqual(['connection', 'pageMembers', 'pageSettings']);
