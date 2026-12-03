@@ -243,7 +243,8 @@
       if (status !== 404 && status !== 409) {
         return t(position.kind === 'epic' ? 'epicCreateFailed' : 'storyCreateFailed');
       }
-      if ((await editing.reload()) && insertion === current) {
+      if (!(await editing.reload(false))) return t('ganttRefreshFailed');
+      if (insertion === current) {
         const before = current.belowId ? gaps?.get(current.belowId) : undefined;
         const gap =
           before && before.following.parentId === current.following?.parentId ? before : nextGap.get(current.aboveId);
