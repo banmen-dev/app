@@ -23,7 +23,14 @@
     type GanttWindow,
   } from '../gantt-display.ts';
   import { GanttBarDrag, type GanttBarTarget } from '../gantt-bar-drag.svelte.ts';
-  import { GANTT_ROOT_DRAFT_ID, withStoryDrafts, type GanttEditing, type GanttSection } from '../gantt-edit.ts';
+  import {
+    GANTT_INSERT_DRAFT_ID,
+    GANTT_ROOT_DRAFT_ID,
+    withStoryDrafts,
+    type GanttDisplayRow,
+    type GanttEditing,
+    type GanttSection,
+  } from '../gantt-edit.ts';
   import {
     ganttMatches,
     groupedGanttTasks,
@@ -92,8 +99,17 @@
   }
 
   const rows = $derived(filter.group ? [] : visibleGanttTree(filteredTree, collapsed).map(displayRow));
+  let insertBefore = $state<string | null>();
   const sections = $derived.by<GanttSection<ReturnType<typeof displayRow>>[]>(() => {
-    if (!filter.group) return [{ id: 'tree', rows: withStoryDrafts(rows, collapsed, canDraft) }];
+    if (!filter.group) {
+      const tree = withStoryDrafts(rows, collapsed, canDraft);
+      if (canDraft && insertBefore !== undefined) {
+        const at = tree.findIndex(({ id }) => id === insertBefore);
+        const display: GanttDisplayRow<ReturnType<typeof displayRow>> = { kind: 'insert', id: GANTT_INSERT_DRAFT_ID };
+        return [{ id: 'tree', rows: at < 0 ? [...tree, display] : [...tree.slice(0, at), display, ...tree.slice(at)] }];
+      }
+      return [{ id: 'tree', rows: tree }];
+    }
     const group = filter.group;
     return groupedGanttTasks(allRows, filter, group).map(({ id, label, rows }) => ({
       id,
@@ -254,7 +270,7 @@
   style:--gantt-days={axis.days}
   style:--gantt-min-day={scaleLayout.dayWidth}
 >
-  <GanttTreeTable {view} {rows} {sections} {canDraft} {href} {edit} {collapsed} {heights} />
+  <GanttTreeTable {view} {rows} {sections} {canDraft} {href} {edit} {collapsed} {heights} bind:insertBefore />
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (横に送れる時間軸にキーボードで入る) -->
   <div class="gantt-scroll" role="group" tabindex="0" aria-label={t('ganttAxis')} bind:this={scroller}>
     <div class="gantt-time" bind:this={timeline}>
@@ -268,8 +284,11 @@
         {#each sections as section (section.id)}
           {#if section.label !== undefined}<div class="gantt-lane gantt-group"></div>{/if}
           {#each section.rows as row (row.id)}
-            <div class="gantt-lane" style:height={row.kind === 'draft' ? draftHeight(row.id) : undefined}>
-              {#if row.kind !== 'draft' && row.placement && row.period}
+            <div
+              class="gantt-lane"
+              style:height={row.kind === 'draft' || row.kind === 'insert' ? draftHeight(row.id) : undefined}
+            >
+              {#if row.kind !== 'draft' && row.kind !== 'insert' && row.placement && row.period}
                 {@const { start, end } = row.period}
                 {@const { offset, span } = row.placement}
                 {@const labelBefore = axis.days - offset - span < scaleLayout.labelDays}

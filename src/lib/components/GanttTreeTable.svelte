@@ -10,12 +10,14 @@
   import { callOperation } from '../api.ts';
   import { BacklogDnd } from '../backlog-dnd.svelte.ts';
   import { ROOT, resolveDrop, type DragItem, type Drop, type DropRow } from '../backlog-drop.ts';
-  import { draftKinds, isDraftKind, readDraftKind, writeDraftKind } from '../draft-kind.ts';
+  import { draftKinds, isDraftKind, readBacklogDraftKind, readDraftKind, writeDraftKind } from '../draft-kind.ts';
   import { focusIsFree, focusPageHeading } from '../focus-heading.ts';
   import { ganttDetailHref, type GanttRow } from '../gantt-display.ts';
   import {
+    GANTT_INSERT_DRAFT_ID,
     GANTT_ROOT_DRAFT_ID,
     createGanttRow,
+    ganttFollowingRowStatus,
     ganttTitleProblem,
     ganttTreeIndex,
     moveGanttRow,
@@ -23,12 +25,20 @@
     type GanttTableRow,
     type GanttSection,
   } from '../gantt-edit.ts';
+  import {
+    ganttGaps,
+    type GanttFollowingRow,
+    type GanttGap,
+    type GanttInsertKind,
+    type GanttInsertPosition,
+  } from '../gantt-insert.ts';
   import { moveFailureMessage } from '../move-failure.ts';
   import { focusRestored, focusSkipped, removeFromList } from '../task-removal.ts';
   import { showToast } from '../toast.svelte.ts';
   import { trackStoryOrder, trackTaskOrder } from '../task-order.ts';
   import { t } from '../vocabulary.svelte.ts';
   import Avatar from './Avatar.svelte';
+  import DraftDue from './DraftDue.svelte';
   import DraftRow, { DraftRowState } from './DraftRow.svelte';
   import GanttAssignee from './GanttAssignee.svelte';
   import Icon from './Icon.svelte';
@@ -45,6 +55,7 @@
     edit,
     collapsed,
     heights,
+    insertBefore = $bindable(),
   }: {
     view: GanttView;
     rows: GanttTableRow[];
@@ -54,6 +65,7 @@
     edit?: GanttEditing;
     collapsed: SvelteSet<string>;
     heights: SvelteMap<string, number>;
+    insertBefore?: string | null;
   } = $props();
 
   const descriptionId = $props.id();
@@ -82,8 +94,219 @@
   }
   function chooseKind(kind: GanttRow['kind']) {
     rootKind = kind;
+    rememberedInsertKind = kind;
     rootDraft.error = null;
     writeDraftKind(kind);
+  }
+
+  let rememberedInsertKind = readBacklogDraftKind();
+  const gaps = $derived(edit?.canMove ? ganttGaps(rows, collapsed) : undefined);
+  const nextGap = $derived.by(() => {
+    const below = new SvelteMap<string, GanttGap>();
+    let issueId: string | undefined;
+    for (const row of rows) {
+      const gap = gaps?.get(row.id);
+      if (gap) {
+        below.set(gap.aboveId, gap);
+        if (issueId && below.get(issueId) === undefined) below.set(issueId, gap);
+      }
+      if (row.kind !== 'task') issueId = row.kind === 'story' ? row.id : undefined;
+    }
+    return below;
+  });
+  let insertion = $state<{
+    aboveId: string;
+    belowId: string | null;
+    positions: GanttInsertPosition[];
+    kind: GanttInsertKind;
+    due: string | null;
+    draft: DraftRowState;
+    trigger: HTMLButtonElement;
+    triggerRow: string;
+    workspaceId: string | undefined;
+    following?: GanttFollowingRow;
+    leftWhileSending?: boolean;
+  }>();
+  let insertInput = $state<ReturnType<typeof DraftRow>>();
+  let insertCell = $state<HTMLTableCellElement>();
+
+  function chooseInsertKind(kind: GanttInsertKind) {
+    if (!insertion) return;
+    insertion.kind = kind;
+    insertion.draft.error = null;
+    rememberedInsertKind = kind;
+    writeDraftKind(kind);
+  }
+
+  async function openInsertion(gap: GanttGap, trigger: HTMLButtonElement, triggerRow: string) {
+    if (insertion?.draft.sending) return;
+    const remembered = readBacklogDraftKind();
+    const preferred = remembered === 'task' ? rememberedInsertKind : remembered;
+    const kind = gap.positions.find((position) => position.kind === preferred)?.kind ?? gap.positions[0]!.kind;
+    insertion = {
+      ...gap,
+      kind,
+      due: null,
+      draft: new DraftRowState(),
+      trigger,
+      triggerRow,
+      workspaceId: edit?.workspaceId,
+    };
+    insertBefore = gap.belowId;
+    await tick();
+    insertInput?.focus();
+    showInsertion();
+  }
+
+  function showInsertion() {
+    if (narrow.current) insertCell?.scrollIntoView({ block: 'nearest' });
+  }
+
+  function closeInsertion(returnFocus = false) {
+    if (!insertion) return;
+    if (insertion.draft.sending) {
+      if (!returnFocus) insertion.leftWhileSending = true;
+      return;
+    }
+    clearInsertion(returnFocus);
+  }
+
+  function clearInsertion(returnFocus: boolean) {
+    if (!insertion) return;
+    const { trigger, triggerRow } = insertion;
+    insertion = undefined;
+    insertBefore = undefined;
+    if (!returnFocus) return;
+    if (trigger.isConnected && trigger.getClientRects().length > 0) {
+      trigger.focus();
+    } else {
+      const menu = document.querySelector<HTMLButtonElement>(`[data-row-id="${CSS.escape(triggerRow)}"] .row-menu-btn`);
+      if (menu) menu.focus();
+      else focusPageHeading();
+    }
+  }
+
+  $effect(() => {
+    const workspaceId = edit?.workspaceId;
+    if (!canDraft || (insertion && insertion.workspaceId !== workspaceId)) {
+      insertion = undefined;
+      insertBefore = undefined;
+    } else if (insertion?.leftWhileSending && !insertion.draft.sending && insertion.draft.error === null) {
+      untrack(() => closeInsertion());
+    }
+  });
+
+  function insertionKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeInsertion(true);
+  }
+
+  let pointerDown = false;
+  function insertionFocusout(event: FocusEvent) {
+    // 行を押す途中で起票欄を外すと、クリックより先に押した行が動く。
+    if (!pointerDown && event.relatedTarget instanceof Node && !insertCell?.contains(event.relatedTarget)) {
+      closeInsertion();
+    }
+  }
+
+  function insertionClick(event: MouseEvent) {
+    // メニューの項目を選ぶと、そのクリックの中で起票欄が開く。
+    if (event.target instanceof Element && !event.target.closest('[data-gantt-insert-trigger], [role="menuitem"]')) {
+      if (!insertCell?.contains(event.target)) closeInsertion();
+    }
+  }
+
+  async function insert(title: string) {
+    const editing = edit;
+    const current = insertion;
+    const position = current?.positions.find(({ kind }) => kind === current.kind);
+    if (!editing?.canMove) return t('ganttRefreshFailed');
+    if (!current || !position) return t('ganttInsertPositionGone');
+    const followingStatus = current.following ? await ganttFollowingRowStatus(editing, current.following) : null;
+    if (!alive || insertion !== current || !edit?.canMove) return t('ganttRefreshFailed');
+    const result =
+      followingStatus === null
+        ? await createGanttRow(editing, position.kind === 'epic' ? 'epic' : 'story', title, null, position, current.due)
+        : undefined;
+    if (!alive || insertion !== current) return null;
+
+    if (!result?.ok) {
+      const status = result?.status ?? followingStatus;
+      if (status === 401) editing.onstale();
+      if (result?.error?.code === 'workspace_closed') {
+        showToast(t('workspaceClosedReadOnly', { workspace: t('workspace') }), 'alert');
+        editing.onstale();
+        return null;
+      }
+      if (status !== 404 && status !== 409) {
+        return t(position.kind === 'epic' ? 'epicCreateFailed' : 'storyCreateFailed');
+      }
+      if (!(await editing.reload(false))) return t('ganttRefreshFailed');
+      if (insertion === current) {
+        const before = current.belowId ? gaps?.get(current.belowId) : undefined;
+        const gap =
+          before && before.following.parentId === current.following?.parentId ? before : nextGap.get(current.aboveId);
+        // 位置を読み直しても、入力していた種類と親を保てる隙間だけを使う。
+        const target = gap?.positions.some(
+          ({ kind, parentId }) => kind === position.kind && parentId === position.parentId,
+        )
+          ? gap
+          : undefined;
+        current.positions = target?.positions ?? [];
+        if (target) {
+          current.aboveId = target.aboveId;
+          current.belowId = target.belowId;
+          current.following = target.following;
+          insertBefore = target.belowId;
+        }
+      }
+      return t(current.positions.length === 0 ? 'ganttInsertPositionGone' : 'ganttInsertChanged');
+    }
+
+    current.due = null;
+    const createdId =
+      'epic' in result.data ? result.data.epic.id : 'story' in result.data ? result.data.story.id : undefined;
+    const refreshed = await editing.reload(false);
+    if (insertion !== current) return null;
+    if (!refreshed || !createdId) {
+      showToast(t('ganttCreateReloadFailed'), 'alert');
+      clearInsertion(!current.leftWhileSending);
+      return null;
+    }
+    const at = rows.findIndex(({ id }) => id === createdId);
+    if (at < 0) {
+      showToast(t('ganttInsertOutsideWindow'), 'check');
+      current.positions = current.positions.map((choice) =>
+        choice.parentId === position.parentId && (choice.kind === 'epic') === (position.kind === 'epic')
+          ? { ...choice, afterId: createdId }
+          : choice,
+      );
+      return null;
+    }
+
+    const below = rows[at + 1]?.id ?? null;
+    current.aboveId = createdId;
+    current.belowId = below;
+    const gap = below === null ? undefined : gaps?.get(below);
+    current.following = gap?.following;
+    current.positions = gap?.positions.some(({ kind }) => kind === position.kind)
+      ? gap.positions
+      : current.positions
+          .filter(
+            (choice) =>
+              choice.parentId === position.parentId && (choice.kind === 'epic') === (position.kind === 'epic'),
+          )
+          .map((choice) => ({ ...choice, afterId: createdId }));
+    // 新しい課題のサブタスク欄がある場合も、起票欄は作成した行のすぐ下に置く。
+    insertBefore =
+      position.kind !== 'epic' && !collapsed.has(createdId) && rows[at]?.completed_at === null
+        ? `draft:${createdId}`
+        : below;
+    await tick();
+    if (!current.leftWhileSending) showInsertion();
+    return null;
   }
 
   const draftLabels = { epic: 'treeAddEpic', story: 'treeAddStory', task: 'treeAddTask' } as const;
@@ -248,6 +471,23 @@
         onselect: () => {},
       });
     }
+    if (row.kind !== 'task') {
+      const above = gaps?.get(row.id);
+      const below = nextGap.get(row.id);
+      for (const [gap, key, label] of [
+        [above, 'add-above', 'ganttAddAbove'],
+        [below, 'add-below', 'ganttAddBelow'],
+      ] as const) {
+        if (gap)
+          items.push({
+            key,
+            label: t(label),
+            icon: 'plus',
+            disabled: insertion?.draft.sending,
+            onselect: (trigger) => void openInsertion(gap, trigger, row.id),
+          });
+      }
+    }
     if (edit?.canMove && (row.kind !== 'task' || row.completed_at === null)) {
       const siblings = siblingsOf(row);
       const at = siblings.indexOf(row.id);
@@ -387,6 +627,17 @@
   }
 </script>
 
+<svelte:window
+  onpointerdown={() => (pointerDown = true)}
+  onpointerup={() => (pointerDown = false)}
+  onpointercancel={() => (pointerDown = false)}
+  onblur={() => (pointerDown = false)}
+  onkeydown={(event) => {
+    if (event.key === 'Tab') pointerDown = false;
+  }}
+  onclick={insertionClick}
+/>
+
 {#snippet assignee(row: GanttRow)}
   {#if edit && row.kind === 'task'}
     <GanttAssignee {row} {edit} />
@@ -437,7 +688,65 @@
         </tr>
       {/if}
       {#each section.rows as row (row.id)}
-        {#if row.kind === 'draft'}
+        {#if row.kind === 'insert' && insertion}
+          <tr class="gantt-draft gantt-insert-draft" {@attach measureDraft(GANTT_INSERT_DRAFT_ID)}>
+            <td
+              colspan={compact ? 1 : 3}
+              bind:this={insertCell}
+              onkeydown={insertionKeydown}
+              onfocusout={insertionFocusout}
+              onfocusin={() => {
+                if (insertion) insertion.leftWhileSending = false;
+              }}
+            >
+              <DraftRow
+                bind:this={insertInput}
+                draft={insertion.draft}
+                inactive={!edit?.canMove || insertion.positions.length === 0}
+                label={t('ganttInsert')}
+                placeholder={t('ganttInsertPlaceholder')}
+                hint={insertion.kind === 'story'
+                  ? t('storyTitleDraftHint', { example: t('storyTitleExample') })
+                  : undefined}
+                submitLabel={t('ganttCreate')}
+                focusAfterSubmit={() => insertion?.leftWhileSending !== true}
+                problem={(title) => ganttTitleProblem(insertion?.kind === 'epic' ? 'epic' : 'story', title)}
+                create={insert}
+              >
+                {#snippet lead(locked)}
+                  <select
+                    class="select"
+                    aria-label={t('treeAddKind')}
+                    value={insertion?.kind}
+                    disabled={locked}
+                    onchange={(event) => {
+                      const choice = insertion?.positions.find(({ kind }) => kind === event.currentTarget.value);
+                      if (choice) chooseInsertKind(choice.kind);
+                    }}
+                  >
+                    {#if insertion && insertion.positions.length === 0}
+                      <option value={insertion.kind}>{t(insertion.kind)}</option>
+                    {/if}
+                    {#each insertion?.positions ?? [] as { kind } (kind)}
+                      <option value={kind}>{t(kind)}</option>
+                    {/each}
+                  </select>
+                {/snippet}
+                {#snippet attrs(sending)}
+                  {#if insertion}
+                    <div class="draft-attrs">
+                      <DraftDue
+                        bind:due={insertion.due}
+                        clock={{ today: view.today, weekStart: view.week_start }}
+                        locked={sending ? t('treeAddSending') : !edit?.canMove ? t('ganttRefreshFailed') : undefined}
+                      />
+                    </div>
+                  {/if}
+                {/snippet}
+              </DraftRow>
+            </td>
+          </tr>
+        {:else if row.kind === 'draft'}
           <tr class="gantt-draft" {@attach measureDraft(row.id)}>
             <td colspan={compact ? 1 : 3} style:--row-indent={`calc(${row.story.depth + 1} * var(--space-4))`}>
               <DraftRow
@@ -451,7 +760,8 @@
               />
             </td>
           </tr>
-        {:else}
+        {:else if row.kind !== 'insert'}
+          {@const gap = gaps?.get(row.id)}
           <tr
             class:is-dragging={dnd.isDragging(row.kind, row.id)}
             data-row-id={row.id}
@@ -460,6 +770,19 @@
             {@attach edit?.canMove ? dnd.target(row) : undefined}
           >
             <th scope="row" class="gantt-title">
+              {#if gap && !dnd.item && insertBefore !== row.id}
+                <button
+                  class="gantt-gap"
+                  data-gantt-insert-trigger
+                  type="button"
+                  tabindex="-1"
+                  aria-label={t('ganttAddAboveRow', { title: row.title })}
+                  aria-disabled={insertion?.draft.sending}
+                  onclick={(event) => void openInsertion(gap, event.currentTarget, row.id)}
+                >
+                  <span><Icon name="plus" /></span>
+                </button>
+              {/if}
               <span class="gantt-title-in" style:--row-indent={`calc(${row.depth} * var(--space-4))`}>
                 {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
                   <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>

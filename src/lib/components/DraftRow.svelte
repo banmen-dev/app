@@ -17,7 +17,8 @@
   // 日本語の変換中の Enter は確定なので作らず、変換中の Esc は変換の取り消しなので素通しする（Safari は確定の Enter の前に compositionend を出すので、keyCode 229 も見る）。
   // lead を渡すと（バックログの木の末尾。#1645）、題の欄の前に種類の選択などを置く（見本は design/kit.js の draftRow の lead）。行は折り返せる形（.is-lead）になる。
   // 変換中でない Esc は書きかけを捨てる（フォーカスは欄に残す。preventDefault するので、引き出しは閉じない）。
-  // 空のまま Enter を押しても、離れても、何も送らない。書きかけで離れたときは、書きかけを残す（自動では作らない）。
+  // 空のまま Enter を押しても、離れても、何も送らない。書きかけは既定で残す。ガントの行間のように閉じる側が書きかけを破棄する場合も、自動では作らない。
+  // submitLabel を渡すと Enter と同じ操作を行うボタンを出す。送信後の題へのフォーカスは focusAfterSubmit で抑えられる。
   // 送っている間は欄を readonly にしてフォーカスを残し、読み上げの領域に「作っています」を出す。
   // attrs を渡すと（ボードの列の末尾。#1501）、題の欄の下に作る前に選ぶ属性（担当と期日のチップ）を置く。値は呼び出し側が持ち、
   // 作れたら呼び出し側が空に戻す。送っている間かどうかを渡す（チップを押せなくする）。Esc で書きかけを捨てるときは ondiscard も呼ぶ。
@@ -34,6 +35,8 @@
     attrs,
     lead,
     ondiscard,
+    submitLabel,
+    focusAfterSubmit,
     draft = new DraftRowState(),
     inactive = false,
   }: {
@@ -60,6 +63,8 @@
     lead?: Snippet<[boolean]>;
     // Esc で書きかけを捨てたとき（属性の選択も捨てるため）
     ondiscard?: () => void;
+    submitLabel?: string;
+    focusAfterSubmit?: () => boolean;
     draft?: DraftRowState;
     // 保持した入力を表示したまま、一時的に送信を止める。
     inactive?: boolean;
@@ -79,27 +84,29 @@
   }
 
   async function submit(): Promise<void> {
-    if (draft.sending || inactive) return;
-    const title = draft.value.trim();
+    // 送信が済む前に呼び出し側が起票欄を閉じても、送信を始めた下書きを更新する。
+    const submitted = draft;
+    if (submitted.sending || inactive) return;
+    const title = submitted.value.trim();
     if (title === '') return;
     const found = problem(title);
     if (found !== null) {
-      draft.error = found;
+      submitted.error = found;
       return;
     }
-    draft.error = null;
-    draft.sending = true;
+    submitted.error = null;
+    submitted.sending = true;
     try {
       const failed = await create(title);
       if (failed === null) {
-        draft.value = '';
+        submitted.value = '';
       } else {
-        draft.error = failed;
+        submitted.error = failed;
       }
     } finally {
-      draft.sending = false;
+      submitted.sending = false;
       await tick();
-      input?.focus();
+      if (focusAfterSubmit?.() !== false) input?.focus();
     }
   }
 
@@ -142,6 +149,11 @@
     oninput={() => (draft.error = null)}
     onkeydown={keydown}
   />
+  {#if submitLabel !== undefined}
+    <button class="btn is-sm is-primary" type="button" aria-disabled={draft.sending || inactive} onclick={submit}>
+      {submitLabel}
+    </button>
+  {/if}
   {#if hint !== undefined}<p class="field-hint draft-hint" class:draft-hint-on-focus={hintOnFocus} id={hintId}>
       {hint}
     </p>{/if}

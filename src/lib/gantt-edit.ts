@@ -1,17 +1,20 @@
 import { EPIC_TITLE_MAX_LENGTH, epicTitleProblem } from '../shared/epic.ts';
-import { epicCreate, epicMove } from '../shared/operations/epic/index.ts';
-import { storyCreate, storyMove } from '../shared/operations/story/index.ts';
+import { epicCreate, epicGet, epicMove } from '../shared/operations/epic/index.ts';
+import { storyCreate, storyGet, storyMove } from '../shared/operations/story/index.ts';
 import { taskCreate, taskMove, type GanttView } from '../shared/operations/task/index.ts';
 import { STORY_TITLE_MAX_LENGTH, storyTitleProblem } from '../shared/story.ts';
 import { TASK_TITLE_MAX_LENGTH, taskTitleProblem } from '../shared/task.ts';
 import { callOperation } from './api.ts';
 import { indexTree, ROOT, type DragItem } from './backlog-drop.ts';
 import type { GanttRow } from './gantt-display.ts';
+import type { GanttFollowingRow, GanttInsertPosition } from './gantt-insert.ts';
 import { t } from './vocabulary.svelte.ts';
 
 export const GANTT_ROOT_DRAFT_ID = 'draft:root';
+export const GANTT_INSERT_DRAFT_ID = 'draft:insert';
 export type GanttTableRow = GanttRow & { done: boolean; overdue: boolean; description: string };
-export type GanttDisplayRow<T extends GanttRow> = T | { kind: 'draft'; id: string; story: T };
+export type GanttDisplayRow<T extends GanttRow> =
+  T | { kind: 'draft'; id: string; story: T } | { kind: 'insert'; id: typeof GANTT_INSERT_DRAFT_ID };
 export type GanttSection<T extends GanttRow> = { id: string; label?: string; rows: GanttDisplayRow<T>[] };
 
 export type GanttEditing = {
@@ -85,14 +88,46 @@ export function ganttTitleProblem(kind: DragItem['kind'], title: string): string
   }
 }
 
+// 作成 API が検査するのは直前の行。隙間の下の行は送信前に読み直す。
+// 確認できたら null、読み取りの失敗と親の変更はエラーのステータスを返す。
+export async function ganttFollowingRowStatus(edit: GanttEditing, row: GanttFollowingRow): Promise<number | null> {
+  const workspace_id = edit.workspaceId;
+  const options = { slug: edit.slug };
+  if (row.kind === 'epic') {
+    const result = await callOperation(epicGet, { workspace_id, epic_id: row.id }, options);
+    return result.ok ? null : result.status;
+  }
+  const result = await callOperation(storyGet, { workspace_id, story_id: row.id }, options);
+  if (!result.ok) return result.status;
+  return result.data.story.epic_id === row.parentId ? null : 409;
+}
+
 export async function createGanttRow(
   edit: GanttEditing,
   kind: DragItem['kind'],
   title: string,
   storyId: string | null,
+  position?: GanttInsertPosition,
+  dueOn?: string | null,
 ) {
   const input = { workspace_id: edit.workspaceId, title };
   const options = { slug: edit.slug };
+  if (position?.kind === 'epic') {
+    return callOperation(epicCreate, { ...input, after_epic_id: position.afterId, due_on: dueOn }, options);
+  }
+  if (position !== undefined) {
+    return callOperation(
+      storyCreate,
+      {
+        ...input,
+        epic_id: position.parentId,
+        after_story_id: position.afterId,
+        issue_type: position.kind === 'issueTask' ? 'task' : position.kind,
+        due_on: dueOn,
+      },
+      options,
+    );
+  }
   switch (kind) {
     case 'epic':
       return callOperation(epicCreate, input, options);
