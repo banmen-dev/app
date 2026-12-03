@@ -32,13 +32,18 @@ export function readDownloadInput<Schema extends z.ZodType>(c: Context<AppEnv>, 
 
 // 本文を上限（バイト）まで読む。Content-Length が無い（chunked の）本文も、読んだ分を数えて上限で止める。
 // 超えたら 413 の invalid_input。操作の定義のほか、画面のエラーの送信（src/server/client-errors.ts）が小さい上限で使う
-export async function readBodyText(c: Context<AppEnv>, maxBytes: number = MAX_BODY_BYTES): Promise<string> {
+// keepBom は先頭の BOM を捨てずに文字列に残す。届いたバイト列のまま署名を確かめる口（Stripe の webhook）が使う
+export async function readBodyText(
+  c: Context<AppEnv>,
+  maxBytes: number = MAX_BODY_BYTES,
+  options: { keepBom?: boolean } = {},
+): Promise<string> {
   const declared = c.req.header('Content-Length');
   if (declared !== undefined && Number(declared) > maxBytes) throw new ApiError(413, 'invalid_input');
   const body = c.req.raw.body;
   if (body === null) return '';
   const reader = body.getReader();
-  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false });
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: options.keepBom === true });
   const chunks: string[] = [];
   let received = 0;
   for (;;) {

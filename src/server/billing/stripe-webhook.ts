@@ -36,7 +36,8 @@ export function stripeWebhookRoutes(options: StripeWebhookOptions = {}): Hono<Ap
     const secret = stripeSecret(c.env, 'STRIPE_WEBHOOK_SECRET');
     if (secret === undefined) throw new ApiError(503, 'unavailable');
 
-    const raw = await readBodyText(c, STRIPE_WEBHOOK_MAX_BODY_BYTES);
+    // 署名は届いたバイト列に付くので、先頭の BOM も捨てずに残す
+    const raw = await readBodyText(c, STRIPE_WEBHOOK_MAX_BODY_BYTES, { keepBom: true });
     const at = now();
     if (!(await verifyStripeSignature(raw, c.req.header('Stripe-Signature'), secret, at))) {
       throw new ApiError(400, 'invalid_input');
@@ -49,8 +50,28 @@ export function stripeWebhookRoutes(options: StripeWebhookOptions = {}): Hono<Ap
       return c.json({ received: true });
     }
     const handler = Object.hasOwn(handlers, event.type) ? handlers[event.type] : undefined;
-    // 投げた例外は app.onError が 500 にする（記録しないので、Stripe の再送で処理し直す）
-    if (handler !== undefined) await handler(event, c.env);
+    // 処理が投げたものは何でも（ApiError も Error でない値も）決まった形の 500 にし、記録しない（Stripe の再送で処理し直す）。
+    // 投げた値の中身（顧客のメールなどを含みうる）はログに出さない
+    if (handler !== undefined) {
+      try {
+        await handler(event, c.env);
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            source: 'stripe_webhook',
+            requestId: c.get('requestId'),
+            result: 'failed',
+            eventId: event.id,
+            type: event.type,
+            errorName: safeErrorName(error),
+          }),
+        );
+        // 決まった文言の Error を投げ直し、app.onError に 500 の internal を返させる（ApiError は 500 を持たない）
+        // eslint-disable-next-line preserve-caught-error -- 投げた値は顧客のメールなどを含みうるので、cause にも渡さない
+        throw new Error('Stripe の webhook の処理が失敗した');
+      }
+    }
     await recordStripeEvent(c.env, { id: event.id, type: event.type, at });
     logEvent(c.get('requestId'), handler === undefined ? 'ignored' : 'handled', event);
     return c.json({ received: true });
@@ -109,4 +130,10 @@ function organizationIdOf(event: StripeEvent): string | null {
   if (isOrganizationId(fromMetadata)) return fromMetadata;
   const reference = 'client_reference_id' in object ? object.client_reference_id : undefined;
   return isOrganizationId(reference) ? reference : null;
+}
+
+const SAFE_ERROR_NAMES = new Set(['Error', 'TypeError', 'RangeError', 'ApiError', 'StripeApiError']);
+
+function safeErrorName(error: unknown): string {
+  return error instanceof Error && SAFE_ERROR_NAMES.has(error.name) ? error.name : 'UnknownError';
 }
