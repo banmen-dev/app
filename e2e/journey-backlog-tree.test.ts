@@ -65,8 +65,8 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   const tree = page.locator('.tree');
   for (const [name, glyph] of [
     ['エピック', 'zap'],
-    ['ストーリー', 'book-open'],
-    ['サブタスク', 'list-tree'],
+    ['ストーリー', 'bookmark'],
+    ['サブタスク', 'corner-down-right'],
   ]) {
     const icon = tree.getByRole('img', { name, exact: true });
     await expect(icon).toBeVisible();

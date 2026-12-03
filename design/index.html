@@ -88,7 +88,15 @@ const { D, t, icon, issueTypeIcon, avatar, avatarOf, pts, dueChip, book, sprintN
 const COLORS = [
   ["地と線", [["地", "--color-bg", "画面の地"], ["面", "--color-surface", "台帳、面、入力欄"], ["一段下", "--color-sunken", "メニュー、列、タグ"], ["枠", "--color-line", "記録の区切り線（カード、表、メニューの境）"], ["操作部品の枠", "--color-control-edge", "入力欄、選択欄、検索、ボタンの枠（地と 3:1 以上）"],["罫", "--color-rule", "行を分ける線"]]],
   ["文字", [["文字", "--color-fg", "本文"], ["弱", "--color-muted", "補足、ラベル"], ["淡", "--color-faint", "押す前の操作、未入力"]]],
-  ["役割", [["操作", "--color-accent", "操作、選択、進み"], ["操作の淡", "--color-accent-soft", "選択の地"], ["完了", "--color-done", "完了の印"], ["印", "--color-stamp", "通知の数と未読の点"], ["金", "--color-gold", "今日やるの印、エピックだけ"], ["金の淡", "--color-gold-soft", "今日やるの地"], ["お気に入り", "--color-favorite", "塗った星だけ"]]],
+  ["役割", [["操作", "--color-accent", "操作、選択、進み"], ["操作の淡", "--color-accent-soft", "選択の地"], ["完了", "--color-done", "完了の印"], ["印", "--color-stamp", "通知の数と未読の点"], ["金", "--color-gold", "今日やるの印とガントの今日の目印"], ["金の淡", "--color-gold-soft", "今日やるの地"], ["お気に入り", "--color-favorite", "塗った星だけ"]]],
+  ["課題タイプ", [
+    ["エピック", "--color-type-epic", "エピックの線画とガントのバー"],
+    ["エピックの淡", "--color-type-epic-soft", "エピックの区分とガントのバーの地"],
+    ["ストーリー", "--color-type-story", "ストーリーの線画"],
+    ["バグ", "--color-type-bug", "バグの線画"],
+    ["タスク", "--color-type-task", "タスクの線画"],
+    ["サブタスク", "--color-type-subtask", "サブタスクの線画"],
+  ]],
   ["状態", [["危", "--color-danger", "期限切れ、重量オーバー"], ["注", "--color-warn", "今週が期限、未見積もり"], ["良", "--color-ok", "取り込み元で完了、余力あり"]]],
 ];
 const SCREENS = [
@@ -237,7 +245,7 @@ const SECTIONS = [
   ["screens", "画面の見本", () => block("screens", "画面の見本", "部品だけで組んだ画面。メニューから行き来でき、サブタスクを押すと詳細が開く。各画面の上の帯の「見本」で、使い込んだ状態と最初の日（一般、リーダー、管理者）を切り替えられる。",
     `<div class="screens">${SCREENS.map(([href, name, note]) => `<a href="${href}"><b>${typeof name === "function" ? name() : name}</b><span>${note}</span></a>`).join("")}</div>`)],
   ["colors", "色", () => block("colors", "色", "色は役割で名前を付ける。部品は tokens.css の変数だけを使い、素の値を書かない。テーマを切り替えると、同じ名前のまま値が入れ替わる。",
-    colorBlock(), ["完了の色は完了の印だけ、金の色は今日やるの印とエピックだけに使い、他の意味を持たせない。", "状態の色は、必ずアイコンか文字と一緒に使う（色だけで区別しない）。", "操作の色は操作と選択と進みの色。飾りには使わない。"])],
+    colorBlock(), ["完了の色は完了の印だけ、金の色は今日やるの印とガントの今日の目印に使い、他の意味を持たせない。", "状態の色は、必ずアイコンか文字と一緒に使う（色だけで区別しない）。", "操作の色は操作と選択と進みの色。飾りには使わない。"])],
   ["type", "文字", () => block("type", "文字", "書体は Noto Sans JP に統一し、用途を4つの変数で表す。",
     `<div>
       <div class="type-row"><span class="cat-name">--font-display<br>2xl / --weight-display</span><span class="page-title">今日やること</span></div>
@@ -271,7 +279,7 @@ const SECTIONS = [
   ["icons", "アイコン", () => block("icons", "アイコン", "24px の格子に線だけで描く。icons.js を読み込むとスプライトが入る。",
     `<div class="field"><span class="field-label">すべて</span><div class="cat-grid" style="grid-template-columns:repeat(auto-fill,minmax(96px,1fr))">${(window.SQ_ICONS || []).map((n) => `<div class="icon-cell">${icon(n)}<span>${n}</span></div>`).join("")}</div></div>`,
     ["アイコンは文字の代わりにしない。意味のある操作には文字か aria-label を付ける。", "本番では、同じ描き方の OSS のアイコンセット（Lucide など）に置き換えてよい。"], `&lt;svg class="ico"&gt;&lt;use href="#i-sun"/&gt;&lt;/svg&gt;`)],
-  ["issue-types", "課題タイプ", () => block("issue-types", "課題タイプ", "題の前に置く、課題タイプごとの線画。",
+  ["issue-types", "課題タイプ", () => block("issue-types", "課題タイプ", "題の前に置く、課題タイプごとに形と色の異なる線画。",
     `<div class="cat-row">${["epic", "story", "bug", "task", "subtask"].map((type) => issueTypeIcon(type, "visible")).join("")}</div>`,
     ["単独の印は辞書の種類名で読み上げる。横に種類名を出すときは、文字だけを読み上げる。"], ".issue-type-icon / IssueTypeIcon.svelte")],
   ["mobile-navigation", "スマホのタブバー", () => block("mobile-navigation", "スマホのタブバーと浮きメニュー", "760px以下で下に浮くタブバー。今日やること、お気に入り、バックログ、すべてのメニューの順。各画面の見本をスマホ幅で開くと、最後のボタンから組織とワークスペースを切り替えられる。",
@@ -450,7 +458,7 @@ const SECTIONS = [
     return block("gantt", "ガントチャート", "左の表（題の木、担当、状態）と右の時間軸を並べ、1行を1つのバーか印で描く。バーは開始日から期日まで。空の端はスプリントなどから補い、補った端は破線の縁にする。",
     `<div class="field"><span class="field-label">本番の週表示</span><a href="gantt.html?view=weekly">月・スプリント・週の見出し、「今日」の段、狭い幅の担当・状態、短いバーと右端の日付を確かめる</a></div>` +
     `<div class="field"><span class="field-label">月初の週表示</span><a href="gantt.html?view=month-start">12月の見出しと「今日」の札を確かめる</a></div>` +
-    `<div class="field"><span class="field-label">広い幅の全体（週の目盛り）。エピックは金、ほかは操作の色。破線の縁は補った端、菱形は片方の日付だけの行、細い縦線は今日、依存は直角の線と矢じり</span>${SQ.ganttToolbar("week")}${SQ.gantt(SQ.D.gantt, { scale: "week" })}${SQ.ganttLegend()}</div>` +
+    `<div class="field"><span class="field-label">広い幅の全体（週の目盛り）。エピックは課題タイプの色、ほかは操作の色。破線の縁は補った端、菱形は片方の日付だけの行、細い縦線は今日、依存は直角の線と矢じり</span>${SQ.ganttToolbar("week")}${SQ.gantt(SQ.D.gantt, { scale: "week" })}${SQ.ganttLegend()}</div>` +
     `<div class="field"><span class="field-label">サブタスクの前後関係</span><a href="gantt.html?view=dependencies">矢印、日程の食い違いの警告、畳まれた相手の印、バーの持ち手</a></div>` +
     `<div class="field"><span class="field-label">編集できる左表</span><a href="gantt.html?view=editing">起票欄、担当チップ、行メニューを幅を変えて確かめる</a>${SQ.gantt(SQ.D.gantt, { editing: true })}</div>` +
     `<div class="field"><span class="field-label">絞り込みとグループ</span><a href="gantt.html?view=filtered&amp;group=assignee&amp;hideDone=1">担当でまとめ、完了を隠した状態と日付なし一覧</a></div>` +

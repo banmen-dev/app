@@ -26,11 +26,16 @@ test('通知を開いて既読にし、受信箱でタスクの取り込み元�
   await page.goto('/hibari/notifications');
   const title = '有給の残日数を一覧に出す';
   const issueNotification = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: title }) });
+  const issueIcon = issueNotification.getByRole('img', { name: 'サブタスク', exact: true });
+  await expect(issueIcon).toBeVisible();
+  await expect(issueIcon.locator('use')).toHaveAttribute('href', '#i-corner-down-right');
   const issueKey = issueNotification.locator('[data-issue-key^="SCRUM-"]');
   await expect(issueKey).toBeVisible();
   await expect(issueNotification.getByText('担当に設定されました', { exact: true })).toBeVisible();
   const key = await issueKey.getAttribute('data-issue-key');
-  await issueNotification.getByRole('link', { name: title }).click();
+  const issueLink = issueNotification.getByRole('link', { name: title });
+  await expect(issueLink).toHaveAccessibleDescription(`サブタスク 課題 ID ${key}`);
+  await issueLink.click();
   await expect(page.getByRole('dialog', { name: title }).locator(`[data-issue-key="${key}"]`)).toBeVisible();
 
   await signIn(context, baseURL, 'member');
