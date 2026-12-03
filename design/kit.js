@@ -319,9 +319,9 @@
     ganttAddBelow: "下に追加",
     ganttAddAboveRow: "{title}の上に追加",
     ganttInsert: "行の間に課題を追加",
+    ganttRootCreate: "末尾に課題を追加",
     ganttInsertPlaceholder: "題を入力",
     ganttCreate: "作成",
-    ganttDraftPlaceholder: "題を打って Enter",
     storyTitleExample: "〇〇として、△△のために、□□したい",
     storyTitleHint: "「{example}」の形で、ユーザーの視点から書けます。",
     storyTitleDraftHint: "「{example}」の形で、ユーザーの視点から書けます。Enter で作成します。",
@@ -863,26 +863,16 @@
     epic: t("epic"), story: t("story"),
     ...(backlog ? { bug: t("bug"), issueTask: t("issueTask") } : {}), task: t("task"),
   });
-  const ganttDraftWidth = matchMedia("(max-width: 1000px)");
   function draftTitlePlaceholder(key, kind, fallback) {
     if (key === "gantt-gap") return t("ganttInsertPlaceholder");
-    if (key === "gantt-root" && ganttDraftWidth.matches) return t("ganttDraftPlaceholder");
     return kind === "story" ? t("storyTitleExample") : fallback;
   }
-  ganttDraftWidth.addEventListener("change", () => {
-    const input = document.querySelector('[data-draft="kind:gantt-root"]');
-    if (input) input.placeholder = draftTitlePlaceholder("gantt-root", draftKind, `${t(draftKind)}を足す（題を打って Enter）`);
-  });
-  function draftKindRow(key = "root") {
-    const words = draftKindWords(key === "root");
+  function draftKindRow() {
+    const words = draftKindWords(true);
     const selected = words[draftKind] ? draftKind : "task";
-    const kinds = Object.entries(words);
-    const name = key === "root" ? "draft-kind" : `draft-kind-${key}`;
-    const radios = `<div class="segmented" role="radiogroup" aria-label="足す種類">${kinds.map(([k, label]) =>
-      `<label><input type="radio" name="${name}" value="${k}" data-draft-kind${k === selected ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div>`;
-    const select = key === "root" ? "" : `<select class="select gantt-sample-kind" aria-label="足す種類" data-draft-kind>${kinds.map(([k, label]) =>
-      `<option value="${k}"${k === selected ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>`;
-    return draftRow("kind", key, `${words[selected]}を足す`, undefined, radios + select, selected);
+    const radios = `<div class="segmented" role="radiogroup" aria-label="足す種類">${Object.entries(words).map(([k, label]) =>
+      `<label><input type="radio" name="draft-kind" value="${k}" data-draft-kind${k === selected ? " checked" : ""}><span>${esc(label)}</span></label>`).join("")}</div>`;
+    return draftRow("kind", "root", `${words[selected]}を足す`, undefined, radios, selected);
   }
   // ボードの列の末尾の空の行の下に並べる、作る前に選ぶ担当と期日のチップ（.draft-attrs。本番の DraftAttrs。#1501）。
   // 選んだ値は見本の中の draftChoices に列ごとに持ち、題を打って Enter で作ると、そのタスクに付けて空に戻す
@@ -1882,13 +1872,13 @@
     return { gaps, after };
   }
 
-  function ganttSampleInsert({ kinds, parent }, kind) {
+  function ganttSampleInsert({ kinds, parent }, kind, root = false) {
     const choices = draftKindWords(true);
     const selected = kinds.includes(kind) ? kind : kinds[0];
     const lead = `<select class="select" aria-label="${t("treeAddKind")}" data-gantt-insert-kind data-parent="${parent ?? ""}">${kinds.map((k) => `<option value="${k}"${k === selected ? " selected" : ""}>${esc(choices[k])}</option>`).join("")}</select>`;
     const submit = `<button class="btn is-sm is-primary" type="button" data-gantt-insert-submit>${t("ganttCreate")}</button>`;
     const due = t("due");
-    return draftRow("insert", "gantt-gap", t("ganttInsert"), t("ganttInsertPlaceholder"), lead, selected, submit)
+    return draftRow("insert", "gantt-gap", t(root ? "ganttRootCreate" : "ganttInsert"), t("ganttInsertPlaceholder"), lead, selected, submit)
       + `<div class="draft-attrs"><span class="row-menu attr-chip">
         <button class="chip chip-btn is-unset" type="button" data-gantt-insert-due-chip aria-haspopup="dialog" aria-expanded="false" aria-label="${due}: 未設定"><span class="chip-text">${due}</span>${icon("chevron")}</button>
         <div class="account-menu-list row-menu-list attr-panel" role="dialog" data-gantt-insert-due-panel aria-label="${due}を選ぶ" hidden>
@@ -1942,7 +1932,7 @@
     const deps = opts.dependencies ? ganttDependencyExample(g, items, shown, first, days, scale) : paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
     const head = `<thead><tr><th scope="col" class="gantt-title">題</th>${personal ? "" : '<th scope="col" class="gantt-who">担当</th>'}<th scope="col" class="gantt-state">状態</th></tr></thead>`;
     const body = [], lanes = [];
-    const draft = (id, html, depth) => `<tr class="gantt-draft${id === "root" ? " gantt-root-draft" : ""}" data-gantt-draft-row="${id}"><td colspan="3"${id === "root" ? "" : ` style="--row-indent:calc(${depth} * var(--space-4))"`}>${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
+    const draft = (id, html, depth) => `<tr class="gantt-draft" data-gantt-draft-row="${id}"><td colspan="3" style="--row-indent:calc(${depth} * var(--space-4))">${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
     const blankLane = (id) => `<div class="gantt-lane" data-gantt-draft-lane="${id}"></div>`;
     const { gaps, after } = editing && opts.insertBefore !== false ? ganttSampleGaps(shown) : { gaps: new Map(), after: new Map() };
     const insertBefore = opts.insertBefore === true ? gaps.keys().next().value : opts.insertBefore;
@@ -1994,7 +1984,12 @@
       lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true, dependencies: opts.dependencies }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
     }
     if (draftStory) addStoryDraft();
-    const footer = editing ? `<tfoot>${draft("root", draftKindRow("gantt-root"), 1)}</tfoot>` : "";
+    const createLabel = `${icon("plus")}${t("ganttCreate")}`;
+    const footer = editing ? `<tfoot><tr class="gantt-draft gantt-root-draft${opts.rootOpen ? " gantt-insert-draft" : ""}" data-gantt-draft-row="root"><td colspan="3">${opts.rootOpen
+      ? ganttSampleInsert({ kinds: Object.keys(draftKindWords(true)), parent: null }, opts.insertKind ?? "task", true)
+      : opts.footerHref
+        ? `<a class="btn is-sm is-quiet gantt-root-create" href="${esc(opts.footerHref)}">${createLabel}</a>`
+        : `<button type="button" class="btn is-sm is-quiet gantt-root-create" data-gantt-root-create>${createLabel}</button>`}</td></tr></tfoot>` : "";
     if (editing) lanes.push(blankLane("root"));
     const todayFrom = dayIndex(g.today ?? D.today) - first;
     const undatedRows = filteredExample ? (g.undated || []).map(task).filter((ref) => ref && (!opts.hideDone || !ref.doneAt)) : [];

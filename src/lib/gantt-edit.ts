@@ -6,6 +6,7 @@ import { STORY_TITLE_MAX_LENGTH, storyTitleProblem } from '../shared/story.ts';
 import { TASK_TITLE_MAX_LENGTH, taskTitleProblem } from '../shared/task.ts';
 import { callOperation } from './api.ts';
 import { indexTree, ROOT, type DragItem } from './backlog-drop.ts';
+import type { BacklogDraftKind } from './draft-kind.ts';
 import type { GanttRow } from './gantt-display.ts';
 import type { GanttFollowingRow, GanttInsertPosition } from './gantt-insert.ts';
 import { t } from './vocabulary.svelte.ts';
@@ -74,7 +75,8 @@ const titleRules = {
   task: { problem: taskTitleProblem, max: TASK_TITLE_MAX_LENGTH },
 };
 
-export function ganttTitleProblem(kind: DragItem['kind'], title: string): string | null {
+export function ganttTitleProblem(draftKind: BacklogDraftKind, title: string): string | null {
+  const kind = draftKind === 'bug' || draftKind === 'issueTask' ? 'story' : draftKind;
   const { problem, max } = titleRules[kind];
   switch (problem(title)) {
     case 'too_long':
@@ -104,35 +106,30 @@ export async function ganttFollowingRowStatus(edit: GanttEditing, row: GanttFoll
 
 export async function createGanttRow(
   edit: GanttEditing,
-  kind: DragItem['kind'],
+  kind: BacklogDraftKind,
   title: string,
   storyId: string | null,
-  position?: GanttInsertPosition,
+  position?: Pick<GanttInsertPosition, 'parentId' | 'afterId'>,
   dueOn?: string | null,
 ) {
-  const input = { workspace_id: edit.workspaceId, title };
+  const input = { workspace_id: edit.workspaceId, title, ...(dueOn === undefined ? {} : { due_on: dueOn }) };
   const options = { slug: edit.slug };
-  if (position?.kind === 'epic') {
-    return callOperation(epicCreate, { ...input, after_epic_id: position.afterId, due_on: dueOn }, options);
-  }
-  if (position !== undefined) {
-    return callOperation(
-      storyCreate,
-      {
-        ...input,
-        epic_id: position.parentId,
-        after_story_id: position.afterId,
-        issue_type: position.kind === 'issueTask' ? 'task' : position.kind,
-        due_on: dueOn,
-      },
-      options,
-    );
-  }
   switch (kind) {
     case 'epic':
-      return callOperation(epicCreate, input, options);
+      return callOperation(epicCreate, { ...input, after_epic_id: position?.afterId }, options);
     case 'story':
-      return callOperation(storyCreate, input, options);
+    case 'bug':
+    case 'issueTask':
+      return callOperation(
+        storyCreate,
+        {
+          ...input,
+          epic_id: position?.parentId ?? null,
+          after_story_id: position?.afterId,
+          issue_type: kind === 'issueTask' ? 'task' : kind,
+        },
+        options,
+      );
     case 'task':
       return callOperation(taskCreate, { ...input, story_id: storyId }, options);
   }

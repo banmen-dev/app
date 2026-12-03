@@ -3,6 +3,7 @@ import { storyComplete } from '../src/shared/operations/story/story-complete.ts'
 import { ganttView } from '../src/shared/operations/task/gantt-view.ts';
 import { taskUpdate } from '../src/shared/operations/task/task-update.ts';
 import { taskDetail } from '../src/shared/operations/task/task-detail.ts';
+import { taskCreate } from '../src/shared/operations/task/task-create.ts';
 import { storyCreate } from '../src/shared/operations/story/story-create.ts';
 import { workspaceClose } from '../src/shared/operations/workspace/workspace-close.ts';
 import { workspaceCreate } from '../src/shared/operations/workspace/workspace-create.ts';
@@ -29,11 +30,6 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
       leader_user_id: '019a0000-0000-7000-8000-000000000301',
     }),
   );
-  const { story: closed } = storyCreate.output.parse(
-    await post(storyCreate.name, { workspace_id, title: '受け付けを終える' }),
-  );
-  await post(storyComplete.name, { workspace_id, story_id: closed.id });
-
   const workspace = `/aoba/w/${workspace_id}`;
   await page.goto(`${workspace}/gantt`);
   await page.getByRole('radio', { name: '月', exact: true }).check();
@@ -44,27 +40,68 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     table.getByRole('row').filter({ has: page.getByRole('link', { name: title, exact: true }) });
   const root = page.locator('.gantt-root-draft');
 
+  const createTrigger = root.getByRole('button', { name: '作成', exact: true });
+  const rootInput = root.getByRole('textbox', { name: '末尾に課題を追加' });
+  const kindSelect = root.getByRole('combobox', { name: '足す種類' });
+  const { today } = ganttView.output.parse(
+    await post(ganttView.name, { workspace_id, from: '2026-11-30', to: '2026-11-30' }),
+  );
+  const due = addDays(today, 1);
+  await expect(table.locator('tbody [data-row-id]')).toHaveCount(0);
+  await expect(rootInput).toHaveCount(0);
+  await createTrigger.press('Enter');
+  await expect(rootInput).toBeFocused();
+  await expect(kindSelect.locator('option')).toHaveText(['エピック', 'ストーリー', 'バグ', 'タスク', 'サブタスク']);
+
   async function addRoot(kind: string, title: string) {
-    await root.getByRole('radio', { name: kind }).check();
-    const input = root.getByRole('textbox', { name: `${kind}を足す` });
-    if (kind === 'ストーリー') {
-      await expect(input).toHaveValue('');
-      await expect(input).toHaveAttribute('placeholder', '〇〇として、△△のために、□□したい');
-      await expect(input).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
-    }
-    await input.fill(title);
-    await input.press('Enter');
+    await kindSelect.selectOption(kind);
+    if (kind === 'story') await expect(rootInput).toHaveAccessibleDescription(/ユーザーの視点から書けます/);
+    await root.getByRole('button', { name: '期日: 未設定' }).press('Enter');
+    const date = root.locator('input[type="date"]');
+    await date.fill(due);
+    await date.press('Enter');
+    await rootInput.fill(title);
+    await rootInput.press('Enter');
     await expect(link(title)).toBeVisible();
-    await expect(input).toHaveValue('');
+    await expect(rootInput).toHaveValue('');
+    await expect(rootInput).toBeFocused();
   }
 
   const first = '受付の画面を直す';
   const second = '確認メールを送る';
   const parent = '申し込み時の表示を直す';
-  await post(storyCreate.name, { workspace_id, title: parent, issue_type: 'bug' });
-  await addRoot('エピック', '申し込みを改善する');
-  await addRoot('ストーリー', '申し込みを受けられる');
-  await addRoot('サブタスク', first);
+  const epic = '申し込みを改善する';
+  const story = '申し込みを受けられる';
+  const bug = '申し込み後の表示を直す';
+  const task = '申し込み手順を整える';
+  const olderDue = addDays(today, -200);
+  await addRoot('epic', '申し込みの手順を決める');
+  await addRoot('epic', epic);
+  const { story: closed } = storyCreate.output.parse(
+    await post(storyCreate.name, { workspace_id, title: '受け付けを終える' }),
+  );
+  await post(storyComplete.name, { workspace_id, story_id: closed.id });
+
+  await post(storyCreate.name, { workspace_id, title: parent, issue_type: 'bug', due_on: due });
+  await post(taskCreate.name, { workspace_id, title: '過去の受付手順を確認する', due_on: olderDue });
+  await addRoot('story', story);
+  await addRoot('bug', bug);
+  await addRoot('issueTask', task);
+  await addRoot('task', first);
+  const created = ganttView.output.parse(await post(ganttView.name, { workspace_id, from: olderDue, to: due }));
+  expect(created.epics.at(-1)).toMatchObject({ title: epic, due_on: due });
+  expect(created.stories.slice(-3)).toMatchObject([
+    { title: story, issue_type: 'story', due_on: due },
+    { title: bug, issue_type: 'bug', due_on: due },
+    { title: task, issue_type: 'task', due_on: due },
+  ]);
+  expect(created.tasks).toMatchObject([
+    { title: '過去の受付手順を確認する', due_on: olderDue },
+    { title: first, due_on: due },
+  ]);
+  await rootInput.press('Escape');
+  await expect(createTrigger).toBeFocused();
+  await expect(rootInput).toHaveCount(0);
   const childDraft = table.getByRole('textbox', { name: `サブタスクを足す: ${parent}` });
   await childDraft.fill(second);
   await table.getByRole('button', { name: `${parent}の配下を閉じる` }).click();
@@ -148,20 +185,25 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   expect(details.story).toBeNull();
   await expect(row(second).locator('.gantt-title-in')).toHaveCSS('padding-inline-start', '0px');
 
-  const { today } = ganttView.output.parse(
-    await post(ganttView.name, { workspace_id, from: '2026-11-30', to: '2026-11-30' }),
-  );
+  await dragTo(page, grip, root, 'middle', async () => {
+    await expect(root).toHaveAttribute('data-drop', 'into');
+  });
+  await expect(row(first).locator('.gantt-title-in')).toHaveCSS('padding-inline-start', '0px');
+  await dragTo(page, grip, row(parent), 'middle');
+  await expect(row(first).locator('.gantt-title-in')).toHaveCSS('padding-inline-start', '16px');
+
   const firstId = await link(first).getAttribute('data-task-id');
   await post(taskUpdate.name, { workspace_id, task_id: firstId, due_on: addDays(today, -1) });
   await page.reload();
   await page.setViewportSize({ width: 800, height: 844 });
   await expect.poll(async () => (await page.locator('.gantt-scroll').boundingBox())?.width ?? 0).toBeGreaterThan(100);
   await page.setViewportSize({ width: 390, height: 844 });
-  const kindSelect = root.getByRole('combobox', { name: '足す種類' });
+  await expect.poll(async () => (await createTrigger.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  await createTrigger.press('Enter');
+  await expect(rootInput).toBeFocused();
   await kindSelect.selectOption('story');
-  const compactStory = root.getByRole('textbox', { name: 'ストーリーを足す' });
-  await expect(compactStory).toHaveAttribute('placeholder', '題を打って Enter');
-  await expect(compactStory).toHaveAccessibleDescription(/〇〇として、△△のために、□□したい/);
+  await expect(rootInput).toHaveAttribute('placeholder', '題を入力');
+  await expect(rootInput).toHaveAccessibleDescription(/〇〇として、△△のために、□□したい/);
   await kindSelect.selectOption('task');
   const compactAssignee = row(first).getByRole('button', { name: '担当: ミナト' });
   await expect(row(first).locator('.gantt-compact-state').getByText('期日切れ')).toBeVisible();
@@ -191,7 +233,6 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     .toBe(true);
 
   // 書き込みと再取得の結果を別々に扱い、書き直して二重に作ることを防ぐ。
-  const rootInput = root.getByRole('textbox', { name: 'サブタスクを足す' });
   const restoreGanttView = await failOperation(page, ganttView, { slug: 'aoba' }, 503, 'unavailable');
   const afterRetry = '帳票を照合する';
   await rootInput.fill(afterRetry);

@@ -11,6 +11,7 @@ Playwright で実装と見本の同じ状態を撮り、独立した採点役が
 | `board` | `list` | `/hibari/w/<ID>/board` | seed の `otherOrg` でデザイン相談室の進行中のスプリントを開く | [ボード](../../design/sprint.html) |
 | `today` | `list` | `/aoba` | seed の管理者で開き、既存タスク1件に「今日やる」の印を付けて読み直す | [今日やることの一覧](../../design/today.html) |
 | `gantt` | `list` | `/aoba/w/<ID>/gantt` | seed のワークスペースに期間と片端の日付を持つ行を作る | [ガントチャートの週表示](../../design/gantt.html?view=weekly) |
+| `gantt` | `footer` | `/aoba/w/<ID>/gantt` | 最下段の「＋作成」を開く | [ガントチャートの最下段の起票欄](../../design/gantt.html?view=editing&create=1) |
 | `my-gantt` | `list` | `/aoba/gantt` | seed の管理者の担当を2つのワークスペースに作る | [自分のガント](../../design/gantt.html?view=personal) |
 
 - 差分が触った状態だけを選ぶ。新しい画面は登録した全状態、全画面に効く差分は登録した全状態を選ぶ。
@@ -18,7 +19,7 @@ Playwright で実装と見本の同じ状態を撮り、独立した採点役が
 
 ## 撮影する
 
-作業用ワークツリーで `pnpm screen-review <画面> [<状態>...] [--round <1–3>] [--exclusions <path>]` を実行する。周の既定は1で、状態を省くとその画面の登録済みの全状態を撮る。初回は `pnpm screen-review today list` で撮れる。
+作業用ワークツリーで `pnpm screen-review <画面> [<状態>] [--round <1–3>] [--exclusions <path>]` を実行する。周の既定は1で、状態を省くと `list` を撮る。ガントの最下段の起票欄は `pnpm screen-review gantt footer` で撮る。
 
 - 開発サーバーのポートは `pnpm dev` と同じ決め方に従う。既に使用中なら、自分で起動した同じワークツリーのサーバーを止めるか、`DEV_PORT_OFFSET` で空いているポートにずらす。
 - コマンドは撮影専用の開発サーバーと使い捨てのローカル D1 を使う。seed を流してから専用のブラウザに seed のセッション Cookie を置き、テーマをマイプロフィールの API で保存する。見本のテーマは `sq-design-theme` に置く。用語はスクラムの言葉に固定する。seed、Worker、ブラウザの日付は直近の水曜10時（日本時間）に揃え、`capture.json` に時刻を記録する。

@@ -3224,7 +3224,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-draft .draft-row { border-top: 0; padding-inline-start: var(--row-indent, var(--space-3)); }
 .gantt-draft .draft-error { padding-inline-start: calc(var(--row-indent, var(--space-3)) + var(--space-5) + var(--space-2)); }
 .gantt-gap { display: none; }
-.gantt-table .gantt-insert-draft td { background: var(--color-surface); border-block-start: 1px solid var(--color-accent); }
+.gantt-table .gantt-insert-draft td { border-block-start: 1px solid var(--color-accent); }
+.gantt-table .gantt-insert-draft:not([data-drop="into"]) td { background: var(--color-surface); }
 .gantt-insert-draft .draft-attrs { padding: 0 var(--space-3) var(--space-2); }
 @media (max-width: 760px) {
   .gantt-insert-draft td {
@@ -3232,7 +3233,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   }
 }
 @media (max-width: 760px), (pointer: coarse) {
-  .gantt-insert-draft :is(.draft-row > .btn, .draft-attrs .chip-btn) { min-height: 44px; }
+  .gantt-root-create, .gantt-insert-draft :is(.draft-row > .btn, .draft-attrs .chip-btn) { min-height: 44px; }
   .gantt-insert-draft .draft-attrs .chip-btn::after { content: none; }
 }
 @media (width > 760px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
@@ -3273,8 +3274,6 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-gap:is(:hover, :focus-visible)::after,
   .gantt-gap:is(:hover, :focus-visible) > span { visibility: visible; }
 }
-.gantt-root-draft .select { width: auto; max-width: 100%; }
-[data-gantt-edit-sample] tfoot .gantt-sample-kind { display: none; }
 .gantt-table :is(.chip-btn, .row-menu-btn):focus-visible { outline-offset: calc(-1 * var(--space-half)); }
 @media (max-width: 1000px) {
   .gantt.has-edit {
@@ -3285,8 +3284,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.has-edit .gantt-table :is(.gantt-who, .gantt-state, col.is-who, col.is-state) { display: none; }
   .gantt.has-edit .gantt-title-in { gap: 0; }
   .gantt.has-edit .gantt-title-in > .issue-type-icon { margin-inline-end: var(--space-1); }
-  [data-gantt-edit-sample] .gantt-title-in > .row-menu, [data-gantt-edit-sample] tfoot .segmented { display: none; }
-  [data-gantt-edit-sample] tfoot .gantt-sample-kind { display: block; }
+  [data-gantt-edit-sample] .gantt-title-in > .row-menu { display: none; }
   .gantt.has-edit.is-weekly {
     --gantt-title-height: max(calc(var(--space-10) + var(--space-1)), calc(2 * var(--text-md) * var(--leading-tight)));
     --gantt-actions-height: calc(var(--space-10) + var(--space-1));

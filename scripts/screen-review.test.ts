@@ -31,6 +31,9 @@ test('ガントチャートの一覧を指定すると画面名と周で撮影�
   const options = screenReviewOptions(['gantt', 'list', '--round', '3']);
   assert.deepEqual(options, { screen: 'gantt', state: 'list', round: '3', exclusions: undefined });
   assert.equal(screenReviewOutput('/project', options), resolve('/project', 'screen-review-results/gantt/list/3'));
+  const footer = screenReviewOptions(['gantt', 'footer']);
+  assert.equal(screenReviewOutput('/project', footer), resolve('/project', 'screen-review-results/gantt/footer/1'));
+  assert.throws(() => screenReviewOptions(['my-gantt', 'footer']));
   assert.throws(() => screenReviewOptions(['gantt', 'empty']));
   assert.equal(screenReviewOptions(['backlog']).screen, 'backlog');
   assert.equal(screenReviewOptions(['backlog-search']).screen, 'backlog-search');
