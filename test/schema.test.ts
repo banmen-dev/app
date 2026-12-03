@@ -45,6 +45,56 @@ test('設定済みの接頭辞は SQL でも変更と解除ができない', asy
   await expect(update(null)).rejects.toThrow(/issue_prefix is immutable/);
 });
 
+describe('稼働の基準と月の上書きのスキーマ', () => {
+  test('日次の基準は有効な月・範囲内の値・同じ人同じ月に1行を受け付ける', async () => {
+    const org = await createOrganization();
+    const user = await createUser(org);
+    const insert = (month: string, hours: number, tolerance: number, weekdays: number) =>
+      run(
+        'INSERT INTO user_capacity_settings (user_id, effective_month, daily_hours, tolerance_percent, working_weekdays, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        user.id,
+        month,
+        hours,
+        tolerance,
+        weekdays,
+        AT,
+      );
+    await expect(insert('2026-13', 8, 12.5, 62)).rejects.toThrow(/CHECK/);
+    await expect(insert('2026-11', -1, 12.5, 62)).rejects.toThrow(/CHECK/);
+    await expect(insert('2026-11', 25, 12.5, 62)).rejects.toThrow(/CHECK/);
+    await expect(insert('2026-11', 8, -1, 62)).rejects.toThrow(/CHECK/);
+    await expect(insert('2026-11', 8, 101, 62)).rejects.toThrow(/CHECK/);
+    await expect(insert('2026-11', 8, 12.5, 0)).rejects.toThrow(/CHECK/);
+    await expect(insert('2026-11', 8, 12.5, 128)).rejects.toThrow(/CHECK/);
+    await expect(insert('2026-11', 8, 12.5, 1.5)).rejects.toThrow(/CHECK/);
+    await insert('2026-11', 6.5, 12.5, 62);
+    await expect(insert('2026-11', 8, 12.5, 62)).rejects.toThrow(/UNIQUE/);
+    await insert('2026-12', 0, 100, 127);
+  });
+
+  test('月の上書きは有効な月・非負の時間・同じ人同じ月に1行を受け付ける', async () => {
+    const org = await createOrganization();
+    const first = await createUser(org);
+    const second = await createUser(org);
+    const insert = (userId: string, month: string, hours: number | string) =>
+      run(
+        'INSERT INTO user_monthly_overrides (user_id, month, hours, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        userId,
+        month,
+        hours,
+        AT,
+        AT,
+      );
+    await expect(insert(first.id, '2026-2', 42.5)).rejects.toThrow(/CHECK/);
+    await expect(insert(first.id, '2026-11', -1)).rejects.toThrow(/CHECK/);
+    await expect(insert(first.id, '2026-11', '未定')).rejects.toThrow(/CHECK/);
+    await expect(insert(id(), '2026-11', 42.5)).rejects.toThrow(/FOREIGN KEY/);
+    await insert(first.id, '2026-11', 0);
+    await insert(second.id, '2026-11', 42.5);
+    await expect(insert(first.id, '2026-11', 42.5)).rejects.toThrow(/UNIQUE/);
+  });
+});
+
 describe('容量通知のスキーマ', () => {
   test('通知本文はJSONで、日時はUTCミリ秒の形だけを受け付ける', async () => {
     const insert = (payload: string, created: string, read: string | null = null) =>

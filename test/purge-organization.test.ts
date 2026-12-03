@@ -82,6 +82,25 @@ async function fillOrganization(organization: Awaited<ReturnType<typeof createOr
         .insertInto('source_payload_cleanup_generations')
         .values({ organization_id: organization.id, minimum_generation: 1 }),
     ),
+    db.statement((q) =>
+      q.insertInto('user_capacity_settings').values({
+        user_id: admin.id,
+        effective_month: '2026-11',
+        daily_hours: 6.5,
+        tolerance_percent: 12.5,
+        working_weekdays: 62,
+        created_at: AT,
+      }),
+    ),
+    db.statement((q) =>
+      q.insertInto('user_monthly_overrides').values({
+        user_id: admin.id,
+        month: '2026-11',
+        hours: 110,
+        created_at: AT,
+        updated_at: AT,
+      }),
+    ),
   ]);
   await createWorkspacePointRate(organization, ws);
   await createMembership(organization, ws, admin.id, { role: 'leader' });

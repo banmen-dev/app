@@ -179,6 +179,22 @@ export const organizationTableColumns = {
     created_at: text,
     updated_at: text,
   },
+  // migrations/0056_add_user_capacity_settings.sql で足した稼働の基準と月の上書き
+  user_capacity_settings: {
+    user_id: text,
+    effective_month: text,
+    daily_hours: real,
+    tolerance_percent: real,
+    working_weekdays: integer,
+    created_at: text,
+  },
+  user_monthly_overrides: {
+    user_id: text,
+    month: text,
+    hours: real,
+    created_at: text,
+    updated_at: text,
+  },
   // migrations/0034_add_user_avatars.sql で足した。1人1行のプロフィール画像のメタデータ（中身は R2）
   user_avatars: {
     user_id: text,

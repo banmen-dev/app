@@ -224,6 +224,7 @@ export async function resetPasswordAccountConsents(): Promise<void> {
 // あおば開発の受託開発チーム（seed/data.sql）
 const AOBA_ORGANIZATION_ID = '019a0000-0000-7000-8000-000000000201';
 export const AOBA_CLIENT_WORKSPACE_ID = '019a0000-0000-7000-8000-000000000401';
+
 // 受託開発チームにテストが作ったタスクの題の頭。seed のタスクの題はこれで始まらない
 export const E2E_SEED_TASK_PREFIX = 'e2e の親なしタスク';
 

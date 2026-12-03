@@ -82,7 +82,12 @@ export const screens: Screen[] = [
   },
   {
     route: '/[slug]/me',
-    operations: [op('token-list', {}, false, true), op('invitation-list'), op('me', {}, false, true)],
+    operations: [
+      op('token-list', {}, false, true),
+      op('invitation-list'),
+      op('me', {}, false, true),
+      op('capacity-settings'),
+    ],
   },
   { route: '/[slug]/w/[id]/+layout', operations: [w('workspace')] },
   {
