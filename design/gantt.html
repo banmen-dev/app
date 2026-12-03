@@ -137,18 +137,32 @@ function showInsertDue(attrs, date) {
   chip.setAttribute("aria-label", `${label}: ${date ? text : "未設定"}`);
 }
 
+function placeInsertDue(panel) {
+  const box = panel.previousElementSibling.getBoundingClientRect();
+  panel.style.left = `${Math.max(8, Math.min(box.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
+  panel.style.top = `${box.bottom + panel.offsetHeight + 4 <= innerHeight
+    ? box.bottom + 4 : Math.max(8, box.top - panel.offsetHeight - 4)}px`;
+}
+
 function openInsertDue(chip) {
   const panel = chip.nextElementSibling;
   panel.hidden = false;
   chip.setAttribute("aria-expanded", "true");
-  const box = chip.getBoundingClientRect();
-  panel.style.left = `${Math.max(8, Math.min(box.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
-  panel.style.top = `${box.bottom + panel.offsetHeight + 4 <= innerHeight
-    ? box.bottom + 4 : Math.max(8, box.top - panel.offsetHeight - 4)}px`;
+  placeInsertDue(panel);
   const input = panel.querySelector("[data-gantt-insert-due]");
   input.dataset.previous = input.value;
   input.focus();
 }
+
+const openDuePanel = () => document.querySelector("[data-gantt-insert-due-panel]:not([hidden])");
+addEventListener("scroll", (event) => {
+  const panel = openDuePanel();
+  if (panel && !panel.contains(event.target)) placeInsertDue(panel);
+}, true);
+addEventListener("resize", () => {
+  const panel = openDuePanel();
+  if (panel) closeInsertDue(panel, { focus: panel.contains(document.activeElement) });
+});
 
 function closeInsertDue(panel, { cancel = false, focus = false } = {}) {
   const chip = panel.previousElementSibling;
@@ -225,7 +239,7 @@ document.addEventListener("click", (e) => {
     else closeInsertDue(chip.nextElementSibling);
     return;
   }
-  const panel = document.querySelector("[data-gantt-insert-due-panel]:not([hidden])");
+  const panel = openDuePanel();
   if (panel && e.target.closest("[data-gantt-insert-clear]")) {
     panel.querySelector("[data-gantt-insert-due]").value = "";
     showInsertDue(panel.closest(".draft-attrs"), "");
