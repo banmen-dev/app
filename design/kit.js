@@ -1578,7 +1578,7 @@
       empty: `<p class="completed-status" role="status"></p><p class="completed-status">${t("done")}した${t("task")}はありません</p>`,
       more: `<p class="completed-status" role="status"></p><div class="completed-status"><button class="btn is-sm" type="button">さらに見る</button></div>`,
     }[opts.status] || `<p class="completed-status" role="status"></p>`;
-    return `<button class="tree-folded${opts.root ? " is-root" : ""}" type="button" aria-expanded="${open}" aria-controls="${id}"${opts.title ? ` aria-label="${esc(named(open ? opened : closed))}"` : ""} data-completed-toggle="${id}" data-closed="${esc(closed)}" data-opened="${esc(opened)}" data-title="${esc(opts.title || "")}"${dropAttr(opts.tail || {})}>${icon("chevron")}<span>${esc(open ? opened : closed)}</span></button>
+    return `<button class="tree-folded${opts.root || opts.inDrawer ? " is-root" : ""}" type="button" aria-expanded="${open}" aria-controls="${id}"${opts.title ? ` aria-label="${esc(named(open ? opened : closed))}"` : ""} data-completed-toggle="${id}" data-closed="${esc(closed)}" data-opened="${esc(opened)}" data-title="${esc(opts.title || "")}"${dropAttr(opts.tail || {})}>${icon("chevron")}<span>${esc(open ? opened : closed)}</span></button>
       <div id="${id}" class="completed-list" role="group" aria-label="${esc(groupName)}"${open ? "" : " hidden"}>${rows}${status}</div>`;
   }
   // バックログの木。opts.order を渡すと、ストーリーの行に「上へ」「下へ」（order.parent が真で opts.blocked が偽なら「親を移す」も）を、
@@ -2667,8 +2667,8 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const label = `${t("task")}を足す`;
     return `<section class="field" aria-labelledby="drawer-subtasks-title">
       <h3 class="section-title" id="drawer-subtasks-title">${t("task")}</h3>
-      ${open.length ? `<div role="list">${open.map((x) => `<div class="entry" role="listitem">${issueTypeIcon("subtask")}<span class="entry-main"><span class="issue-type-title">${x.issue_key ? issueKey(x) : ""}<a class="entry-title" href="#" data-task="${x.id}">${titleOf(x)}</a></span></span></div>`).join("")}</div>` : ""}
-      ${done.length ? completedTasks(`drawer-${drawer.id}`, done, { title: st.title }) : ""}
+      ${open.length ? `<div role="list">${open.map((x) => `<div class="entry" role="listitem"><span aria-hidden="true"></span><span class="entry-main"><span class="issue-type-title">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}<a class="entry-title" href="#" data-task="${x.id}">${titleOf(x)}</a></span></span></div>`).join("")}</div>` : ""}
+      ${done.length ? completedTasks(`drawer-${drawer.id}`, done, { title: st.title, inDrawer: true }) : ""}
       ${children.length ? "" : `<p class="props-note">${t("task")}はまだありません</p>`}
       ${readOnly || st.doneAt ? "" : draftRow("drawer-story", drawer.id, label)}
     </section>`;

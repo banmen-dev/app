@@ -139,7 +139,7 @@
 <button
   bind:this={toggleButton}
   class="tree-folded"
-  class:is-root={root}
+  class:is-root={root || tailRow === undefined}
   type="button"
   aria-expanded={expanded}
   aria-controls={bodyId}

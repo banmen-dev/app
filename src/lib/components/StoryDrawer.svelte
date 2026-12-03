@@ -1679,18 +1679,22 @@
           {#each subtasks as subtask (subtask.id)}
             {@const typeId = `${subtasksId}-${subtask.id}`}
             <div class="entry" role="listitem">
-              <IssueTypeIcon id={typeId} type="subtask" />
+              <span aria-hidden="true"></span>
               <span class="entry-main">
                 <span class="issue-type-title">
+                  <IssueTypeIcon id={typeId} type="subtask" />
                   <IssueKey id="{typeId}-key" value={subtask.issue_key} />
+                  <!-- eslint-disable svelte/no-navigation-without-resolve -- SvelteKit が解決した現在の経路に引き出しのクエリを差し替える -->
                   <a
                     class="entry-title"
+                    data-task-id={subtask.id}
                     href={subtaskHref(subtask.id)}
                     aria-describedby={subtask.issue_key == null ? typeId : `${typeId} ${typeId}-key`}
                     {...taskLinkAttrs()}
                   >
                     {subtask.title}
                   </a>
+                  <!-- eslint-enable svelte/no-navigation-without-resolve -->
                 </span>
               </span>
             </div>
@@ -1722,7 +1726,12 @@
       {:else if !subtasksLoading && subtasks.length === 0 && completedSubtasks === 0}
         <p class="props-note">{t('storyNoTasks', { task: t('task') })}</p>
       {/if}
-      <span class="visually-hidden" role="status">{subtasksLoading ? t('loading') : ''}</span>
+      <p
+        class={subtasksLoading && subtasks.length === 0 && completedSubtasks === 0 ? 'field-hint' : 'visually-hidden'}
+        role="status"
+      >
+        {subtasksLoading ? t('loading') : ''}
+      </p>
       {#if canWrite && !done}
         <DraftRow
           label={t('treeAddTask', { task: t('task') })}
