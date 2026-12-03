@@ -108,7 +108,7 @@ describe('組織の DB の書き込みが失敗する', () => {
     expect(await organizationRow(other.slug)).toBeDefined();
   });
 
-  test('補償の DELETE も失敗したら、元の失敗を 500 で返し、組織の ID を含むログを残す。再送は trial_limit', async () => {
+  test('補償の DELETE も失敗したら、元の失敗を 500 で返し、組織の ID を含むログを残す。再送は team_limit', async () => {
     const member = await newAccount({ withLogin: true, loginName: 'secret-login-name' });
     const slug = newSlug();
     const logged: string[] = [];
@@ -135,6 +135,9 @@ describe('組織の DB の書き込みが失敗する', () => {
 
     const retried = await create(member, newSlug());
     expect(retried.status).toBe(409);
+    expect(((await retried.clone().json()) as { error: { details: unknown } }).error.details).toEqual({
+      reason: 'team_limit',
+    });
   });
 
   test('users が書かれた後に失敗して外部キーで消せないときは、組織の行を残して 500 を返し、組織の ID を含むログを残す', async () => {

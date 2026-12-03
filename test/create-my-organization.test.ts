@@ -1,5 +1,5 @@
-// 自分の組織を作る操作（create-my-organization）。組織の無い会員が30日のお試しで組織を作り、その管理者になる。
-// お試し中の組織は1アカウントにつき1つまで。上限は INSERT 文の条件で守るので、同時に送っても組織は1つだけ
+// 自分の組織を作る操作（create-my-organization）。会員がチーム用の組織を作り、その管理者になる。ベータの間は期限を付けず、
+// 自分で作れるチーム用の組織は1アカウントにつき1つまで。上限は INSERT 文の条件で守るので、同時に送っても組織は1つだけ
 import { env } from 'cloudflare:workers';
 import { describe, expect, test } from 'vitest';
 import { createApp } from '../src/server/app.ts';
