@@ -58,6 +58,11 @@ describe('ガントの起票操作', () => {
 });
 
 describe('起票前の下側の行の確認', () => {
+  it('同じワークスペースの下のエピックを読めたら成功を返す', async () => {
+    callOperation.mockResolvedValue({ ok: true, data: { epic: { id: 'epic' } } });
+    expect(await ganttFollowingRowStatus(edit, { kind: 'epic', id: 'epic', parentId: null })).toBeNull();
+  });
+
   it('下のエピックを読み、見つからなければ 404 を返す', async () => {
     callOperation.mockResolvedValue({ ok: false, status: 404, error: null });
     expect(await ganttFollowingRowStatus(edit, { kind: 'epic', id: 'epic', parentId: null })).toBe(404);

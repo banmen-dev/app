@@ -89,6 +89,7 @@ export function ganttTitleProblem(kind: DragItem['kind'], title: string): string
 }
 
 // 作成 API が検査するのは直前の行。隙間の下の行は送信前に読み直す。
+// 確認できたら null、読み取りの失敗と親の変更はエラーのステータスを返す。
 export async function ganttFollowingRowStatus(edit: GanttEditing, row: GanttFollowingRow): Promise<number | null> {
   const workspace_id = edit.workspaceId;
   const options = { slug: edit.slug };
