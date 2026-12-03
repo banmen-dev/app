@@ -3,6 +3,7 @@
   import IssueKey from './IssueKey.svelte';
   import { tick, untrack } from 'svelte';
   import { beforeNavigate, goto } from '$app/navigation';
+  import { page } from '$app/state';
   import {
     storyComplete,
     storyGet,
@@ -11,6 +12,9 @@
     storyUpdate,
     type StoryDetail,
   } from '../../shared/operations/story/index.ts';
+  import type { OutputOf } from '../../shared/operations/define.ts';
+  import { backlogTree, type BacklogTask } from '../../shared/operations/task/backlog-tree.ts';
+  import { taskCreate } from '../../shared/operations/task/index.ts';
   import { categoryRepositoryList, type DefinitionRef } from '../../shared/operations/definition/index.ts';
   import { categoryConflictReasonOf } from '../../shared/operations/definition/definition.ts';
   import {
@@ -26,6 +30,7 @@
     storyTitleProblem,
   } from '../../shared/story.ts';
   import { callOperation } from '../api.ts';
+  import { isFiltering, type BacklogFilter } from '../backlog-filter.ts';
   import { convertedToOf, type ConvertOutcome, type ConvertTo } from '../convert-kind.ts';
   import { withCurrent } from '../definition-options.ts';
   import {
@@ -33,6 +38,8 @@
     consumeStepFocus,
     markStepFocus,
     pickTaskOpenMode,
+    taskDetailHref,
+    taskLinkAttrs,
     type StepSource,
     type TaskOpenMode,
   } from '../drawer.svelte.ts';
@@ -40,12 +47,15 @@
   import { moveFailureMessage } from '../move-failure.ts';
   import { completionFailureMessage } from '../story-completion.ts';
   import { staleCurrentOf, storyFactsFrom as factsOf, type StoryFacts } from '../story-drawer.ts';
+  import { taskTitleMessage } from '../task-title.ts';
   import { showToast } from '../toast.svelte.ts';
   import { t } from '../vocabulary.svelte.ts';
   import AutoSaveEdit from './AutoSaveEdit.svelte';
+  import CompletedTasks from './CompletedTasks.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import ConvertKindDialog from './ConvertKindDialog.svelte';
   import Drawer from './Drawer.svelte';
+  import DraftRow, { DraftRowState } from './DraftRow.svelte';
   import DueChip from './DueChip.svelte';
   import { isStartAfterDue } from '../start-on.ts';
   import FavoriteButton from './FavoriteButton.svelte';
@@ -152,6 +162,7 @@
   const remainingId = `${ids}-remaining`;
   const reasonId = `${ids}-reason`;
   const blockedId = `${ids}-blocked`;
+  const subtasksId = `${ids}-subtasks`;
 
   // 期日を、選んでから保存するまでの待ち。年を打つ間と、矢印キーで動かす間の保存をまとめる
   const DUE_DEBOUNCE_MS = 600;
@@ -164,6 +175,13 @@
   let canDelete = $state(false);
   let canDeleteChildren = $state(false);
   let childTasks = $state(0);
+  let subtasks = $state.raw<Pick<BacklogTask, 'id' | 'title' | 'issue_key'>[]>([]);
+  let completedSubtasks = $state(0);
+  let subtasksLoading = $state(true);
+  let subtasksFailed = $state(false);
+  let subtasksHeading = $state<HTMLHeadingElement>();
+  let subtasksVersion = 0;
+  const subtaskDraft = new DraftRowState();
   // 完了の状態（story-get が返す）。読むまでは null で、完了の帯を出さない
   let facts = $state<StoryFacts | null>(null);
   let heading = $state<HTMLElement>();
@@ -181,6 +199,7 @@
       dirty.acceptance ||
       dirty.body ||
       dirty.link ||
+      (canWrite && !done && subtaskDraft.value.trim() !== '' && !subtaskDraft.sending) ||
       dueUnsent() ||
       startUnsent() ||
       categoryChoice !== null
@@ -359,6 +378,8 @@
       childTasks = result.data.children.tasks;
       facts = factsOf(result.data);
       loadState = 'ready';
+      if (childTasks > 0) void loadSubtasks('initial');
+      else subtasksLoading = false;
       // 区分を直せるときだけ、選択肢を読む
       if (canWrite && result.data.story.epic_id === null && definitions === null) void loadDefinitions();
       // 開いたときの読み上げに、見出しが読まれるようにする。閉じるボタンか何も無い所にフォーカスがあるときだけ移す
@@ -431,6 +452,112 @@
     if (!result.ok || !alive || mine !== factsVersion) return;
     childTasks = result.data.children.tasks;
     facts = factsOf(result.data);
+  }
+
+  function unfilteredBacklog(): OutputOf<typeof backlogTree> | null {
+    if (page.route.id !== '/[slug]/w/[id]' || page.params.id !== workspaceId || page.params.slug !== slug) return null;
+    const data = page.data as { filter?: BacklogFilter; tree?: OutputOf<typeof backlogTree> | null };
+    return data.filter !== undefined && !isFiltering(data.filter) ? (data.tree ?? null) : null;
+  }
+
+  function parentFrom(tree: OutputOf<typeof backlogTree> | null) {
+    const root = tree?.stories.find(({ id }) => id === openedId);
+    if (root !== undefined) return root;
+    for (const epic of tree?.epics ?? []) {
+      const parent = epic.stories.find(({ id }) => id === openedId);
+      if (parent !== undefined) return parent;
+    }
+  }
+
+  // 絞り込みの無い木が使える場合はそれを共有し、ほかの画面では親の課題 ID で配下を探す。
+  async function loadSubtasks(source?: 'initial' | 'refresh'): Promise<void> {
+    const mine = ++subtasksVersion;
+    subtasksLoading = true;
+    const previous = unfilteredBacklog();
+    const reload = source === 'refresh' ? onchanged() : undefined;
+    if (source === 'refresh' && previous !== null) await reload;
+    if (!alive || mine !== subtasksVersion) return;
+    const current = unfilteredBacklog();
+    let parent = parentFrom(current);
+    const reuse =
+      source === 'initial'
+        ? parent !== undefined && parent.tasks.length + parent.completed_task_count === childTasks
+        : source === 'refresh' && current !== previous && parent !== undefined;
+    let failed = false;
+    if (!reuse) {
+      const issueKey = story?.issue_key ?? undefined;
+      let result = await callOperation(backlogTree, { workspace_id: workspaceId, query: issueKey }, { slug });
+      parent = result.ok ? parentFrom(result.data) : undefined;
+      // 課題 ID が変わっていたら、同じ親の ID を絞り込みなしで探す。
+      if (result.ok && parent === undefined && issueKey !== undefined && alive && mine === subtasksVersion) {
+        result = await callOperation(backlogTree, { workspace_id: workspaceId }, { slug });
+        parent = result.ok ? parentFrom(result.data) : undefined;
+      }
+      if (!alive || mine !== subtasksVersion) return;
+      failed = !result.ok;
+      if (!result.ok && result.status === 401) onstale();
+    }
+    if (!alive || mine !== subtasksVersion) return;
+    subtasksLoading = false;
+    subtasksFailed = failed;
+    if (!failed) {
+      subtasks = parent?.tasks ?? [];
+      completedSubtasks = parent?.completed_task_count ?? 0;
+    }
+    await reload;
+  }
+
+  async function retrySubtasks(button: HTMLButtonElement): Promise<void> {
+    if (subtasksLoading) return;
+    const focused = document.activeElement === button;
+    await loadSubtasks();
+    await tick();
+    if (focused && alive && document.activeElement === document.body) subtasksHeading?.focus();
+  }
+
+  function subtaskHref(id: string): string {
+    const url = new URL(page.url.href);
+    url.searchParams.delete('story');
+    url.searchParams.set('task', id);
+    return taskDetailHref(url.pathname + url.search);
+  }
+
+  async function createSubtask(title: string): Promise<string | null> {
+    if (!canWrite || story === null || done || leaving) return t('taskCreateFailed');
+    const parentTitle = story.title;
+    const parentLabel = issueLabel;
+    const result = await callOperation(taskCreate, { workspace_id: workspaceId, story_id: openedId, title }, { slug });
+    if (result.ok) {
+      showToast(t('taskCreatedUnder', { story: parentLabel, title: parentTitle }), 'check');
+      if (alive) {
+        const created = result.data.task;
+        if (!subtasks.some(({ id }) => id === created.id)) subtasks = [...subtasks, created];
+        await Promise.all([loadSubtasks('refresh'), refreshFacts()]);
+      } else {
+        await onchanged();
+      }
+      return null;
+    }
+    if (!alive || leaving) return t('taskCreateFailed');
+    if (result.status === 404) {
+      gone();
+      return null;
+    }
+    if (result.status === 409 && result.error?.code === 'conflict') {
+      const message = t('treeAddTaskParentDone', { story: parentLabel, done: t('done'), task: t('task') });
+      showToast(message, 'alert');
+      const focused = document.activeElement;
+      await Promise.all([refreshFacts(), loadSubtasks('refresh')]);
+      await tick();
+      if (alive && done && !focused?.isConnected && document.activeElement === document.body) heading?.focus();
+      return message;
+    }
+    if (result.status === 401 || result.status === 403) onstale();
+    if (result.status === 409 && result.error?.code === 'workspace_closed') {
+      onstale();
+      return t('workspaceClosedReadOnly', { workspace: t('workspace') });
+    }
+    return result.status === 400 ? t('taskTitleInvalidCharacter') : t('taskCreateFailed');
   }
 
   // ---- 閉じる、移る ----
@@ -1000,7 +1127,7 @@
     if (rechecking) return;
     rechecking = true;
     try {
-      await refreshFacts();
+      await Promise.all([refreshFacts(), loadSubtasks()]);
       if (!alive || facts === null) return;
       recheckNote =
         facts.openTasks === 0 && !facts.parentFinished
@@ -1036,8 +1163,7 @@
             completedAt,
           };
         }
-        await refreshFacts();
-        await onchanged();
+        await Promise.all([refreshFacts(), childTasks > 0 ? loadSubtasks('refresh') : onchanged()]);
       } else if (result.status === 401) {
         onstale();
         return;
@@ -1053,8 +1179,7 @@
         showToast(failure.message, 'alert');
         if (result.status === 409 && result.error?.code === 'workspace_closed') onstale();
         if (failure.reload) {
-          await refreshFacts();
-          await onchanged();
+          await Promise.all([refreshFacts(), loadSubtasks('refresh')]);
         } else return;
       }
     } finally {
@@ -1545,6 +1670,68 @@
       (value) => (dirty.body = value),
       (started) => (bases.body_md = started),
     )}
+
+    <section class="field" aria-labelledby={subtasksId}>
+      <h3 class="section-title" id={subtasksId} tabindex="-1" bind:this={subtasksHeading}>{t('task')}</h3>
+      {#if subtasks.length > 0}
+        <div role="list" aria-busy={subtasksLoading}>
+          {#each subtasks as subtask (subtask.id)}
+            {@const typeId = `${subtasksId}-${subtask.id}`}
+            <div class="entry" role="listitem">
+              <IssueTypeIcon id={typeId} type="subtask" />
+              <span class="entry-main">
+                <span class="issue-type-title">
+                  <IssueKey id="{typeId}-key" value={subtask.issue_key} />
+                  <a
+                    class="entry-title"
+                    href={subtaskHref(subtask.id)}
+                    aria-describedby={subtask.issue_key == null ? typeId : `${typeId} ${typeId}-key`}
+                    {...taskLinkAttrs()}
+                  >
+                    {subtask.title}
+                  </a>
+                </span>
+              </span>
+            </div>
+          {/each}
+        </div>
+      {/if}
+      {#if completedSubtasks > 0}
+        <CompletedTasks
+          {slug}
+          {workspaceId}
+          storyId={openedId}
+          storyTitle={story.title}
+          count={completedSubtasks}
+          revision={subtasks}
+        />
+      {/if}
+      {#if subtasksFailed}
+        <p class="field-error" role="alert">{t('storySubtasksLoadFailed', { task: t('task') })}</p>
+        <div class="form-actions">
+          <button
+            class="btn is-sm"
+            type="button"
+            aria-disabled={subtasksLoading}
+            onclick={(event) => retrySubtasks(event.currentTarget)}
+          >
+            {t('retry')}
+          </button>
+        </div>
+      {:else if !subtasksLoading && subtasks.length === 0 && completedSubtasks === 0}
+        <p class="props-note">{t('storyNoTasks', { task: t('task') })}</p>
+      {/if}
+      <span class="visually-hidden" role="status">{subtasksLoading ? t('loading') : ''}</span>
+      {#if canWrite && !done}
+        <DraftRow
+          label={t('treeAddTask', { task: t('task') })}
+          problem={taskTitleMessage}
+          create={createSubtask}
+          draft={subtaskDraft}
+          focusAfterSubmit={() => false}
+        />
+      {/if}
+    </section>
 
     <!-- 完了の帯（TaskDrawer と同じ .done-bar）。story-get が返した完了の状態で出す -->
     {#if facts !== null && (done || canWrite)}

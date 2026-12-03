@@ -1127,6 +1127,7 @@ export const dictionary = defineDictionary({
   treeRatioTitle: '{done} / 全体',
   storyFolded: '{done} {count} 件を折りたたんでいます',
   storyNoTasks: '{task}はまだありません',
+  storySubtasksLoadFailed: '{task}を読み込めませんでした。',
   dueOverdue: '{due}切れ {date}',
   dueToday: '今日まで',
   dueThisWeek: '今週 {date}',

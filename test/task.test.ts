@@ -395,6 +395,25 @@ describe('task-create の親のストーリー', () => {
     expect((await recordsOf(target, id)).task!.position).toBe('a0');
   });
 
+  test.each(['bug', 'task'] as const)('%s の詳細と同じ題と親だけの入力で配下の末尾に作る', async (issue_type) => {
+    const target = await createTarget();
+    const parent = await createStory(target.organization, target.workspace.id, target.admin.userId!, { issue_type });
+    const existing = await createTask(target.organization, target.workspace.id, target.admin.userId!, {
+      story_id: parent.id,
+      position: 'a5',
+    });
+    const created = await create(target, { story_id: parent.id });
+    expect(created.status).toBe(200);
+    const { task } = taskCreate.output.parse(await created.json());
+    expect((await tasksUnder(target, parent.id)).map(({ id }) => id)).toEqual([existing.id, task.id]);
+    expect(task).toMatchObject({ points: null, assignee: null, due_on: null });
+
+    const rejected = await create(target, { story_id: parent.id, title: '前\n後' });
+    expect(rejected.status).toBe(400);
+    expect(await errorCodeOf(rejected)).toBe('invalid_input');
+    expect((await tasksUnder(target, parent.id)).map(({ id }) => id)).toEqual([existing.id, task.id]);
+  });
+
   test('別の組織・別のワークスペース・削除済み・存在しないストーリーは 404 で、何も書かない', async () => {
     const target = await createTarget();
     const foreign = await createTarget();

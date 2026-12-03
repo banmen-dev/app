@@ -341,6 +341,8 @@ test('引き出しから「完了にする」と「取り消す」ができる�
 
   // 配下の無いストーリーは完了にできる。完了の印と日時が出て、木の行にも完了の印が付き、フォーカスは印へ移る
   const drawer = await openStory(page, '配下のないストーリー');
+  const subtaskDraft = drawer.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
+  await expect(subtaskDraft).toBeVisible();
   const completed = waitForResponses(page, '/story-complete');
   await drawer.getByRole('button', { name: '完了にする' }).click();
   await completed;
@@ -349,6 +351,7 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await expect(mark).toBeFocused();
   await expect(drawer.getByText(/^完了 \d{4}/)).toBeVisible();
   await expect(drawer.locator('.chip.is-ok')).toHaveText('完了');
+  await expect(subtaskDraft).toHaveCount(0);
   await expect(
     page
       .locator('.tree-group', { has: page.getByRole('link', { name: '配下のないストーリー', exact: true }) })
@@ -362,6 +365,7 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await expect(page.getByRole('status').filter({ hasText: 'ストーリーの完了を取り消しました' })).toBeVisible();
   await expect(drawer.getByRole('button', { name: '完了にする' })).toBeFocused();
   await expect(drawer.getByRole('img', { name: '完了' })).toHaveCount(0);
+  await expect(subtaskDraft).toBeVisible();
 });
 
 test('絞り込みで木から外れたストーリーと、バックログ以外の画面で開いたストーリーでも、完了の帯が出る', async ({
