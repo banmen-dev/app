@@ -87,6 +87,7 @@ async function prepareGantt(browser: Browser, origin: string, fixedTime: Date) {
     }
 
     const date = fixedTime.toISOString().slice(0, 10);
+    // 既存の seed 行より前に置き、狭い幅でも起票欄を開いた状態を比較できるようにする。
     const { epic } = epicCreate.output.parse(await post(epicCreate.name, { title: '提供の準備', after_epic_id: null }));
     const { story } = storyCreate.output.parse(
       await post(storyCreate.name, {
