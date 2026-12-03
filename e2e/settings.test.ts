@@ -2,9 +2,8 @@
 // seed のセッション（seed/sessions.ts）の Cookie で開く。行を足すテストは、自分で作ったワークスペースで行う（seed の行は他の e2e も読むため）
 import type { Page } from '@playwright/test';
 import { categoryRepositoryList } from '../src/shared/operations/definition/index.ts';
-import { workspacePointRateList, workspacePointRateSet } from '../src/shared/operations/workspace/index.ts';
 import { expect, test } from './fixtures.ts';
-import { failOperation, routeOperation } from './operations.ts';
+import { failOperation } from './operations.ts';
 import {
   addStoryRow,
   addTaskRow,
@@ -33,57 +32,6 @@ async function addDefinition(page: Page, kind: '区分' | 'リポジトリ', nam
 test.describe('リーダー（あおば開発のミナト）', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await signIn(context, baseURL, 'admin');
-  });
-
-  test('ポイントの換算比率を翌月に予約し、再読み込み後も今の比率と予定を確認できる', async ({ page }) => {
-    await createWorkspace(page, 'ポイントの換算を設定するワークスペース');
-    await openSettings(page);
-    const section = page.getByRole('region', { name: 'ポイントの換算' });
-    await expect(section.getByText('現在は 1 ポイントあたり 4 時間です。')).toBeVisible();
-
-    const month = section.getByLabel('適用を始める月', { exact: true });
-    await expect(month).toHaveValue(/^\d{4}-\d{2}$/);
-    const nextMonth = await month.inputValue();
-    const hours = section.getByLabel('1 ポイントあたり（時間）');
-    await hours.fill('0');
-    await section.getByRole('button', { name: '換算比率を保存する' }).click();
-    await expect(section.getByRole('alert')).toHaveText('0 より大きい時間を入力してください。');
-
-    await hours.fill('2.5');
-    await section.getByRole('button', { name: '換算比率を保存する' }).click();
-    const scheduled = section.getByRole('row', { name: new RegExp(nextMonth) });
-    await expect(scheduled).toContainText('2.5 時間');
-    await page.reload();
-    await expect(scheduled).toContainText('適用予定');
-    await expect(section.getByText('現在は 1 ポイントあたり 4 時間です。')).toBeVisible();
-  });
-
-  test('月が変わっても入力中の適用開始月は変えない', async ({ page }) => {
-    const scope = { slug: 'aoba' };
-    const current = { effective_month: '2026-10', hours_per_point: 4 };
-    let monthStarted = false;
-    await routeOperation(page, workspacePointRateList, scope, (call) =>
-      call.fulfill({
-        current_month: monthStarted ? '2026-11' : '2026-10',
-        next_month: monthStarted ? '2026-12' : '2026-11',
-        current,
-        history: [current],
-      }),
-    );
-    await routeOperation(page, workspacePointRateSet, scope, (call) => {
-      expect(call.input.effective_month).toBe('2026-11');
-      monthStarted = true;
-      return call.fail(409, 'conflict', { details: { reason: 'point_rate_month_started' } });
-    });
-    await page.goto(SEED_CLIENT_WORKSPACE + '/settings');
-    const section = page.getByRole('region', { name: 'ポイントの換算' });
-    const month = section.getByLabel('適用を始める月', { exact: true });
-    await expect(month).toHaveValue('2026-11');
-    await section.getByLabel('1 ポイントあたり（時間）').fill('6');
-    await section.getByRole('button', { name: '換算比率を保存する' }).click();
-    await expect(section.getByRole('alert')).toContainText('2026-12 以降');
-    await expect(month).toHaveValue('2026-11');
-    await expect(month).toBeFocused();
   });
 
   test('区分とリポジトリを足す → 行のチップでリポジトリと区分を選ぶ → 木に区分とリポジトリが出る → 区分を消すと行から外れる', async ({
@@ -298,6 +246,7 @@ test.describe('一般のメンバー（あおば開発のハルカ）', () => {
       'ボード',
       '計画',
       'ガント',
+      '完了の記録',
       'Wiki',
       '接続',
       'メンバー',

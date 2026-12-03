@@ -104,7 +104,13 @@ export const screens: Screen[] = [
   { route: '/[slug]/w/[id]/sprint', operations: [], note: '前の経路。/board へ移すだけ（#1497）。' },
   {
     route: '/[slug]/w/[id]/settings',
-    operations: [w('category-repository-list'), w('column-list'), w('detail-field-list'), w('sprint-list')],
+    operations: [
+      w('category-repository-list'),
+      w('column-list'),
+      w('detail-field-list'),
+      w('sprint-list'),
+      w('workspace-point-rate-list'),
+    ],
     note: 'parent() 後の並列群。',
   },
   { route: '/[slug]/w/[id]/members', operations: [w('member-list')] },
