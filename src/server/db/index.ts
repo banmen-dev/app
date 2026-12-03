@@ -177,9 +177,11 @@ export { readAccountTaskOrganizations, reportOrganizationReadFailure } from './c
 export {
   hasStripeEvent,
   linkStripeCustomer,
+  markStripeEventHandled,
   organizationIdOfStripeCustomer,
   recordStripeEvent,
   stripeCustomerOf,
+  stripeEventState,
   type StripeCustomerLink,
   type StripeCustomerLinkResult,
 } from './stripe.ts';

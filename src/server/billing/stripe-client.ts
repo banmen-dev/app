@@ -15,6 +15,8 @@ export type StripeClient = {
 };
 
 const STRIPE_API_BASE = 'https://api.stripe.com/v1';
+// Stripe の応答を待つ上限。外への通信は時間切れを持つ決まり（取り込み元、ログインの手段と同じ10秒）
+export const STRIPE_REQUEST_TIMEOUT_MS = 10_000;
 
 export class StripeApiError extends Error {
   // HTTP の status。fetch 自体が失敗したときは 0
@@ -48,28 +50,33 @@ export function stripeClient(
       options: { idempotencyKey?: string } = {},
     ): Promise<T> {
       const form = new URLSearchParams(params).toString();
-      // path は呼び出し側が決める固定の文字列。先頭の / が無い値も、// や @ で送り先を変えられないよう、
+      // path は呼び出し側が決める固定の文字列か、形を確かめた Stripe の ID をつないだもの。クエリ、断片、% の符号、.. を含む値は
+      // 送らない（ID に紛れた値で /v1 の中の別の口を指させない）。先頭の / が無い値も、// や @ で送り先を変えられないよう、
       // 基底の URL の後ろに文字列としてつなぎ、組み立てた URL の送り先が api.stripe.com でなければ送らない
+      if (/[?#%]|\.\./.test(path)) throw new StripeApiError(0, null, null);
       const target = new URL(`${STRIPE_API_BASE}${path.startsWith('/') ? '' : '/'}${path}`);
       if (target.origin !== 'https://api.stripe.com' || !target.pathname.startsWith('/v1/')) {
         throw new StripeApiError(0, null, null);
       }
       if (method !== 'POST' && form !== '') target.search = form;
 
-      const headers = new Headers({ Authorization: `Bearer ${key}` });
-      if (method === 'POST') headers.set('Content-Type', 'application/x-www-form-urlencoded');
-      if (options.idempotencyKey !== undefined) headers.set('Idempotency-Key', options.idempotencyKey);
-
+      // API の版（Stripe-Version）は送らず、Stripe のアカウントの既定の版に従う。版を上げるときは、テストモードで
+      // 応答の形を確かめてからダッシュボードで上げる（docs/operations.md の「Stripe」）
       let response: Response;
       try {
+        // キーや Idempotency-Key に改行などヘッダーに置けない文字があると Headers が投げるので、送る失敗と同じ扱いにする
+        const headers = new Headers({ Authorization: `Bearer ${key}` });
+        if (method === 'POST') headers.set('Content-Type', 'application/x-www-form-urlencoded');
+        if (options.idempotencyKey !== undefined) headers.set('Idempotency-Key', options.idempotencyKey);
         response = await fetcher(target.toString(), {
           method,
           headers,
           redirect: 'manual',
+          signal: AbortSignal.timeout(STRIPE_REQUEST_TIMEOUT_MS),
           ...(method === 'POST' ? { body: form } : {}),
         });
       } catch {
-        // 元の例外の文言にはキーや宛先が混ざりうるので捨てる
+        // 元の例外の文言にはキーや宛先が混ざりうるので捨てる。時間切れもここに来る
         throw new StripeApiError(0, null, null);
       }
       if (!response.ok) {

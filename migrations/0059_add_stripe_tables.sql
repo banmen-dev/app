@@ -16,9 +16,12 @@ CREATE TABLE stripe_customers (
 CREATE UNIQUE INDEX stripe_customers_subscription ON stripe_customers (stripe_subscription_id)
   WHERE stripe_subscription_id IS NOT NULL;
 
--- stripe_events: 処理を終えた webhook のイベント。ID（evt_）を1回だけ残し、2回目を飛ばす。本文は持たない
+-- stripe_events: 受けた webhook のイベント。ID（evt_）を1回だけ残し、2回目を飛ばす。本文は持たない。
+-- is_handled は処理を呼んだか（0 は処理を持たない type で記録だけした行）。後から処理を足した type は、再送で 0 の行を処理し直して 1 にする。
+-- ID と type は Stripe の値で、長さは 255 字までに抑える（受け口も同じ上限で断る）
 CREATE TABLE stripe_events (
-  id TEXT NOT NULL PRIMARY KEY CHECK (id GLOB 'evt_*' AND length(id) > 4),
-  type TEXT NOT NULL,
+  id TEXT NOT NULL PRIMARY KEY CHECK (id GLOB 'evt_*' AND length(id) > 4 AND length(id) <= 255),
+  type TEXT NOT NULL CHECK (type <> '' AND length(type) <= 255),
+  is_handled INTEGER NOT NULL DEFAULT 1 CHECK (is_handled IN (0, 1)),
   received_at TEXT NOT NULL CHECK (length(received_at) = 24 AND received_at GLOB '????-??-??T??:??:??.???Z')
 );

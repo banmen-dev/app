@@ -5,31 +5,51 @@ import { commonDb } from './entries.ts';
 export type StripeCustomerLink = { organizationId: string; customerId: string; at: Date };
 export type StripeCustomerLinkResult = 'linked' | 'already_linked' | 'customer_taken' | 'organization_linked_elsewhere';
 
-// 処理を終えたイベントの ID があるか。ID はそのままの値で比べる（=）
+// 受けたイベントの ID があるか。ID はそのままの値で比べる（=）
 export async function hasStripeEvent(env: Env, id: string): Promise<boolean> {
-  const db = commonDb(env);
-  const row = await db.first(db.statement((q) => q.selectFrom('stripe_events').select('id').where('id', '=', id)));
-  return row !== undefined;
+  return (await stripeEventState(env, id)) !== 'none';
 }
 
-// 初めての ID だけ記録する。同じ ID の2回目は行を変えず duplicate
+// 受けたイベントの状態。none は未記録、handled は処理を呼んだ、ignored は処理を持たない type で記録だけした
+export async function stripeEventState(env: Env, id: string): Promise<'none' | 'handled' | 'ignored'> {
+  const db = commonDb(env);
+  const row = await db.first(
+    db.statement((q) => q.selectFrom('stripe_events').select('is_handled').where('id', '=', id)),
+  );
+  if (row === undefined) return 'none';
+  return row.is_handled === 1 ? 'handled' : 'ignored';
+}
+
+// 初めての ID だけ記録する。同じ ID の2回目は行を変えず duplicate。handled を省くと処理を呼んだ記録（1）にする
 export async function recordStripeEvent(
   env: Env,
-  event: { id: string; type: string; at: Date },
+  event: { id: string; type: string; at: Date; handled?: boolean },
 ): Promise<'recorded' | 'duplicate'> {
   const db = commonDb(env);
   const [result] = await db.batch([
     db.statement((q) =>
       q
         .insertInto('stripe_events')
-        .values({ id: event.id, type: event.type, received_at: event.at.toISOString() })
+        .values({
+          id: event.id,
+          type: event.type,
+          is_handled: event.handled === false ? 0 : 1,
+          received_at: event.at.toISOString(),
+        })
         .onConflict((oc) => oc.doNothing()),
     ),
   ]);
   return result.changes === 0 ? 'duplicate' : 'recorded';
 }
 
-// 組織と Stripe の顧客を1対1で結ぶ。同じ組で2回目は already_linked、顧客が別の組織に結ばれていれば customer_taken、
+// 記録だけした行（処理を持たない type だったもの）を、後から足した処理を呼んだ後に処理済みにする
+export async function markStripeEventHandled(env: Env, id: string): Promise<void> {
+  const db = commonDb(env);
+  await db.batch([db.statement((q) => q.updateTable('stripe_events').set({ is_handled: 1 }).where('id', '=', id))]);
+}
+
+// 組織と Stripe の顧客を1対1で結ぶ。結果は内部の分岐に使う値で、利用者への応答にそのまま出さない
+// （customer_taken は別の組織の顧客があることを伝えてしまう。別の組織の ID は無いときと同じ 404 にする決まり）。同じ組で2回目は already_linked、顧客が別の組織に結ばれていれば customer_taken、
 // 組織が別の顧客に結ばれていれば organization_linked_elsewhere（どちらも何も変えない）。
 // 読んでから書く間に別のリクエストが先に結んだときは、一意の制約で書かれず（changes が 0）、読み直して結果を決める
 export async function linkStripeCustomer(env: Env, link: StripeCustomerLink): Promise<StripeCustomerLinkResult> {

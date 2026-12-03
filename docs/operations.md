@@ -337,7 +337,7 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 webhook の登録（Stripe のダッシュボード → Developers → Webhooks → Add endpoint。本番とテストモードは別に登録する）。
 
 1. Endpoint URL に `https://banmen.ucan-lab.workers.dev/api/billing/stripe/webhook`（独自ドメインへ移した後はそのドメイン。上の「ドメインへ移す」で直す）を入れる
-2. 受けるイベントは、契約へ反映する Issue が使うものだけを選ぶ（受けても処理を持たない type は記録だけして 200 を返すので、足りない分を後から足せる）
+2. 受けるイベントは、契約へ反映する Issue が使うものだけを選ぶ（処理を持たない type は記録だけして（`is_handled = 0`）200 を返す。後から処理を足した type は、その ID の再送（Stripe の自動の再送か、ダッシュボードの Resend）で処理する。再送の期限の3日を過ぎた分は届かないので、処理を足す Issue で Stripe の API から読み直す手順を決める）
 3. 作ると表示される Signing secret（`whsec_`）を `STRIPE_WEBHOOK_SECRET` に入れる。本番のシークレットにはライブモードの登録の値、手元とプレビューにはテストモードの値だけを入れる。取り違えると、署名が合わず 400 になる
 4. Stripe のダッシュボードの「Send test webhook」で送り、200 が返ることを確かめる（フラグがオンの環境だけ。オフなら 404 で、受け口が無いのと同じ）
 
@@ -714,6 +714,7 @@ WHERE tbl = 'tasks' AND idx = 'tasks_workspace_tray';
 - `scripts/deploy.ts` の `PRODUCTION_URL`（煙のテストが叩く URL）
 - `wrangler.jsonc` の `vars` の `PUBLIC_ORIGIN`（更新系の API の Origin の検査。新しい URL と一致しない呼び出しは 403 になる。https の URL だけを入れる。http の URL（手元のループバックのホスト以外）を入れると、`/api/health` を含むすべての API が 500 になり、煙のテストで見つかる）
 - GitHub OAuth App の Redirect URI（`<新しい URL>/api/auth/github/callback`）と、Google の OAuth クライアントの承認済みのリダイレクト URI（`<新しい URL>/api/auth/google/callback`）を、新しい URL に直す（上の「GitHub OAuth App」と「Google の OAuth クライアント」）。アプリが開始のときに渡す `redirect_uri` は `PUBLIC_ORIGIN` から作るので、登録の URL と完全に合わないと、Google の同意画面が `redirect_uri_mismatch` を出す
+- Stripe のダッシュボードの Webhooks の Endpoint URL（テストモードと本番の両方）を `<新しい URL>/api/billing/stripe/webhook` に直す（下の「Stripe」）。古い URL への POST は転送されても Stripe が追わないので、直さないとイベントが届かない
 - 運用者が作った招待の URL（`<公開 URL>/invite#<秘密>`）は、古いドメインを指したまま残る。移した後は、まだ結ばれていない指名（運用者の一覧で「指名済み、ログイン待ち」と「期限切れ」）を、新しいドメインで作り直す
 - ほかに直すもの（Cookie）は `docs/development.md` の「Cloudflare のアカウントとドメイン」
 

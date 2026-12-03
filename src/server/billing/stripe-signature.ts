@@ -6,6 +6,9 @@ export const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
 
 const HEX_SHA256 = /^[0-9a-f]{64}$/;
 const UNIX_SECONDS = /^[0-9]{1,15}$/;
+// v1 の候補の数の上限。Stripe はシークレットを入れ替える猶予の間でも数個しか並べない。
+// 上限が無いと、署名を知らない呼び出しが候補を並べて、本文の HMAC を何百回も計算させられる
+export const STRIPE_SIGNATURE_MAX_CANDIDATES = 8;
 
 export async function verifyStripeSignature(
   payload: string,
@@ -29,6 +32,7 @@ export async function verifyStripeSignature(
       timestamp = value;
     } else if (name === 'v1') {
       candidates.push(value);
+      if (candidates.length > STRIPE_SIGNATURE_MAX_CANDIDATES) return false;
     }
   }
   if (timestamp === undefined || !UNIX_SECONDS.test(timestamp)) return false;

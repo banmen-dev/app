@@ -385,15 +385,16 @@
 - 組織の ID は呼び出し側が確かめた値を渡す（Checkout を始める操作は組織の管理者の権限を確かめてから結ぶ。webhook は署名を確かめてから、Stripe の顧客に持たせた組織の ID を使う）。
 - 組織を消す手順（`scripts/purge-organization-sql.ts`）は、`organizations` を指す外部キーがあるので、この表の行を `organizations` の行より前に消す必要がある。消す文は `organization_contracts` の後、`organizations` の前に置く（`stripe_events` は組織に結ばないので消さない）。Stripe 側の顧客とサブスクリプションは消さない。
 
-`stripe_events` は処理を終えた webhook のイベントの記録。イベントの ID を1回だけ残し、同じイベントの2回目を飛ばすために使う。本文、顧客のメール、署名は持たない。
+`stripe_events` は受けた webhook のイベントの記録。主キーは UUIDv7 でなく、Stripe が採番したイベントの ID をそのまま使う（外のサービスの ID で重複を見分ける表なので、上の「決まりごと」の例外）。イベントの ID を1回だけ残し、同じイベントの2回目を飛ばすために使う。本文、顧客のメール、署名は持たない。
 
 | 列 | 型 | 制約 | 説明 |
 | --- | --- | --- | --- |
-| id | TEXT | PK、`CHECK (id GLOB 'evt_*' AND length(id) > 4)` | Stripe のイベントの ID |
-| type | TEXT | NOT NULL | イベントの種類（`invoice.paid` など）。処理を持たない type も記録する |
+| id | TEXT | PK、`CHECK (id GLOB 'evt_*' AND length(id) > 4 AND length(id) <= 255)` | Stripe のイベントの ID |
+| type | TEXT | NOT NULL、`CHECK (type <> '' AND length(type) <= 255)` | イベントの種類（`invoice.paid` など）。処理を持たない type も記録する |
+| is_handled | INTEGER | NOT NULL、既定 1、`CHECK (is_handled IN (0, 1))` | 処理を呼んだか。0 は処理を持たない type で記録だけした行 |
 | received_at | TEXT | NOT NULL、ISO のミリ秒つきの UTC の `CHECK`（上と同じ形） | 記録した日時 |
 
-- 書くのは webhook の受け口（`POST /api/billing/stripe/webhook`）。順は、受けた ID が記録済みなら処理せず 200、処理を呼ぶ（処理を持たない type は呼ばない）、成功したら `recordStripeEvent`（`ON CONFLICT DO NOTHING`）で記録して 200。処理が投げたときは記録せず 500 にし、Stripe の再送で処理し直す。記録済みかの確かめと記録は別の文なので、同じ ID を同時に2回受けると処理が2回走りうる。処理は何度走っても結果が同じになるように書く。
+- 書くのは webhook の受け口（`POST /api/billing/stripe/webhook`）。順は、処理済み（`is_handled = 1`）の ID か、記録だけした ID で今も処理が無ければ処理せず 200、処理を呼ぶ（処理を持たない type は呼ばない）、成功したら `recordStripeEvent`（`ON CONFLICT DO NOTHING`。処理を持たない type は `is_handled = 0`）で記録し、記録だけした ID を後から足した処理で拾ったときは `markStripeEventHandled` で 1 にして 200。ID と type は 255 字までで、超えたら受け口が 400 にする。処理が投げたときは記録せず 500 にし、Stripe の再送で処理し直す。記録済みかの確かめと記録は別の文なので、同じ ID を同時に2回受けると処理が2回走りうる（処理が成功した後の記録の失敗でも、再送で処理し直す）。処理は何度走っても結果が同じになるように書く。契約を書き換える処理は、イベントの `created` と契約の `updated_at` を比べる条件付きの UPDATE にして、古いイベントや遅れて届いたイベントで新しい契約を上書きしない。組織の中の表（`change_logs`）に残すときは、イベントの ID で重複を見分ける。
 - 古い行を消す定期処理は、この版には無い。1行は ID と type と日時だけなので、増える速さは Stripe のイベントの数に比例する。消す必要が出たら `received_at` で消す（Stripe の再送は3日までなので、それより古い行は照合に要らない）。
 
 Price の対応（プランと支払いの周期から Stripe の Price の ID）は表に持たず、`wrangler.jsonc` の vars の `STRIPE_PRICES`（JSON の文字列）に置く。キーは `team:monthly`、`team:yearly`、`business:monthly`、`business:yearly`、値は `price_` で始まる ID。形が合わなければ対応なしとして扱う（例外にしない。`src/server/billing/stripe-config.ts`）。

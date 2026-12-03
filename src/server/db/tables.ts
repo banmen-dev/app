@@ -134,6 +134,7 @@ export const commonTableColumns = {
   stripe_events: {
     id: text,
     type: text,
+    is_handled: integerDefault,
     received_at: text,
   },
 } as const;
