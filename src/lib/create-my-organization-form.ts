@@ -52,6 +52,7 @@ export function createMyOrganizationFailure(result: FailedResult): CreateMyOrgan
   const reason = createMyOrganizationConflictReasonOf(result.error?.details);
   if (reason === 'slug_taken') return { field: 'slug', key: 'createMyOrganizationSlugTaken' };
   if (reason === 'trial_limit') return { field: 'form', key: 'createMyOrganizationTrialLimit' };
+  if (reason === 'team_limit') return { field: 'form', key: 'createMyOrganizationTeamLimit' };
   if (result.status === 400) {
     const problems = problemsOf(result);
     const slugCode = problems.find((problem) => problem.path === 'slug')?.code;

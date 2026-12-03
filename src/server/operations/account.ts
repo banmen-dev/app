@@ -6,6 +6,7 @@ import type { billingOrganizationSummary } from '../../shared/operations/billing
 import type { myRecentActivity } from '../../shared/operations/organization/my-recent-activity.ts';
 import type { myToday } from '../../shared/operations/organization/my-today.ts';
 import type { myWorkspaces } from '../../shared/operations/organization/my-workspaces.ts';
+import { SELF_SERVICE_TRIAL_DAYS } from '../../shared/organization-plan.ts';
 import { accountLogins } from '../auth/account-logins.ts';
 import { isOperatorLogin, operatorLoginIdOf } from '../auth/operators.ts';
 import {
@@ -33,12 +34,13 @@ export type AccountOrganizationReader = <T>(
 
 export type OutsideAccount = {
   // このアカウントが自分の組織を作る最初の書き込み（共通の DB の organizations）。slug が重なれば 'slug_taken'、
-  // お試し中の組織をすでに持つなら 'trial_limit'。作った人の users と change_logs は、返る組織の入口に呼び出し側が書く
+  // お試しがあればお試し中の組織をすでに持つなら 'trial_limit'、お試しが無い間（ベータ）は自分で作ったチーム用の組織を
+  // すでに持つなら 'team_limit'。作った人の users と change_logs は、返る組織の入口に呼び出し側が書く
   createOrganization(input: {
     slug: string;
     name: string;
     now: Date;
-  }): Promise<CreatedOrganization | 'slug_taken' | 'trial_limit'>;
+  }): Promise<CreatedOrganization | 'slug_taken' | 'trial_limit' | 'team_limit'>;
   // このアカウントが自分用の組織を作る最初の書き込み。slug が重なれば 'slug_taken'、自分用をすでに持つなら 'personal_limit'。
   // お試しの上限（createOrganization の 'trial_limit'）とは数えが別。作った人の users と change_logs は、返る組織の入口に呼び出し側が書く
   createPersonalOrganization(input: {
@@ -81,7 +83,8 @@ export function outsideAccount(env: Env, accountId: string, authenticatedAt: str
   const readOrganizations: AccountOrganizationReader = async (read) =>
     readAccountTaskOrganizations(env, { accountId, logins: await loadLogins(), authenticatedAt }, read);
   return {
-    createOrganization: (input) => insertSelfCreatedOrganization(env, { ...input, accountId }),
+    createOrganization: (input) =>
+      insertSelfCreatedOrganization(env, { ...input, accountId, trialDays: SELF_SERVICE_TRIAL_DAYS }),
     createPersonalOrganization: (input) => insertPersonalOrganization(env, { ...input, accountId }),
     abandonOrganization: (organizationId) => deleteSelfCreatedOrganization(env, { organizationId, accountId }),
     logins: loadLogins,

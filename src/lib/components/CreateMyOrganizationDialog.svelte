@@ -16,7 +16,7 @@
   import Dialog from './Dialog.svelte';
   import Icon from './Icon.svelte';
 
-  // design/kit.js の createMyOrganization。会員が自分の組織を作る（30日のお試し）。入れるのは slug と組織の名前だけ。
+  // design/kit.js の createMyOrganization。会員が自分の組織を作る（ベータの間は期限なし。正式の後は30日のお試し）。入れるのは slug と組織の名前だけ。
   // slug は後から変えられないので、規則と「あとから変えられません」、できあがる URL を欄の下に常に出す（aria-describedby で結ぶ）。
   // 作れたら、その組織（/<slug>）へ画面ごと移る。作っている間は入力を読み取り専用にし、閉じる操作を無視する（応答を見失わない）
   let { open = $bindable(false) }: { open?: boolean } = $props();
@@ -150,7 +150,10 @@
   </div>
   {#if error?.field === 'form'}<div bind:this={formCallout} class="callout is-warn" role="alert" tabindex="-1">
       <Icon name="alert" /><span>
-        {t(error.key, words)}{#if error.key === 'createMyOrganizationTrialLimit'}
+        {t(
+          error.key,
+          words,
+        )}{#if error.key === 'createMyOrganizationTrialLimit' || error.key === 'createMyOrganizationTeamLimit'}
           <a href={resolve('/')} data-sveltekit-reload>{t('createMyOrganizationTrialLimitLink', words)}</a>{/if}
       </span>
     </div>{/if}

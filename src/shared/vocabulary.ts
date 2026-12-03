@@ -235,7 +235,8 @@ export const dictionary = defineDictionary({
   onboardingInviteChoiceLiveNote:
     '個人用はこのまま使い始められます。チームで使う場合は、組織と招待先のワークスペースを作ります。チーム利用はあとからでも始められます。',
   onboardingStartPersonal: '個人用で使い始める',
-  onboardingTeamCreateNote: 'チームの{organization}は30日間のお試しで作成します。招待先のワークスペースも用意します。',
+  onboardingTeamCreateNote:
+    'チームの{organization}を作成します。ベータの間は無料で、期限はありません。招待先のワークスペースも用意します。',
   onboardingCreateTeam: '組織を作って進む',
   onboardingInviteLiveLead: 'Googleアカウントで参加するメンバーの招待リンクを作りましょう。',
   onboardingGoogleEmails: '招待するGoogleアカウントのメールアドレス',
@@ -278,7 +279,7 @@ export const dictionary = defineDictionary({
   onboardingOrganizationExample: 'ひばり工房',
   onboardingUrlHint: 'URL の表示例です。このアドレスは作成されません。',
   onboardingOrganizationNote:
-    '本登録では、{organization}を作ると30日間のお試しが始まります。この見本では作成も課金も行いません。',
+    '本登録では、{organization}を作るとすぐに使い始められます（ベータの間は無料で、期限はありません）。この見本では作成も課金も行いません。',
   onboardingCreatePreview: '作成後の画面を見る',
   onboardingName: '表示する名前',
   onboardingNameExample: 'ユイ',
@@ -1355,7 +1356,7 @@ export const dictionary = defineDictionary({
   createMyOrganizationAction: '組織を作る',
   createMyOrganizationTitle: '自分の組織を作る',
   createMyOrganizationLead:
-    'あなたが{admin}になり、30日間のお試しで始めます。お試し中の{organization}は、1つのアカウントにつき1つまでです。',
+    'あなたが{admin}になります。ベータの間は無料で、期限はありません。自分で作れるチーム用の{organization}は、1つのアカウントにつき1つまでです。',
   createMyOrganizationSlugLabel: 'URL の名前（slug）',
   createMyOrganizationSlugExample: '例: sakura-dev',
   createMyOrganizationSlugHint: '英小文字、数字、ハイフンで 2〜40 字。あとから変えられません。',
@@ -1375,6 +1376,9 @@ export const dictionary = defineDictionary({
   createMyOrganizationTrialLimit:
     'お試し中の{organization}は、1つのアカウントにつき1つまでです。入れる{organization}は「ダッシュボードへ」から開けます（停止している{organization}には入れません）。継続して使う場合は、運用者に問い合わせてください。',
   createMyOrganizationTrialLimitLink: 'ダッシュボードへ',
+  // ベータの間（お試しの期限が無い間）の、自分で作れるチーム用の組織の上限（create-my-organization の team_limit）
+  createMyOrganizationTeamLimit:
+    '自分で作れるチーム用の{organization}は、1つのアカウントにつき1つまでです。入れる{organization}は「ダッシュボードへ」から開けます（停止している{organization}には入れません）。もう1つ必要なときは、運用者に問い合わせてください。',
   createMyOrganizationRateLimited: '短い間に操作が重なりました。しばらくしてから、もう一度試してください。',
   createMyOrganizationInvalid: '入力を受け付けられませんでした。内容を確かめてください。',
   createMyOrganizationFailed: '{organization}を作れませんでした。もう一度試してください。',
@@ -1403,7 +1407,7 @@ export const dictionary = defineDictionary({
   invitationsReceived: '招待が届いています',
   noOrganizationTitle: '入れる組織がありません',
   noOrganizationText:
-    '管理者から招待が届くと、ここに出ます。自分で{organization}を作って、30日間のお試しで始めることもできます。自分だけで使う「{personal}」を作ることもできます。',
+    '管理者から招待が届くと、ここに出ます。自分で{organization}を作って始めることもできます（ベータの間は無料です）。自分だけで使う「{personal}」を作ることもできます。',
   // 入れる組織も招待も無く、停止していなければ入れた{organization}だけがある人
   noOrganizationSuspendedText:
     '停止している{organization}があります。下の「停止している{organization}」を見てください。',
@@ -1903,7 +1907,7 @@ export const dictionary = defineDictionary({
   // 失敗の理由（?error=）はログインの画面に戻して出すので、この画面には出し口を持たない
   signupTitle: '会員登録',
   signupLead:
-    'GitHub か Google のアカウントで始められます。個人用は無料で、チームの{organization}は30日間お試しで使えます。',
+    'GitHub か Google のアカウントで始められます。個人用は無料で、チームの{organization}もベータの間は無料で使えます。',
   signupWithGithub: 'GitHub で会員登録',
   signupWithGoogle: 'Google で会員登録',
   signupNote:

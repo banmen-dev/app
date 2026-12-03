@@ -4,8 +4,9 @@ import { conflictReasonOf } from '../conflict-reason.ts';
 import { defineOperation } from '../define.ts';
 import { hasHiddenCharacter, ORGANIZATION_NAME_MAX_LENGTH } from '../operator/create-organization.ts';
 
-// 409 の conflict で断った理由。slug_taken は同じ slug の組織がある、trial_limit はお試し中の組織を既に持っている
-export const createMyOrganizationConflictReasons = ['slug_taken', 'trial_limit'] as const;
+// 409 の conflict で断った理由。slug_taken は同じ slug の組織がある、trial_limit はお試し中の組織を既に持っている、
+// team_limit はお試しの無い間（ベータ）に自分で作ったチーム用の組織を既に持っている
+export const createMyOrganizationConflictReasons = ['slug_taken', 'trial_limit', 'team_limit'] as const;
 export type CreateMyOrganizationConflictReason = (typeof createMyOrganizationConflictReasons)[number];
 
 // 409 の応答の details から理由を取り出す。形が違えば undefined
@@ -13,11 +14,13 @@ export function createMyOrganizationConflictReasonOf(details: unknown): CreateMy
   return conflictReasonOf(details, createMyOrganizationConflictReasons);
 }
 
-// ログインしている人が自分の組織を作り、その管理者になる。30日のお試しで、お試し中の組織は1アカウントにつき1つまで。
+// ログインしている人が自分のチーム用の組織を作り、その管理者になる。ベータの間はお試しの期限を付けず、自分で作れるチーム用の組織は
+// 1アカウントにつき1つまで（team_limit）。正式の後は30日のお試しで、お試し中の組織は1アカウントにつき1つまで（trial_limit）。
 // slug の形と予約名は 400 の invalid_input（details の path が slug、code が slug_format か slug_reserved）
 export const createMyOrganization = defineOperation({
   name: 'create-my-organization',
-  description: '自分の組織を作り、その管理者になる。30日のお試しで始まる。slug は後から変えられない',
+  description:
+    '自分のチーム用の組織を作り、その管理者になる。ベータの間はお試しの期限が無く、自分で作れるチーム用の組織は1アカウントにつき1つまで。slug は後から変えられない',
   mode: 'write',
   permission: 'login',
   rateLimit: { max: 30, windowSeconds: 600 },

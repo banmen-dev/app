@@ -53,7 +53,7 @@ describe('validateCreateMyOrganization', () => {
 });
 
 describe('createMyOrganizationFailure', () => {
-  test('409 の slug_taken は slug の欄、trial_limit は枠に出す', () => {
+  test('409 の slug_taken は slug の欄、trial_limit と team_limit は枠に出す', () => {
     expect(createMyOrganizationFailure(failed(409, 'conflict', { reason: 'slug_taken' }))).toEqual({
       field: 'slug',
       key: 'createMyOrganizationSlugTaken',
@@ -61,6 +61,10 @@ describe('createMyOrganizationFailure', () => {
     expect(createMyOrganizationFailure(failed(409, 'conflict', { reason: 'trial_limit' }))).toEqual({
       field: 'form',
       key: 'createMyOrganizationTrialLimit',
+    });
+    expect(createMyOrganizationFailure(failed(409, 'conflict', { reason: 'team_limit' }))).toEqual({
+      field: 'form',
+      key: 'createMyOrganizationTeamLimit',
     });
   });
 

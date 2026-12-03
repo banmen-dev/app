@@ -26,16 +26,24 @@ export type NewSelfCreatedOrganization = {
   name: string;
   accountId: string;
   now: Date;
+  // お試しの日数（shared/organization-plan.ts の SELF_SERVICE_TRIAL_DAYS）。null は期限を付けない
+  trialDays: number | null;
 };
 
-// 自分で作る組織。お試し中の組織が1つまでの上限に当たれば 'trial_limit'、slug が重なれば 'slug_taken'
+// 自分で作るチーム用の組織。slug が重なれば 'slug_taken'。
+// お試しがあるとき（trialDays が数）は期限を付け、お試し中の組織（期限の列が空でない）が1つまでの上限に当たれば 'trial_limit'。
+// お試しが無いとき（ベータの間）は期限を付けず、このアカウントが自分で作ったチーム用の組織が1つまでの上限に当たれば 'team_limit'
+// （停止中も数える。自分用は kind が違うので数えない。運用者が作った組織は作った人が空なので数えない）
 export async function insertSelfCreatedOrganization(
   env: Env,
   input: NewSelfCreatedOrganization,
-): Promise<CreatedOrganization | 'slug_taken' | 'trial_limit'> {
+): Promise<CreatedOrganization | 'slug_taken' | 'trial_limit' | 'team_limit'> {
   const organizationId = uuidv7(input.now.getTime());
   const at = input.now.toISOString();
-  const trialEndsOn = new Date(input.now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const trialEndsOn =
+    input.trialDays === null
+      ? null
+      : new Date(input.now.getTime() + input.trialDays * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const common = commonDb(env);
   try {
     // 上限の確かめと INSERT を1文にする。読んでから書くと、同じアカウントの同時の作成が揃って通る
@@ -72,14 +80,15 @@ export async function insertSelfCreatedOrganization(
                       .selectFrom('organizations')
                       .select('id')
                       .where('created_by_account_id', '=', input.accountId)
-                      .where('trial_ends_on', 'is not', null),
+                      .$if(trialEndsOn !== null, (query) => query.where('trial_ends_on', 'is not', null))
+                      .$if(trialEndsOn === null, (query) => query.where('kind', '=', 'team')),
                   ),
                 ),
               ),
           ),
       ),
     ] as const);
-    if (result.changes === 0) return 'trial_limit';
+    if (result.changes === 0) return trialEndsOn === null ? 'team_limit' : 'trial_limit';
   } catch (err) {
     let existing: { id: string } | undefined;
     try {
