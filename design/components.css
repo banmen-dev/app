@@ -3221,6 +3221,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-table tr:is(:hover, :focus-within) .row-menu-btn { opacity: 1; }
 .gantt-title-in > :is(.grip, .row-menu) { flex: none; }
 .gantt-table .gantt-draft td { height: auto; padding: 0; white-space: normal; }
+.gantt-table .gantt-root-draft:not(.gantt-insert-draft) td { padding: var(--space-1) var(--space-2); }
 .gantt-draft .draft-row { border-top: 0; padding-inline-start: var(--row-indent, var(--space-3)); }
 .gantt-draft .draft-error { padding-inline-start: calc(var(--row-indent, var(--space-3)) + var(--space-5) + var(--space-2)); }
 .gantt-gap { display: none; }

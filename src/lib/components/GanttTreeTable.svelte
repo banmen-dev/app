@@ -128,6 +128,9 @@
       leftWhileSending?: boolean;
     }
   >();
+  const rootBlocked = $derived(
+    edit?.stale ? t('ganttRefreshFailed') : insertion?.draft.sending ? t('treeAddSending') : undefined,
+  );
   let insertInput = $state<ReturnType<typeof DraftRow>>();
   let insertCell = $state<HTMLTableCellElement>();
 
@@ -140,7 +143,7 @@
   }
 
   async function openRootDraft() {
-    if (insertion?.draft.sending || edit?.stale) return;
+    if (rootBlocked) return;
     clearInsertion(false);
     root = { kind: rememberedRootKind, due: null, draft: new DraftRowState() };
     await tick();
@@ -922,11 +925,17 @@
               class="btn is-sm is-quiet gantt-root-create"
               type="button"
               bind:this={rootTrigger}
-              disabled={edit.stale || insertion?.draft.sending}
+              aria-label={t('ganttRootCreate')}
+              aria-expanded="false"
+              aria-disabled={rootBlocked !== undefined}
+              aria-describedby={rootBlocked ? `${descriptionId}-root-blocked` : undefined}
               onclick={openRootDraft}
             >
               <Icon name="plus" />{t('ganttCreate')}
             </button>
+            {#if rootBlocked}
+              <p class="field-hint" id={`${descriptionId}-root-blocked`}>{rootBlocked}</p>
+            {/if}
           {/if}
         </td>
       </tr>

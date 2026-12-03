@@ -40,7 +40,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     table.getByRole('row').filter({ has: page.getByRole('link', { name: title, exact: true }) });
   const root = page.locator('.gantt-root-draft');
 
-  const createTrigger = root.getByRole('button', { name: '作成', exact: true });
+  const createTrigger = root.getByRole('button', { name: '末尾に課題を追加', exact: true });
   const rootInput = root.getByRole('textbox', { name: '末尾に課題を追加' });
   const kindSelect = root.getByRole('combobox', { name: '足す種類' });
   const { today } = ganttView.output.parse(
