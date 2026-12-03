@@ -320,6 +320,7 @@
     ganttAddAboveRow: "{title}の上に追加",
     ganttInsert: "行の間に課題を追加",
     ganttRootCreate: "末尾に課題を追加",
+    ganttRootCreateButton: "末尾に課題を作成",
     ganttInsertPlaceholder: "題を入力",
     ganttCreate: "作成",
     storyTitleExample: "〇〇として、△△のために、□□したい",
@@ -1988,8 +1989,8 @@
     const footer = editing ? `<tfoot><tr class="gantt-draft gantt-root-draft${opts.rootOpen ? " gantt-insert-draft" : ""}" data-gantt-draft-row="root"><td colspan="3">${opts.rootOpen
       ? ganttSampleInsert({ kinds: Object.keys(draftKindWords(true)), parent: null }, opts.insertKind ?? "task", true)
       : opts.footerHref
-        ? `<a class="btn is-sm is-quiet gantt-root-create" aria-label="${t("ganttRootCreate")}" href="${esc(opts.footerHref)}">${createLabel}</a>`
-        : `<button type="button" class="btn is-sm is-quiet gantt-root-create" aria-label="${t("ganttRootCreate")}" aria-expanded="false" data-gantt-root-create>${createLabel}</button>`}</td></tr></tfoot>` : "";
+        ? `<a class="btn is-sm is-quiet gantt-root-create" aria-label="${t("ganttRootCreateButton")}" href="${esc(opts.footerHref)}">${createLabel}</a>`
+        : `<button type="button" class="btn is-sm is-quiet gantt-root-create" aria-label="${t("ganttRootCreateButton")}" data-gantt-root-create>${createLabel}</button>`}</td></tr></tfoot>` : "";
     if (editing) lanes.push(blankLane("root"));
     const todayFrom = dayIndex(g.today ?? D.today) - first;
     const undatedRows = filteredExample ? (g.undated || []).map(task).filter((ref) => ref && (!opts.hideDone || !ref.doneAt)) : [];

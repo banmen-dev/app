@@ -700,6 +700,7 @@ export const dictionary = defineDictionary({
   ganttAddAboveRow: '{title}の上に追加',
   ganttInsert: '行の間に課題を追加',
   ganttRootCreate: '末尾に課題を追加',
+  ganttRootCreateButton: '末尾に課題を作成',
   ganttInsertPlaceholder: '題を入力',
   ganttCreate: '作成',
   ganttInsertChanged: '行の並びが変わったため作成できませんでした。位置を確認してから、もう一度作成してください。',

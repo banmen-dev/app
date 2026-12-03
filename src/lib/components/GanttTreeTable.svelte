@@ -925,8 +925,7 @@
               class="btn is-sm is-quiet gantt-root-create"
               type="button"
               bind:this={rootTrigger}
-              aria-label={t('ganttRootCreate')}
-              aria-expanded="false"
+              aria-label={t('ganttRootCreateButton')}
               aria-disabled={rootBlocked !== undefined}
               aria-describedby={rootBlocked ? `${descriptionId}-root-blocked` : undefined}
               onclick={openRootDraft}

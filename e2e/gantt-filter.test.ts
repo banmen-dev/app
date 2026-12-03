@@ -60,7 +60,7 @@ test('ガントを絞ってまとめ、共有 URL で復元し、日付なしの
   await expect(link(undated)).toHaveCount(0);
   await expect(link(epic.title)).toBeVisible();
   await expect(link(story.title)).toBeVisible();
-  const create = table.locator('tfoot').getByRole('button', { name: '末尾に課題を追加', exact: true });
+  const create = table.locator('tfoot').getByRole('button', { name: '末尾に課題を作成', exact: true });
   await create.press('Enter');
   const draft = table.getByRole('textbox', { name: '末尾に課題を追加' });
   await expect(draft).toBeFocused();
