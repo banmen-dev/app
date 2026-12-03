@@ -3956,6 +3956,28 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button><button class="btn is-primary" type="button" id="d-plan-submit" data-plan-current="${currentPlan}" data-plan-used="${used}" aria-disabled="true" aria-describedby="d-pu">変える</button>`);
       syncPlanDialog();
     },
+    // 本番の AdminPlanDialog（#1884）。組織の管理者が自分の組織の定額プランと支払いの周期を変える。個別は選べない。
+    // 見本はお試し中の未契約の組織（人数 4 人、上限 15 人）で、チーム・月払いを選んだ状態。合計は開いた後に読む
+    adminChangePlan: () => openDialog("プランを変える",
+      `<p>今は未契約で、人数 4&nbsp;人（上限 15&nbsp;人）です。</p>
+       <p class="field-hint" aria-live="polite">添付ファイルと Wiki の合計は 6&nbsp;GB（上限 30&nbsp;GB）です。</p>
+       <div class="callout is-info">${icon("check")}<span>ベータの間は、どのプランも無料です。</span></div>
+       <div class="field"><span class="field-label" id="d-apl">プラン</span>
+         <div class="choice-list" role="radiogroup" aria-labelledby="d-apl">
+           <label class="choice"><input type="radio" name="d-ap" value="small"><div><b>スモール</b><span>3&nbsp;人・10&nbsp;GB</span></div></label>
+           <label class="choice"><input type="radio" name="d-ap" value="team" checked><div><b>チーム</b><span>15&nbsp;人・30&nbsp;GB</span></div></label>
+           <label class="choice"><input type="radio" name="d-ap" value="business"><div><b>ビジネス</b><span>30&nbsp;人・100&nbsp;GB</span></div></label>
+           <label class="choice"><input type="radio" name="d-ap" value="pro"><div><b>プロ</b><span>50&nbsp;人・100&nbsp;GB</span></div></label>
+         </div></div>
+       <div class="field"><span class="field-label" id="d-apil">支払いの周期</span>
+         <div class="choice-list" role="radiogroup" aria-labelledby="d-apil">
+           <label class="choice"><input type="radio" name="d-api" value="monthly" checked><div><b>月払い</b></div></label>
+           <label class="choice"><input type="radio" name="d-api" value="yearly"><div><b>年払い</b></div></label>
+         </div></div>
+       <p class="field-hint">変えた後の上限は 15&nbsp;人・30&nbsp;GB です。</p>
+       <p class="field-hint">お試しはここで終わり、期限で止まらなくなります。</p>
+       <p class="field-hint">プランの変更は${t("organization")}の変更の履歴に、あなたの操作として残ります。</p>`,
+      `<button class="btn is-quiet" type="button" data-close-dialog>やめる</button><button class="btn is-primary" type="button" data-close-dialog data-toast="プランを変えました">変える</button>`),
     suspendOrganization: () => {
       openDialog(`${t("organization")}を停止する`,
       `<p>ひばり工房を停止します。停止すると誰も入れなくなり、取り込みと日をまたぐ処理も止まります。データは残り、再開すれば元どおりに使えます。</p>

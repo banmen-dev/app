@@ -2,7 +2,7 @@ import { now } from '../../shared/clock.ts';
 import { myOrganizations, organizationInfo } from '../../shared/operations/organization/index.ts';
 import { themeOf } from '../../shared/theme.ts';
 import { ApiError } from '../errors.ts';
-import { readOrganizationStorageUsage } from '../db/index.ts';
+import { readOrganizationStorageUsage, seatHoldersOf } from '../db/index.ts';
 import { implement } from './implement.ts';
 import { contractOf } from './organization-contract.ts';
 
@@ -89,14 +89,19 @@ export const organizationInfoOperation = implement(
         : null;
 
     // 契約は、管理画面のプランの節が明示した管理者の呼び出しでだけ読む。組織の枠とメンバーの呼び出しでは契約の表を引かない
-    const planRow = actor.isAdmin && input.include_plan === true ? await tools.readOrganizationPlan() : null;
+    // 今の人数は組織の中の表だけを読む（共通の表と結合しない）
+    const [planRow, seats] =
+      actor.isAdmin && input.include_plan === true
+        ? await Promise.all([tools.readOrganizationPlan(), seatHoldersOf(db, at)])
+        : [null, null];
     const plan =
-      planRow === null
+      planRow === null || seats === null
         ? null
         : {
             contract: contractOf(planRow),
             member_limit: planRow.member_limit,
             attachment_quota_bytes: planRow.attachment_quota_bytes,
+            seats_used: seats.size,
           };
 
     return {

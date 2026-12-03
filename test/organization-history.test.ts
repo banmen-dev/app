@@ -219,13 +219,18 @@ describe('organization-history', () => {
     );
   });
 
-  test('運用者の操作を示すログだけを上限の変更として返す', async () => {
+  test('運用者か利用者（契約を変えた組織の管理者）のどちらかの操作を示すログだけを上限の変更として返す', async () => {
     const target = await createTarget();
     const user = { kind: 'user', id: target.admin.userId, name: '星野 澪' };
+    const quota = {
+      kind: 'organization_quota_changed',
+      member_limit: [15, 50],
+      attachment_quota_bytes: [512 * 1024 ** 2, 1024 ** 3],
+    };
     const cases = [
-      { operator: null, actor_user_id: null, actor: { kind: 'system' } },
-      { operator: null, actor_user_id: target.admin.userId, actor: user },
-      { operator: OPERATOR_LOGIN_ID, actor_user_id: target.admin.userId, actor: user },
+      { operator: null, actor_user_id: null, actor: { kind: 'system' }, event: { kind: 'other' } },
+      { operator: null, actor_user_id: target.admin.userId, actor: user, event: quota },
+      { operator: OPERATOR_LOGIN_ID, actor_user_id: target.admin.userId, actor: user, event: { kind: 'other' } },
     ];
     for (const [index, { operator, actor_user_id }] of cases.entries()) {
       await log(target.organization, {
@@ -240,7 +245,7 @@ describe('organization-history', () => {
     }
     const { entries } = await read(target);
     expect(entries.map(({ actor, event }) => ({ actor, event }))).toEqual(
-      cases.map(({ actor }) => ({ actor, event: { kind: 'other' } })),
+      cases.map(({ actor, event }) => ({ actor, event })),
     );
   });
 

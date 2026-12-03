@@ -7,7 +7,7 @@ import { rewriteOperation } from './operations.ts';
 
 const GIB = 1024 ** 3;
 
-test('未契約の組織の管理者には、プランの節に「未契約」と今の上限と問い合わせの案内が出る', async ({
+test('未契約の組織の管理者には、プランの節に「未契約」と今の上限、プランを変えるボタン、追加容量の問い合わせの案内が出る', async ({
   page,
   context,
   baseURL,
@@ -20,8 +20,11 @@ test('未契約の組織の管理者には、プランの節に「未契約」�
   await expect(section).toContainText('15 人');
   await expect(section).toContainText('30 GB');
   await expect(section).toContainText('まだ契約していません');
-  await expect(section).toContainText('プラン、支払いの周期、追加容量を変えるときは、運用者に問い合わせてください。');
-  await expect(section.getByRole('button')).toHaveCount(0);
+  await expect(section).toContainText('ベータの間は、どのプランも無料です。');
+  await expect(section).toContainText(
+    '追加容量を足すときと、51 人以上の個別の契約にするときは、運用者に問い合わせてください。',
+  );
+  await expect(section.getByRole('button')).toHaveText(['プランを変える']);
   await expectNoA11yViolationsInThemes(page, 'admin');
 });
 
@@ -48,6 +51,7 @@ test('契約のある組織の管理者には、契約、追加容量の口数�
             },
             member_limit: 30,
             attachment_quota_bytes: 150 * GIB,
+            seats_used: 3,
           },
   }));
   await page.goto('/aoba/admin');
@@ -85,6 +89,7 @@ for (const { plan, name, members, quota } of [
               },
               member_limit: members,
               attachment_quota_bytes: quota * GIB,
+              seats_used: 3,
             },
     }));
     await page.goto('/aoba/admin');
@@ -114,6 +119,7 @@ test('個別の契約は管理者のプランの節に名前と人数、追加�
             },
             member_limit: 80,
             attachment_quota_bytes: 250 * GIB,
+            seats_used: 3,
           },
   }));
   await page.goto('/aoba/admin');
@@ -122,6 +128,9 @@ test('個別の契約は管理者のプランの節に名前と人数、追加�
   await expect(section).toContainText('80\u00a0人');
   await expect(section).toContainText('250\u00a0GB');
   await expect(section).toContainText('+50\u00a0GB\u00a0×\u00a01\u00a0口');
+  // 個別の契約は管理者が変えられないので、ボタンを出さず、運用者に問い合わせる案内にする
+  await expect(section.getByRole('button')).toHaveCount(0);
+  await expect(section).toContainText('個別の契約です。');
   await expect(page.getByRole('region', { name: '添付ファイルと Wiki の容量' }).locator('table')).toBeVisible();
 });
 
@@ -152,6 +161,7 @@ test('お試し中に運用者が契約を付けた後、読み込み直さず�
               },
               member_limit: 15,
               attachment_quota_bytes: 30 * GIB,
+              seats_used: output.plan.seats_used,
             }
           : output.plan,
   }));

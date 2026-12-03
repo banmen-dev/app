@@ -22,7 +22,7 @@ test('お試しの管理者は管理の先頭で期限と残りの日数を見�
   await expect(section).toContainText('2028/03/01 09:00 ごろに止まります');
   await expect(section).not.toContainText('UTC');
   await expect(section).toContainText(`残り ${result.trial!.days_left} 日`);
-  await expect(section).toContainText('継続して使うには、運用者に問い合わせてください。');
+  await expect(section).toContainText('継続して使うには、下のプランの節で定額プランを選んでください。');
   // 同じ organization 操作を読む容量の節も待ち、差し替え中の応答をテスト終了で切らない。
   await expect(page.getByRole('region', { name: '添付ファイルと Wiki の容量' }).locator('table')).toBeVisible();
   expect(await collect()).toEqual([]);
