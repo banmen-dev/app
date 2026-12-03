@@ -232,7 +232,6 @@
       if (status !== 404 && status !== 409) {
         return t(position.kind === 'epic' ? 'epicCreateFailed' : 'storyCreateFailed');
       }
-      showToast(t('ganttInsertChanged'), 'alert');
       if ((await editing.reload()) && insertion === current) {
         const before = current.belowId ? gaps?.get(current.belowId) : undefined;
         const gap =
