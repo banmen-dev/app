@@ -9,7 +9,7 @@ import { workspaceClose } from '../src/shared/operations/workspace/workspace-clo
 import { workspaceCreate } from '../src/shared/operations/workspace/workspace-create.ts';
 import { expect, test } from './fixtures.ts';
 import { dragTo, rowMenuItem, rowMenuToggle, signIn, waitForResponses } from './helpers.ts';
-import { failOperation } from './operations.ts';
+import { failOperation, routeOperation } from './operations.ts';
 
 test.use({ viewport: { width: 1280, height: 900 } });
 
@@ -63,6 +63,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     await rootInput.fill(title);
     await rootInput.press('Enter');
     await expect(link(title)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: `「${title}」を作りました` })).toBeVisible();
     await expect(rootInput).toHaveValue('');
     await expect(rootInput).toBeFocused();
   }
@@ -103,6 +104,31 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await rootInput.press('Escape');
   await expect(createTrigger).toBeFocused();
   await expect(rootInput).toHaveCount(0);
+
+  const gapPending = Promise.withResolvers<void>();
+  const releaseGap = await routeOperation(page, storyCreate, { slug: 'aoba' }, async (call) => {
+    await gapPending.promise;
+    await call.fail(503, 'unavailable');
+  });
+  const gap = table.getByRole('textbox', { name: '行の間に課題を追加' });
+  try {
+    await rowMenuToggle(table, story).press('Enter');
+    await rowMenuItem(table, story, '上に追加').press('Enter');
+    await table.locator('tbody .gantt-insert-draft').getByRole('combobox', { name: '足す種類' }).selectOption('story');
+    await gap.fill('公開前に確認する');
+    await gap.press('Enter');
+    await expect(createTrigger).toHaveAttribute('aria-disabled', 'true');
+    await expect(createTrigger).toHaveAccessibleDescription('作っています');
+    await createTrigger.focus();
+    await page.keyboard.press('Enter');
+    await expect(rootInput).toHaveCount(0);
+  } finally {
+    gapPending.resolve();
+  }
+  await expect(createTrigger).toBeEnabled();
+  await releaseGap();
+  await gap.press('Escape');
+
   const childDraft = table.getByRole('textbox', { name: `サブタスクを足す: ${parent}` });
   await childDraft.fill(second);
   await table.getByRole('button', { name: `${parent}の配下を閉じる` }).click();
@@ -241,6 +267,12 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await expect(page.getByRole('status').filter({ hasText: '作成しました。ガントチャートを読み直すと' })).toBeVisible();
   await expect(rootInput).toHaveAttribute('readonly', '');
   await expect(childDraft).toHaveValue('あ'.repeat(201));
+  await rootInput.press('Escape');
+  await expect(createTrigger).toHaveAttribute('aria-disabled', 'true');
+  await expect(createTrigger).toHaveAccessibleDescription(/ガントチャートを読み直せませんでした/);
+  await expect(createTrigger).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(rootInput).toHaveCount(0);
   await restoreGanttView();
   await page.getByRole('button', { name: 'もう一度試す', exact: true }).press('Enter');
   await expect(link(afterRetry)).toBeVisible();

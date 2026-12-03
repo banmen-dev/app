@@ -1,4 +1,4 @@
-// バックログの木の末尾の空の行で、最後に選んだ種類。端末の見た目の好みなので、ブラウザの localStorage に覚える（ワークスペースをまたいで同じ）。
+// バックログとガントで最後に選んだ起票の種類。ワークスペースをまたいで端末の localStorage に覚える。
 export const backlogDraftKinds = ['epic', 'story', 'bug', 'issueTask', 'task'] as const;
 export type BacklogDraftKind = (typeof backlogDraftKinds)[number];
 
