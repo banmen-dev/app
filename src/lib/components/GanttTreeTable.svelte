@@ -629,6 +629,7 @@
   onpointerdown={() => (pointerDown = true)}
   onpointerup={() => (pointerDown = false)}
   onpointercancel={() => (pointerDown = false)}
+  onblur={() => (pointerDown = false)}
   onclick={insertionClick}
 />
 
