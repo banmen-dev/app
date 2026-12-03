@@ -58,7 +58,7 @@ SQ.mount("admin", () => `
     ["", "", `進行中の${t("workspace")}`, A.workspaces.filter((w) => !w.closed).length],
   ], `<button class="btn is-primary" type="button" data-dialog="createWorkspace">${icon("plus")}${t("workspace")}を作る</button>`)}
   <div class="settings">
-    ${PLAN_CONTRACTED || PLAN_PERSONAL ? "" : setting("お試し", "継続して使うには、運用者に問い合わせてください。", `
+    ${PLAN_CONTRACTED || PLAN_PERSONAL ? "" : setting("お試し", "継続して使うには、下のプランの節で定額プランを選んでください。", `
       <p class="mono">${esc(SQ.formatTrialStopDateTime("2026-11-19"))} ごろに止まります</p>
       ${TRIAL_STATE === "expired"
         ? `<p><span class="chip is-danger">${icon("alert")}お試しの期限を過ぎています</span></p>`

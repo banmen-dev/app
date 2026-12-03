@@ -3,7 +3,6 @@
   import type { organizationContract } from '../../../shared/operations/operator/index.ts';
   import { organizationInfo, organizationPlanChange } from '../../../shared/operations/organization/index.ts';
   import {
-    organizationPlanChangeConflictReasons,
     selfServePlans,
     type SelfServePlan,
   } from '../../../shared/operations/organization/organization-plan-change.ts';
@@ -15,21 +14,21 @@
   } from '../../../shared/organization-plan.ts';
   import { callOperation } from '../../api.ts';
   import { formatCount, quotaSize } from '../../format.ts';
-  import { isUnauthenticated } from '../../login-redirect.ts';
   import { planLabel } from '../../plan-terms.ts';
   import { t } from '../../vocabulary.svelte.ts';
   import Dialog from '../Dialog.svelte';
   import Icon from '../Icon.svelte';
+  import { initialSelection, planChangeResultOf, type PlanChangeOutcome } from './admin-plan-change.ts';
 
   // 組織の管理者が自分の組織の契約（定額プランと支払いの周期）を変えるダイアログ（organization-plan-change）。
   // 運用者の OrganizationPlanDialog と同じ組み立てで、個別の契約は選べない（運用者に問い合わせる）。
-  // 今の契約を選んだ状態で開く。未契約なら、今の人数の上限を満たす最小の定額プランを月払いで選ぶ（50 人を超えるならプロ）。
+  // 今の契約を選んだ状態で開く。未契約なら、今の人数の上限を満たす最小の定額プランを月払いで選ぶ（admin-plan-change.ts）。
   // 開いたときの契約（未契約なら null）を expected に添えて送り、開いた後に別の人が変えていればサーバーが 409 で断る。
   // 変えた後の上限（追加容量の口数は残す）と、今の人数と合計が超えるときの注意、ベータの間は無料であることを出す。
   // 添付ファイルと Wiki の合計は重い読み取りなので、プランの節を開いたときではなく、このダイアログを開いたときに読む。
   // 読む間は送らず（超過の注意を見ないまま下げないため）、読めなければ確かめられないことを出す。
   // 結果は onfinish で渡し、プランの節が読み直す。書かれたか分からない失敗（5xx、通信の切れ）は、閉じたときに読み直す
-  type Outcome = 'done' | 'state_changed' | 'custom_contract' | 'unavailable' | 'unauthenticated' | 'reload';
+  type Outcome = PlanChangeOutcome | 'reload';
   type Contract = z.infer<typeof organizationContract>;
   type Target = {
     contract: Contract | null;
@@ -75,12 +74,6 @@
     onfinish('reload');
   });
 
-  function conflictReasonOf(details: unknown): string | undefined {
-    if (typeof details !== 'object' || details === null || !('reason' in details)) return undefined;
-    const { reason } = details;
-    return (organizationPlanChangeConflictReasons as readonly unknown[]).includes(reason) ? String(reason) : undefined;
-  }
-
   function choose(): void {
     submitError = null;
   }
@@ -93,25 +86,11 @@
     return bytes < 1024 ** 2 ? t('storageByteSize', { size: formatCount(bytes) }) : sizeText(bytes);
   }
 
-  const isSelfServe = (value: string): value is SelfServePlan => (selfServePlans as readonly string[]).includes(value);
-
-  // 未契約の組織は、今の人数の上限を満たす最小の定額プラン。50 人を超える上限ならプロ（個別は選べない）
-  function initialPlan(memberLimit: number): SelfServePlan {
-    return selfServePlans.find((value) => PLAN_LIMITS[value].member_limit >= memberLimit) ?? 'pro';
-  }
-
   export function show(current: Target, trigger?: HTMLElement | null): void {
     generation++;
     const mine = generation;
     target = current;
-    const { contract } = current;
-    if (contract !== null && isSelfServe(contract.plan)) {
-      plan = contract.plan;
-      interval = contract.billing_interval;
-    } else {
-      plan = initialPlan(current.member_limit);
-      interval = contract?.billing_interval ?? 'monthly';
-    }
+    ({ plan, interval } = initialSelection(current.contract, current.member_limit));
     reloadOnClose = false;
     submitting = false;
     submitError = null;
@@ -157,20 +136,12 @@
         { slug },
       );
       if (mine !== generation) return;
-      if (result.ok) {
-        open = false;
-        onfinish('done');
-      } else if (isUnauthenticated(result)) {
-        onfinish('unauthenticated');
-      } else if (result.status === 409) {
-        // 別の人が先に変えた（expected の不一致、同時の書き込み）か、運用者が個別の契約にしていた。どちらも読み直した契約を見てもらう
-        open = false;
-        onfinish(conflictReasonOf(result.error?.details) === 'custom_contract' ? 'custom_contract' : 'state_changed');
-      } else if (result.status === 404 || result.status === 403) {
-        // 管理者でなくなった、組織に入れなくなった
-        open = false;
-        onfinish('unavailable');
-      } else if (result.status === 0 || result.status >= 500) {
+      const outcome = planChangeResultOf(result);
+      if ('close' in outcome) {
+        // ログインへ移るときは、移る前に閉じない
+        if (outcome.close !== 'unauthenticated') open = false;
+        onfinish(outcome.close);
+      } else if (outcome.stay === 'unknown') {
         // 書けた後に応答だけが失われたこともある。閉じたら読み直す
         submitError = t('orgPlanChangeFailedUnknown');
         reloadOnClose = true;

@@ -163,6 +163,27 @@ describe('organization-plan-change', () => {
     });
   });
 
+  test('同じ契約のまま上限だけが揃うと、履歴に上限の変更として出る', async () => {
+    const organization = await createOrganization({ member_limit: 20, attachment_quota_bytes: 30 * GIB });
+    await insertContract(organization.id, contractOf('team', 'monthly'));
+    const admin = await createPerson({ organization, admin: true });
+    const res = await change(organization.slug, admin.token, {
+      plan: 'team',
+      billing_interval: 'monthly',
+      expected: contractOf('team', 'monthly'),
+    });
+    expect(res.status).toBe(200);
+    const history = await post(app, organizationHistory, { slug: organization.slug, token: admin.token });
+    expect(await history.json()).toMatchObject({
+      entries: [
+        {
+          actor: { kind: 'user', id: admin.userId },
+          event: { kind: 'organization_quota_changed', member_limit: [20, PLAN_LIMITS.team.member_limit] },
+        },
+      ],
+    });
+  });
+
   test('今と同じ契約を送ると何も書かず、今の契約を返す', async () => {
     const organization = await createOrganization({ ...PLAN_LIMITS.team });
     await insertContract(organization.id, contractOf('team', 'monthly'));
