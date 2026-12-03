@@ -7,6 +7,7 @@ import { env } from 'cloudflare:workers';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { commonDb, orgDb } from '../src/server/db/index.ts';
+import { outsideAccount } from '../src/server/operations/account.ts';
 import { envWithD1Hooks, verifiedOrganizationForTest } from '../src/server/db/testing.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import { billingPlanChange } from '../src/shared/operations/billing.ts';
@@ -277,6 +278,21 @@ describe('billing-plan-change', () => {
     expect(res.status).toBe(404);
     expect(await contractRow(organization.id)).toBeUndefined();
     expect(await organizationRow(organization.id)).toMatchObject({ member_limit: 20, trial_ends_on: '2026-12-31' });
+    expect(await organizationLogs(organization.id)).toHaveLength(0);
+  });
+  test('履歴を足す口は、承諾済みの担当でない組織には書かない', async () => {
+    const organization = await createOrganization();
+    const outsider = await createPerson();
+    const { admin: pending } = await billingAdmin(organization, undefined, 'pending');
+    for (const person of [outsider, pending]) {
+      await expect(
+        outsideAccount(env, person.accountId, AT).logBillingPlanChange(
+          organization.id,
+          { plan: [null, 'team'] },
+          new Date(AT),
+        ),
+      ).rejects.toThrow();
+    }
     expect(await organizationLogs(organization.id)).toHaveLength(0);
   });
 });

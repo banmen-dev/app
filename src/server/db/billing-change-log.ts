@@ -4,7 +4,7 @@
 // この関数の中で作り、外へ出さない。組織の ID は、呼び出し側が共通の表で承諾済みの担当者を確かめて書いた組織の ID を渡す。
 // この関数を import できるのは組織の外の操作の文脈（src/server/operations/account.ts）だけで、eslint.config.db-entry.js が守る
 import { uuidv7 } from '../uuid.ts';
-import { orgDb } from './entries.ts';
+import { commonDb, orgDb } from './entries.ts';
 import { issueVerifiedOrganization } from './verify-organization.ts';
 
 export type BillingChangeLog = {
@@ -15,8 +15,22 @@ export type BillingChangeLog = {
   at: Date;
 };
 
-// 組織そのものへの update（workspace_id は空）
+// 組織そのものへの update（workspace_id は空）。
+// 呼び出し側の確認に頼らず、この関数の中でも、共通の表でこのアカウントが組織の承諾済みの担当であることを確かめてから書く
+// （担当でない組織へ、請求管理者の名前で履歴を書かせない）。担当でなければ書かずに投げる
 export async function appendBillingChangeLog(env: Env, organizationId: string, entry: BillingChangeLog): Promise<void> {
+  const common = commonDb(env);
+  const active = await common.first(
+    common.statement((q) =>
+      q
+        .selectFrom('billing_administrators')
+        .select('id')
+        .where('organization_id', '=', organizationId)
+        .where('account_id', '=', entry.accountId)
+        .where('status', '=', 'active'),
+    ),
+  );
+  if (active === undefined) throw new Error('承諾済みの担当でない組織に、請求管理者の履歴を書こうとした');
   const db = orgDb(env, issueVerifiedOrganization(organizationId));
   await db.batch([
     db.statement((q) =>
