@@ -3,6 +3,7 @@
   import type { organizationContract } from '../../../shared/operations/operator/index.ts';
   import { organizationInfo, organizationPlanChange } from '../../../shared/operations/organization/index.ts';
   import {
+    organizationPlanChangeConflictReasons,
     selfServePlans,
     type SelfServePlan,
   } from '../../../shared/operations/organization/organization-plan-change.ts';
@@ -27,7 +28,7 @@
   // 変えた後の上限（追加容量の口数は残す）と、今の人数と合計が超えるときの注意、ベータの間は無料であることを出す。
   // 添付ファイルと Wiki の合計は重い読み取りなので、プランの節を開いたときではなく、このダイアログを開いたときに読む。
   // 結果は onfinish で渡し、プランの節が読み直す。書かれたか分からない失敗（5xx、通信の切れ）は、閉じたときに読み直す
-  type Outcome = 'done' | 'state_changed' | 'unavailable' | 'unauthenticated' | 'reload';
+  type Outcome = 'done' | 'state_changed' | 'custom_contract' | 'unavailable' | 'unauthenticated' | 'reload';
   type Contract = z.infer<typeof organizationContract>;
   type Target = {
     contract: Contract | null;
@@ -70,6 +71,12 @@
     reloadOnClose = false;
     onfinish('reload');
   });
+
+  function conflictReasonOf(details: unknown): string | undefined {
+    if (typeof details !== 'object' || details === null || !('reason' in details)) return undefined;
+    const { reason } = details;
+    return (organizationPlanChangeConflictReasons as readonly unknown[]).includes(reason) ? String(reason) : undefined;
+  }
 
   function choose(): void {
     submitError = null;
@@ -150,9 +157,9 @@
       } else if (isUnauthenticated(result)) {
         onfinish('unauthenticated');
       } else if (result.status === 409) {
-        // 別の人が先に変えた、個別の契約になった、自分用だった。どれも読み直した契約を見てもらう
+        // 別の人が先に変えた（expected の不一致、同時の書き込み）か、運用者が個別の契約にしていた。どちらも読み直した契約を見てもらう
         open = false;
-        onfinish('state_changed');
+        onfinish(conflictReasonOf(result.error?.details) === 'custom_contract' ? 'custom_contract' : 'state_changed');
       } else if (result.status === 404 || result.status === 403) {
         // 管理者でなくなった、組織に入れなくなった
         open = false;

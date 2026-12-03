@@ -2155,6 +2155,9 @@ export const dictionary = defineDictionary({
   orgPlanChangeDone: 'プランを変えました',
   orgPlanChangeConflict:
     'ほかの人が先にプランを変えていたため、変えませんでした。今の契約を読み直したので、確かめてからもう一度選んでください。',
+  // 確認を開いた後に、運用者が個別の契約にしていた
+  orgPlanChangeCustom:
+    '個別の契約になっていたため、変えませんでした。プランを変えるときは、運用者に問い合わせてください。',
   orgPlanChangeFailed: 'プランを変えられませんでした。もう一度試してください。',
   orgPlanChangeFailedUnknown:
     'プランを変えられませんでした。変わっていることもあるので、閉じた後のプランの節で確かめてからもう一度試してください。',

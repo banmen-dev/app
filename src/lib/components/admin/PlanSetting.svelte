@@ -48,13 +48,16 @@
     if (plan === null) return;
     dialog?.show({ ...plan, trial: trial.active }, trigger);
   }
-  function finish(outcome: 'done' | 'state_changed' | 'unavailable' | 'unauthenticated' | 'reload'): void {
+  function finish(
+    outcome: 'done' | 'state_changed' | 'custom_contract' | 'unavailable' | 'unauthenticated' | 'reload',
+  ): void {
     if (outcome === 'unauthenticated') {
       window.location.assign(loginUrl(page.url));
       return;
     }
     if (outcome === 'done') showToast(t('orgPlanChangeDone'), 'check');
     else if (outcome === 'state_changed') showToast(t('orgPlanChangeConflict'), 'alert');
+    else if (outcome === 'custom_contract') showToast(t('orgPlanChangeCustom'), 'alert');
     void section.load();
   }
 </script>

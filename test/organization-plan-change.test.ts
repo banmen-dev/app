@@ -15,7 +15,7 @@ import { organizationHistory } from '../src/shared/operations/organization/organ
 import { PLAN_LIMITS } from '../src/shared/organization-plan.ts';
 import { createOrganization, createPersonalOrganizationRow, createWorkspace } from './factories.ts';
 import { errorCodeOf, post } from './operations/harness.ts';
-import { createPerson, testEnv } from './operations/world.ts';
+import { createPerson, suspendAfterEntering, testEnv } from './operations/world.ts';
 
 const app = createApp(implementedOperations);
 const GIB = 1024 ** 3;
@@ -222,6 +222,42 @@ describe('organization-plan-change', () => {
       error: { code: 'conflict', details: { reason: 'personal_organization' } },
     });
     expect(await contractRow(organization.id)).toBeUndefined();
+  });
+
+  test('入った後に停止された組織は、管理者は変えられず（403）、運用者の契約の変更とは違い何も書かない', async () => {
+    const organization = await createOrganization({ member_limit: 20, attachment_quota_bytes: 40 * GIB });
+    const admin = await createPerson({ organization, admin: true });
+    const racing = suspendAfterEntering(testEnv, organization.id);
+    const res = await post(app, organizationPlanChange, {
+      slug: organization.slug,
+      token: admin.token,
+      body: { plan: 'pro', billing_interval: 'monthly', expected: null },
+      env: racing.env,
+    });
+    expect(racing.suspended()).toBe(true);
+    expect(res.status).toBe(403);
+    expect(await errorCodeOf(res)).toBe('organization_suspended');
+    expect(await contractRow(organization.id)).toBeUndefined();
+    expect(await organizationRow(organization.id)).toMatchObject({
+      member_limit: 20,
+      attachment_quota_bytes: 40 * GIB,
+    });
+  });
+
+  test('今の人数を下回るプランにも変えられる（今いる人は残り、招待だけが止まる。段階を下げたときと同じ）', async () => {
+    const organization = await createOrganization({ member_limit: 15, attachment_quota_bytes: 30 * GIB });
+    const admin = await createPerson({ organization, admin: true });
+    const workspace = await createWorkspace(organization, admin.userId!);
+    for (let i = 0; i < 4; i++) {
+      await createPerson({ organization, membership: { workspaceId: workspace.id, role: 'member' } });
+    }
+    const res = await change(organization.slug, admin.token, {
+      plan: 'small',
+      billing_interval: 'monthly',
+      expected: null,
+    });
+    expect(res.status).toBe(200);
+    expect(await organizationRow(organization.id)).toMatchObject(PLAN_LIMITS.small);
   });
 
   test('個別（custom）とパーソナルは選べない（400）', async () => {

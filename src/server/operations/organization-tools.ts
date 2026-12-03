@@ -133,6 +133,9 @@ export function organizationTools(
         // slug は入った組織のもの。読んだ行が入った組織でなければ（読む間に slug が付け替わった）、存在しないものとして扱う
         const current = await readOrganizationWithContract(common, slug);
         if (current.id !== db.organizationId) throw new ApiError(404, 'not_found');
+        // 停止中の組織には入れない（入口の 403）。入った後に停止された（運用者か、お試しの期限切れの定期処理）ときも、
+        // 管理者は変えない（運用者の契約の変更は停止中も書けるので、書く処理ではなくここで断る）
+        if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
         if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
         return writeOrganizationPlan(
           common,

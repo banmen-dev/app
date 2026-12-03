@@ -11,6 +11,7 @@ export type SelfServePlan = (typeof selfServePlans)[number];
 // ベータの間は無料なので、支払いを受けずにすぐ反映する。契約を書く規則は運用者の organization-plan-update と同じ
 // （上限を契約から決める、お試しを終える、追加容量の口数は残す、expected の照合と同時の変更の 409）。
 // 自分用の組織は 409 の conflict（reason: personal_organization）、個別の契約の組織は 409 の conflict（reason: custom_contract）。
+// 入った後に停止された組織は、入口と同じ 403 の organization_suspended（運用者と違い、停止中は変えない）。
 // 変更の履歴は、変えた管理者の操作として組織の change_logs に残す
 export const organizationPlanChange = defineOperation({
   name: 'organization-plan-change',
