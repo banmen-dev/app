@@ -206,8 +206,11 @@ function organizationEvent(changes: Changes, row: HistoryRow): HistoryEvent {
       if (storage !== undefined) return storage;
       const plan = planChange(changes);
       if (plan !== undefined) return plan;
-      // 契約・追加容量の記録にも上限は入る。契約の項目が壊れた行を上限の直接変更として扱わない
-      if (row.by_operator && row.actor_user_id === null && !('plan' in changes || 'billing_interval' in changes)) {
+      // 契約・追加容量の記録にも上限は入る。契約の項目が壊れた行を上限の直接変更として扱わない。
+      // 上限だけの行は、運用者の上限の変更か、同じ契約のまま上限だけを揃えた契約の変更（運用者か組織の管理者）が書く。
+      // 定期処理の行と、運用者と利用者の両方を持つ壊れた行は上限の変更にしない
+      const byOne = row.by_operator ? row.actor_user_id === null : row.actor_user_id !== null;
+      if (byOne && !('plan' in changes || 'billing_interval' in changes)) {
         const memberLimit = limitChange(changes, 'member_limit');
         const quotaBytes = limitChange(changes, 'attachment_quota_bytes');
         if (memberLimit !== undefined || quotaBytes !== undefined) {

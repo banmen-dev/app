@@ -40,6 +40,8 @@ describe('organization の契約と上限', () => {
       contract: null,
       member_limit: 20,
       attachment_quota_bytes: 40 * GIB,
+      // 管理者は人数に数える
+      seats_used: 1,
     });
   });
 
@@ -58,6 +60,7 @@ describe('organization の契約と上限', () => {
         custom_attachment_quota_bytes: null,
       },
       ...PLAN_LIMITS.team,
+      seats_used: 1,
     });
 
     await changePlan(
@@ -76,6 +79,7 @@ describe('organization の契約と上限', () => {
         custom_attachment_quota_bytes: null,
       },
       ...PLAN_LIMITS.business,
+      seats_used: 1,
     });
     // 有料のプランにした時点でお試しは終わる
     expect(after.trial).toBeNull();
@@ -117,6 +121,7 @@ describe('organization の契約と上限', () => {
       },
       member_limit: 80,
       attachment_quota_bytes: 200 * GIB,
+      seats_used: 1,
     });
   });
 

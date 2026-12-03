@@ -2114,7 +2114,7 @@ export const dictionary = defineDictionary({
 
   // お試しの期限（組織の管理の画面。期限の日付は運用者の一覧も使う）
   orgTrialTitle: 'お試し',
-  orgTrialDesc: '継続して使うには、運用者に問い合わせてください。',
+  orgTrialDesc: '継続して使うには、下のプランの節で定額プランを選んでください。',
   orgTrialEndsOn: '{datetime} ごろに止まります',
   orgTrialDaysLeft: '残り {days} 日',
   // 期限の当日（days_left が 0）。当日まで使えることを伝え、「残り 0 日」を終了済みに読ませない
@@ -2122,7 +2122,8 @@ export const dictionary = defineDictionary({
   // 期限を過ぎた組織の印。管理者の画面（days_left が負。「残り -1 日」と出さない）と運用者の一覧が同じ文を使う
   trialExpired: 'お試しの期限を過ぎています',
 
-  // プランの節（組織の管理の画面）。契約の語は運用者の画面と同じ（planTerms、operatorPlanNone）。見るだけで、変えるのは運用者
+  // プランの節（組織の管理の画面）。契約の語は運用者の画面と同じ（planTerms、operatorPlanNone）。
+  // チーム用の組織の管理者は定額プランと支払いの周期を自分で変えられる（organization-plan-change）。個別の契約と追加容量は運用者が変える
   orgPlanTitle: 'プラン',
   orgPlanDesc: '今の契約と、人数と容量の上限です。',
   orgPlanLoadFailed: 'プランを読み込めませんでした',
@@ -2137,7 +2138,35 @@ export const dictionary = defineDictionary({
   orgPlanQuotaLabel: '容量の上限',
   // 未契約の組織（契約の行が無い）。上限は運用者が組織を作ったときか「人数と容量の上限を変える」で決めた値
   orgPlanNoneNote: 'まだ契約していません。上限は運用者が決めた値です。',
+  // 請求管理者の画面（BillingSummary）は、まだ自分で変えられないので、運用者に問い合わせる案内のまま
   orgPlanContact: 'プラン、支払いの周期、追加容量を変えるときは、運用者に問い合わせてください。',
+  // 組織の管理者のプランの節。定額プランは自分で変えられるので、運用者に頼むのは追加容量と個別の契約だけ
+  orgPlanContactExtra: '追加容量を足すときと、51 人以上の個別の契約にするときは、運用者に問い合わせてください。',
+  // 個別の契約（運用者と相談して決めた人数と容量）。管理者は定額プランへ変えられない（organization-plan-change は 409）
+  orgPlanContactCustom: '個別の契約です。プラン、支払いの周期、追加容量を変えるときは、運用者に問い合わせてください。',
+  // ベータの間は無料（docs/business.md の「基本プラン」）
+  orgPlanBetaFree: 'ベータの間は、どのプランも無料です。',
+  orgPlanChangeAction: 'プランを変える',
+  orgPlanChangeTitle: 'プランを変える',
+  // {terms} は今の契約（planTerms か operatorPlanNone）、{used} は人数、{limit} は人数の上限
+  orgPlanChangeText: '今は{terms}で、人数 {used} 人（上限 {limit} 人）です。',
+  // {storage} は添付ファイルと Wiki の合計、{quota} は今の容量の上限。合計は確認を開いてから読む
+  orgPlanChangeStorage: '添付ファイルと Wiki の合計は {storage}（上限 {quota}）です。',
+  orgPlanChangeStorageLoading: '添付ファイルと Wiki の合計を読み込んでいます。',
+  orgPlanChangeHistoryNote: 'プランの変更は{organization}の変更の履歴に、あなたの操作として残ります。',
+  orgPlanChangeDone: 'プランを変えました',
+  orgPlanChangeConflict:
+    '契約の状態が変わっていたため、変えませんでした。今の契約を読み直したので、確かめてからもう一度選んでください。',
+  // 管理者でなくなったか、組織が停止された（403、404）
+  orgPlanChangeUnavailable: 'プランを変えられませんでした。管理者でなくなったか、組織が使えなくなっています。',
+  orgPlanChangeStorageFailed:
+    '添付ファイルと Wiki の合計を読み込めなかったため、容量の上限を超えるかを確かめられません。',
+  // 確認を開いた後に、運用者が個別の契約にしていた
+  orgPlanChangeCustom:
+    '個別の契約になっていたため、変えませんでした。プランを変えるときは、運用者に問い合わせてください。',
+  orgPlanChangeFailed: 'プランを変えられませんでした。もう一度試してください。',
+  orgPlanChangeFailedUnknown:
+    'プランを変えられませんでした。変わっていることもあるので、閉じた後のプランの節で確かめてからもう一度試してください。',
   // 自分用の組織。プランはパーソナルに固定で、運用者も変えない（organization-plan-update は 409）。追加容量だけは足せる（docs/business.md の「追加容量」）
   orgPlanPersonalNote: '自分用の{organization}は、人数が本人1人のパーソナルに決まっています。',
   orgPlanContactPersonal: '容量を足すときは、運用者に問い合わせてください。',

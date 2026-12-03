@@ -6,12 +6,16 @@
   import { t } from '../../vocabulary.svelte.ts';
   import Icon from '../Icon.svelte';
 
-  // プランの節の中身（PlanSetting.svelte が読んだ plan を出す）。変える操作は持たない。
-  // 変えるのは運用者（docs/requirements.md の「組織と運用者」）なので、問い合わせの案内を出す。自分用はプランが固定なので、容量を足す案内だけにする
+  // プランの節の中身（PlanSetting.svelte が読んだ plan を出す）。
+  // チーム用の組織の管理者は、定額プランと支払いの周期を「プランを変える」で自分で変えられる（onchange。docs/requirements.md の「組織と運用者」）。
+  // 追加容量と、個別の契約は運用者が変えるので、問い合わせの案内を出す。自分用はプランが固定なので、容量を足す案内だけにする
   type Plan = NonNullable<OutputOf<typeof organizationInfo>['plan']>;
-  let { plan, kind }: { plan: Plan; kind: 'team' | 'personal' } = $props();
+  let { plan, kind, onchange }: { plan: Plan; kind: 'team' | 'personal'; onchange?: (trigger: HTMLElement) => void } =
+    $props();
 
   const contract = $derived(plan.contract);
+  const custom = $derived(contract?.plan === 'custom');
+  const changeable = $derived(kind === 'team' && !custom && onchange !== undefined);
   const extras = $derived(
     contract === null
       ? []
@@ -56,6 +60,16 @@
 </dl>
 {#if kind === 'personal'}<p class="props-note">{t('orgPlanPersonalNote', { organization: t('organization') })}</p>
 {:else if contract === null}<p class="props-note">{t('orgPlanNoneNote')}</p>{/if}
+{#if changeable}
+  <p class="props-note">{t('orgPlanBetaFree')}</p>
+  <div class="form-actions">
+    <button class="btn" type="button" onclick={(event) => onchange?.(event.currentTarget)}>
+      {t('orgPlanChangeAction')}
+    </button>
+  </div>
+{/if}
 <div class="callout is-info">
-  <Icon name="mail" /><span>{t(kind === 'personal' ? 'orgPlanContactPersonal' : 'orgPlanContact')}</span>
+  <Icon name="mail" /><span>
+    {t(kind === 'personal' ? 'orgPlanContactPersonal' : custom ? 'orgPlanContactCustom' : 'orgPlanContactExtra')}
+  </span>
 </div>

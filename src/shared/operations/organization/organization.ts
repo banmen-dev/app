@@ -12,7 +12,7 @@ const theme = z.enum(themes);
 export const organizationInfo = defineOperation({
   name: 'organization',
   description:
-    '組織の名前と、この組織での自分（テーマを含む）、所属するワークスペース、管理者ならお試しの期限と残りの日数を返す。include_storage:true を指定した管理者だけ容量の合計と内訳を、include_plan:true を指定した管理者だけ契約（プラン、支払いの周期、追加容量の口数）と人数と添付ファイルの上限を取得する。呼ぶと last_seen_at を書く（1時間に1回まで）',
+    '組織の名前と、この組織での自分（テーマを含む）、所属するワークスペース、管理者ならお試しの期限と残りの日数を返す。include_storage:true を指定した管理者だけ容量の合計と内訳を、include_plan:true を指定した管理者だけ契約（プラン、支払いの周期、追加容量の口数）と人数と添付ファイルの上限、今の人数を取得する。呼ぶと last_seen_at を書く（1時間に1回まで）',
   mode: 'read',
   permission: 'organization',
   // 管理画面の容量の節だけが明示する。組織の枠では本文と全過去版を走査しない。
@@ -55,12 +55,15 @@ export const organizationInfo = defineOperation({
     trial: z.object({ ends_on: z.string(), days_left: z.number().int() }).nullable(),
     // include_plan:true を指定した管理者にだけ返す契約と、今効いている上限（organizations.member_limit と attachment_quota_bytes）。
     // メンバーと、指定しない呼び出しには null。
-    // contract は未契約の組織（行が無い）なら null。見るだけで、変えるのは運用者（organization-plan-update）
+    // contract は未契約の組織（行が無い）なら null。管理者は定額プランへ自分で変えられる（organization-plan-change）。
+    // 個別の契約と追加容量は運用者が変える（organization-plan-update、organization-storage-update）。
+    // seats_used は今の人数（プランを変える確認で、変えた後の人数の上限を超えるかを示す）
     plan: z
       .object({
         contract: organizationContract.nullable(),
         member_limit: z.number().int(),
         attachment_quota_bytes: z.number().int(),
+        seats_used: z.number().int(),
       })
       .nullable(),
     // 所属するワークスペース。closed_at は閉じた日時（閉じていなければ null）。組織の枠のメニューは閉じたものも並べ、組織のホームのワークスペースの面だけが閉じたものを外す

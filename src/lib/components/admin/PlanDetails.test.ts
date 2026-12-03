@@ -11,7 +11,7 @@ const bodyOf = (props: Props) =>
     .body.replace(/<!--.*?-->/gs, '')
     .replaceAll('\u00a0', ' ');
 
-test('契約のある組織は、契約、追加容量の口数、人数と添付ファイルの上限、問い合わせの案内を出す', () => {
+test('契約のある組織は、契約、追加容量の口数、人数と添付ファイルの上限、追加容量の問い合わせの案内を出す', () => {
   const body = bodyOf({
     kind: 'team',
     plan: {
@@ -25,6 +25,7 @@ test('契約のある組織は、契約、追加容量の口数、人数と添�
       },
       member_limit: 15,
       attachment_quota_bytes: 100 * GIB,
+      seats_used: 1,
     },
   });
   expect(body).toContain('チーム・月払い');
@@ -49,6 +50,7 @@ test('追加容量の口数が無い契約は「なし」と出す', () => {
       },
       member_limit: 30,
       attachment_quota_bytes: 100 * GIB,
+      seats_used: 1,
     },
   });
   expect(body).toContain('ビジネス・年払い');
@@ -58,7 +60,7 @@ test('追加容量の口数が無い契約は「なし」と出す', () => {
 test('未契約のチーム用の組織は「未契約」と今の上限を出し、追加容量は出さない', () => {
   const body = bodyOf({
     kind: 'team',
-    plan: { contract: null, member_limit: 20, attachment_quota_bytes: 40 * GIB },
+    plan: { contract: null, member_limit: 20, attachment_quota_bytes: 40 * GIB, seats_used: 3 },
   });
   expect(body).toContain('<span class="chip">未契約</span>');
   expect(body).toContain('20 人');
@@ -71,7 +73,7 @@ test('未契約のチーム用の組織は「未契約」と今の上限を出�
 test('契約の無い自分用の組織は「パーソナル」と出し、「未契約」とは出さない', () => {
   const body = bodyOf({
     kind: 'personal',
-    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB },
+    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1 },
   });
   expect(body).toContain('パーソナル');
   expect(body).not.toContain('未契約');
@@ -97,6 +99,7 @@ test('追加容量のある自分用の組織はパーソナルの契約と口�
       },
       member_limit: 1,
       attachment_quota_bytes: 11 * GIB,
+      seats_used: 1,
     },
   });
   expect(body).toContain('パーソナル・月払い');
@@ -119,10 +122,62 @@ test('個別の契約は人数と追加容量を含む上限を示す', () => {
       },
       member_limit: 80,
       attachment_quota_bytes: 250 * GIB,
+      seats_used: 1,
     },
   });
   expect(body).toContain('個別・年払い');
   expect(body).toContain('80 人');
   expect(body).toContain('250 GB');
   expect(body).toContain('+50 GB × 1 口');
+});
+
+const onchange = () => {};
+
+test('チーム用の組織は、変える道があればプランを変えるボタンとベータの間は無料であることを出す', () => {
+  const body = bodyOf({
+    kind: 'team',
+    plan: { contract: null, member_limit: 15, attachment_quota_bytes: 30 * GIB, seats_used: 3 },
+    onchange,
+  });
+  expect(body).toContain('プランを変える</button>');
+  expect(body).toContain('ベータの間は、どのプランも無料です。');
+  expect(body).toContain('追加容量を足すときと、51 人以上の個別の契約にするときは、運用者に問い合わせてください。');
+});
+
+test('変える道を渡さなければボタンを出さない', () => {
+  const body = bodyOf({
+    kind: 'team',
+    plan: { contract: null, member_limit: 15, attachment_quota_bytes: 30 * GIB, seats_used: 3 },
+  });
+  expect(body).not.toContain('<button');
+});
+
+test('個別の契約と自分用の組織は、変える道があってもボタンを出さない', () => {
+  const custom = bodyOf({
+    kind: 'team',
+    plan: {
+      contract: {
+        plan: 'custom',
+        billing_interval: 'yearly',
+        custom_member_limit: 80,
+        custom_attachment_quota_bytes: 200 * GIB,
+        extra_10gb_units: 0,
+        extra_50gb_units: 0,
+      },
+      member_limit: 80,
+      attachment_quota_bytes: 200 * GIB,
+      seats_used: 3,
+    },
+    onchange,
+  });
+  expect(custom).not.toContain('<button');
+  expect(custom).toContain(
+    '個別の契約です。プラン、支払いの周期、追加容量を変えるときは、運用者に問い合わせてください。',
+  );
+  const personal = bodyOf({
+    kind: 'personal',
+    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1 },
+    onchange,
+  });
+  expect(personal).not.toContain('<button');
 });
