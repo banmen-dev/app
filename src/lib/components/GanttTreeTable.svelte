@@ -724,6 +724,9 @@
                       if (choice) chooseInsertKind(choice.kind);
                     }}
                   >
+                    {#if insertion && insertion.positions.length === 0}
+                      <option value={insertion.kind}>{t(insertion.kind)}</option>
+                    {/if}
                     {#each insertion?.positions ?? [] as { kind } (kind)}
                       <option value={kind}>{t(kind)}</option>
                     {/each}
