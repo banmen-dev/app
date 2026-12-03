@@ -17,6 +17,7 @@ import { routeOperation } from './operations.ts';
 import {
   addEpicRow,
   addStoryRow,
+  addTaskRow,
   chooseRowAction,
   createWorkspace,
   signIn,
@@ -323,12 +324,8 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await createWorkspace(page, '完了のワークスペース');
   await create(page, 'ストーリーを作る', '配下のあるストーリー');
   await create(page, 'ストーリーを作る', '配下のないストーリー');
-  // タスクは、配下の末尾の空の行で足す
-  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 配下のあるストーリー' });
-  await draft.fill('残っているサブタスク');
-  await draft.press('Enter');
-  await expect(page.locator('.entry-title', { hasText: '残っているサブタスク' })).toBeVisible();
-  // 配下に未完了のタスクが残るあいだは、押しても何も起きず、理由が読み上げと一緒に出る（引き出しの完了の状態は story-get から読むので、空の行で足した直後のタスクも、読み直さずに数える）
+  await addTaskRow(page, '残っているサブタスク', '配下のあるストーリー');
+  // 引き出しは未完了のサブタスクを数え、完了にできない理由を読み上げる。
   const blocked = await openStory(page, '配下のあるストーリー');
   const complete = blocked.getByRole('button', { name: '完了にする' });
   await expect(complete).toHaveAttribute('aria-disabled', 'true');
@@ -358,6 +355,22 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await subtaskDraft.press('Escape');
   await expect(subtaskDraft).toHaveValue('');
   await rejectCreate();
+
+  const conflict = await routeOperation(page, taskCreate, { slug: 'aoba' }, async ({ fail }) => {
+    await fail(409, 'conflict');
+  });
+  const refreshed = waitForResponses(page, '/story-get');
+  await subtaskDraft.fill('親の完了と重なったサブタスク');
+  await subtaskDraft.press('Enter');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'サブタスクを足せません' }).filter({ visible: true }),
+  ).toBeVisible();
+  await refreshed;
+  await expect(subtaskSection.getByRole('alert')).toContainText('サブタスクを足せません');
+  await expect(subtaskDraft).toHaveValue('親の完了と重なったサブタスク');
+  await subtaskDraft.press('Escape');
+  await expect(subtaskDraft).toHaveValue('');
+  await conflict();
 
   const sending = Promise.withResolvers<void>();
   const respond = Promise.withResolvers<void>();
@@ -673,10 +686,7 @@ test('押せない「完了にする」を押すと完了の状態を読み直�
   await page.setViewportSize({ width: 1280, height: 900 });
   await createWorkspace(page, '読み直すワークスペース');
   await create(page, 'ストーリーを作る', '読み直されるストーリー');
-  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: 読み直されるストーリー' });
-  await draft.fill('残っているサブタスク');
-  await draft.press('Enter');
-  await expect(page.locator('.entry-title', { hasText: '残っているサブタスク' })).toBeVisible();
+  await addTaskRow(page, '残っているサブタスク', '読み直されるストーリー');
   const drawer = await openStory(page, '読み直されるストーリー');
   const complete = drawer.getByRole('button', { name: '完了にする' });
   await expect(complete).toHaveAttribute('aria-disabled', 'true');

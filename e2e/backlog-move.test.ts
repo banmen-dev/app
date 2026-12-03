@@ -545,10 +545,7 @@ test('親なしの段が空でも、つかんでいる間だけ出る落とし�
   const collect = await watchViolations(page);
   await createWorkspace(page, '引き出しワークスペース');
   await addStory(page, 'ポイント制度を公開する');
-  const draft = page.getByRole('textbox', { name: 'サブタスクを足す: ポイント制度を公開する' });
-  await draft.fill('付与のバッチを書く');
-  await draft.press('Enter');
-  await expect(page.locator('.entry-title', { hasText: '付与のバッチを書く' })).toBeVisible();
+  await addTaskRow(page, '付与のバッチを書く', 'ポイント制度を公開する');
   await expect(rootTitles(page)).toHaveCount(0);
   // つかんでいないときは、落とし先を出さない
   await expect(page.locator('.tree-slot')).toHaveCount(0);

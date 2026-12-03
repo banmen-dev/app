@@ -333,7 +333,7 @@ test('期日の印: 過ぎた（赤）、今日と今週（橙）、それ以外
   await expect(page.locator('.chip.is-danger')).toHaveCount(0);
 });
 
-test('完了したストーリーには「タスクを足す」の空の行を出さず、期日の印の色も付けない', async ({ page }) => {
+test('ストーリーの配下には作成欄を出さず、完了したストーリーの期日の印には色を付けない', async ({ page }) => {
   await rewriteOperation(page, backlogTree, { slug: 'aoba' }, (output) => ({
     ...output,
     today: seedDue(0),
@@ -348,10 +348,7 @@ test('完了したストーリーには「タスクを足す」の空の行を�
   await expect(done.getByRole('textbox', { name: /サブタスクを足す/ })).toHaveCount(0);
   await expect(done.locator('.tree-row .chip')).toHaveText(seedDueMonthDay(3));
   await expect(done.locator('.tree-row .chip.is-warn')).toHaveCount(0);
-  // もう一方のストーリーには出る
-  await expect(
-    storyGroup(page, '問い合わせの一次回答を早くする').getByRole('textbox', { name: /サブタスクを足す/ }),
-  ).toBeVisible();
+  await expect(storyGroup(page, '問い合わせの一次回答を早くする').locator('.draft-row')).toHaveCount(0);
 });
 
 test('seed の社内ツール: ストーリーの行の合計と畳んだ件数が出る', async ({ page }) => {

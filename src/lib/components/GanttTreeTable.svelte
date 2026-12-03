@@ -5,7 +5,6 @@
   import { MediaQuery, SvelteMap, type SvelteSet } from 'svelte/reactivity';
   import { epicGet } from '../../shared/operations/epic/index.ts';
   import { storyGet } from '../../shared/operations/story/index.ts';
-  import { taskCreateConflictReasonOf } from '../../shared/operations/task/index.ts';
   import type { GanttView } from '../../shared/operations/task/gantt-view.ts';
   import { callOperation } from '../api.ts';
   import { BacklogDnd } from '../backlog-dnd.svelte.ts';
@@ -89,18 +88,6 @@
   let rootTrigger = $state<HTMLButtonElement>();
   let rootCell = $state<HTMLTableCellElement>();
   let rememberedRootKind = readBacklogDraftKind();
-  // 折り畳みで行を外しても入力と送信状態を残す。入れ物の変更を描画の依存にはしない。
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  const storyDrafts = new Map<string, DraftRowState>();
-
-  function storyDraft(id: string) {
-    let draft = storyDrafts.get(id);
-    if (draft === undefined) {
-      draft = new DraftRowState();
-      storyDrafts.set(id, draft);
-    }
-    return draft;
-  }
   let rememberedInsertKind = readBacklogDraftKind();
   const gaps = $derived(edit?.canMove ? ganttGaps(rows, collapsed) : undefined);
   const nextGap = $derived.by(() => {
@@ -164,7 +151,7 @@
   async function addAtRoot(title: string) {
     const current = root;
     if (!current) return t('ganttRefreshFailed');
-    const error = await add(current.kind, title, null, current.due);
+    const error = await add(current.kind, title, current.due);
     if (error === null) current.due = null;
     return error;
   }
@@ -263,9 +250,7 @@
     const followingStatus = current.following ? await ganttFollowingRowStatus(editing, current.following) : null;
     if (!alive || insertion !== current || !edit?.canMove) return t('ganttRefreshFailed');
     const result =
-      followingStatus === null
-        ? await createGanttRow(editing, position.kind, title, null, position, current.due)
-        : undefined;
+      followingStatus === null ? await createGanttRow(editing, position.kind, title, position, current.due) : undefined;
     if (!alive || insertion !== current) return null;
 
     if (!result?.ok) {
@@ -335,11 +320,7 @@
               choice.parentId === position.parentId && (choice.kind === 'epic') === (position.kind === 'epic'),
           )
           .map((choice) => ({ ...choice, afterId: createdId }));
-    // 新しい課題のサブタスク欄がある場合も、起票欄は作成した行のすぐ下に置く。
-    insertBefore =
-      position.kind !== 'epic' && !collapsed.has(createdId) && rows[at]?.completed_at === null
-        ? `draft:${createdId}`
-        : below;
+    insertBefore = below;
     await tick();
     if (!current.leftWhileSending) showInsertion();
     return null;
@@ -371,7 +352,6 @@
   );
   const completedStoryReason = () => t('ganttMoveParentDone', { story: t('issue'), done: t('done') });
   const completedEpicReason = () => t('ganttMoveEpicDone', { epic: t('epic'), story: t('story'), done: t('done') });
-  const storyCreateReason = () => t('ganttCreateParentDone', { story: t('issue'), task: t('task'), done: t('done') });
   const dnd = new BacklogDnd({
     index: () => index,
     enabled: () => edit?.canMove === true && !moving,
@@ -497,15 +477,6 @@
   function menuItems(row: GanttRow): RowMenuItem[] {
     if (edit?.stale) return [];
     const items: RowMenuItem[] = [];
-    if (row.kind === 'story' && row.completed_at !== null) {
-      items.push({
-        key: 'add-task',
-        label: t('treeAddTask', { task: t('task') }),
-        icon: 'plus',
-        reason: storyCreateReason(),
-        onselect: () => {},
-      });
-    }
     if (row.kind !== 'task') {
       const above = gaps?.get(row.id);
       const below = nextGap.get(row.id);
@@ -576,19 +547,19 @@
     return items;
   }
 
-  async function add(kind: BacklogDraftKind, title: string, storyId: string | null, due?: string | null) {
+  async function add(kind: BacklogDraftKind, title: string, due?: string | null) {
     const failure = kind === 'epic' ? 'epicCreateFailed' : kind === 'task' ? 'taskCreateFailed' : 'storyCreateFailed';
     const editing = edit;
     if (!editing) return t(failure);
     if (editing.stale) return t('ganttRefreshFailed');
-    const result = await createGanttRow(editing, kind, title, storyId, undefined, due);
+    const result = await createGanttRow(editing, kind, title, undefined, due);
     if (!alive) return null;
     if (result.ok) {
       const refreshed = await editing.reload(false);
       if (!alive) return null;
       if (!refreshed) {
         showToast(t('ganttCreateReloadFailed'), 'alert');
-      } else if (storyId === null) {
+      } else {
         showToast(t('createSheetCreated', { kind: t(kind), title }), 'check');
       }
       return null;
@@ -597,16 +568,6 @@
     if (result.error?.code === 'workspace_closed') {
       editing.onstale();
       return t('workspaceClosedReadOnly', { workspace: t('workspace') });
-    }
-    if (result.status === 409 && taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children') {
-      await editing.reload();
-      return t('subtaskCannotHaveChildren', { task: t('task') });
-    }
-    if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
-      showToast(storyCreateReason(), 'alert');
-      await editing.reload();
-      if (alive && focusIsFree()) focusPageHeading();
-      return storyCreateReason();
     }
     return t(failure);
   }
@@ -799,20 +760,6 @@
               )}
             </td>
           </tr>
-        {:else if row.kind === 'draft'}
-          <tr class="gantt-draft" {@attach measureDraft(row.id)}>
-            <td colspan={compact ? 1 : 3} style:--row-indent={`calc(${row.story.depth + 1} * var(--space-4))`}>
-              <DraftRow
-                draft={storyDraft(row.story.id)}
-                inactive={edit?.stale}
-                label={t('treeAddTask', { task: t('task') })}
-                name={t('treeAddTaskUnder', { task: t('task'), title: row.story.title })}
-                placeholder={compact ? t('ganttDraftPlaceholder') : undefined}
-                problem={(title) => ganttTitleProblem('task', title)}
-                create={(title) => add('task', title, row.story.id)}
-              />
-            </td>
-          </tr>
         {:else if row.kind !== 'insert'}
           {@const gap = gaps?.get(row.id)}
           <tr
@@ -840,7 +787,7 @@
                 {#if edit?.canMove && (row.kind !== 'task' || !row.done)}
                   <span class="grip" aria-hidden="true" {@attach dnd.handle(row)}><Icon name="grip" /></span>
                 {/if}
-                {#if row.hasChildren || (canDraft && row.kind === 'story' && !row.done)}
+                {#if row.hasChildren}
                   <button
                     class="tree-caret"
                     type="button"

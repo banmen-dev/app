@@ -690,11 +690,9 @@ export const dictionary = defineDictionary({
   ganttGroupEmpty: 'この期間にまとめて表示する{task}はありません',
   ganttFilterEmpty: '表示条件に合う行はありません',
   ganttEmpty: 'この期間に表示する行はありません',
-  ganttCreateParentDone: 'この{story}は{done}したため、{task}を足せません。',
   ganttMoveParentDone: '{done}した{story}の下へは移せません。',
   ganttMoveEpicDone: '{done}した{epic}の配下からも配下へも、{story}を移せません。',
   ganttMoved: '「{title}」を移しました',
-  ganttDraftPlaceholder: '題を打って Enter',
   ganttUndatedLimit:
     '新しい {limit} 件とその親のうち、日付のない行を一覧に表示します。ほかの行は{backlog}で確認できます。',
   ganttAddAbove: '上に追加',
@@ -1246,7 +1244,6 @@ export const dictionary = defineDictionary({
   treeAddTask: '{task}を足す',
   // 木の末尾の1つの行で、足す種類を選ぶ（{epic}、{story}、{task}）。選んだ種類は欄の案内文と読み上げの名前に出る
   treeAddKind: '足す種類',
-  treeAddTaskUnder: '{task}を足す: {title}',
   // 親の{story}が完了していた（読み直して、空の行を消す）
   treeAddTaskParentDone: 'この{story}は{done}したので、{task}を足せません。一覧を読み直します',
   draftPlaceholder: '{label}（題を打って Enter）',

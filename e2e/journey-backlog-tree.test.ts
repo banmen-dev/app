@@ -91,6 +91,7 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
     has: page.getByRole('link', { name: parent, exact: true }),
   });
   await expect(group.locator('.entry-title')).toHaveText([first, second]);
+  await expect(group.locator('.draft-row')).toHaveCount(0);
 
   const third = journeyTitle('発送日を記録する');
   await page.goto(`${url.pathname}/gantt${url.search}`);
@@ -103,6 +104,7 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await expect(drawer).toBeHidden();
   const gantt = page.getByRole('table', { name: 'ガントチャート', exact: true });
   await expect(gantt.getByRole('link', { name: third, exact: true })).toBeVisible();
+  await expect(gantt.locator('tbody .gantt-draft')).toHaveCount(0);
 
   await signIn(page.context(), baseURL, 'admin');
   const closed = await page.request.post(operationPath(workspaceClose, 'aoba'), {

@@ -51,6 +51,25 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
   expect(errors).toEqual([]);
 });
 
+test('編集できるガントの見本: 詳細から足したサブタスクが配下に出る', async ({ page }) => {
+  const errors = await openCatalog(page, 'gantt.html?view=editing');
+  const table = page.locator('.gantt-table');
+  await expect(table.locator('tbody .gantt-draft')).toHaveCount(0);
+  const parent = table.locator('a[data-story="s4"]');
+  await parent.click();
+  const drawer = page.locator('#drawer');
+  const input = drawer.locator('input[data-draft="drawer-story:s4"]');
+  await input.fill('案内を見直す');
+  await input.press('Enter');
+  await expect(input).toHaveValue('');
+  await drawer.locator('[data-close-drawer]').click();
+  const child = table.getByRole('link', { name: '案内を見直す', exact: true });
+  await expect(child).toBeVisible();
+  await table.locator('[data-gantt-fold="s4"]').click();
+  await expect(child).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 async function expectOverdueChipFits(stateCell: Locator): Promise<void> {
   const chip = stateCell.locator('.chip.is-danger');
   await expect(chip).toHaveText('期日切れ');

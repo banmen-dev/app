@@ -129,20 +129,27 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await releaseGap();
   await gap.press('Escape');
 
-  const childDraft = table.getByRole('textbox', { name: `サブタスクを足す: ${parent}` });
+  await expect(table.locator('tbody .gantt-draft')).toHaveCount(0);
+  await expect(row(parent).locator('.tree-caret')).toHaveCount(0);
+  await link(parent).click();
+  const parentDrawer = page.getByRole('dialog', { name: parent, exact: true });
+  const childDraft = parentDrawer.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
   await childDraft.fill(second);
-  await table.getByRole('button', { name: `${parent}の配下を閉じる` }).click();
-  await table.getByRole('button', { name: `${parent}の配下を開く` }).click();
-  await expect(childDraft).toHaveValue(second);
   await childDraft.press('Enter');
-  await expect(link(second)).toBeVisible();
+  await expect(parentDrawer.getByRole('link', { name: second, exact: true })).toBeVisible();
   await expect(childDraft).toHaveValue('');
-  await expect(table.getByRole('textbox', { name: 'サブタスクを足す: 受け付けを終える' })).toHaveCount(0);
-  await rowMenuToggle(table, closed.title).press('Enter');
-  const blockedCreate = rowMenuItem(table, closed.title, 'サブタスクを足す');
-  await expect(blockedCreate).toBeDisabled();
-  await expect(blockedCreate).toHaveAccessibleDescription('この課題は完了したため、サブタスクを足せません。');
-  await blockedCreate.press('Escape');
+  await parentDrawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(parentDrawer).toBeHidden();
+  await expect(link(second)).toBeVisible();
+  await expect(table.locator('tbody .gantt-draft')).toHaveCount(0);
+  await row(parent)
+    .getByRole('button', { name: `${parent}の配下を閉じる` })
+    .click();
+  await expect(link(second)).toHaveCount(0);
+  await row(parent)
+    .getByRole('button', { name: `${parent}の配下を開く` })
+    .click();
+  await expect(link(second)).toBeVisible();
 
   await row(first).getByRole('button', { name: '担当: 未設定' }).click();
   const assigned = waitForResponses(page, '/task-assign');
@@ -240,9 +247,9 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await expect(page.getByRole('menu', { name: '担当を選ぶ' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(grip).toBeHidden();
-  await childDraft.fill('あ'.repeat(201));
-  await childDraft.press('Enter');
-  await expect(table.getByRole('alert')).toContainText('200');
+  await rootInput.fill('あ'.repeat(201));
+  await rootInput.press('Enter');
+  await expect(root.getByRole('alert')).toContainText('200');
   await expect
     .poll(() =>
       table.evaluate((node) => {
@@ -266,7 +273,6 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await rootInput.press('Enter');
   await expect(page.getByRole('status').filter({ hasText: '作成しました。ガントチャートを読み直すと' })).toBeVisible();
   await expect(rootInput).toHaveAttribute('readonly', '');
-  await expect(childDraft).toHaveValue('あ'.repeat(201));
   await rootInput.press('Escape');
   await expect(createTrigger).toHaveAttribute('aria-disabled', 'true');
   await expect(createTrigger).toHaveAccessibleDescription(/ガントチャートを読み直せませんでした/);

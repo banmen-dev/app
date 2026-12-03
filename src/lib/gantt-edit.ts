@@ -14,8 +14,7 @@ import { t } from './vocabulary.svelte.ts';
 export const GANTT_ROOT_DRAFT_ID = 'draft:root';
 export const GANTT_INSERT_DRAFT_ID = 'draft:insert';
 export type GanttTableRow = GanttRow & { done: boolean; overdue: boolean; description: string };
-export type GanttDisplayRow<T extends GanttRow> =
-  T | { kind: 'draft'; id: string; story: T } | { kind: 'insert'; id: typeof GANTT_INSERT_DRAFT_ID };
+export type GanttDisplayRow<T extends GanttRow> = T | { kind: 'insert'; id: typeof GANTT_INSERT_DRAFT_ID };
 export type GanttSection<T extends GanttRow> = { id: string; label?: string; rows: GanttDisplayRow<T>[] };
 
 export type GanttEditing = {
@@ -47,26 +46,6 @@ export function ganttTreeIndex(view: GanttView) {
       .filter(({ completed_at }) => completed_at !== null)
       .map(({ id }) => id),
   });
-}
-
-export function withStoryDrafts<T extends GanttRow>(
-  rows: T[],
-  collapsed: ReadonlySet<string>,
-  editable: boolean,
-): GanttDisplayRow<T>[] {
-  if (!editable) return rows;
-  const output: GanttDisplayRow<T>[] = [];
-  let story: T | undefined;
-  for (const row of rows) {
-    if (story && row.depth <= story.depth) {
-      output.push({ kind: 'draft', id: `draft:${story.id}`, story });
-      story = undefined;
-    }
-    output.push(row);
-    if (row.kind === 'story' && row.completed_at === null && !collapsed.has(row.id)) story = row;
-  }
-  if (story) output.push({ kind: 'draft', id: `draft:${story.id}`, story });
-  return output;
 }
 
 const titleRules = {
@@ -108,7 +87,6 @@ export async function createGanttRow(
   edit: GanttEditing,
   kind: BacklogDraftKind,
   title: string,
-  storyId: string | null,
   position?: Pick<GanttInsertPosition, 'parentId' | 'afterId'>,
   dueOn?: string | null,
 ) {
@@ -131,7 +109,7 @@ export async function createGanttRow(
         options,
       );
     case 'task':
-      return callOperation(taskCreate, { ...input, story_id: storyId }, options);
+      return callOperation(taskCreate, { ...input, story_id: null }, options);
   }
 }
 

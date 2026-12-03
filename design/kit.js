@@ -1607,7 +1607,6 @@
         <span class="tree-title">${st.issue_key ? issueKey(st) : ""}<a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
         <span class="tree-end">
           <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
-          ${st.doneAt ? "" : `<button class="btn is-sm" type="button" data-dialog="createTask" aria-label="${t("task")}を足す: ${esc(st.title)}">${icon("plus")}${t("task")}</button>`}
           ${storyDoneControl(key, st, open.length, Boolean(opts.blocked))}
           ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), convertItem("story", sid)]) : ""}
         </span>
@@ -1615,10 +1614,10 @@
       <div class="tree-children" id="tree-${key}">${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
         mark: opts.entryMarks ? opts.entryMarks(x, i) : undefined,
         order: opts.order ? { first: i === 0, last: i === open.length - 1, parent: true } : undefined })).join("")}
-        ${done ? completedTasks(key, list.filter(x => x.doneAt), { title: st.title, tail }) : ""}${!list.length ? `<p class="tree-folded"${dropAttr(tail)}>${t("task")}はまだありません</p>` : ""}${opts.draft && !st.doneAt ? draftRow("story", sid, `${t("task")}を足す: ${st.title}`) : ""}</div>
+        ${done ? completedTasks(key, list.filter(x => x.doneAt), { title: st.title, tail }) : ""}${!list.length ? `<p class="tree-folded"${dropAttr(tail)}>${t("task")}はまだありません</p>` : ""}</div>
     </div>`;
   }
-  // 木の行の開閉。行（div）の中の caret のボタンだけが開閉を受け持ち、題や「＋タスク」のボタンとはぶつからない
+  // 木の行の開閉。行（div）の中の caret のボタンだけが開閉を受け持ち。題は詳細を開く
   function treeCaret(bodyId, title) {
     return `<button class="tree-caret" type="button" aria-expanded="true" aria-controls="${bodyId}" aria-label="${esc(title)}を閉じる" data-tree-toggle="${bodyId}" data-tree-title="${esc(title)}">${icon("chevron")}</button>`;
   }
@@ -1917,8 +1916,16 @@
     const scale = !personal && (editing || opts.weekly === true) ? "week" : opts.scale || "week";
     if (editing) queueMicrotask(measureGanttExample);
     const collapsed = opts.collapsed || new Set();
-    const items = ganttResolve(g);
-    const byId = new Map(g.rows.map((r) => [r.id, r]));
+    const rows = [...g.rows];
+    if (editing) {
+      for (const x of D.tasks) {
+        if (!x.drafted || !x.story) continue;
+        const at = rows.findLastIndex((row) => row.id === x.story || row.parent === x.story);
+        if (at >= 0) rows.splice(at + 1, 0, { id: x.id, kind: "task", parent: x.story, drafted: true });
+      }
+    }
+    const items = ganttResolve({ ...g, rows });
+    const byId = new Map(rows.map((r) => [r.id, r]));
     const first = dayIndex(g.start), days = dayIndex(g.end) - first + 1;
     let shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (personal || x.start || x.end || (editing && x.row.drafted)));
     if (filteredExample && opts.hideDone) shown = shown.filter((x) => !x.done);
@@ -1953,20 +1960,11 @@
     const deps = opts.dependencies ? ganttDependencyExample(g, items, shown, first, days, scale) : paths.length ? `<svg class="gantt-deps" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" aria-hidden="true">${paths.map((p) => `<path d="${p.d}"/>`).join("")}</svg>${paths.map((p) => `<i class="gantt-dep-end" style="--from:${p.x2};--row:${p.y2}" title="${esc(p.name)}"></i>`).join("")}` : "";
     const head = `<thead><tr><th scope="col" class="gantt-title">題</th>${personal ? "" : '<th scope="col" class="gantt-who">担当</th>'}<th scope="col" class="gantt-state">状態</th></tr></thead>`;
     const body = [], lanes = [];
-    const draft = (id, html, depth) => `<tr class="gantt-draft" data-gantt-draft-row="${id}"><td colspan="3" style="--row-indent:calc(${depth} * var(--space-4))">${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
     const blankLane = (id) => `<div class="gantt-lane" data-gantt-draft-lane="${id}"></div>`;
     const { gaps, after } = editing && opts.insertBefore !== false ? ganttSampleGaps(shown) : { gaps: new Map(), after: new Map() };
     const insertBefore = opts.insertBefore === true ? gaps.keys().next().value : opts.insertBefore;
-    let draftStory, activeGroup;
-    function addStoryDraft() {
-      const id = draftStory.row.id;
-      body.push(draft(id, draftRow("story", id, `${t("task")}を足す: ${draftStory.ref.title}`), draftStory.depth + 1));
-      lanes.push(blankLane(id));
-      draftStory = undefined;
-    }
+    let activeGroup;
     for (const x of shown) {
-      if (draftStory && x.depth <= draftStory.depth) addStoryDraft();
-      if (editing && x.row.kind === "story" && !x.done && !collapsed.has(x.row.id)) draftStory = x;
       const { row, ref } = x;
       const slot = gaps.get(row.id);
       if (slot && row.id === insertBefore) {
@@ -2004,7 +2002,6 @@
       const state = opts.mark && opts.mark[row.id];
       lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true, dependencies: opts.dependencies }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
     }
-    if (draftStory) addStoryDraft();
     const createLabel = `${icon("plus")}${t("ganttCreate")}`;
     const footer = editing ? `<tfoot><tr class="gantt-draft gantt-root-draft${opts.rootOpen ? " gantt-insert-draft" : ""}" data-gantt-draft-row="root"><td colspan="3">${opts.rootOpen
       ? ganttSampleInsert({ kinds: Object.keys(draftKindWords(true)), parent: null }, opts.insertKind ?? "task", true)
@@ -3168,7 +3165,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     // ボードの列では、作る前に選んだ担当と期日を付け、選択を空に戻す（#1501）
     const choice = kind === "col" ? draftChoices[key] || {} : {};
     if (kind === "col") delete draftChoices[key];
-    const x = { id: `n${++draftSeq}`, ws: "wa", title, story: kind === "story" || kind === "drawer-story" ? key : null, sprint: kind === "col" ? "sp14" : null, col: kind === "col" ? key : null, who: choice.who || null, due: choice.due || null, pts: null, creator: D.me, fieldsEmpty: true };
+    const x = { id: `n${++draftSeq}`, ws: "wa", title, story: kind === "drawer-story" ? key : null, sprint: kind === "col" ? "sp14" : null, col: kind === "col" ? key : null, who: choice.who || null, due: choice.due || null, pts: null, creator: D.me, fieldsEmpty: true, drafted: kind === "drawer-story" };
     D.tasks.push(x);
     // redraw() は値のある空の行を控えて戻すので、足した題が戻らないよう、描き直す前にこの欄だけ空にする
     input.value = "";

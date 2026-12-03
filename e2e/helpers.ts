@@ -915,16 +915,27 @@ export async function addStoryRow(page: Page, title: string, epicTitle?: string)
   await expectRowOrReload(page, title, input);
 }
 
-// タスクを作る。storyTitle を渡せばそのストーリーの配下の末尾の行で、渡さなければ木の末尾の行（親のないタスク）で作る
+// 親なしは木の末尾、親付きは詳細から作る。
 export async function addTaskRow(page: Page, title: string, storyTitle?: string): Promise<void> {
-  await ensureTree(page);
-  const input =
-    storyTitle === undefined
-      ? await chooseTreeKind(page, 'サブタスク')
-      : page.getByRole('textbox', { name: `サブタスクを足す: ${storyTitle}`, exact: true });
+  if (storyTitle === undefined) {
+    const input = await chooseTreeKind(page, 'サブタスク');
+    await input.fill(title);
+    await input.press('Enter');
+    await expectRowOrReload(page, title, input);
+    return;
+  }
+
+  await page.locator('.tree').getByRole('link', { name: storyTitle, exact: true }).click();
+  const drawer = page.getByRole('dialog', { name: storyTitle, exact: true });
+  const section = drawer.getByRole('region', { name: 'サブタスク', exact: true });
+  const input = section.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
   await input.fill(title);
   await input.press('Enter');
-  await expectRowOrReload(page, title, input);
+  await expect(section.getByRole('link', { name: title, exact: true })).toBeVisible();
+  await expect(input).toHaveValue('');
+  await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator('.tree').getByRole('link', { name: title, exact: true })).toBeVisible();
 }
 
 // 空の行は題だけを作るので、本文やリンクなど、ほかの欄を最初から持つストーリーは、作った後に本物の API で書く。
