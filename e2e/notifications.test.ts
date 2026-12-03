@@ -268,7 +268,7 @@ test('通知の続きを読み、最後の通知まで読めたら終わりの�
   await expect(page.locator('.feed li')).toHaveCount(3);
   await expect(page.getByText('通知をすべて表示しました', { exact: true })).toBeFocused();
   const link = page.getByRole('link', { name: title });
-  await expect(link).toHaveAccessibleDescription('課題 ID SCRUM-1');
+  await expect(link).toHaveAccessibleDescription('サブタスク 課題 ID SCRUM-1');
   await expect(page.getByText('コメントが届きました')).toBeVisible();
   await expect(page.getByText('取り込みに使う認証情報の有効期限は 2026-12-31 です')).toBeVisible();
   await link.click();
