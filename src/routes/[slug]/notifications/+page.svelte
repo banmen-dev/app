@@ -155,11 +155,27 @@
   }
 
   function text(row: Listing['notifications'][number]): string {
-    if (row.kind !== 'attachment_quota_warning') return t('notificationUnknown');
-    return t('notificationQuotaWarning', {
-      used: t('notificationBytes', { size: formatCount(row.payload.used_bytes) }),
-      quota: t('notificationBytes', { size: formatCount(row.payload.quota_bytes) }),
-    });
+    switch (row.kind) {
+      case 'attachment_quota_warning':
+        return t('notificationQuotaWarning', {
+          used: t('notificationBytes', { size: formatCount(row.payload.used_bytes) }),
+          quota: t('notificationBytes', { size: formatCount(row.payload.quota_bytes) }),
+        });
+      case 'connection_failed':
+        return t('notificationConnectionFailed');
+      case 'credential_expiring':
+        return row.payload.expires_on === undefined
+          ? t('notificationCredentialExpiring')
+          : t('notificationCredentialExpiresOn', { date: row.payload.expires_on });
+      case 'party_assigned':
+        return t('notificationPartyAssigned');
+      case 'reward_changed':
+        return t('notificationRewardChanged');
+      case 'thanked':
+        return t('notificationThanked');
+      default:
+        return issueEventText(row.kind) ?? t('notificationUnknown');
+    }
   }
 </script>
 

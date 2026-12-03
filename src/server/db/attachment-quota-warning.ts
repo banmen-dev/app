@@ -2,7 +2,7 @@ import { sql } from 'kysely';
 import { commonDb, orgDb } from './entries.ts';
 import { issueVerifiedOrganization } from './verify-organization.ts';
 import { organizationStorageBytes } from './wiki.ts';
-import { jsonPairRows } from './json-list.ts';
+import { insertNotifications } from './notification.ts';
 
 export type QuotaWarningOptions = { maxNotificationBatches?: number };
 const NOTIFICATION_BATCH_SIZE = 50;
@@ -215,27 +215,11 @@ export async function reconcileAttachmentQuotaWarning(
     if (!(await claimIsCurrent())) return;
     // 50人を1文で書き、D1の呼出数を制限する。受信者の権限は書く文でも再検査する。
     await db.batch([
-      db.statement((q) =>
-        q
-          .insertInto('notifications')
-          .columns(['id', 'user_id', 'kind', 'payload_json', 'created_at'])
-          .expression((eb) =>
-            eb
-              .selectFrom(jsonPairRows(pairs).as('candidate'))
-              .innerJoin('users', 'users.id', 'candidate.id')
-              .select([
-                'candidate.pos as id',
-                'users.id as user_id',
-                eb.val('attachment_quota_warning').as('kind'),
-                eb.val(JSON.stringify({ used_bytes: bytes, quota_bytes: quota })).as('payload_json'),
-                eb.val(cycle).as('created_at'),
-              ])
-              .where('users.organization_id', '=', organizationId)
-              .where('users.is_admin', '=', 1)
-              .where('users.disabled_at', 'is', null),
-          )
-          .onConflict((oc) => oc.column('id').doNothing()),
-      ),
+      insertNotifications(db, pairs, {
+        kind: 'attachment_quota_warning',
+        payload: { used_bytes: bytes, quota_bytes: quota },
+        created_at: cycle,
+      }),
     ]);
   }
   if (!complete) complete = (await db.rows(recipients())).length === 0;

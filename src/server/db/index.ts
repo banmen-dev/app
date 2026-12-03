@@ -19,6 +19,7 @@ export {
   sprintLogRefSql,
 } from './json-list.ts';
 export { jsonLookup } from './json-lookup.ts';
+export { insertNotifications } from './notification.ts';
 export { previousStatementChanged } from './previous-statement.ts';
 export { apiTokenSeenAt } from './api-token-seen-at.ts';
 export { organizationHistoryRowFilter } from './organization-history-filter.ts';

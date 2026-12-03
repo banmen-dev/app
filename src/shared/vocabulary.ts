@@ -384,6 +384,12 @@ export const dictionary = defineDictionary({
   notificationQuotaWarning:
     '組織の添付ファイルと Wiki の合計が上限の80%を超えました（使用量 {used}／上限 {quota}）。不要なファイルを消すか、運用者に上限の変更を依頼してください。',
   notificationUnknown: '通知があります',
+  notificationConnectionFailed: '取り込みに失敗しました',
+  notificationCredentialExpiring: '取り込みに使う認証情報の有効期限を確認してください',
+  notificationCredentialExpiresOn: '取り込みに使う認証情報の有効期限は {date} です',
+  notificationPartyAssigned: '討伐隊に割り振られました',
+  notificationRewardChanged: 'クリア報酬が変わりました',
+  notificationThanked: '感謝が届きました',
   notificationAssigned: '担当に設定されました',
   notificationComment: 'コメントが届きました',
   notificationSourceReopened: '取り込み元で再開しました',

@@ -1,7 +1,12 @@
 import { now } from '../../shared/clock.ts';
 import { issueTypeSchema } from '../../shared/story.ts';
 import type { OutputOf } from '../../shared/operations/define.ts';
-import { notificationList, notificationRead, notificationUnreadCount } from '../../shared/operations/notification.ts';
+import {
+  notificationContent,
+  notificationList,
+  notificationRead,
+  notificationUnreadCount,
+} from '../../shared/operations/notification.ts';
 import type { OrganizationDb } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
@@ -161,11 +166,9 @@ export const notificationListOperation = implement(notificationList, async ({ db
   return {
     notifications: rows.map((row) => ({
       id: row.id,
-      kind: row.kind,
+      ...contentOf(row.kind, row.payload_json),
       read_at: row.read_at,
       created_at: row.created_at,
-      // 今回書く容量警告だけがこの値を持つ。他の種類は UI が汎用の文面で扱う。
-      payload: payloadOf(row.payload_json),
       issue: issueOf(row),
     })),
     next: list.rows.length > 50 && last !== undefined ? { created_at: last.created_at, id: last.id } : null,
@@ -195,27 +198,19 @@ function issueOf(row: {
   };
 }
 
-function payloadOf(json: string): { used_bytes: number; quota_bytes: number } {
+function contentOf(kind: string, json: string) {
+  let payload: unknown;
   try {
-    const value: unknown = JSON.parse(json);
-    if (
-      typeof value === 'object' &&
-      value !== null &&
-      'used_bytes' in value &&
-      'quota_bytes' in value &&
-      typeof value.used_bytes === 'number' &&
-      Number.isFinite(value.used_bytes) &&
-      value.used_bytes >= 0 &&
-      typeof value.quota_bytes === 'number' &&
-      Number.isFinite(value.quota_bytes) &&
-      value.quota_bytes > 0
-    ) {
-      return { used_bytes: value.used_bytes, quota_bytes: value.quota_bytes };
-    }
+    payload = JSON.parse(json);
   } catch {
-    /* 以前の形式でも一覧全体を落とさない。 */
+    // 保存済みの文面データが壊れていても一覧を返す。
   }
-  return { used_bytes: 0, quota_bytes: 1 };
+  const result = notificationContent.safeParse({ kind, payload });
+  if (result.success) return result.data;
+  return notificationContent.parse({
+    kind,
+    payload: kind === 'attachment_quota_warning' ? { used_bytes: 0, quota_bytes: 1 } : {},
+  });
 }
 
 export const notificationReadOperation = implement(notificationRead, async ({ db, actor, input }) => {
