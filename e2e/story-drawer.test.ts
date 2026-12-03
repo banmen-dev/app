@@ -375,7 +375,12 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   } finally {
     respond.resolve();
   }
-  await expect(page.getByText('作れませんでした。もう一度試してください。', { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: '作れませんでした。もう一度試してください。' })
+      .filter({ visible: true }),
+  ).toBeVisible();
   await rejectAfterClose();
   await openStory(page, '配下のないストーリー');
   const completed = waitForResponses(page, '/story-complete');
