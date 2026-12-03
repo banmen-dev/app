@@ -168,6 +168,11 @@
       if (!returnFocus) insertion.leftWhileSending = true;
       return;
     }
+    clearInsertion(returnFocus);
+  }
+
+  function clearInsertion(returnFocus: boolean) {
+    if (!insertion) return;
     const { trigger, triggerRow } = insertion;
     insertion = undefined;
     insertBefore = undefined;
@@ -260,7 +265,7 @@
     if (insertion !== current) return null;
     if (!refreshed || !createdId) {
       showToast(t('ganttCreateReloadFailed'), 'alert');
-      current.positions = [];
+      clearInsertion(!current.leftWhileSending);
       return null;
     }
     const at = rows.findIndex(({ id }) => id === createdId);
