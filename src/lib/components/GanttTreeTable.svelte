@@ -631,6 +631,9 @@
   onpointerup={() => (pointerDown = false)}
   onpointercancel={() => (pointerDown = false)}
   onblur={() => (pointerDown = false)}
+  onkeydown={(event) => {
+    if (event.key === 'Tab') pointerDown = false;
+  }}
   onclick={insertionClick}
 />
 
