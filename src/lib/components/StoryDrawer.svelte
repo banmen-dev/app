@@ -469,42 +469,43 @@
     }
   }
 
-  // 絞り込みの無い木が使える場合はそれを共有し、ほかの画面では親の課題 ID で配下を探す。
+  // 絞り込みの無い木が使える場合はそれを共有し、ほかの画面では親の課題 ID やエピックで配下を探す。
   async function loadSubtasks(source?: 'initial' | 'refresh'): Promise<void> {
     const mine = ++subtasksVersion;
     subtasksLoading = true;
     const previous = unfilteredBacklog();
-    const reload = source === 'refresh' ? onchanged() : undefined;
-    if (source === 'refresh' && previous !== null) await reload;
-    if (!alive || mine !== subtasksVersion) return;
-    const current = unfilteredBacklog();
-    let parent = parentFrom(current);
-    const reuse =
-      source === 'initial'
-        ? parent !== undefined && parent.tasks.length + parent.completed_task_count === childTasks
-        : source === 'refresh' && current !== previous && parent !== undefined;
-    let failed = false;
-    if (!reuse) {
-      const issueKey = story?.issue_key ?? undefined;
-      let result = await callOperation(backlogTree, { workspace_id: workspaceId, query: issueKey }, { slug });
-      parent = result.ok ? parentFrom(result.data) : undefined;
-      // 課題 ID が変わっていたら、同じ親の ID を絞り込みなしで探す。
-      if (result.ok && parent === undefined && issueKey !== undefined && alive && mine === subtasksVersion) {
-        result = await callOperation(backlogTree, { workspace_id: workspaceId }, { slug });
-        parent = result.ok ? parentFrom(result.data) : undefined;
-      }
+    const reload = source === 'refresh' ? Promise.resolve(onchanged()).catch(() => undefined) : undefined;
+    try {
+      if (previous !== null) await reload;
       if (!alive || mine !== subtasksVersion) return;
-      failed = !result.ok;
-      if (!result.ok && result.status === 401) onstale();
+      const current = unfilteredBacklog();
+      let parent = parentFrom(current);
+      const reuse =
+        source === 'initial'
+          ? parent !== undefined && parent.tasks.length + parent.completed_task_count === childTasks
+          : source === 'refresh' && current !== previous && parent !== undefined;
+      if (!reuse) {
+        const issueKey = story?.issue_key ?? undefined;
+        const filter = issueKey === undefined ? { epic_id: story?.epic_id ?? null } : { query: issueKey };
+        let result = await callOperation(backlogTree, { workspace_id: workspaceId, ...filter }, { slug });
+        parent = result.ok ? parentFrom(result.data) : undefined;
+        // 親の場所や課題 ID が変わった可能性があるので、絞り込みなしで探し直す。
+        if (result.ok && parent === undefined && alive && mine === subtasksVersion) {
+          result = await callOperation(backlogTree, { workspace_id: workspaceId }, { slug });
+          parent = result.ok ? parentFrom(result.data) : undefined;
+        }
+        if (!alive || mine !== subtasksVersion) return;
+        if (!result.ok && result.status === 401) onstale();
+      }
+      subtasksLoading = false;
+      subtasksFailed = parent === undefined;
+      if (parent !== undefined) {
+        subtasks = parent.tasks;
+        completedSubtasks = parent.completed_task_count;
+      }
+    } finally {
+      await reload;
     }
-    if (!alive || mine !== subtasksVersion) return;
-    subtasksLoading = false;
-    subtasksFailed = failed;
-    if (!failed) {
-      subtasks = parent?.tasks ?? [];
-      completedSubtasks = parent?.completed_task_count ?? 0;
-    }
-    await reload;
   }
 
   async function retrySubtasks(button: HTMLButtonElement): Promise<void> {
