@@ -93,7 +93,7 @@ const event = z.discriminatedUnion('kind', [
 
 export const organizationHistory = defineOperation({
   name: 'organization-history',
-  description: `組織の変更の履歴（組織の作成、管理者の指名、運用者の操作、ワークスペースの作成・終了・再開、依頼先の名簿の追加・名前変更・削除）を、新しい順に ${ORGANIZATION_HISTORY_PAGE_SIZE} 件ずつ返す。before を渡すと、その行より前を返す`,
+  description: `組織の変更の履歴（組織の作成、管理者の指名、運用者と請求管理者の操作、ワークスペースの作成・終了・再開、依頼先の名簿の追加・名前変更・削除）を、新しい順に ${ORGANIZATION_HISTORY_PAGE_SIZE} 件ずつ返す。before を渡すと、その行より前を返す`,
   mode: 'read',
   permission: 'admin',
   input: z.object({ before: cursor.nullable().optional() }),

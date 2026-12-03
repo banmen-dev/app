@@ -295,4 +295,71 @@ describe('billing-plan-change', () => {
     }
     expect(await organizationLogs(organization.id)).toHaveLength(0);
   });
+  test('今と同じ契約を送ると何も書かず、履歴も増えない', async () => {
+    const organization = await createOrganization({ ...PLAN_LIMITS.team });
+    await insertContract(organization, contractOf('team', 'monthly'));
+    const { admin } = await billingAdmin(organization);
+    const res = await change(admin, team(organization.slug, contractOf('team', 'monthly')));
+    expect(res.status).toBe(200);
+    expect(await contractRow(organization.id)).toMatchObject({ updated_at: AT });
+    expect(await organizationLogs(organization.id)).toHaveLength(0);
+  });
+
+  test('契約のある組織で、読んだ後に停止されたら 403、解除されたら 404 で、契約を変えない', async () => {
+    for (const race of ['suspend', 'revoke'] as const) {
+      const organization = await createOrganization({ ...PLAN_LIMITS.team });
+      await insertContract(organization, contractOf('team', 'monthly'));
+      const { admin, id } = await billingAdmin(organization);
+      let armed = true;
+      const hooked = envWithD1Hooks(testEnv, {
+        afterQuery: async (sql) => {
+          if (!armed || !sql.includes('"due_in_database"')) return;
+          armed = false;
+          const db = commonDb(env);
+          await db.batch([
+            race === 'suspend'
+              ? db.statement((q) =>
+                  q.updateTable('organizations').set({ suspended_at: AT }).where('id', '=', organization.id),
+                )
+              : db.statement((q) =>
+                  q
+                    .updateTable('billing_administrators')
+                    .set({ status: 'revoked', updated_at: AT })
+                    .where('id', '=', id),
+                ),
+          ]);
+        },
+      });
+      const res = await change(
+        admin,
+        { slug: organization.slug, plan: 'pro', billing_interval: 'monthly', expected: contractOf('team', 'monthly') },
+        hooked,
+      );
+      expect(armed, race).toBe(false);
+      expect(res.status, race).toBe(race === 'suspend' ? 403 : 404);
+      expect(await contractRow(organization.id), race).toMatchObject({ plan: 'team', updated_at: AT });
+      expect(await organizationRow(organization.id), race).toMatchObject({ ...PLAN_LIMITS.team });
+    }
+  });
+
+  test('履歴を書けなくても成功し、ログに組織の ID、前後の値、日時、例外の名前だけを残す', async () => {
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const organization = await createOrganization({ member_limit: 15, attachment_quota_bytes: 30 * GIB });
+    const { admin } = await billingAdmin(organization);
+    const failing = envWithD1Hooks(testEnv, {
+      beforeBatch: (sqls) => {
+        if (sqls.some((sql) => sql.startsWith('insert into "change_logs"'))) throw new Error('secret SQL detail');
+      },
+    });
+    const res = await change(admin, team(organization.slug), failing);
+    expect(res.status).toBe(200);
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'team' });
+    expect(await organizationLogs(organization.id)).toHaveLength(0);
+    const logged = errorLog.mock.calls
+      .map(([line]) => String(line))
+      .find((line) => line.includes('billing-plan-change'));
+    expect(logged).toBeDefined();
+    expect(logged).toContain(organization.id);
+    expect(logged).not.toContain('secret SQL detail');
+  });
 });

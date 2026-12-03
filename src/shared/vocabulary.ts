@@ -2138,7 +2138,7 @@ export const dictionary = defineDictionary({
   orgPlanQuotaLabel: '容量の上限',
   // 未契約の組織（契約の行が無い）。上限は運用者が組織を作ったときか「人数と容量の上限を変える」で決めた値
   orgPlanNoneNote: 'まだ契約していません。上限は運用者が決めた値です。',
-  // 請求管理者の画面（BillingSummary）は、まだ自分で変えられないので、運用者に問い合わせる案内のまま
+  // 請求管理者の画面（BillingSummary）で、停止中の組織のときの案内（利用中は orgPlanContactExtra か orgPlanContactCustom）
   orgPlanContact: 'プラン、支払いの周期、追加容量を変えるときは、運用者に問い合わせてください。',
   // 組織の管理者のプランの節。定額プランは自分で変えられるので、運用者に頼むのは追加容量と個別の契約だけ
   orgPlanContactExtra: '追加容量を足すときと、51 人以上の個別の契約にするときは、運用者に問い合わせてください。',
@@ -2360,7 +2360,7 @@ export const dictionary = defineDictionary({
   // 内容の文は organization-history の種類ごとに1つ。{name} は人か組織かワークスペースの名前、{date} は消す予定日（YYYY-MM-DD）
   orgHistoryTitle: '変更の履歴',
   orgHistoryDesc:
-    '{admin}の指名、運用者の操作、{workspace}の作成・終了・削除など、{organization}の単位の変更を新しい順に出します。{workspace}の中の変更（{member}の所属など）は出しません。',
+    '{admin}の指名、運用者と請求管理者の操作、{workspace}の作成・終了・削除など、{organization}の単位の変更を新しい順に出します。{workspace}の中の変更（{member}の所属など）は出しません。',
   orgHistoryListLabel: '{organization}の変更の履歴',
   orgHistoryColumnAt: '日時',
   orgHistoryColumnActor: 'した人',

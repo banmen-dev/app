@@ -55,7 +55,7 @@ export const billingAdminRemoveOperation = implement(billingAdminRemove, async (
 // 4. 書いたときだけ、組織の DB の change_logs に請求管理者の操作として別の batch() で残す（履歴を書けなくても成功として返す）
 export const billingPlanChangeOperation = implement(billingPlanChange, async ({ db, accountId, account, input }) => {
   const at = now();
-  const current = await readOrganizationWithContract(db, input.slug, accountId);
+  const current = await readOrganizationWithContract(db, input.slug, { kind: 'billing', accountId });
   if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
   if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
   const { changes, contract, member_limit, attachment_quota_bytes } = await writeOrganizationPlan(
@@ -69,7 +69,7 @@ export const billingPlanChangeOperation = implement(billingPlanChange, async ({ 
     },
     input.expected,
     at,
-    { allowSuspended: false, billingAccountId: accountId },
+    { kind: 'billing', accountId },
   );
   if (changes !== null) {
     try {
