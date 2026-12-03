@@ -86,7 +86,10 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await field.press('Escape');
   await expect(field).toHaveValue('');
   await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
-  const group = tree.locator('.tree-group', { has: tree.getByRole('link', { name: parent, exact: true }) });
+  await expect(drawer).toBeHidden();
+  const group = page.locator('.tree > .tree-group', {
+    has: page.getByRole('link', { name: parent, exact: true }),
+  });
   await expect(group.locator('.entry-title')).toHaveText([first, second]);
 
   const third = journeyTitle('発送日を記録する');
@@ -97,9 +100,8 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await expect(section.getByRole('link')).toHaveText([first, second, third]);
   await expect(field).toHaveValue('');
   await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+  await expect(drawer).toBeHidden();
   const gantt = page.getByRole('table', { name: 'ガントチャート', exact: true });
-  const expand = gantt.getByRole('button', { name: `${parent}の配下を開く`, exact: true });
-  if (await expand.isVisible()) await expand.click();
   await expect(gantt.getByRole('link', { name: third, exact: true })).toBeVisible();
 
   await signIn(page.context(), baseURL, 'admin');
