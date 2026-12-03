@@ -178,7 +178,7 @@
   let subtasks = $state.raw<Pick<BacklogTask, 'id' | 'title' | 'issue_key'>[]>([]);
   let completedSubtasks = $state(0);
   let subtasksLoading = $state(true);
-  let subtasksFailed = $state(false);
+  let subtasksError = $state<'failed' | 'missing' | null>(null);
   let subtasksHeading = $state<HTMLHeadingElement>();
   let subtasksVersion = 0;
   const subtaskDraft = new DraftRowState();
@@ -470,20 +470,29 @@
   }
 
   // 絞り込みの無い木が使える場合はそれを共有し、ほかの画面では親の課題 ID やエピックで配下を探す。
-  async function loadSubtasks(source?: 'initial' | 'refresh'): Promise<void> {
+  async function loadSubtasks(source?: 'initial' | 'refresh', createdId?: string): Promise<void> {
     const mine = ++subtasksVersion;
     subtasksLoading = true;
     const previous = unfilteredBacklog();
-    const reload = source === 'refresh' ? Promise.resolve(onchanged()).catch(() => undefined) : undefined;
+    const reload =
+      source === 'refresh'
+        ? Promise.resolve()
+            .then(onchanged)
+            .catch(() => undefined)
+        : undefined;
     try {
       if (previous !== null) await reload;
       if (!alive || mine !== subtasksVersion) return;
       const current = unfilteredBacklog();
       let parent = parentFrom(current);
+      let readFailed = false;
       const reuse =
         source === 'initial'
           ? parent !== undefined && parent.tasks.length + parent.completed_task_count === childTasks
-          : source === 'refresh' && current !== previous && parent !== undefined;
+          : source === 'refresh' &&
+            current !== previous &&
+            parent !== undefined &&
+            (createdId === undefined || parent.tasks.some(({ id }) => id === createdId));
       if (!reuse) {
         const issueKey = story?.issue_key ?? undefined;
         const filter = issueKey === undefined ? { epic_id: story?.epic_id ?? null } : { query: issueKey };
@@ -495,10 +504,11 @@
           parent = result.ok ? parentFrom(result.data) : undefined;
         }
         if (!alive || mine !== subtasksVersion) return;
+        readFailed = !result.ok;
         if (!result.ok && result.status === 401) onstale();
       }
       subtasksLoading = false;
-      subtasksFailed = parent === undefined;
+      subtasksError = readFailed ? 'failed' : parent === undefined ? 'missing' : null;
       if (parent !== undefined) {
         subtasks = parent.tasks;
         completedSubtasks = parent.completed_task_count;
@@ -533,13 +543,19 @@
       if (alive) {
         const created = result.data.task;
         if (!subtasks.some(({ id }) => id === created.id)) subtasks = [...subtasks, created];
-        await Promise.all([loadSubtasks('refresh'), refreshFacts()]);
+        await Promise.all([loadSubtasks('refresh', created.id), refreshFacts()]);
       } else {
         await onchanged();
       }
       return null;
     }
-    if (!alive || leaving) return t('taskCreateFailed');
+    const drawerClosed = !alive || leaving;
+    if (drawerClosed) {
+      const message = result.status === 404 ? t('storyGone', { story: parentLabel }) : t('taskCreateFailed');
+      showToast(message, 'alert');
+      if (result.status === 404 || result.status === 409) await onchanged();
+      return message;
+    }
     if (result.status === 404) {
       gone();
       return null;
@@ -1711,8 +1727,10 @@
           revision={subtasks}
         />
       {/if}
-      {#if subtasksFailed}
-        <p class="field-error" role="alert">{t('storySubtasksLoadFailed', { task: t('task') })}</p>
+      {#if subtasksError === 'failed'}
+        {#if !subtasksLoading}
+          <p class="field-error" role="alert">{t('storySubtasksLoadFailed', { task: t('task') })}</p>
+        {/if}
         <div class="form-actions">
           <button
             class="btn is-sm"
@@ -1723,6 +1741,8 @@
             {t('retry')}
           </button>
         </div>
+      {:else if subtasksError === 'missing'}
+        <p class="field-error" role="alert">{t('storySubtasksUnavailable', { task: t('task') })}</p>
       {:else if !subtasksLoading && subtasks.length === 0 && completedSubtasks === 0}
         <p class="props-note">{t('storyNoTasks', { task: t('task') })}</p>
       {/if}

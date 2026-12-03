@@ -358,6 +358,26 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   await subtaskDraft.press('Escape');
   await expect(subtaskDraft).toHaveValue('');
   await rejectCreate();
+
+  const sending = Promise.withResolvers<void>();
+  const respond = Promise.withResolvers<void>();
+  const rejectAfterClose = await routeOperation(page, taskCreate, { slug: 'aoba' }, async ({ fail }) => {
+    sending.resolve();
+    await respond.promise;
+    await fail(500, 'internal');
+  });
+  try {
+    await subtaskDraft.fill('閉じる直前に送ったサブタスク');
+    await subtaskDraft.press('Enter');
+    await sending.promise;
+    await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
+    await expect(drawer).toBeHidden();
+  } finally {
+    respond.resolve();
+  }
+  await expect(page.getByText('作れませんでした。もう一度試してください。', { exact: true })).toBeVisible();
+  await rejectAfterClose();
+  await openStory(page, '配下のないストーリー');
   const completed = waitForResponses(page, '/story-complete');
   await drawer.getByRole('button', { name: '完了にする' }).click();
   await completed;

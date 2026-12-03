@@ -1128,6 +1128,7 @@ export const dictionary = defineDictionary({
   storyFolded: '{done} {count} 件を折りたたんでいます',
   storyNoTasks: '{task}はまだありません',
   storySubtasksLoadFailed: '{task}を読み込めませんでした。',
+  storySubtasksUnavailable: 'この課題の{task}の一覧は表示できません。',
   dueOverdue: '{due}切れ {date}',
   dueToday: '今日まで',
   dueThisWeek: '今週 {date}',
