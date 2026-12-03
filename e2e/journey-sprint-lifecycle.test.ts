@@ -163,7 +163,8 @@ test('完了の記録をタブから開き、月の種類、区分、月を切�
   const monthInput = page.getByLabel('月', { exact: true });
   await expect(monthInput).toHaveValue(month);
   await monthInput.fill('2000-01');
-  await monthInput.press('Tab');
+  await monthInput.press('Enter');
+  await expect(page).toHaveURL(/[?&]month=2000-01(?:&|$)/);
   await expect(page.getByText('この条件の完了の記録はありません')).toBeVisible();
   await expect(total.getByRole('cell')).toHaveText(['0', '0']);
 });

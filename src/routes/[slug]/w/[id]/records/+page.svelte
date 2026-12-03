@@ -32,6 +32,7 @@
     if (key !== 'page') url.searchParams.delete('page');
     if (value) url.searchParams.set(key, value);
     else url.searchParams.delete(key);
+    if (url.href === pending?.href) return;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- 現在の経路のクエリーだけを変える
     return goto(url, { reset: key === 'page' });
   }
@@ -85,7 +86,9 @@
       value={completions.month}
       onblur={changeMonth}
       onkeydown={(event) => {
-        if (event.key === 'Enter') event.currentTarget.blur();
+        if (event.key !== 'Enter' || event.isComposing) return;
+        event.preventDefault();
+        changeMonth(event);
       }}
     />
     <div class="segmented" role="radiogroup" aria-label={t('recordsMonthKind')}>
