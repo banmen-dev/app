@@ -11,6 +11,7 @@
   import { callOperation } from '../api.ts';
   import { isUnauthenticated, loginUrl } from '../login-redirect.ts';
   import { t } from '../vocabulary.svelte.ts';
+  import Icon from './Icon.svelte';
   import Setting from './Setting.svelte';
 
   let {
@@ -34,18 +35,30 @@
   const id = $props.id();
   let hours = $state<number>();
   let monthDraft = $state<string>();
+  let monthEdited = $state(false);
+  let kept = $state.raw<typeof value>(null);
   let saving = $state(false);
   let retrying = $state(false);
-  let problem = $state<'hours' | 'month' | 'save' | null>(null);
+  let problem = $state<'hours' | 'month' | 'monthStarted' | 'save' | null>(null);
   let status = $state('');
+  let retryFailed = $state(false);
   let hoursField = $state<HTMLInputElement>();
   let monthField = $state<HTMLInputElement>();
   let retryButton = $state<HTMLButtonElement>();
   let sectionContent = $state<HTMLElement>();
   let alive = true;
-  const month = $derived(monthDraft ?? value?.next_month ?? '');
+  const displayed = $derived(value ?? kept);
+  const month = $derived(monthDraft ?? displayed?.next_month ?? '');
+  const monthProblem = $derived(problem === 'month' || problem === 'monthStarted');
+  const points = $derived(t('points'));
 
-  $effect(() => ondirty(canWrite && (hours !== undefined || monthDraft !== undefined || saving)));
+  $effect.pre(() => {
+    if (value !== null) kept = value;
+  });
+
+  $effect(() =>
+    ondirty(canWrite && (hours !== undefined || (monthEdited && monthDraft !== displayed?.next_month) || saving)),
+  );
   $effect(() => () => {
     alive = false;
     ondirty(false);
@@ -54,6 +67,7 @@
   async function reload(): Promise<void> {
     if (retrying) return;
     retrying = true;
+    retryFailed = false;
     try {
       await onreload();
     } finally {
@@ -64,10 +78,9 @@
   async function retry(): Promise<void> {
     await reload();
     if (value === null) {
-      status = t('retryFailed');
+      retryFailed = true;
       return;
     }
-    status = '';
     await tick();
     sectionContent?.focus();
   }
@@ -75,6 +88,7 @@
   async function save(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (!canWrite || value === null || saving) return;
+    const previous = value;
     const validHours = hoursPerPoint.safeParse(hours);
     const validMonth = pointRateMonth.safeParse(month);
     status = '';
@@ -105,6 +119,14 @@
       if (result.ok) {
         hours = undefined;
         monthDraft = undefined;
+        monthEdited = false;
+        const saved = result.data;
+        kept = {
+          ...previous,
+          history: [saved, ...previous.history.filter((rate) => rate.effective_month !== saved.effective_month)].sort(
+            (left, right) => right.effective_month.localeCompare(left.effective_month),
+          ),
+        };
         status = t('pointRateSaved');
         await reload();
         if (value === null) {
@@ -121,12 +143,13 @@
           'reason' in details &&
           details.reason === 'point_rate_month_started'
         ) {
-          problem = 'month';
+          problem = 'monthStarted';
           await reload();
           await tick();
           (value === null ? retryButton : monthField)?.focus();
           return;
         }
+        await reload();
       }
       problem = 'save';
       if (result.error?.code === 'workspace_closed' || result.status === 403 || result.status === 404) onstale();
@@ -136,7 +159,10 @@
   }
 </script>
 
-<Setting title={t('pointRateTitle')} description={t('pointRateDescription')}>
+<Setting
+  title={t('pointRateTitle', { points })}
+  description={t('pointRateDescription', { points, capacity: t('capacity') })}
+>
   {#if value === null}
     <p class="field-error" role="alert">{t('pointRateLoadFailed')}</p>
     <div>
@@ -144,85 +170,95 @@
         {t('retry')}
       </button>
     </div>
-    <p class="field-hint" role="status">{retrying ? t('retrying') : ''}</p>
-  {:else}
+    <p class="field-hint" role="status">{retrying ? t('retrying') : retryFailed ? t('retryFailed') : ''}</p>
+  {/if}
+  {#if displayed !== null}
     <p tabindex="-1" bind:this={sectionContent}>
-      {value.current === null
+      {displayed.current === null
         ? t('pointRateNoCurrent')
-        : t('pointRateCurrent', { hours: value.current.hours_per_point })}
+        : t('pointRateCurrent', { points, hours: displayed.current.hours_per_point })}
     </p>
     {#if canWrite}
       <form class="form" novalidate onsubmit={save}>
         <div class="form-row is-start">
           <div class="field" class:is-invalid={problem === 'hours'}>
-            <label class="field-label" for="{id}-hours">{t('pointRateHours')}</label>
+            <label class="field-label" for="{id}-hours">{t('pointRateHours', { points })}</label>
             <input
               class="input"
               id="{id}-hours"
               type="number"
               step="any"
               required
-              readonly={saving}
+              readonly={saving || value === null}
               bind:this={hoursField}
               bind:value={hours}
               aria-invalid={problem === 'hours'}
               aria-describedby={problem === 'hours' ? `${id}-error` : undefined}
               oninput={() => {
-                monthDraft ??= month;
+                if (hoursField?.value === '' && !monthEdited) monthDraft = undefined;
+                else monthDraft ??= month;
                 problem = null;
+                status = '';
               }}
             />
           </div>
-          <div class="field" class:is-invalid={problem === 'month'}>
+          <div class="field" class:is-invalid={monthProblem}>
             <label class="field-label" for="{id}-month">{t('pointRateMonth')}</label>
             <input
               class="input"
               id="{id}-month"
               type="month"
-              min={value.next_month}
+              min={displayed.next_month}
               value={month}
               required
-              readonly={saving}
+              readonly={saving || value === null}
               bind:this={monthField}
-              aria-invalid={problem === 'month'}
-              aria-describedby={problem === 'month' ? `${id}-month-hint ${id}-error` : `${id}-month-hint`}
+              aria-invalid={monthProblem}
+              aria-describedby={monthProblem ? `${id}-month-hint ${id}-error` : `${id}-month-hint`}
               oninput={(event) => {
+                monthEdited = true;
                 monthDraft = event.currentTarget.value;
                 problem = null;
+                status = '';
               }}
             />
-            <p class="field-hint" id="{id}-month-hint">{t('pointRateMonthHint', { month: value.next_month })}</p>
+            <p class="field-hint" id="{id}-month-hint">{t('pointRateMonthHint', { month: displayed.next_month })}</p>
           </div>
         </div>
         {#if problem !== null}
           <p class="field-error" id="{id}-error" role="alert">
+            <Icon name="alert" />
             {problem === 'hours'
               ? t('pointRateHoursInvalid')
               : problem === 'month'
-                ? t('pointRateMonthInvalid', { month: value.next_month })
-                : t('pointRateSaveFailed')}
+                ? t('pointRateMonthInvalid', { month: displayed.next_month })
+                : problem === 'monthStarted'
+                  ? t('pointRateMonthStarted', { month: displayed.next_month })
+                  : t('pointRateSaveFailed')}
           </p>
         {/if}
         <div class="form-actions">
-          <button class="btn is-primary" type="submit" aria-disabled={saving}>{t('pointRateSave')}</button>
+          <button class="btn is-primary" type="submit" aria-disabled={saving || value === null}>
+            {t('pointRateSave')}
+          </button>
         </div>
       </form>
     {/if}
-    {#if value.history.length > 0}
+    {#if displayed.history.length > 0}
       <div class="table-wrap">
         <table class="table">
           <thead>
             <tr>
-              <th scope="col">{t('pointRateMonth')}</th>
-              <th scope="col" class="is-num">{t('pointRateHours')}</th>
+              <th scope="col">{t('pointRateHistoryMonth')}</th>
+              <th scope="col" class="is-num">{t('pointRateHours', { points })}</th>
             </tr>
           </thead>
           <tbody>
-            {#each value.history as rate (rate.effective_month)}
+            {#each displayed.history as rate (rate.effective_month)}
               <tr>
                 <td class="mono">
                   {rate.effective_month}
-                  {#if rate.effective_month > value.current_month}
+                  {#if rate.effective_month > displayed.current_month}
                     <span class="field-hint">{t('pointRateScheduled')}</span>
                   {/if}
                 </td>

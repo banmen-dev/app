@@ -1,7 +1,11 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, expect, test, vi } from 'vitest';
 import { monthIn, startOfDayIn } from '../src/shared/clock.ts';
-import { workspacePointRateList, workspacePointRateSet } from '../src/shared/operations/workspace/index.ts';
+import {
+  workspaceClose,
+  workspacePointRateList,
+  workspacePointRateSet,
+} from '../src/shared/operations/workspace/index.ts';
 import { createApp } from '../src/server/app.ts';
 import { orgDb } from '../src/server/db/index.ts';
 import { envWithD1Hooks } from '../src/server/db/testing.ts';
@@ -155,5 +159,30 @@ test('アプリ側の読み取りから D1 が書く間に適用が始まった�
 
   expect((await save(target, month, 6)).status).toBe(409);
   expect(await (await read(target)).json()).toMatchObject({ history: [] });
+  expect(await logs(target)).toEqual([]);
+});
+
+test('書く前に終了したワークスペースは、履歴を読めるが比率は変更できない', async () => {
+  const target = await setup();
+  const racing = envWithD1Hooks(requestEnv, {
+    afterQuery: async (sql) => {
+      if (!sql.includes('left join "workspace_point_rates"')) return;
+      const closed = await post(app, workspaceClose, {
+        slug: target.slug,
+        token: target.admin.token,
+        env: requestEnv,
+        body: { workspace_id: target.workspace.id },
+      });
+      expect(closed.status).toBe(200);
+    },
+  });
+  for (const env of [racing, requestEnv]) {
+    const response = await save(target, '2026-12', 6, { env });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: 'workspace_closed' } });
+  }
+  const response = await read(target);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ current: initial, history: [initial] });
   expect(await logs(target)).toEqual([]);
 });

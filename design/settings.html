@@ -29,6 +29,8 @@ const query = new URLSearchParams(location.search);
 if (query.get("closed") === "1") workspace.closed = "2026-10-22";
 if (query.get("issue-prefix") === "unset") workspace.issuePrefix = null;
 let issuePrefixStatus = "";
+let pointRateSaved = false;
+let pointRateHistory = [...(D.pointRates.length > 1 ? [["2026-11", 5]] : []), ...D.pointRates];
 
 function workspaceStateSetting() {
   if (!isAdmin) return "";
@@ -139,6 +141,81 @@ function readOnlySettings() {
     ${setting("リポジトリ", `${t("task")}がどのリポジトリの作業かを示します。`, list(Object.values(D.repositories).map((repository) => repository.name)))}
   `;
 }
+
+function pointRateSetting() {
+  const points = t("points");
+  const capacity = t("capacity");
+  const nextMonth = "2026-11";
+  const state = query.get("point-rate");
+  const saving = state === "saving";
+  const problem = state === "invalid";
+  const title = t("pointRateTitle").replace("{points}", points);
+  const description = t("pointRateDescription").replace("{capacity}", capacity).replace("{points}", points);
+  const hoursLabel = t("pointRateHours").replace("{points}", points);
+  const monthLabel = t("pointRateMonth");
+  if (state === "failed") {
+    return setting(title, description, `<p class="field-error" role="alert">${t("pointRateLoadFailed")}</p>
+      <div><button class="btn is-sm" type="button" data-point-rate-retry>${t("retry")}</button></div>`);
+  }
+  const current = D.pointRates[0]?.[1];
+  const status = saving ? t("pointRateSaving") : (pointRateSaved || state === "saved") ? t("pointRateSaved") : "";
+  return setting(title, description, `
+    <p>${current === undefined ? t("pointRateNoCurrent") : t("pointRateCurrent").replace("{points}", points).replace("{hours}", current)}</p>
+    ${workspace.closed ? "" : `<form class="form" id="point-rate-form" novalidate>
+      <div class="form-row is-start">
+        <div class="field${problem ? " is-invalid" : ""}">
+          <label class="field-label" for="rate">${hoursLabel}</label>
+          <input class="input" id="rate" type="number" step="any" required ${saving ? "readonly" : ""} ${problem ? 'value="0" aria-invalid="true" aria-describedby="rate-error"' : ""}>
+        </div>
+        <div class="field">
+          <label class="field-label" for="rate-from">${monthLabel}</label>
+          <input class="input" id="rate-from" type="month" min="${nextMonth}" value="${nextMonth}" required aria-describedby="rate-hint" ${saving ? "readonly" : ""}>
+          <p class="field-hint" id="rate-hint">${t("pointRateMonthHint").replace("{month}", nextMonth)}</p>
+        </div>
+      </div>
+      <p class="field-error" id="rate-error" role="alert" ${problem ? "" : "hidden"}>${icon("alert")}${t("pointRateHoursInvalid")}</p>
+      <div class="form-actions"><button class="btn is-primary" type="submit" aria-disabled="${saving}">${t("pointRateSave")}</button></div>
+    </form>`}
+    <div class="table-wrap"><table class="table"><thead><tr><th scope="col">${t("pointRateHistoryMonth")}</th><th scope="col" class="is-num">${hoursLabel}</th></tr></thead><tbody>${pointRateHistory.map(([m, h]) => `<tr><td class="mono">${m}${m >= nextMonth ? ` <span class="field-hint">${t("pointRateScheduled")}</span>` : ""}</td><td class="is-num">${t("pointRateHoursValue").replace("{hours}", h)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="field-hint${status ? "" : " visually-hidden"}" id="rate-status" role="status">${status}</p>`, "point-rate");
+}
+
+document.addEventListener("submit", (event) => {
+  if (event.target.id !== "point-rate-form") return;
+  event.preventDefault();
+  if (query.get("point-rate") === "saving") return;
+  const rate = document.getElementById("rate");
+  const month = document.getElementById("rate-from");
+  const error = document.getElementById("rate-error");
+  const validMonth = /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(month.value) && month.value >= month.min;
+  const invalid = !(rate.valueAsNumber > 0) ? rate : !validMonth ? month : null;
+  error.hidden = invalid === null;
+  for (const field of [rate, month]) {
+    const failed = field === invalid;
+    field.setAttribute("aria-invalid", String(failed));
+    field.closest(".field").classList.toggle("is-invalid", failed);
+    const ids = [field === month ? "rate-hint" : "", failed ? "rate-error" : ""].filter(Boolean);
+    if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
+    else field.removeAttribute("aria-describedby");
+  }
+  if (invalid) {
+    error.innerHTML = icon("alert") + (invalid === rate ? t("pointRateHoursInvalid") : t("pointRateMonthInvalid").replace("{month}", month.min));
+    invalid.focus();
+    return;
+  }
+  pointRateHistory = [[month.value, rate.valueAsNumber], ...pointRateHistory.filter(([m]) => m !== month.value)]
+    .sort(([left], [right]) => right.localeCompare(left));
+  pointRateSaved = true;
+  SQ.redraw();
+  document.querySelector("#point-rate-form button")?.focus();
+});
+
+document.addEventListener("click", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("[data-point-rate-retry]")) return;
+  const url = new URL(location.href);
+  url.searchParams.delete("point-rate");
+  location.assign(url.href);
+});
 
 function workspaceDeleteSetting() {
   if (!isAdmin) return "";
@@ -268,20 +345,11 @@ SQ.mount("settings", () => `
     ${setting("リポジトリ", `${t("task")}がどのリポジトリの作業かを示します。${t("task")}に1つまで振れ、行のチップかサブタスクの詳細で選びます。取り込み元の入る先を結ぶと、そこから取り込んだ${t("task")}に自動で振ります。`,
       orderList(Object.values(D.repositories).map((r) => ({ html: `<span class="order-main"><input class="input" value="${esc(r.name)}" aria-label="名前"><select class="select" aria-label="結ぶ取り込み元の入る先"><option ${r.source ? "" : "selected"}>結ばない</option>${D.connections.filter((c) => c.provider === "github").flatMap((c) => c.scope.items).map((it) => `<option ${it === r.source ? "selected" : ""}>${esc(it)}（GitHub）</option>`).join("")}</select></span>` }))) +
       `<div><button class="btn is-sm" type="button">${icon("plus")}リポジトリを足す</button></div>`)}
-    ${setting(`${t("points")}の換算`, `${t("capacity")}で、${t("points")}を時間に直す比率。適用を始める月を付けて変えるので、過去の月の値は動きません。`, `
-      <p>現在は 1 ポイントあたり 4 時間です。</p>
-      ${workspace.closed ? "" : `<div class="form">
-        <div class="form-row is-start">
-          <label class="field" for="rate"><span class="field-label">1 ポイントあたり（時間）</span><input class="input" id="rate" type="number" step="any"></label>
-          <label class="field" for="rate-from"><span class="field-label">適用を始める月</span><input class="input" id="rate-from" type="month" min="2026-11" value="2026-11"><span class="field-hint">2026-11 以降の月を選べます。</span></label>
-        </div>
-        <div class="form-actions"><button class="btn is-primary" type="button" data-toast="換算比率を保存しました。">換算比率を保存する</button></div>
-      </div>`}
-      <div class="table-wrap"><table class="table"><thead><tr><th scope="col">適用を始める月</th><th scope="col" class="is-num">1 ポイントあたり（時間）</th></tr></thead><tbody>${D.pointRates.map(([m, h]) => `<tr><td class="mono">${m}</td><td class="is-num">${h} 時間</td></tr>`).join("")}</tbody></table></div>`)}
     ${setting(`${t("workspace")}の休日`, `この${t("workspace")}だけの休日。組織の休日（祝日など）は管理者が登録します。`, `
       <ul class="party-list">${D.workspaceHolidays.map(([d, n]) => `<li><span class="mono">${d}</span><span class="party-list-text">${esc(n)}</span><button class="icon-btn is-danger party-list-end" type="button" aria-label="${d} を消す">${icon("trash")}</button></li>`).join("")}</ul>
       <div class="form-row"><label class="field" for="hd"><span class="field-label">日付</span><input class="input" id="hd" type="date"></label><label class="field" for="hn"><span class="field-label">名前</span><input class="input" id="hn"></label><button class="btn" type="button">足す</button></div>`)}
     `}
+    ${pointRateSetting()}
     ${workspaceDeleteSetting()}
   </div>`);
 </script>

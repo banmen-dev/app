@@ -123,7 +123,7 @@
     refreshedMessage = '';
     try {
       await reload();
-      retryFailed = refreshFailed || data.naming === null;
+      retryFailed = refreshFailed || data.naming === null || data.pointRates === null;
     } finally {
       retrying = false;
     }
