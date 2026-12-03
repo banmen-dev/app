@@ -48,6 +48,8 @@ test('ガントチャートの見本: 目盛りと開閉が動き、編集時は
   // 実物のないタスクの題を押しても何も起きない
   await page.locator('.gantt-table a', { hasText: '請求書の宛名の並びを直す' }).click();
 
+  expect(errors).toEqual([]);
+
   const editingErrors = await openCatalog(page, 'gantt.html?view=editing');
   const table = page.locator('.gantt-table');
   await expect(table.locator('tbody .gantt-draft')).toHaveCount(0);
@@ -62,7 +64,6 @@ test('ガントチャートの見本: 目盛りと開閉が動き、編集時は
   await expect(child).toBeVisible();
   await table.locator('[data-gantt-fold="s4"]').click();
   await expect(child).toHaveCount(0);
-  expect(errors).toEqual([]);
   expect(editingErrors).toEqual([]);
 });
 

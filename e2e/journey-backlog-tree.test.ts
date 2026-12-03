@@ -99,7 +99,10 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await expect(group.locator('.draft-row')).toHaveCount(0);
 
   const third = journeyTitle('発送日を記録する');
-  await page.goto(`${url.pathname}/gantt${url.search}`);
+  await page.goto(`${url.pathname}/gantt`);
+  const gantt = page.getByRole('table', { name: 'ガントチャート', exact: true });
+  await gantt.getByRole('button', { name: `${parent}の配下を閉じる`, exact: true }).click();
+  await gantt.getByRole('link', { name: parent, exact: true }).click();
   await expect(section.getByRole('link')).toHaveText([first, second]);
   await field.fill(third);
   await field.press('Enter');
@@ -107,7 +110,11 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await expect(field).toHaveValue('');
   await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
   await expect(drawer).toBeHidden();
-  const gantt = page.getByRole('table', { name: 'ガントチャート', exact: true });
+  await expect(gantt.getByRole('button', { name: `${parent}の配下を開く`, exact: true })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await gantt.getByRole('button', { name: `${parent}の配下を開く`, exact: true }).click();
   await expect(gantt.getByRole('link', { name: third, exact: true })).toBeVisible();
   await expect(gantt.locator('tbody .gantt-draft')).toHaveCount(0);
 
@@ -208,8 +215,10 @@ test('バグとタスクを起票し、種類で絞り込む', async ({ page, ba
   await expect(page.getByRole('link', { name: epic, exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: '絞り込みを外す', exact: true }).click();
+  await expect(page).toHaveURL((url) => !url.searchParams.has('q') && !url.searchParams.has('issueType'));
   const bug = journeyTitle('注文日の表示を直す');
   const task = journeyTitle('依存ライブラリを更新する');
+  await expect(tree.getByRole('link', { name: task, exact: true })).toBeVisible();
   const child = journeyTitle('表示の確認手順を書く');
   await addTaskRow(page, child, bug);
   await chooseRowAction(page, child, '親を移す');
