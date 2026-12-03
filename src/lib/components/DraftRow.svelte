@@ -84,25 +84,27 @@
   }
 
   async function submit(): Promise<void> {
-    if (draft.sending || inactive) return;
-    const title = draft.value.trim();
+    // 送信が済む前に呼び出し側が起票欄を閉じても、送信を始めた下書きを更新する。
+    const submitted = draft;
+    if (submitted.sending || inactive) return;
+    const title = submitted.value.trim();
     if (title === '') return;
     const found = problem(title);
     if (found !== null) {
-      draft.error = found;
+      submitted.error = found;
       return;
     }
-    draft.error = null;
-    draft.sending = true;
+    submitted.error = null;
+    submitted.sending = true;
     try {
       const failed = await create(title);
       if (failed === null) {
-        draft.value = '';
+        submitted.value = '';
       } else {
-        draft.error = failed;
+        submitted.error = failed;
       }
     } finally {
-      draft.sending = false;
+      submitted.sending = false;
       await tick();
       if (focusAfterSubmit?.() !== false) input?.focus();
     }
