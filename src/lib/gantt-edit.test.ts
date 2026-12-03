@@ -23,7 +23,7 @@ beforeEach(() => callOperation.mockReset());
 
 describe('ガントの起票操作', () => {
   it('指定したエピックの直後と期日を作成 API に渡す', async () => {
-    await createGanttRow(edit, 'epic', input.title, null, { parentId: null, afterId: 'epic' }, '2026-12-08');
+    await createGanttRow(edit, 'epic', input.title, { parentId: null, afterId: 'epic' }, '2026-12-08');
     expect(callOperation).toHaveBeenCalledWith(
       epicCreate,
       { ...input, after_epic_id: 'epic', due_on: '2026-12-08' },
@@ -36,7 +36,7 @@ describe('ガントの起票操作', () => {
     ['bug', 'bug'],
     ['issueTask', 'task'],
   ] as const)('種類 %s は指定の親の先頭に期日なしで作る', async (kind, issue_type) => {
-    await createGanttRow(edit, kind, input.title, null, { parentId: 'epic', afterId: null }, null);
+    await createGanttRow(edit, kind, input.title, { parentId: 'epic', afterId: null }, null);
     expect(callOperation).toHaveBeenCalledWith(
       storyCreate,
       { ...input, issue_type, epic_id: 'epic', after_story_id: null, due_on: null },
@@ -51,7 +51,7 @@ describe('ガントの起票操作', () => {
     ['issueTask', storyCreate, { epic_id: null, after_story_id: undefined, issue_type: 'task' }],
     ['task', taskCreate, { story_id: null }],
   ] as const)('最下段の種類 %s は位置を指定せず期日つきで作る', async (kind, operation, fields) => {
-    await createGanttRow(edit, kind, input.title, null, undefined, '2026-12-08');
+    await createGanttRow(edit, kind, input.title, undefined, '2026-12-08');
     expect(callOperation).toHaveBeenCalledWith(operation, { ...input, ...fields, due_on: '2026-12-08' }, options);
   });
 
@@ -62,9 +62,9 @@ describe('ガントの起票操作', () => {
     expect(ganttTitleProblem(kind, title)).toBe(ganttTitleProblem('story', title));
   });
 
-  it('従来のサブタスク欄は位置と期日を省く', async () => {
-    await createGanttRow(edit, 'task', input.title, 'story');
-    expect(callOperation).toHaveBeenCalledWith(taskCreate, { ...input, story_id: 'story' }, options);
+  it('親なしのサブタスクの期日は省略できる', async () => {
+    await createGanttRow(edit, 'task', input.title);
+    expect(callOperation).toHaveBeenCalledWith(taskCreate, { ...input, story_id: null }, options);
   });
 });
 

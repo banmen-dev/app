@@ -26,7 +26,6 @@
   import {
     GANTT_INSERT_DRAFT_ID,
     GANTT_ROOT_DRAFT_ID,
-    withStoryDrafts,
     type GanttDisplayRow,
     type GanttEditing,
     type GanttSection,
@@ -103,13 +102,12 @@
   let insertBefore = $state<string | null>();
   const sections = $derived.by<GanttSection<ReturnType<typeof displayRow>>[]>(() => {
     if (!filter.group) {
-      const tree = withStoryDrafts(rows, collapsed, canDraft);
       if (canDraft && insertBefore !== undefined) {
-        const at = tree.findIndex(({ id }) => id === insertBefore);
+        const at = rows.findIndex(({ id }) => id === insertBefore);
         const display: GanttDisplayRow<ReturnType<typeof displayRow>> = { kind: 'insert', id: GANTT_INSERT_DRAFT_ID };
-        return [{ id: 'tree', rows: at < 0 ? [...tree, display] : [...tree.slice(0, at), display, ...tree.slice(at)] }];
+        return [{ id: 'tree', rows: at < 0 ? [...rows, display] : [...rows.slice(0, at), display, ...rows.slice(at)] }];
       }
-      return [{ id: 'tree', rows: tree }];
+      return [{ id: 'tree', rows }];
     }
     const group = filter.group;
     return groupedGanttTasks(allRows, filter, group).map(({ id, label, rows }) => ({
@@ -296,11 +294,8 @@
         {#each sections as section (section.id)}
           {#if section.label !== undefined}<div class="gantt-lane gantt-group"></div>{/if}
           {#each section.rows as row (row.id)}
-            <div
-              class="gantt-lane"
-              style:height={row.kind === 'draft' || row.kind === 'insert' ? draftHeight(row.id) : undefined}
-            >
-              {#if row.kind !== 'draft' && row.kind !== 'insert' && row.placement && row.period}
+            <div class="gantt-lane" style:height={row.kind === 'insert' ? draftHeight(row.id) : undefined}>
+              {#if row.kind !== 'insert' && row.placement && row.period}
                 {@const { start, end } = row.period}
                 {@const { offset, span } = row.placement}
                 {@const labelBefore = axis.days - offset - span < scaleLayout.labelDays}

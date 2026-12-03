@@ -4,7 +4,7 @@ import { CATALOG_THEMES, openCatalog } from './design-samples.ts';
 
 // ガントチャートの見本（design/gantt.html）。バー、題、エピックの題を押しても例外を出さず、
 // 目盛りの切り替えと木の開閉で行と時間軸が作り直されることを確かめる
-test('ガントチャートの見本: 押しても落ちず、目盛りと開閉が動く', async ({ page }) => {
+test('ガントチャートの見本: 目盛りと開閉が動き、編集時は詳細からサブタスクを作れる', async ({ page }) => {
   const errors = await openCatalog(page, 'gantt.html');
   await expect(page.getByRole('heading', { level: 1, name: 'ガントチャート', exact: true })).toBeVisible();
 
@@ -49,6 +49,22 @@ test('ガントチャートの見本: 押しても落ちず、目盛りと開閉
   await page.locator('.gantt-table a', { hasText: '請求書の宛名の並びを直す' }).click();
 
   expect(errors).toEqual([]);
+
+  const editingErrors = await openCatalog(page, 'gantt.html?view=editing');
+  const table = page.locator('.gantt-table');
+  await expect(table.locator('tbody .gantt-draft')).toHaveCount(0);
+  const parent = table.locator('a[data-story="s4"]');
+  await parent.click();
+  const input = drawer.locator('input[data-draft="drawer-story:s4"]');
+  await input.fill('案内を見直す');
+  await input.press('Enter');
+  await expect(input).toHaveValue('');
+  await drawer.locator('[data-close-drawer]').click();
+  const child = table.getByRole('link', { name: '案内を見直す', exact: true });
+  await expect(child).toBeVisible();
+  await table.locator('[data-gantt-fold="s4"]').click();
+  await expect(child).toHaveCount(0);
+  expect(editingErrors).toEqual([]);
 });
 
 async function expectOverdueChipFits(stateCell: Locator): Promise<void> {

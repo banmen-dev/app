@@ -88,12 +88,7 @@
   import { issueTypes, issueTypeWord, storyTitleProblem, type IssueType } from '../../../../shared/story.ts';
   import { storyComplete, storyCreate, storyMove, storyReopen } from '../../../../shared/operations/story/index.ts';
   import type { BacklogEpic, BacklogStory, BacklogTask } from '../../../../shared/operations/task/backlog-tree.ts';
-  import {
-    taskComplete,
-    taskCreate,
-    taskCreateConflictReasonOf,
-    taskMove,
-  } from '../../../../shared/operations/task/index.ts';
+  import { taskComplete, taskCreate, taskMove } from '../../../../shared/operations/task/index.ts';
   import type { PageProps } from './$types';
 
   // ワークスペースの画面（backlog.html の木と起票）。最上段は見本どおり「エピック → 親のないストーリー → 親のないタスク」の3段で、
@@ -239,7 +234,7 @@
     return rootKind === 'epic'
       ? addEpicRow(title)
       : rootKind === 'task'
-        ? addTaskRow(null, title)
+        ? addTaskRow(title)
         : addStoryRow(null, title, rootKind === 'issueTask' ? 'task' : rootKind);
   }
   // `c` で、木の末尾の空の行へ、種類をタスクに戻してフォーカスを移す。行が無い（書き込めない、木を読み込み中）間は働かない
@@ -921,25 +916,18 @@
     return false;
   }
 
-  async function created(task: BacklogTask, storyId: string | null): Promise<void> {
+  async function created(task: BacklogTask): Promise<void> {
     // 絞っているときは、足した行が絞り込みに当たるかを画面では決めないので、木を読み直す
     if (filtering) {
       tallyAdded = [...tallyAdded, { task, afterRead: backlogReadVersion() }];
-      const parent = storyId === null ? undefined : openStories.find((story) => story.id === storyId);
-      const message =
-        parent === undefined
-          ? t('taskCreated', { backlog: t('backlog') })
-          : t('taskCreatedUnder', { story: taskParentLabel(parent.id), title: parent.title });
+      const message = t('taskCreated', { backlog: t('backlog') });
       await invalidate('app:backlog-tree');
       if (await revealOrNotice('task', task.id, message)) {
-        if (storyId !== null) expandStory(storyId);
         createdFlash.show({ kind: 'task', id: task.id });
       }
       return;
     }
-    added = [...added, { task, storyId, at: performance.now() }];
-    // 畳まれている親の行は開いて、足した行が見えるようにする
-    if (storyId !== null) expandStory(storyId);
+    added = [...added, { task, storyId: null, at: performance.now() }];
     createdFlash.show({ kind: 'task', id: task.id });
   }
 
@@ -1099,9 +1087,8 @@
     return parent === undefined ? t('issue') : issueLabel(parent.issue_type ?? 'story');
   }
 
-  // 空の行でタスクを作る。storyId が null なら親のないタスク。題だけで送り、属性は作った後に決める。
-  // 作れたら読み直さずに親の配下の末尾へ足す（created）。絞っているときは木を読み直し、作った行が当たらなければ知らせる
-  async function addTaskRow(storyId: string | null, title: string): Promise<string | null> {
+  // 木の末尾の空の行では親のないサブタスクを作る。
+  async function addTaskRow(title: string): Promise<string | null> {
     if (workspace === null) return t('taskCreateFailed');
     const sentFor = page.params.id;
     const result = await callOperation(
@@ -1111,7 +1098,7 @@
         title,
         points: null,
         assignee_user_id: null,
-        story_id: storyId,
+        story_id: null,
         repository_id: null,
         category_id: null,
       },
@@ -1128,44 +1115,12 @@
         void invalidateAll();
         return t('workspaceClosedReadOnly', { workspace: t('workspace') });
       }
-      if (
-        result.status === 409 &&
-        taskCreateConflictReasonOf(result.error?.details) === 'subtask_cannot_have_children'
-      ) {
-        await invalidate('app:backlog-tree');
-        return t('subtaskCannotHaveChildren', { task: t('task') });
-      }
-      if (storyId !== null && result.status === 409 && result.error?.code === 'conflict') {
-        // 親の課題が完了した。木を読み直すと空の行ごと消えるので、知らせはトーストに出し、フォーカスは見出しへ移す
-        const message = t('treeAddTaskParentDone', {
-          story: taskParentLabel(storyId),
-          done: t('done'),
-          task: t('task'),
-        });
-        showToast(message, 'alert');
-        await rowGone();
-        return message;
-      }
-      if (storyId !== null && result.status === 404) {
-        const message = t('storyGone', { story: taskParentLabel(storyId) });
-        showToast(message, 'alert');
-        await rowGone();
-        return message;
-      }
       if (result.status === 400) return t('taskTitleInvalidCharacter');
       return t('taskCreateFailed');
     }
     const wasFiltering = filtering;
-    await created(result.data.task, storyId);
-    if (!wasFiltering) {
-      const parent = storyId === null ? undefined : openStories.find((story) => story.id === storyId);
-      showToast(
-        parent === undefined
-          ? t('taskCreated', { backlog: t('backlog') })
-          : t('taskCreatedUnder', { story: taskParentLabel(parent.id), title: parent.title }),
-        'check',
-      );
-    }
+    await created(result.data.task);
+    if (!wasFiltering) showToast(t('taskCreated', { backlog: t('backlog') }), 'check');
     return null;
   }
 
@@ -1598,18 +1553,7 @@
     onMoveParent={canWrite && (place?.parentId != null || openEpics.length > 0) ? openStoryMoveDialog : undefined}
     onConvert={canWrite ? openStoryConvert : undefined}
     dnd={rowDnd}
-  >
-    {#snippet addRow()}
-      {#if canWrite && story.completed_at === null}
-        <DraftRow
-          label={t('treeAddTask', { task: t('task') })}
-          name={t('treeAddTaskUnder', { title: story.title, task: t('task') })}
-          problem={taskRowProblem}
-          create={(title) => addTaskRow(story.id, title)}
-        />
-      {/if}
-    {/snippet}
-  </TreeStory>
+  />
 {/snippet}
 
 {#if workspace && tree === null}

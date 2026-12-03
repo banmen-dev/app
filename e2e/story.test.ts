@@ -47,7 +47,7 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');
   await expect(group.getByText('サブタスクはまだありません')).toBeVisible();
 
-  // ストーリーの末尾の「タスクを足す」の空の行で、その下に作る。ポイントは作った後に行のチップで選ぶ
+  // 親の詳細からサブタスクを作り、木に戻って行のチップでポイントを選ぶ
   await addTaskRow(page, '付与のバッチを書く', 'ポイント制度を公開する');
   await expect(group.locator('.tree-children')).toBeVisible();
   // トーストには親の題を添える
@@ -55,7 +55,7 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
     page.getByRole('status').filter({ hasText: 'ストーリー「ポイント制度を公開する」の末尾に足しました' }),
   ).toBeVisible();
 
-  // 読み直さずに、親の配下に出る。「全体」のポイントには足される
+  // 親の配下に出る。ポイントを付けると親の「全体」に足される
   const row = group.locator('.entry', { hasText: '付与のバッチを書く' });
   await expect(row).toHaveCount(1);
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');
@@ -333,7 +333,7 @@ test('期日の印: 過ぎた（赤）、今日と今週（橙）、それ以外
   await expect(page.locator('.chip.is-danger')).toHaveCount(0);
 });
 
-test('完了したストーリーには「タスクを足す」の空の行を出さず、期日の印の色も付けない', async ({ page }) => {
+test('ストーリーの配下には作成欄を出さず、完了したストーリーの期日の印には色を付けない', async ({ page }) => {
   await rewriteOperation(page, backlogTree, { slug: 'aoba' }, (output) => ({
     ...output,
     today: seedDue(0),
@@ -348,10 +348,7 @@ test('完了したストーリーには「タスクを足す」の空の行を�
   await expect(done.getByRole('textbox', { name: /サブタスクを足す/ })).toHaveCount(0);
   await expect(done.locator('.tree-row .chip')).toHaveText(seedDueMonthDay(3));
   await expect(done.locator('.tree-row .chip.is-warn')).toHaveCount(0);
-  // もう一方のストーリーには出る
-  await expect(
-    storyGroup(page, '問い合わせの一次回答を早くする').getByRole('textbox', { name: /サブタスクを足す/ }),
-  ).toBeVisible();
+  await expect(storyGroup(page, '問い合わせの一次回答を早くする').locator('.draft-row')).toHaveCount(0);
 });
 
 test('seed の社内ツール: ストーリーの行の合計と畳んだ件数が出る', async ({ page }) => {

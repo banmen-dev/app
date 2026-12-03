@@ -296,7 +296,7 @@ test('見本のバックログ: 空の行の書きかけは別の行の操作で
   page,
 }) => {
   const errors = await openCatalog(page, 'backlog.html');
-  const story = page.locator('input[data-draft^="story:"]').first();
+  const story = page.locator('input[data-draft^="new-story:"]').first();
   await story.fill('書きかけのA');
   const root = await treeDraft(page, 'task');
   await root.fill('Bを作る');

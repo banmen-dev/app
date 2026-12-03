@@ -17,8 +17,7 @@
   // 行は普通の要素で、開閉は左端の caret のボタン（aria-expanded と aria-controls）だけが受け持つ。
   // 題はリンク（href）で、押すとストーリーの引き出し（`?story=<ID>`。StoryDrawer）を開く。data-story-id は、閉じたときにフォーカスを戻す目印と、
   // 前後のストーリーへ移る順の元（trackStoryOrder）。閉じたワークスペースでは、引き出しを読み取り専用で開く。
-  // 開閉のボタンと題は独立した操作なので、押しても行は開閉しない。開閉の状態は部品の中に持ち、expand() で開ける（起票した親を開く）。
-  // タスクは配下の末尾の空の行（addRow）で足す（行に「＋タスク」のボタンは置かない）。
+  // 開閉のボタンと題は独立した操作なので、押しても行は開閉しない。開閉の状態は部品の中に持ち、移動先の親などを expand() で開ける。
   // 完了したストーリーの期日には色を付けない。
   // tasks は未完了の行（画面が足した行を含む）。pointsDone と pointsAll は、画面が足した行と完了にした行の分を含む合計。
   // 配下のタスクの行は row の snippet で描く（完了の操作は画面の側が持つ）。
@@ -35,7 +34,6 @@
   // 行は、タスクを運ぶときの落とし先（囲み。離すと配下の末尾に入り、畳まれていれば開く）と、ストーリーを運ぶときの前後の線の落とし先を兼ねる。
   // 前後の線は、開いた配下の途中に入らないよう、配下を含めた塊（.tree-group）に引く。
   // 折りたたみの行と空の案内の行の前後は、配下の末尾の落とし先
-  // addRow を渡すと（書き込める、完了していないとき）、配下の末尾（折りたたみの行や空の案内の行の後）に「タスクを足す」の空の行（DraftRow）を置く
   let {
     story,
     completedContext,
@@ -58,7 +56,6 @@
     onMoveParent,
     onConvert,
     dnd,
-    addRow,
   }: {
     story: BacklogStory;
     completedContext?: { slug: string; workspaceId: string; revision: unknown };
@@ -83,8 +80,6 @@
     // 種類を変える確認を開く（画面が、書き込めるときだけ渡す）。変えられる人かは、確認が開いたときに読み直して決める（木の行は作った人を持たないため）
     onConvert?: (story: BacklogStory, trigger: HTMLElement) => void;
     dnd?: BacklogDnd;
-    // 配下の末尾に置く空の行（タスクを足す）。完了したストーリーと、閉じたワークスペースには渡さない
-    addRow?: Snippet;
   } = $props();
 
   const dropRow = $derived<DropRow>({ kind: 'story', id: story.id });
@@ -307,6 +302,5 @@
         {t('storyNoTasks', { task: t('task') })}
       </p>
     {/if}
-    {@render addRow?.()}
   </div>
 </div>

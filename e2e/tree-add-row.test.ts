@@ -98,30 +98,17 @@ test('エピックとストーリーを、木の空の行に題を打って Ente
   expect(await collect()).toEqual([]);
 });
 
-test('タスクを、ストーリーの配下の末尾と木の末尾の空の行に題を打って Enter で作る。2件続けて作ると、2件とも木に出る', async ({
-  page,
-}) => {
+test('ストーリー配下の作成欄は詳細にあり、木の末尾では親なしのサブタスクを作れる', async ({ page }) => {
   const collect = await watchViolations(page);
   await createWorkspace(page, 'サブタスクの空の行のワークスペース');
 
   await addStoryRow(page, '親のストーリー');
 
-  // ストーリーの配下の末尾の「タスクを足す」。空のまま Enter を押しても何も作らない
   const story = page.locator('.tree-group', { has: page.getByRole('link', { name: '親のストーリー', exact: true }) });
-  const underStory = story.getByRole('textbox', { name: 'サブタスクを足す: 親のストーリー' });
-  await underStory.press('Enter');
-  await expect(story.locator('.entry')).toHaveCount(0);
-
-  // 2件続けて作る。作れたら入力は空に戻り、フォーカスが残る
-  await underStory.fill('一つ目のサブタスク');
-  await underStory.press('Enter');
-  await expect(story.getByText('一つ目のサブタスク', { exact: true })).toBeVisible();
-  await expect(underStory).toHaveValue('');
-  await expect(underStory).toBeFocused();
-  await underStory.fill('二つ目のサブタスク');
-  await underStory.press('Enter');
-  await expect(story.getByText('二つ目のサブタスク', { exact: true })).toBeVisible();
-  await expect(story.getByText('一つ目のサブタスク', { exact: true })).toBeVisible();
+  await expect(story.locator('.draft-row')).toHaveCount(0);
+  await addTaskRow(page, '一つ目のサブタスク', '親のストーリー');
+  await addTaskRow(page, '二つ目のサブタスク', '親のストーリー');
+  await expect(story.locator('.draft-row')).toHaveCount(0);
 
   // 木の末尾の「タスクを足す」は、親のないタスクを作る
   const rootInput = await chooseTreeKind(page, 'サブタスク');
@@ -172,31 +159,15 @@ test('seed の受託開発チームで、木の末尾の空の行から親なし
   }
 });
 
-test('タスクの空の行が断られたら、理由を出して題を残す。親が完了していたら、トーストで知らせて木を読み直す', async ({
-  page,
-}) => {
+test('木の末尾でサブタスクの作成が断られたら、理由を出して題を残す', async ({ page }) => {
   await createWorkspace(page, 'サブタスクの空の行が断られるワークスペース');
-
-  await addStoryRow(page, '断られるストーリー');
-
-  const input = page.getByRole('textbox', { name: 'サブタスクを足す: 断られるストーリー' });
-
-  // 題が使えない（400）。行の下に理由が出て、題が残る
+  const input = await chooseTreeKind(page, 'サブタスク');
   const unroute = await failOperation(page, taskCreate, { slug: 'aoba' }, 400, 'invalid_input');
   await input.fill('断られる題');
   await input.press('Enter');
   await expect(page.locator('.draft-error')).toBeVisible();
   await expect(input).toHaveValue('断られる題');
   await unroute();
-
-  // 親のストーリーが完了していた（409 の conflict）。トーストで知らせ、題は残る
-  await failOperation(page, taskCreate, { slug: 'aoba' }, 409, 'conflict');
-  await input.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'サブタスクを足せません' })).toBeVisible();
-  // 題は消えずに残り、行の下にも理由が出る（差し込んだ 409 では親が実際には完了していないので、読み直しても行は消えず、
-  // 空の行がフォーカスを取り戻す。行が消えるときの見出しへのフォーカスは、ストーリーの空の行と同じ rowGone が受け持つ）
-  await expect(input).toHaveValue('断られる題');
-  await expect(page.locator('.draft-error')).toContainText('サブタスクを足せません');
 });
 
 // 木の末尾の空の行は1つで、種類（エピック、ストーリー、タスク）を行の中で選ぶ（#1645）

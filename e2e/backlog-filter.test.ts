@@ -24,7 +24,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await signIn(context, baseURL, 'admin');
 });
 
-// 木の空の行で作る。担当は、作った後に行の担当のチップで選ぶ（空の行は題だけを送る）。parent があれば、その題のストーリーの配下に作る
+// 親なしは木の末尾、親付きは詳細で作る。担当は作った後に行のチップで選ぶ。
 async function addTask(page: Page, title: string, options: { assignee?: string; parent?: string } = {}) {
   await addTaskRow(page, title, options.parent);
   if (options.assignee === undefined) return;
