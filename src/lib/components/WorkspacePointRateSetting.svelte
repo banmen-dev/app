@@ -33,7 +33,7 @@
   } = $props();
 
   const id = $props.id();
-  let hours = $state<number>();
+  let hours = $state<number | null>();
   let monthDraft = $state<string>();
   let monthEdited = $state(false);
   let kept = $state.raw<typeof value>(null);
@@ -57,7 +57,7 @@
   });
 
   $effect(() =>
-    ondirty(canWrite && (hours !== undefined || (monthEdited && monthDraft !== displayed?.next_month) || saving)),
+    ondirty(canWrite && (hours != null || (monthEdited && monthDraft !== displayed?.next_month) || saving)),
   );
   $effect(() => () => {
     alive = false;
@@ -175,8 +175,13 @@
   {#if displayed !== null}
     <p tabindex="-1" bind:this={sectionContent}>
       {displayed.current === null
-        ? t('pointRateNoCurrent')
-        : t('pointRateCurrent', { points, hours: displayed.current.hours_per_point })}
+        ? value === null
+          ? t('pointRateStale')
+          : t('pointRateNoCurrent')
+        : t(value === null ? 'pointRateLastKnown' : 'pointRateCurrent', {
+            points,
+            hours: displayed.current.hours_per_point,
+          })}
     </p>
     {#if canWrite}
       <form class="form" novalidate onsubmit={save}>
@@ -225,16 +230,14 @@
             <p class="field-hint" id="{id}-month-hint">{t('pointRateMonthHint', { month: displayed.next_month })}</p>
           </div>
         </div>
-        {#if problem !== null}
+        {#if problem !== null && problem !== 'save'}
           <p class="field-error" id="{id}-error" role="alert">
             <Icon name="alert" />
             {problem === 'hours'
               ? t('pointRateHoursInvalid')
               : problem === 'month'
                 ? t('pointRateMonthInvalid', { month: displayed.next_month })
-                : problem === 'monthStarted'
-                  ? t('pointRateMonthStarted', { month: displayed.next_month })
-                  : t('pointRateSaveFailed')}
+                : t('pointRateMonthStarted', { month: displayed.next_month })}
           </p>
         {/if}
         <div class="form-actions">
@@ -244,7 +247,16 @@
         </div>
       </form>
     {/if}
+    {#if problem === 'save'}
+      <p class="field-error" role="alert"><Icon name="alert" />{t('pointRateSaveFailed')}</p>
+    {/if}
+    <p class="field-hint" class:visually-hidden={!saving && status === ''} role="status">
+      {status || (saving ? t('pointRateSaving') : '')}
+    </p>
     {#if displayed.history.length > 0}
+      {#if value === null && displayed.current !== null}
+        <p class="field-hint">{t('pointRateStale')}</p>
+      {/if}
       <div class="table-wrap">
         <table class="table">
           <thead>
@@ -258,7 +270,7 @@
               <tr>
                 <td class="mono">
                   {rate.effective_month}
-                  {#if rate.effective_month > displayed.current_month}
+                  {#if value !== null && rate.effective_month > displayed.current_month}
                     <span class="field-hint">{t('pointRateScheduled')}</span>
                   {/if}
                 </td>
@@ -270,7 +282,4 @@
       </div>
     {/if}
   {/if}
-  <p class="field-hint" class:visually-hidden={!saving && status === ''} role="status">
-    {status || (saving ? t('pointRateSaving') : '')}
-  </p>
 </Setting>

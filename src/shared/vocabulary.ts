@@ -3583,6 +3583,8 @@ export const dictionary = defineDictionary({
   pointRateTitle: '{points}の換算',
   pointRateDescription: '{capacity}で{points}を時間に直す比率です。変更は翌月以降に適用します。',
   pointRateCurrent: '現在は 1 {points}あたり {hours} 時間です。',
+  pointRateLastKnown: '前回の確認時は 1 {points}あたり {hours} 時間でした。',
+  pointRateStale: '最後に確認できた値と保存済みの変更を表示しています。',
   pointRateNoCurrent: '今月に適用される換算比率はありません。',
   pointRateHours: '1 {points}あたり（時間）',
   pointRateHoursValue: '{hours} 時間',

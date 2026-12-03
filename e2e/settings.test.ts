@@ -2,8 +2,9 @@
 // seed のセッション（seed/sessions.ts）の Cookie で開く。行を足すテストは、自分で作ったワークスペースで行う（seed の行は他の e2e も読むため）
 import type { Page } from '@playwright/test';
 import { categoryRepositoryList } from '../src/shared/operations/definition/index.ts';
+import { workspacePointRateList, workspacePointRateSet } from '../src/shared/operations/workspace/index.ts';
 import { expect, test } from './fixtures.ts';
-import { failOperation } from './operations.ts';
+import { failOperation, routeOperation } from './operations.ts';
 import {
   addStoryRow,
   addTaskRow,
@@ -32,6 +33,65 @@ async function addDefinition(page: Page, kind: '区分' | 'リポジトリ', nam
 test.describe('リーダー（あおば開発のミナト）', () => {
   test.beforeEach(async ({ context, baseURL }) => {
     await signIn(context, baseURL, 'admin');
+  });
+
+  test('月替わりの拒否と、保存後の読み直しの失敗から再試行できる', async ({ page }) => {
+    const scope = { slug: 'aoba' };
+    const current = { effective_month: '2026-10', hours_per_point: 4 };
+    const scheduled = { effective_month: '2026-12', hours_per_point: 6 };
+    let state: 'initial' | 'month-started' | 'failed' | 'ready' = 'initial';
+    await routeOperation(page, workspacePointRateList, scope, (call) =>
+      state === 'failed'
+        ? call.fail(500, 'internal')
+        : call.fulfill({
+            current_month: state === 'initial' ? '2026-10' : '2026-11',
+            next_month: state === 'initial' ? '2026-11' : '2026-12',
+            current,
+            history: state === 'ready' ? [scheduled, current] : [current],
+          }),
+    );
+    await routeOperation(page, workspacePointRateSet, scope, (call) => {
+      if (state === 'initial') {
+        expect(call.input.effective_month).toBe('2026-11');
+        state = 'month-started';
+        return call.fail(409, 'conflict', { details: { reason: 'point_rate_month_started' } });
+      }
+      expect(call.input).toMatchObject(scheduled);
+      state = 'failed';
+      return call.fulfill(scheduled);
+    });
+    await page.goto(SEED_CLIENT_WORKSPACE + '/settings');
+    const section = page.getByRole('region', { name: 'ポイントの換算' });
+    const month = section.getByLabel('適用を始める月', { exact: true });
+    const hours = section.getByLabel('1 ポイントあたり（時間）');
+    const save = section.getByRole('button', { name: '換算比率を保存する' });
+    await expect(month).toHaveValue('2026-11');
+    await hours.fill('6');
+    await save.click();
+    await expect(section.getByRole('alert')).toContainText('2026-12 以降');
+    await expect(month).toHaveValue('2026-11');
+    await expect(month).toBeFocused();
+
+    await month.fill(scheduled.effective_month);
+    await save.click();
+    await expect(section.getByRole('alert')).toHaveText('換算比率を読み込めませんでした。');
+    await expect(section.getByText('前回の確認時は 1 ポイントあたり 4 時間でした。')).toBeVisible();
+    await expect(section.getByRole('row', { name: /2026-12/ })).toContainText('6 時間');
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    const retry = section.getByRole('button', { name: 'もう一度試す' });
+    await expect(retry).toBeFocused();
+    await retry.click();
+    await expect(section.getByText('まだ読み込めませんでした')).toBeVisible();
+
+    state = 'ready';
+    await retry.click();
+    await expect(section.getByText('現在は 1 ポイントあたり 4 時間です。')).toBeFocused();
+    await expect(section.getByText('換算比率を保存しました。')).toBeVisible();
+    await hours.fill('8');
+    await hours.clear();
+    await expect(section.getByText('換算比率を保存しました。')).not.toBeVisible();
+    await page.locator('.route-tab', { hasText: /^\s*バックログ\s*$/ }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
   });
 
   test('区分とリポジトリを足す → 行のチップでリポジトリと区分を選ぶ → 木に区分とリポジトリが出る → 区分を消すと行から外れる', async ({
@@ -236,7 +296,7 @@ test.describe('一般のメンバー（あおば開発のハルカ）', () => {
     await signIn(context, baseURL, 'member');
   });
 
-  test('タブに設定を出さず、URL で開くと入れないことを伝える', async ({ page }) => {
+  test('メンバーにはバックログの定義を表示し、設定は開けない', async ({ page }) => {
     await page.goto(SEED_CLIENT_WORKSPACE);
     await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
     const tabs = page.getByRole('navigation', { name: 'ワークスペースの画面' });
@@ -252,6 +312,11 @@ test.describe('一般のメンバー（あおば開発のハルカ）', () => {
       'メンバー',
     ]);
     await expect(tabs.getByRole('link', { name: '設定', exact: true })).toHaveCount(0);
+    const epic = page.locator('.tree-group', { hasText: 'ポイントの交換先を増やす' }).first();
+    await expect(epic.locator('.tree-row.is-epic .chip', { hasText: '区分：追加案件' })).toBeVisible();
+    const task = page.locator('.entry', { hasText: 'ポイント付与のバッチを作る' });
+    await expect(task.getByRole('button', { name: 'リポジトリ: point-api' })).toBeVisible();
+    await expect(task.getByRole('button', { name: '区分: 保守' })).toBeVisible();
     await page.goto(`${SEED_CLIENT_WORKSPACE}/settings`);
     await expect(page.getByText('この画面には入れません')).toBeVisible();
     await expect(page.getByRole('region', { name: 'ポイントの換算' })).toHaveCount(0);
@@ -261,14 +326,5 @@ test.describe('一般のメンバー（あおば開発のハルカ）', () => {
     await expect(page.getByRole('list', { name: '列の一覧' })).toHaveCount(0);
     await page.getByRole('link', { name: 'バックログへ戻る' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
-  });
-
-  test('seed の区分とリポジトリが木の行に出る', async ({ page }) => {
-    await page.goto(SEED_CLIENT_WORKSPACE);
-    const epic = page.locator('.tree-group', { hasText: 'ポイントの交換先を増やす' }).first();
-    await expect(epic.locator('.tree-row.is-epic .chip', { hasText: '区分：追加案件' })).toBeVisible();
-    const task = page.locator('.entry', { hasText: 'ポイント付与のバッチを作る' });
-    await expect(task.getByRole('button', { name: 'リポジトリ: point-api' })).toBeVisible();
-    await expect(task.getByRole('button', { name: '区分: 保守' })).toBeVisible();
   });
 });

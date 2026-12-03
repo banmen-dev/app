@@ -145,9 +145,11 @@ function readOnlySettings() {
 function pointRateSetting() {
   const points = t("points");
   const capacity = t("capacity");
-  const nextMonth = "2026-11";
   const state = query.get("point-rate");
+  const nextMonth = state === "month-started" ? "2026-12" : "2026-11";
   const saving = state === "saving";
+  const stale = state === "stale";
+  const monthStarted = state === "month-started";
   const problem = state === "invalid";
   const title = t("pointRateTitle").replace("{points}", points);
   const description = t("pointRateDescription").replace("{capacity}", capacity).replace("{points}", points);
@@ -160,30 +162,45 @@ function pointRateSetting() {
   const current = D.pointRates[0]?.[1];
   const status = saving ? t("pointRateSaving") : (pointRateSaved || state === "saved") ? t("pointRateSaved") : "";
   return setting(title, description, `
-    <p>${current === undefined ? t("pointRateNoCurrent") : t("pointRateCurrent").replace("{points}", points).replace("{hours}", current)}</p>
+    ${stale ? `<p class="field-error" role="alert">${t("pointRateLoadFailed")}</p>
+      <div><button class="btn is-sm" type="button" data-point-rate-retry>${t("retry")}</button></div>` : ""}
+    <p>${current === undefined ? t("pointRateNoCurrent") : t(stale ? "pointRateLastKnown" : "pointRateCurrent").replace("{points}", points).replace("{hours}", current)}</p>
     ${workspace.closed ? "" : `<form class="form" id="point-rate-form" novalidate>
       <div class="form-row is-start">
         <div class="field${problem ? " is-invalid" : ""}">
           <label class="field-label" for="rate">${hoursLabel}</label>
-          <input class="input" id="rate" type="number" step="any" required ${saving ? "readonly" : ""} ${problem ? 'value="0" aria-invalid="true" aria-describedby="rate-error"' : ""}>
+          <input class="input" id="rate" type="number" step="any" required ${saving || stale ? "readonly" : ""} ${problem ? 'value="0" aria-invalid="true" aria-describedby="rate-error"' : ""}>
         </div>
         <div class="field">
           <label class="field-label" for="rate-from">${monthLabel}</label>
-          <input class="input" id="rate-from" type="month" min="${nextMonth}" value="${nextMonth}" required aria-describedby="rate-hint" ${saving ? "readonly" : ""}>
+          <input class="input" id="rate-from" type="month" min="${nextMonth}" value="${monthStarted ? "2026-11" : nextMonth}" required aria-describedby="rate-hint${monthStarted ? " rate-error" : ""}" aria-invalid="${monthStarted}" ${saving || stale ? "readonly" : ""}>
           <p class="field-hint" id="rate-hint">${t("pointRateMonthHint").replace("{month}", nextMonth)}</p>
         </div>
       </div>
-      <p class="field-error" id="rate-error" role="alert" ${problem ? "" : "hidden"}>${icon("alert")}${t("pointRateHoursInvalid")}</p>
-      <div class="form-actions"><button class="btn is-primary" type="submit" aria-disabled="${saving}">${t("pointRateSave")}</button></div>
+      <p class="field-error" id="rate-error" role="alert" ${problem || monthStarted ? "" : "hidden"}>${icon("alert")}${monthStarted ? t("pointRateMonthStarted").replace("{month}", nextMonth) : t("pointRateHoursInvalid")}</p>
+      <div class="form-actions"><button class="btn is-primary" type="submit" aria-disabled="${saving || stale}">${t("pointRateSave")}</button></div>
     </form>`}
-    <div class="table-wrap"><table class="table"><thead><tr><th scope="col">${t("pointRateHistoryMonth")}</th><th scope="col" class="is-num">${hoursLabel}</th></tr></thead><tbody>${pointRateHistory.map(([m, h]) => `<tr><td class="mono">${m}${m >= nextMonth ? ` <span class="field-hint">${t("pointRateScheduled")}</span>` : ""}</td><td class="is-num">${t("pointRateHoursValue").replace("{hours}", h)}</td></tr>`).join("")}</tbody></table></div>
-    <p class="field-hint${status ? "" : " visually-hidden"}" id="rate-status" role="status">${status}</p>`, "point-rate");
+    ${state === "save-failed" ? `<p class="field-error" role="alert">${icon("alert")}${t("pointRateSaveFailed")}</p>` : ""}
+    <p class="field-hint${status ? "" : " visually-hidden"}" id="rate-status" role="status">${status}</p>
+    ${stale ? `<p class="field-hint">${t("pointRateStale")}</p>` : ""}
+    <div class="table-wrap"><table class="table"><thead><tr><th scope="col">${t("pointRateHistoryMonth")}</th><th scope="col" class="is-num">${hoursLabel}</th></tr></thead><tbody>${pointRateHistory.map(([m, h]) => `<tr><td class="mono">${m}${!stale && m >= nextMonth ? ` <span class="field-hint">${t("pointRateScheduled")}</span>` : ""}</td><td class="is-num">${t("pointRateHoursValue").replace("{hours}", h)}</td></tr>`).join("")}</tbody></table></div>
+    `, "point-rate");
 }
+
+document.addEventListener("input", (event) => {
+  if (!(event.target instanceof Element) || !event.target.closest("#point-rate-form")) return;
+  pointRateSaved = false;
+  const status = document.getElementById("rate-status");
+  if (status) {
+    status.classList.add("visually-hidden");
+    status.textContent = "";
+  }
+});
 
 document.addEventListener("submit", (event) => {
   if (event.target.id !== "point-rate-form") return;
   event.preventDefault();
-  if (query.get("point-rate") === "saving") return;
+  if (event.target.querySelector("button")?.getAttribute("aria-disabled") === "true") return;
   const rate = document.getElementById("rate");
   const month = document.getElementById("rate-from");
   const error = document.getElementById("rate-error");
@@ -345,11 +362,11 @@ SQ.mount("settings", () => `
     ${setting("リポジトリ", `${t("task")}がどのリポジトリの作業かを示します。${t("task")}に1つまで振れ、行のチップかサブタスクの詳細で選びます。取り込み元の入る先を結ぶと、そこから取り込んだ${t("task")}に自動で振ります。`,
       orderList(Object.values(D.repositories).map((r) => ({ html: `<span class="order-main"><input class="input" value="${esc(r.name)}" aria-label="名前"><select class="select" aria-label="結ぶ取り込み元の入る先"><option ${r.source ? "" : "selected"}>結ばない</option>${D.connections.filter((c) => c.provider === "github").flatMap((c) => c.scope.items).map((it) => `<option ${it === r.source ? "selected" : ""}>${esc(it)}（GitHub）</option>`).join("")}</select></span>` }))) +
       `<div><button class="btn is-sm" type="button">${icon("plus")}リポジトリを足す</button></div>`)}
-    ${setting(`${t("workspace")}の休日`, `この${t("workspace")}だけの休日。組織の休日（祝日など）は管理者が登録します。`, `
-      <ul class="party-list">${D.workspaceHolidays.map(([d, n]) => `<li><span class="mono">${d}</span><span class="party-list-text">${esc(n)}</span><button class="icon-btn is-danger party-list-end" type="button" aria-label="${d} を消す">${icon("trash")}</button></li>`).join("")}</ul>
-      <div class="form-row"><label class="field" for="hd"><span class="field-label">日付</span><input class="input" id="hd" type="date"></label><label class="field" for="hn"><span class="field-label">名前</span><input class="input" id="hn"></label><button class="btn" type="button">足す</button></div>`)}
     `}
     ${pointRateSetting()}
+    ${workspace.closed ? "" : setting(`${t("workspace")}の休日`, `この${t("workspace")}だけの休日。組織の休日（祝日など）は管理者が登録します。`, `
+      <ul class="party-list">${D.workspaceHolidays.map(([d, n]) => `<li><span class="mono">${d}</span><span class="party-list-text">${esc(n)}</span><button class="icon-btn is-danger party-list-end" type="button" aria-label="${d} を消す">${icon("trash")}</button></li>`).join("")}</ul>
+      <div class="form-row"><label class="field" for="hd"><span class="field-label">日付</span><input class="input" id="hd" type="date"></label><label class="field" for="hn"><span class="field-label">名前</span><input class="input" id="hn"></label><button class="btn" type="button">足す</button></div>`)}
     ${workspaceDeleteSetting()}
   </div>`);
 </script>
