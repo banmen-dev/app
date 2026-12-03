@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
   import { onDestroy, tick, untrack } from 'svelte';
-  import { notificationList, notificationRead } from '../../../shared/operations/notification.ts';
+  import { notificationList, notificationRead, notificationReadAll } from '../../../shared/operations/notification.ts';
   import type { OutputOf } from '../../../shared/operations/define.ts';
   import { callOperation } from '../../../lib/api.ts';
   import EmptyState from '../../../lib/components/EmptyState.svelte';
@@ -32,6 +32,7 @@
   const reading = $derived(notifications()?.pendingWrite != null);
   let readFailureScope = $state.raw<ReturnType<typeof notifications>>(null);
   const readFailed = $derived(readFailureScope !== null && readFailureScope === notifications());
+  let readAllDone = $state(false);
   let ended = $state(false);
   let endNote = $state<HTMLElement>();
   let generation = 0;
@@ -54,6 +55,7 @@
     const before = more ? next : null;
     if (more && (loading || before === null)) return;
     const applyCount = notifications()?.observe();
+    readAllDone = false;
     loading = true;
     if (more) moreFailed = false;
     else failed = false;
@@ -105,7 +107,7 @@
     };
   });
 
-  async function read(id: string, source: HTMLElement): Promise<void> {
+  async function read(id: string | null): Promise<void> {
     if (loading) return;
     const token = generation;
     const count = notifications();
@@ -113,20 +115,36 @@
     const finish = count.beginWrite();
     if (!finish) return;
     readFailureScope = null;
+    readAllDone = false;
     try {
-      const result = await callOperation(notificationRead, { id }, { slug });
+      const result =
+        id === null
+          ? await callOperation(notificationReadAll, {}, { slug })
+          : await callOperation(notificationRead, { id }, { slug });
       if (!result.ok) {
         if (!destroyed && count === notifications() && !login(result)) readFailureScope = count;
         return;
       }
       count.afterWrite(result.data.unread_count);
       if (token !== generation) return;
-      // 保存を待つ間にほかの操作へ移っていたら、その人のフォーカスを保つ。
-      const restoreFocus = document.activeElement === source;
-      rows = rows.map((row) => (row.id === id ? { ...row, read_at: result.data.read_at } : row));
-      // 押したボタンが消えるので、次の未読の操作、なければ見出しへ戻す。
+      readAllDone = id === null;
+      const focused = document.activeElement;
+      rows = rows.map((row) =>
+        row.id === id || (id === null && row.read_at === null) ? { ...row, read_at: result.data.read_at } : row,
+      );
+      if (id === null && unreadOnly && result.data.unread_count === 0) {
+        next = null;
+        moreFailed = false;
+        ended = false;
+      }
+      // 保存でフォーカス先が消えたら、次の未読の操作、なければ見出しへ戻す。
       await tick();
-      if (token === generation && restoreFocus) {
+      if (
+        token === generation &&
+        focused !== null &&
+        !focused.isConnected &&
+        document.activeElement === document.body
+      ) {
         (
           document.querySelector<HTMLElement>('[data-notification-read]') ??
           document.querySelector<HTMLElement>('#content h1')
@@ -200,10 +218,15 @@
       </span>
     </label>
   </div>
+  {#if unreadCount !== null && unreadCount > 0}
+    <button class="btn is-sm" type="button" aria-disabled={reading || loading} onclick={() => read(null)}>
+      {t('notificationReadAll')}
+    </button>
+  {/if}
 </div>
 
 <span class="visually-hidden" role="status">
-  {loading ? t('loading') : reading ? t('notificationReading') : ''}
+  {loading ? t('loading') : reading ? t('notificationReading') : readAllDone ? t('notificationReadAllDone') : ''}
 </span>
 {#if failed || moreFailed}
   <div class="callout is-warn" role="alert">
@@ -211,9 +234,9 @@
     <button
       class="btn is-sm"
       type="button"
-      aria-disabled={loading}
+      aria-disabled={loading || reading}
       onclick={() => {
-        if (!loading) void load(moreFailed);
+        if (!loading && !reading) void load(moreFailed);
       }}
     >
       {t('retry')}
@@ -275,7 +298,7 @@
             type="button"
             data-notification-read
             aria-disabled={reading || loading}
-            onclick={(event) => read(row.id, event.currentTarget)}
+            onclick={() => read(row.id)}
           >
             {t('notificationRead')}
           </button>

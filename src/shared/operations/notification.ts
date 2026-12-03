@@ -85,3 +85,12 @@ export const notificationRead = defineOperation({
   input: z.object({ id: idSchema }),
   output: z.object({ id: z.string(), read_at: z.string(), unread_count: unreadCount }),
 });
+
+export const notificationReadAll = defineOperation({
+  name: 'notification-read-all',
+  description: 'この組織の自分宛ての未読通知をすべて既読にし、保存後の未読の総数を返す',
+  mode: 'write',
+  permission: 'organization',
+  input: z.object({}),
+  output: z.object({ read_at: z.string(), unread_count: unreadCount }),
+});

@@ -5,6 +5,7 @@ import {
   notificationContent,
   notificationList,
   notificationRead,
+  notificationReadAll,
   notificationUnreadCount,
 } from '../../shared/operations/notification.ts';
 import type { OrganizationDb } from '../db/index.ts';
@@ -239,4 +240,40 @@ export const notificationReadOperation = implement(notificationRead, async ({ db
   const row = result.rows[0];
   if (row === undefined || row.read_at === null) throw new ApiError(404, 'not_found');
   return { id: row.id, read_at: row.read_at, unread_count: Number(count.rows[0]?.count ?? 0) };
+});
+
+export const notificationReadAllOperation = implement(notificationReadAll, async ({ db, actor }) => {
+  const userId = actorUserIdOf(actor);
+  const readAt = now().toISOString();
+  const [, count] = await db.batch([
+    db.statement((q) =>
+      q
+        .updateTable('notifications')
+        .set({ read_at: readAt })
+        .where('read_at', 'is', null)
+        .where('user_id', 'in', (eb) =>
+          eb
+            .selectFrom('users')
+            .select('id')
+            .where('id', '=', userId)
+            .where('organization_id', '=', db.organizationId)
+            .where('disabled_at', 'is', null),
+        ),
+    ),
+    db.statement((q) =>
+      q
+        .selectFrom('users as recipient')
+        .leftJoin('notifications as n', (join) =>
+          join.onRef('n.user_id', '=', 'recipient.id').on('n.read_at', 'is', null),
+        )
+        .select((eb) => eb.fn.count<number>('n.id').as('count'))
+        .where('recipient.id', '=', userId)
+        .where('recipient.organization_id', '=', db.organizationId)
+        .where('recipient.disabled_at', 'is', null)
+        .groupBy('recipient.id'),
+    ),
+  ]);
+  const recipient = count.rows[0];
+  if (recipient === undefined) throw new ApiError(404, 'not_found');
+  return { read_at: readAt, unread_count: Number(recipient.count) };
 });

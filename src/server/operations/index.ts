@@ -12,6 +12,7 @@ import { favoriteListOperation, favoriteSetOperation } from './favorite.ts';
 import {
   notificationListOperation,
   notificationReadOperation,
+  notificationReadAllOperation,
   notificationUnreadCountOperation,
 } from './notification.ts';
 import { orgWikiDeleteOperation, workspaceWikiDeleteOperation } from './wiki-delete.ts';
@@ -194,6 +195,7 @@ const listedOperations: readonly ImplementedOperation[] = [
   ...billingOperations,
   notificationListOperation,
   notificationReadOperation,
+  notificationReadAllOperation,
   notificationUnreadCountOperation,
   feedbackSubmitOperation,
   favoriteListOperation,

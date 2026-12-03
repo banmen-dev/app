@@ -349,6 +349,7 @@ export const pointers: Pointers = {
   organization: { noReference: {} },
   'notification-list': { noReference: {} },
   'notification-unread-count': { noReference: {} },
+  'notification-read-all': { noReference: {} },
   'notification-read': async (target, caller) => {
     const db = orgDb(env, target.organization.verified);
     const id = uuidv7();

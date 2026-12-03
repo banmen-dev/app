@@ -14,9 +14,11 @@ test('通知を開いて既読にし、受信箱でタスクの取り込み元�
   await expect(page.getByRole('heading', { name: '通知', level: 1 })).toBeVisible();
   const warning = page.getByRole('listitem').filter({ hasText: '上限の80%を超えました' });
   const markRead = warning.getByRole('button', { name: '既読にする', exact: true });
-  const saved = waitForResponses(page, '/notification-read');
-  await markRead.click();
+  await expect(markRead).toBeVisible();
+  const saved = waitForResponses(page, '/notification-read-all');
+  await page.getByRole('button', { name: 'すべて既読にする', exact: true }).click();
   expect((await saved).ok()).toBe(true);
+  await expect(page.getByRole('link', { name: '通知（未読 0 件）', exact: true })).toBeVisible();
 
   await page.reload();
   await expect(warning).toBeVisible();

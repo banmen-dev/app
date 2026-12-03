@@ -1,5 +1,10 @@
 // #740 の画面内通知。応答を差し替えて表示と失敗時の操作を確かめ、実 API の保存・分離は Workers のテストで確かめる。
-import { notificationList, notificationRead, notificationUnreadCount } from '../src/shared/operations/notification.ts';
+import {
+  notificationList,
+  notificationRead,
+  notificationReadAll,
+  notificationUnreadCount,
+} from '../src/shared/operations/notification.ts';
 import type { OutputOf } from '../src/shared/operations/define.ts';
 import { expect, test } from './fixtures.ts';
 import { expectNoA11yViolationsInThemes, signIn } from './helpers.ts';
@@ -126,24 +131,59 @@ test('初回と絞り込み切替の読み込み中には、画面にも状態�
   await expect(page.locator('.feed li')).toHaveCount(1);
 });
 
-test('未読の現在のページを既読にしても、続きがある間は未読がないと言わない', async ({ page, context, baseURL }) => {
+test('未読だけで表示中を既読にしてから、残りをすべて既読にする', async ({ page, context, baseURL }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await signIn(context, baseURL, 'admin');
+  await routeOperation(page, notificationUnreadCount, { slug: 'aoba' }, (call) => call.fulfill({ unread_count: 2 }));
   await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
-    call.fulfill({
-      notifications: [warning],
-      next: { id: warning.id, created_at: warning.created_at },
-      unread_count: 2,
-    }),
+    call.input.before
+      ? call.fail(500, 'internal')
+      : call.fulfill({
+          notifications: [warning],
+          next: { id: warning.id, created_at: warning.created_at },
+          unread_count: 2,
+        }),
   );
   await routeOperation(page, notificationRead, { slug: 'aoba' }, (call) =>
     call.fulfill({ id: warning.id, read_at: warning.created_at, unread_count: 1 }),
   );
+  let attempted = false;
+  await routeOperation(page, notificationReadAll, { slug: 'aoba' }, async (call) => {
+    if (!attempted) {
+      attempted = true;
+      await call.fail(500, 'internal');
+      return;
+    }
+    await call.fulfill({ read_at: warning.created_at, unread_count: 0 });
+  });
+
   await page.goto('/aoba/notifications');
   await page.getByRole('radio', { name: '未読だけ' }).check();
   await page.getByRole('button', { name: '既読にする', exact: true }).click();
-  await expect(page.getByText('未読の通知はありません', { exact: true })).toHaveCount(0);
+  const empty = page.getByText('未読の通知はありません', { exact: true });
+  await expect(empty).toHaveCount(0);
   await expect(page.getByText('表示中の通知はすべて既読です。続きの通知があります。', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: '続きを読む', exact: true })).toBeVisible();
+  await expect(page.getByText('すべての通知を既読にしました。', { exact: true })).toHaveCount(0);
+
+  const more = page.getByRole('button', { name: '続きを読む', exact: true });
+  await more.click();
+  const loadError = page.getByText('通知を読み込めませんでした。もう一度試してください。', { exact: true });
+  await expect(loadError).toBeVisible();
+  const readAll = page.getByRole('button', { name: 'すべて既読にする', exact: true });
+  const bell = page.locator('.topbar .shell-notifications');
+  await readAll.click();
+  await expect(page.getByText('既読にできませんでした。もう一度試してください。', { exact: true })).toBeVisible();
+  await expect(bell).toHaveAccessibleName('通知（未読 1 件）');
+  await expect(more).toBeVisible();
+  await readAll.click();
+
+  await expect(empty).toBeVisible();
+  await expect(bell).toHaveAccessibleName('通知（未読 0 件）');
+  await expect(readAll).toHaveCount(0);
+  await expect(more).toHaveCount(0);
+  await expect(loadError).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '通知', level: 1 })).toBeFocused();
+  await expect(page.getByText('すべての通知を既読にしました。', { exact: true })).toHaveRole('status');
 });
 
 test('既読を保存している間に別の操作へフォーカスを移したら、保存の成功で奪い返さない', async ({
@@ -256,16 +296,29 @@ test('通知の続きを読み、最後の通知まで読めたら終わりの�
       },
     },
   ];
-  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) =>
-    call.fulfill({
-      notifications: call.input.before ? older : [warning],
-      next: call.input.before ? null : { id: warning.id, created_at: warning.created_at },
-      unread_count: 2,
-    }),
+  let allRead = false;
+  await routeOperation(page, notificationUnreadCount, { slug: 'aoba' }, (call) =>
+    call.fulfill({ unread_count: allRead ? 0 : 2 }),
   );
+  await routeOperation(page, notificationReadAll, { slug: 'aoba' }, (call) => {
+    allRead = true;
+    return call.fulfill({ read_at: warning.created_at, unread_count: 0 });
+  });
+  await routeOperation(page, notificationList, { slug: 'aoba' }, (call) => {
+    const rows = call.input.before ? older : [warning];
+    return call.fulfill({
+      notifications: allRead ? rows.map((row) => ({ ...row, read_at: row.read_at ?? warning.created_at })) : rows,
+      next: call.input.before ? null : { id: warning.id, created_at: warning.created_at },
+      unread_count: allRead ? 0 : 2,
+    });
+  });
   await page.goto('/aoba/notifications');
+  await page.getByRole('button', { name: 'すべて既読にする', exact: true }).click();
+  const completed = page.getByText('すべての通知を既読にしました。', { exact: true });
+  await expect(completed).toHaveRole('status');
   await page.getByRole('button', { name: '続きを読む', exact: true }).click();
   await expect(page.locator('.feed li')).toHaveCount(3);
+  await expect(completed).toHaveCount(0);
   await expect(page.getByText('通知をすべて表示しました', { exact: true })).toBeFocused();
   const link = page.getByRole('link', { name: title });
   await expect(link).toHaveAccessibleDescription('サブタスク 課題 ID SCRUM-1');
