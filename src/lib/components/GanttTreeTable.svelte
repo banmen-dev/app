@@ -222,7 +222,8 @@
     const editing = edit;
     const current = insertion;
     const position = current?.positions.find(({ kind }) => kind === current.kind);
-    if (!editing?.canMove || !current || !position) return t('ganttInsertChanged');
+    if (!editing?.canMove) return t('ganttRefreshFailed');
+    if (!current || !position) return t('ganttInsertPositionGone');
     const followingStatus = current.following ? await ganttFollowingRowStatus(editing, current.following) : 200;
     if (!alive || insertion !== current || !edit?.canMove) return t('ganttRefreshFailed');
     const result =
@@ -233,7 +234,11 @@
 
     if (!result?.ok) {
       const status = result?.status ?? followingStatus;
-      if (status === 401 || result?.error?.code === 'workspace_closed') editing.onstale();
+      if (status === 401) editing.onstale();
+      if (result?.error?.code === 'workspace_closed') {
+        editing.onstale();
+        return t('workspaceClosedReadOnly', { workspace: t('workspace') });
+      }
       if (status !== 404 && status !== 409) {
         return t(position.kind === 'epic' ? 'epicCreateFailed' : 'storyCreateFailed');
       }
