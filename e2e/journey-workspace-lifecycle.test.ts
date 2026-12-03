@@ -62,6 +62,26 @@ test('管理者がワークスペースを作成し、終了してから再開�
   await expect(page.getByText('課題 ID の接頭辞を設定しました。', { exact: true })).toBeVisible();
   await expect(page.getByRole('textbox', { name: '接頭辞', exact: true })).toHaveCount(0);
 
+  await test.step('再開したワークスペースで換算比率を予約する', async () => {
+    const section = page.getByRole('region', { name: 'ポイントの換算' });
+    const current = section.getByText('現在は 1 ポイントあたり 4 時間です。');
+    await expect(current).toBeVisible();
+    const month = section.getByLabel('適用を始める月', { exact: true });
+    await expect(month).toHaveValue(/^\d{4}-\d{2}$/);
+    const nextMonth = await month.inputValue();
+    const hours = section.getByLabel('1 ポイントあたり（時間）');
+    await hours.fill('0');
+    await section.getByRole('button', { name: '換算比率を保存する' }).click();
+    await expect(section.getByRole('alert')).toHaveText('0 より大きい時間を入力してください。');
+    await hours.fill('2.5');
+    await section.getByRole('button', { name: '換算比率を保存する' }).click();
+    const scheduled = section.getByRole('row', { name: new RegExp(nextMonth) });
+    await expect(scheduled).toContainText('2.5 時間');
+    await page.reload();
+    await expect(scheduled).toContainText('適用予定');
+    await expect(current).toBeVisible();
+  });
+
   await page.goto(workspaceUrl);
   await expect(page.locator(`[data-issue-key="${prefix}-1"]`)).toBeVisible();
   const created = `${prefix}-1 の確認手順を更新する`;

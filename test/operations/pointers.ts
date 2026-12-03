@@ -474,6 +474,12 @@ export const pointers: Pointers = {
     workspace_id: target.workspace.id,
     issue_prefix: 'SCRUM',
   }),
+  'workspace-point-rate-list': async (target) => ({ workspace_id: target.workspace.id }),
+  'workspace-point-rate-set': async (target) => ({
+    workspace_id: target.workspace.id,
+    effective_month: '2099-01',
+    hours_per_point: 6,
+  }),
   'workspace-dod-update': async (target) => ({
     workspace_id: target.workspace.id,
     definition_of_done_md: '- レビューを通した',

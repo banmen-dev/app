@@ -96,6 +96,7 @@ import {
 } from './organization-holiday.ts';
 import { logoutOperation, meOperation } from './session.ts';
 import { accountProfileSaveOperation, onboardingStatusOperation } from './onboarding.ts';
+import { workspacePointRateListOperation, workspacePointRateSetOperation } from './workspace-point-rate.ts';
 import { onboardingWorkspacePrepareOperation } from './onboarding-workspace.ts';
 import { consentRecordOperation, consentStatusOperation } from './consent.ts';
 import { passwordChangeOperation } from './password.ts';
@@ -347,6 +348,8 @@ const listedOperations: readonly ImplementedOperation[] = [
   workspaceDodUpdateOperation,
   workspaceSprintNamingUpdateOperation,
   workspaceIssuePrefixSetOperation,
+  workspacePointRateListOperation,
+  workspacePointRateSetOperation,
   inviteeResolveOperation,
   invitationCreateOperation,
   invitationRevokeOperation,

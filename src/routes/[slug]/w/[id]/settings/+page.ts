@@ -4,6 +4,7 @@ import { isUnauthenticated, loginUrl } from '../../../../../lib/login-redirect.t
 import { columnList } from '../../../../../shared/operations/column/index.ts';
 import { categoryRepositoryList, detailFieldList } from '../../../../../shared/operations/definition/index.ts';
 import { sprintList } from '../../../../../shared/operations/sprint/index.ts';
+import { workspacePointRateList } from '../../../../../shared/operations/workspace/workspace-point-rate.ts';
 import type { PageLoad } from './$types';
 
 // ワークスペースの設定の画面が使う値。開けるのは、そのワークスペースのリーダーと管理者だけ（forbidden が真なら「入れない」の案内）。
@@ -17,19 +18,22 @@ export const load: PageLoad = async ({ params, fetch, url, depends, parent }) =>
   depends('app:workspace-settings');
   const { workspace, organization } = await parent();
   const allowed = workspace !== null && (workspace.role === 'leader' || organization?.me.is_admin === true);
-  if (!allowed) return { forbidden: true, definitions: null, naming: null };
-  const [result, columns, fields, naming] = await Promise.all([
+  if (!allowed) return { forbidden: true, definitions: null, naming: null, pointRates: null };
+  const [result, columns, fields, naming, pointRates] = await Promise.all([
     callOperation(categoryRepositoryList, { workspace_id: params.id }, { slug: params.slug, fetcher: fetch }),
     callOperation(columnList, { workspace_id: params.id }, { slug: params.slug, fetcher: fetch }),
     callOperation(detailFieldList, { workspace_id: params.id }, { slug: params.slug, fetcher: fetch }),
     callOperation(sprintList, { workspace_id: params.id }, { slug: params.slug, fetcher: fetch }),
+    callOperation(workspacePointRateList, { workspace_id: params.id }, { slug: params.slug, fetcher: fetch }),
   ]);
   if (isUnauthenticated(result)) redirect(307, loginUrl(url));
   if (isUnauthenticated(columns)) redirect(307, loginUrl(url));
   if (isUnauthenticated(naming)) redirect(307, loginUrl(url));
   if (isUnauthenticated(fields)) redirect(307, loginUrl(url));
+  if (isUnauthenticated(pointRates)) redirect(307, loginUrl(url));
   return {
     forbidden: false,
+    pointRates: pointRates.ok ? pointRates.data : null,
     naming: naming.ok ? naming.data.defaults : null,
     definitions:
       result.ok && columns.ok && fields.ok

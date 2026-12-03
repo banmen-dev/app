@@ -15,6 +15,11 @@ export function now(): Date {
   return fixedAt === undefined ? new Date() : new Date(fixedAt);
 }
 
+// DB の実時計と比較する処理で、開発用に止めた時計を使っているかを見分ける。
+export function isClockFixed(): boolean {
+  return fixedAt !== undefined;
+}
+
 export type DevNow = { ok: true; at: Date } | { ok: false };
 
 const DEV_NOW_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|([+-])(\d{2}):(\d{2}))$/;

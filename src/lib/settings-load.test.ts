@@ -1,9 +1,17 @@
 import { expect, test } from 'vitest';
 import { load } from '../routes/[slug]/w/[id]/settings/+page.ts';
 
+const pointRates = {
+  current_month: '2026-01',
+  next_month: '2026-02',
+  current: { effective_month: '2026-01', hours_per_point: 4 },
+  history: [{ effective_month: '2026-01', hours_per_point: 4 }],
+};
+
 async function read(namingStatus: number, options: { member?: boolean; failed?: string } = {}) {
   const bodies: Record<string, unknown> = {
     'category-repository-list': { categories: [], repositories: [] },
+    'workspace-point-rate-list': pointRates,
     'column-list': { columns: [] },
     'detail-field-list': { fields: [] },
     'sprint-list': {
@@ -45,6 +53,7 @@ test('命名の読み取りだけが失敗しても、ほかの設定を残す',
   expect((await read(500)).result).toEqual({
     forbidden: false,
     naming: null,
+    pointRates,
     definitions: { categories: [], repositories: [], columns: [], fields: [] },
   });
 });
@@ -58,7 +67,7 @@ test('次の開始日とルール・番号は一覧とは分けて返す', async
 
 test('メンバーには設定の読み取りを送らない', async () => {
   expect(await read(200, { member: true })).toEqual({
-    result: { forbidden: true, naming: null, definitions: null },
+    result: { forbidden: true, naming: null, definitions: null, pointRates: null },
     calls: 0,
   });
 });
@@ -69,5 +78,13 @@ test('列だけの失敗は一覧の失敗にし、読めた命名の初期値�
   expect((await read(200, { failed: 'column-list' })).result).toMatchObject({
     definitions: null,
     naming: { sprint_number_next: 12 },
+  });
+});
+
+test('換算比率の読み取りだけが失敗しても、ほかの設定を残す', async () => {
+  expect((await read(200, { failed: 'workspace-point-rate-list' })).result).toMatchObject({
+    pointRates: null,
+    naming: { sprint_number_next: 12 },
+    definitions: { columns: [] },
   });
 });

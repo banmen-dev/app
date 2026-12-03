@@ -3582,6 +3582,26 @@ export const dictionary = defineDictionary({
   connectionCredentialKeysUnavailable:
     'サービスの設定に不備があるため、接続を登録したり範囲を扱ったりできません。管理者か運用者に、サービスの設定を確かめるよう伝えてください。',
   connectionCreateFailed: '登録できませんでした。もう一度試してください。',
+  pointRateTitle: '{points}の換算',
+  pointRateDescription: '{capacity}で{points}を時間に直す比率です。変更は翌月以降に適用します。',
+  pointRateCurrent: '現在は 1 {points}あたり {hours} 時間です。',
+  pointRateLastKnown: '前回の確認時は 1 {points}あたり {hours} 時間でした。',
+  pointRateStale: '最後に確認できた値と保存済みの変更を表示しています。',
+  pointRateNoCurrent: '今月に適用される換算比率はありません。',
+  pointRateHours: '1 {points}あたり（時間）',
+  pointRateHoursValue: '{hours} 時間',
+  pointRateMonth: '適用を始める月',
+  pointRateMonthHint: '{month} 以降の月を選べます。入力する場合は YYYY-MM の形にしてください。',
+  pointRateHistoryMonth: '適用開始月',
+  pointRateScheduled: '適用予定',
+  pointRateSave: '換算比率を保存する',
+  pointRateSaving: '換算比率を保存しています。',
+  pointRateSaved: '換算比率を保存しました。',
+  pointRateHoursInvalid: '0 より大きい時間を入力してください。',
+  pointRateMonthInvalid: '{month} 以降の月を YYYY-MM の形で入力してください。',
+  pointRateMonthStarted: '指定した月はすでに始まっています。{month} 以降の月を選んでください。',
+  pointRateLoadFailed: '換算比率を読み込めませんでした。',
+  pointRateSaveFailed: '換算比率を保存できませんでした。もう一度試してください。',
 });
 
 export type DictionaryKey = keyof typeof dictionary;
