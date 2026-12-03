@@ -244,6 +244,44 @@ describe('organization-plan-change', () => {
     });
   });
 
+  test('契約を読んだ後、書く前に停止されたら、契約も上限もお試しの期限も書かず 403', async () => {
+    const organization = await createOrganization({
+      member_limit: 20,
+      attachment_quota_bytes: 40 * GIB,
+      trial_ends_on: '2026-12-31',
+    });
+    const admin = await createPerson({ organization, admin: true });
+    let armed = true;
+    const racing = envWithD1Hooks(testEnv, {
+      afterQuery: async (sql) => {
+        if (!armed || !sql.includes('"due_in_database"')) return;
+        armed = false;
+        const db = commonDb(env);
+        await db.batch([
+          db.statement((q) =>
+            q.updateTable('organizations').set({ suspended_at: AT }).where('id', '=', organization.id),
+          ),
+        ]);
+      },
+    });
+    const res = await post(app, organizationPlanChange, {
+      slug: organization.slug,
+      token: admin.token,
+      body: { plan: 'pro', billing_interval: 'monthly', expected: null },
+      env: racing,
+    });
+    expect(armed).toBe(false);
+    expect(res.status).toBe(403);
+    expect(await errorCodeOf(res)).toBe('organization_suspended');
+    expect(await contractRow(organization.id)).toBeUndefined();
+    expect(await organizationRow(organization.id)).toMatchObject({
+      member_limit: 20,
+      attachment_quota_bytes: 40 * GIB,
+      trial_ends_on: '2026-12-31',
+    });
+    expect(await organizationLogs(organization.id)).toHaveLength(0);
+  });
+
   test('今の人数を下回るプランにも変えられる（今いる人は残り、招待だけが止まる。段階を下げたときと同じ）', async () => {
     const organization = await createOrganization({ member_limit: 15, attachment_quota_bytes: 30 * GIB });
     const admin = await createPerson({ organization, admin: true });

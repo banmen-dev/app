@@ -2154,7 +2154,11 @@ export const dictionary = defineDictionary({
   orgPlanChangeHistoryNote: 'プランの変更は{organization}の変更の履歴に、あなたの操作として残ります。',
   orgPlanChangeDone: 'プランを変えました',
   orgPlanChangeConflict:
-    'ほかの人が先にプランを変えていたため、変えませんでした。今の契約を読み直したので、確かめてからもう一度選んでください。',
+    '契約の状態が変わっていたため、変えませんでした。今の契約を読み直したので、確かめてからもう一度選んでください。',
+  // 管理者でなくなったか、組織が停止された（403、404）
+  orgPlanChangeUnavailable: 'プランを変えられませんでした。管理者でなくなったか、組織が使えなくなっています。',
+  orgPlanChangeStorageFailed:
+    '添付ファイルと Wiki の合計を読み込めなかったため、容量の上限を超えるかを確かめられません。',
   // 確認を開いた後に、運用者が個別の契約にしていた
   orgPlanChangeCustom:
     '個別の契約になっていたため、変えませんでした。プランを変えるときは、運用者に問い合わせてください。',

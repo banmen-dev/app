@@ -143,6 +143,7 @@ export function organizationTools(
           { ...terms, custom_member_limit: null, custom_attachment_quota_bytes: null },
           expected,
           at,
+          { allowSuspended: false },
         );
       }),
     readSourcePayloadSetting: () =>

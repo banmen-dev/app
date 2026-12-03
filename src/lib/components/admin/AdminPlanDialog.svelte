@@ -27,6 +27,7 @@
   // 開いたときの契約（未契約なら null）を expected に添えて送り、開いた後に別の人が変えていればサーバーが 409 で断る。
   // 変えた後の上限（追加容量の口数は残す）と、今の人数と合計が超えるときの注意、ベータの間は無料であることを出す。
   // 添付ファイルと Wiki の合計は重い読み取りなので、プランの節を開いたときではなく、このダイアログを開いたときに読む。
+  // 読む間は送らず（超過の注意を見ないまま下げないため）、読めなければ確かめられないことを出す。
   // 結果は onfinish で渡し、プランの節が読み直す。書かれたか分からない失敗（5xx、通信の切れ）は、閉じたときに読み直す
   type Outcome = 'done' | 'state_changed' | 'custom_contract' | 'unavailable' | 'unauthenticated' | 'reload';
   type Contract = z.infer<typeof organizationContract>;
@@ -47,6 +48,7 @@
   // 開いてから読む合計。読めなければ null のまま（超過の注意を出さない）
   let storageUsed = $state<number | null>(null);
   let storageLoading = $state(false);
+  let storageFailed = $state(false);
   let submitting = $state(false);
   let submitError = $state<string | null>(null);
   let reloadOnClose = false;
@@ -57,6 +59,7 @@
   const planLabelId = `${ids}-plan`;
   const intervalLabelId = `${ids}-interval`;
   const unchangedHintId = `${ids}-unchanged`;
+  const storageHintId = `${ids}-storage`;
 
   $effect(() => {
     return () => {
@@ -114,11 +117,13 @@
     submitError = null;
     storageUsed = null;
     storageLoading = true;
+    storageFailed = false;
     dialog?.show(trigger);
     void callOperation(organizationInfo, { include_storage: true }, { slug }).then((result) => {
       if (mine !== generation) return;
       storageLoading = false;
       if (result.ok && result.data.storage !== null) storageUsed = result.data.storage.used_bytes;
+      else storageFailed = true;
     });
   }
 
@@ -140,7 +145,8 @@
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
-    if (target === null || submitting || unchanged) return;
+    // 合計を読む間は、容量の超過を確かめられないので送らない
+    if (target === null || submitting || unchanged || storageLoading) return;
     const mine = generation;
     submitting = true;
     submitError = null;
@@ -205,7 +211,9 @@
       {#if storageUsed !== null && target !== null}
         {t('orgPlanChangeStorage', { storage: usageText(storageUsed), quota: sizeText(target.attachment_quota_bytes) })}
       {:else if storageLoading}
-        {t('orgPlanChangeStorageLoading')}
+        <span id={storageHintId}>{t('orgPlanChangeStorageLoading')}</span>
+      {:else if storageFailed}
+        {t('orgPlanChangeStorageFailed')}
       {/if}
     </p>
     <div class="callout is-info"><Icon name="check" /><span>{t('orgPlanBetaFree')}</span></div>
@@ -274,8 +282,8 @@
       class="btn is-primary"
       type="submit"
       form={formId}
-      aria-disabled={submitting || unchanged}
-      aria-describedby={unchanged ? unchangedHintId : undefined}
+      aria-disabled={submitting || unchanged || storageLoading}
+      aria-describedby={unchanged ? unchangedHintId : storageLoading ? storageHintId : undefined}
     >
       {submitting ? t('operatorChanging') : t('operatorChangeSubmit')}
     </button>

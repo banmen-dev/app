@@ -58,6 +58,7 @@
     if (outcome === 'done') showToast(t('orgPlanChangeDone'), 'check');
     else if (outcome === 'state_changed') showToast(t('orgPlanChangeConflict'), 'alert');
     else if (outcome === 'custom_contract') showToast(t('orgPlanChangeCustom'), 'alert');
+    else if (outcome === 'unavailable') showToast(t('orgPlanChangeUnavailable'), 'alert');
     void section.load();
   }
 </script>

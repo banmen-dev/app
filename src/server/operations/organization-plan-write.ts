@@ -87,6 +87,8 @@ export async function writeOrganizationPlan(
   terms: PlanTerms,
   expected: ExpectedContract,
   at: Date,
+  // 停止中の組織にも書くか。運用者は停止中も切り替えられる（再開はしない）。組織の管理者は停止中は変えない
+  options: { allowSuspended: boolean } = { allowSuspended: true },
 ): Promise<PlanWriteResult> {
   const due =
     current.suspended_at !== null && (isPurgeDue(current.purge_on, at) || Number(current.due_in_database) === 1);
@@ -138,13 +140,15 @@ export async function writeOrganizationPlan(
   const today = utcDateOf(at);
   // 契約を書く文の条件。組織が、読んだときの上限のままで、消す予定日を過ぎた解約の停止でないこと。
   // 読んだ後に別の人が上限を値で変えていたら書かない（履歴の前の値と、通知の日時を戻すかの判断を、読んだ値で決めているため）。
-  // 読んだ後に日付が変わっても、消している途中の組織には足さない
+  // 読んだ後に日付が変わっても、消している途中の組織には足さない。停止中を許さない呼び出しでは、読んだ後に停止されたら書かない
   const organizationAsRead = (eb: ExpressionBuilder<CommonTables, 'organizations'>) =>
     eb.and([
       eb('organizations.id', '=', current.id),
       eb('organizations.member_limit', '=', current.member_limit),
       eb('organizations.attachment_quota_bytes', '=', current.attachment_quota_bytes),
-      eb.or([eb('organizations.suspended_at', 'is', null), purgeNotDue(today)]),
+      options.allowSuspended
+        ? eb.or([eb('organizations.suspended_at', 'is', null), purgeNotDue(today)])
+        : eb('organizations.suspended_at', 'is', null),
     ]);
 
   const [written] = await db.batch([
@@ -223,7 +227,16 @@ export async function writeOrganizationPlan(
         ),
     ),
   ]);
-  if (written.changes === 0) throw new ApiError(409, 'conflict');
+  if (written.changes === 0) {
+    // 停止中を許さない呼び出しで、読んだ後に停止されていたら、入口と同じ 403（競合の 409 と分ける）
+    if (!options.allowSuspended) {
+      const row = await db.first(
+        db.statement((q) => q.selectFrom('organizations').select('suspended_at').where('id', '=', current.id)),
+      );
+      if (row?.suspended_at != null) throw new ApiError(403, 'organization_suspended');
+    }
+    throw new ApiError(409, 'conflict');
+  }
 
   // 契約の条件が変わったときは、プランと支払いの周期を組で残す。同じ条件で上限を揃えたときは上限の前後を表示する。
   const changes: Record<string, readonly [unknown, unknown]> = {};
