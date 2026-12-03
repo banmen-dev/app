@@ -71,6 +71,7 @@ async function prepareToday(browser: Browser, origin: string, fixedTime: Date) {
 
 const GANTT_WORKSPACE = '019a0000-0000-7000-8000-000000000401';
 const GANTT_TASK = '見積もりを送る';
+const GANTT_INSERT_BEFORE = '提供日程を整える';
 
 async function prepareGantt(browser: Browser, origin: string, fixedTime: Date) {
   const context = await browser.newContext({ ...STATIC_OPTIONS, viewport: DESKTOP_VIEWPORT });
@@ -86,10 +87,10 @@ async function prepareGantt(browser: Browser, origin: string, fixedTime: Date) {
     }
 
     const date = fixedTime.toISOString().slice(0, 10);
-    const { epic } = epicCreate.output.parse(await post(epicCreate.name, { title: '提供の準備' }));
+    const { epic } = epicCreate.output.parse(await post(epicCreate.name, { title: '提供の準備', after_epic_id: null }));
     const { story } = storyCreate.output.parse(
       await post(storyCreate.name, {
-        title: '提供日程を整える',
+        title: GANTT_INSERT_BEFORE,
         epic_id: epic.id,
       }),
     );
@@ -100,6 +101,7 @@ async function prepareGantt(browser: Browser, origin: string, fixedTime: Date) {
       due_on: addDays(date, 9),
       assignee_user_id: '019a0000-0000-7000-8000-000000000301',
     });
+    await post(storyCreate.name, { title: '公開を案内する', epic_id: epic.id, due_on: addDays(date, 11) });
     await post(taskCreate.name, { title: '連絡する日', due_on: addDays(date, -1) });
     await post(taskCreate.name, { title: '公開手順を書く' });
   } finally {
@@ -113,6 +115,41 @@ async function appGantt(page: Page, origin: string, fixedTime: Date) {
   await page.getByRole('heading', { level: 1, name: word('ganttTitle'), exact: true }).waitFor();
   await page.getByRole('link', { name: GANTT_TASK, exact: true }).waitFor();
   await page.locator('.gantt-today-label').waitFor();
+  const gap = page.getByRole('button', { name: word('ganttAddAboveRow', { title: GANTT_INSERT_BEFORE }), exact: true });
+  if (page.viewportSize()!.width > 760) {
+    await gap.hover();
+    await gap.locator('span').click();
+    await checkGanttDraftAlignment(page);
+    await page.getByRole('textbox', { name: word('ganttInsert'), exact: true }).press('Escape');
+    await page.locator('.gantt-insert-draft').waitFor({ state: 'detached' });
+  }
+  const menu = page.getByRole('button', { name: word('rowMenuLabel', { title: GANTT_INSERT_BEFORE }), exact: true });
+  await menu.focus();
+  await menu.press('Enter');
+  await page.getByRole('menuitem', { name: word('ganttAddAbove'), exact: true }).press('Enter');
+  await page.locator('.gantt-insert-draft').waitFor();
+  await checkGanttDraftAlignment(page);
+  await showGanttGap(page);
+}
+
+async function showGanttGap(page: Page) {
+  if (page.viewportSize()!.width > 760) await page.locator('.gantt-gap').first().hover();
+}
+
+async function checkGanttDraftAlignment(page: Page) {
+  await page.waitForFunction(() => {
+    const row = document.querySelector('.gantt-insert-draft');
+    if (!row?.parentElement) return false;
+    const index = Array.from(row.parentElement.children).indexOf(row);
+    const lane = document.querySelectorAll('.gantt-body > .gantt-lane')[index];
+    if (!lane) return false;
+    const left = row.getBoundingClientRect();
+    const right = lane.getBoundingClientRect();
+    const mobileNav = document.querySelector('.mobile-navigation')?.getBoundingClientRect();
+    const submit = row.querySelector('.draft-row > button')?.getBoundingClientRect();
+    const submitVisible = !mobileNav?.height || (submit !== undefined && submit.bottom <= mobileNav.top);
+    return submitVisible && Math.abs(left.height - right.height) < 1 && Math.abs(left.top - right.top) < 1;
+  });
 }
 
 const MY_GANTT_TASK = '公開日程を確かめる';
@@ -257,9 +294,12 @@ const screens: Record<ScreenReviewScreen, Screen> = {
     prepare: prepareGantt,
     app: appGantt,
     async reference(page: Page, origin: string) {
-      await page.goto(`${origin}/gantt.html?view=weekly`, { waitUntil: 'domcontentloaded' });
+      await page.goto(`${origin}/gantt.html?view=editing&insert=1`, { waitUntil: 'domcontentloaded' });
       await page.getByRole('heading', { level: 1, name: 'ガントチャート', exact: true }).waitFor();
       await page.locator('.gantt-bar').first().waitFor();
+      await page.locator('.gantt-insert-draft').waitFor();
+      await checkGanttDraftAlignment(page);
+      await showGanttGap(page);
     },
   },
   'my-gantt': {

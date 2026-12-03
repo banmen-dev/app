@@ -34,6 +34,8 @@
     attrs,
     lead,
     ondiscard,
+    submitLabel,
+    focusAfterSubmit,
     draft = new DraftRowState(),
     inactive = false,
   }: {
@@ -60,6 +62,8 @@
     lead?: Snippet<[boolean]>;
     // Esc で書きかけを捨てたとき（属性の選択も捨てるため）
     ondiscard?: () => void;
+    submitLabel?: string;
+    focusAfterSubmit?: () => boolean;
     draft?: DraftRowState;
     // 保持した入力を表示したまま、一時的に送信を止める。
     inactive?: boolean;
@@ -99,7 +103,7 @@
     } finally {
       draft.sending = false;
       await tick();
-      input?.focus();
+      if (focusAfterSubmit?.() !== false) input?.focus();
     }
   }
 
@@ -142,6 +146,11 @@
     oninput={() => (draft.error = null)}
     onkeydown={keydown}
   />
+  {#if submitLabel !== undefined}
+    <button class="btn is-sm is-primary" type="button" aria-disabled={draft.sending || inactive} onclick={submit}>
+      {submitLabel}
+    </button>
+  {/if}
   {#if hint !== undefined}<p class="field-hint draft-hint" class:draft-hint-on-focus={hintOnFocus} id={hintId}>
       {hint}
     </p>{/if}

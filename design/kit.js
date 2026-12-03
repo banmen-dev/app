@@ -314,6 +314,13 @@
     cardLinkCopied: "「{title}」のリンクをコピーしました",
     storyCreating: "作っています",
     dueClear: "クリア",
+    treeAddKind: "足す種類",
+    ganttAddAbove: "上に追加",
+    ganttAddBelow: "下に追加",
+    ganttAddAboveRow: "{title}の上に追加",
+    ganttInsert: "行の間に課題を追加",
+    ganttInsertPlaceholder: "題を入力",
+    ganttCreate: "作成",
     ganttDraftPlaceholder: "題を打って Enter",
     storyTitleExample: "〇〇として、△△のために、□□したい",
     storyTitleHint: "「{example}」の形で、ユーザーの視点から書けます。",
@@ -839,14 +846,14 @@
   // 空の行（.draft-row）。題だけを打って Enter で足す。kind は root（親なし）、story（ストーリーの下）、col（スプリントの列）
   // lead は題の欄の前に置く部品（バックログの木の末尾の、種類の選択。draftKindRow）
   const storyTitleHint = (draft) => t(draft ? "storyTitleDraftHint" : "storyTitleHint").replace("{example}", t("storyTitleExample"));
-  function draftRow(kind, key, label, placeholder, lead, issueType) {
+  function draftRow(kind, key, label, placeholder, lead, issueType, action = "") {
     const id = `draft-${kind}-${key}`;
     const story = issueType === "story";
     const example = draftTitlePlaceholder(key, issueType, placeholder ?? `${label}（題を打って Enter）`);
     const hintId = `${id}-hint`;
     return `<div class="draft-row${lead ? " is-lead" : ""}" data-draft-row>${icon("plus")}${lead || ""}<label class="visually-hidden" for="${id}">${esc(label)}</label>` +
       `<input class="input" id="${id}" data-draft="${kind}:${key}" placeholder="${esc(example)}" autocomplete="off" enterkeyhint="done"${story ? ` aria-describedby="${hintId}"` : ""}>` +
-      `${issueType ? `<p class="field-hint draft-hint${kind === "new-story" ? " draft-hint-on-focus" : ""}" id="${hintId}"${story ? "" : " hidden"}>${esc(storyTitleHint(true))}</p>` : ""}</div>`;
+      `${action}${issueType ? `<p class="field-hint draft-hint${kind === "new-story" ? " draft-hint-on-focus" : ""}" id="${hintId}"${story ? "" : " hidden"}>${esc(storyTitleHint(true))}</p>` : ""}</div>`;
   }
   // バックログの木の末尾の、種類（エピック、ストーリー、タスク）を選べる1つの空の行（本番の木の末尾の DraftRow。#1645）。
   // 選んだ種類で欄の案内文と読み上げの名前が変わり、題の書きかけは残る。既定はタスク
@@ -857,6 +864,7 @@
   });
   const ganttDraftWidth = matchMedia("(max-width: 1000px)");
   function draftTitlePlaceholder(key, kind, fallback) {
+    if (key === "gantt-gap") return t("ganttInsertPlaceholder");
     if (key === "gantt-root" && ganttDraftWidth.matches) return t("ganttDraftPlaceholder");
     return kind === "story" ? t("storyTitleExample") : fallback;
   }
@@ -1846,6 +1854,50 @@
     return `<svg class="gantt-dependency-layer" viewBox="0 0 ${days} ${shown.length}" preserveAspectRatio="none" role="group" aria-label="${t("taskDependencies")}">${lines.join("")}</svg>${badges.join("")}`;
   }
 
+  // 見本では表示する行から起票欄の種類と配置を決める。
+  function ganttSampleGaps(shown) {
+    const gaps = new Map(), after = new Map();
+    const issues = ["story", "bug", "issueTask"];
+    let prior, epic, issue;
+    for (const item of shown) {
+      const { row, depth } = item;
+      if (prior && row.kind !== "task") {
+        const kinds = row.kind === "epic"
+          ? ["epic", ...(epic && !epic.done && issue ? issues : [])]
+          : depth === 0
+            ? [...(epic ? ["epic"] : []), ...issues]
+            : epic && !epic.done ? issues : [];
+        if (kinds.length) {
+          const parent = depth > 0 || row.kind === "epic" ? epic?.row.id : null;
+          gaps.set(row.id, { kinds, parent });
+          after.set(prior.row.id, row.id);
+          if (issue && !after.has(issue.row.id)) after.set(issue.row.id, row.id);
+        }
+      }
+      if (row.kind === "epic") { epic = item; issue = undefined; }
+      if (row.kind === "story") { if (depth === 0) epic = undefined; issue = item; }
+      prior = item;
+    }
+    return { gaps, after };
+  }
+
+  function ganttSampleInsert({ kinds, parent }, kind) {
+    const choices = draftKindWords(true);
+    const selected = kinds.includes(kind) ? kind : kinds[0];
+    const lead = `<select class="select" aria-label="${t("treeAddKind")}" data-gantt-insert-kind data-parent="${parent ?? ""}">${kinds.map((k) => `<option value="${k}"${k === selected ? " selected" : ""}>${esc(choices[k])}</option>`).join("")}</select>`;
+    const submit = `<button class="btn is-sm is-primary" type="button" data-gantt-insert-submit>${t("ganttCreate")}</button>`;
+    const due = t("due");
+    return draftRow("insert", "gantt-gap", t("ganttInsert"), t("ganttInsertPlaceholder"), lead, selected, submit)
+      .replace('data-draft="insert:gantt-gap"', 'data-gantt-insert-title')
+      + `<div class="draft-attrs"><span class="row-menu attr-chip">
+        <button class="chip chip-btn is-unset" type="button" data-gantt-insert-due-chip aria-haspopup="dialog" aria-expanded="false" aria-label="${due}: 未設定"><span class="chip-text">${due}</span>${icon("chevron")}</button>
+        <div class="account-menu-list attr-panel" role="dialog" data-gantt-insert-due-panel aria-label="${due}を選ぶ" hidden>
+          <input class="input" type="date" aria-label="${due}" data-gantt-insert-due>
+          <button class="menu-item" type="button" data-gantt-insert-clear>${t("dueClear")}</button>
+        </div>
+      </span></div>`;
+  }
+
   function gantt(g, opts = {}) {
     const personal = opts.personal === true;
     const editing = opts.editing === true;
@@ -1857,7 +1909,7 @@
     const items = ganttResolve(g);
     const byId = new Map(g.rows.map((r) => [r.id, r]));
     const first = dayIndex(g.start), days = dayIndex(g.end) - first + 1;
-    let shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (personal || x.start || x.end));
+    let shown = items.filter((x) => !ganttAncestorsCollapsed(x.row, byId, collapsed) && (personal || x.start || x.end || (editing && x.row.drafted)));
     if (filteredExample && opts.hideDone) shown = shown.filter((x) => !x.done);
     const groupOf = (x) => opts.group === "assignee" ? x.ref.who : boardCategoryOf(x.ref);
     const groupName = (id) => opts.group === "assignee"
@@ -1892,6 +1944,8 @@
     const body = [], lanes = [];
     const draft = (id, html, depth) => `<tr class="gantt-draft${id === "root" ? " gantt-root-draft" : ""}" data-gantt-draft-row="${id}"><td colspan="3"${id === "root" ? "" : ` style="--row-indent:calc(${depth} * var(--space-4))"`}>${html.replace(" autocomplete=", " readonly autocomplete=")}</td></tr>`;
     const blankLane = (id) => `<div class="gantt-lane" data-gantt-draft-lane="${id}"></div>`;
+    const { gaps, after } = editing && opts.insertBefore !== false ? ganttSampleGaps(shown) : { gaps: new Map(), after: new Map() };
+    const insertBefore = opts.insertBefore === true ? gaps.keys().next().value : opts.insertBefore;
     let draftStory, activeGroup;
     function addStoryDraft() {
       const id = draftStory.row.id;
@@ -1903,6 +1957,14 @@
       if (draftStory && x.depth <= draftStory.depth) addStoryDraft();
       if (editing && x.row.kind === "story" && !x.done && !collapsed.has(x.row.id)) draftStory = x;
       const { row, ref } = x;
+      const slot = gaps.get(row.id);
+      if (slot && row.id === insertBefore) {
+        body.push(`<tr class="gantt-draft gantt-insert-draft" data-gantt-draft-row="insert"><td colspan="3">${ganttSampleInsert(slot, opts.insertKind)}</td></tr>`);
+        lanes.push(blankLane("insert"));
+      }
+      const gap = slot && row.id !== insertBefore
+        ? `<button class="gantt-gap" type="button" tabindex="-1" data-gantt-insert="${row.id}" aria-label="${esc(t("ganttAddAboveRow").replace("{title}", ref.title))}"><span>${icon("plus")}</span></button>`
+        : "";
       const groupId = personal ? row.workspace : opts.group ? groupOf(x) || "none" : undefined;
       if (groupId !== undefined && groupId !== activeGroup) {
         if (activeGroup !== undefined) body.push("</tbody><tbody>");
@@ -1917,13 +1979,17 @@
         ? editing && !x.done ? attrChip({ ...ref, id: row.id }, "who") : avatarOf(ref.who)
         : `<span class="visually-hidden">${t("assignee")}なし</span>`;
       const status = !weekly || x.overdue ? ganttRowState(x) : x.done ? `${icon("check")} ${t("done")}` : t("ganttOpen");
-      const moves = orderItems({ parent: row.kind !== "epic" });
+      const moves = [
+        ...(row.kind !== "task" && slot ? [{ attr: `data-gantt-insert="${row.id}"`, label: t("ganttAddAbove"), icon: "plus" }] : []),
+        ...(row.kind !== "task" && after.has(row.id) ? [{ attr: `data-gantt-insert="${after.get(row.id)}"`, label: t("ganttAddBelow"), icon: "plus" }] : []),
+        ...orderItems({ parent: row.kind !== "epic" }),
+      ];
       const menu = () => editing ? rowMenu(ref.title, moves) : "";
       const compact = editing
         ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span><span class="gantt-compact-menu">${menu()}</span></span>`
         : weekly ? `<span class="gantt-compact-meta">${personal ? "" : who()}${status}</span>` : "";
       const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
-      body.push(`<tr><th scope="row" class="gantt-title"><span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : opts.group ? 0 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
+      body.push(`<tr data-row-id="${row.id}"><th scope="row" class="gantt-title">${gap}<span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : opts.group ? 0 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
       const state = opts.mark && opts.mark[row.id];
       lanes.push(`<div class="gantt-lane">${x.start && x.end ? ganttBar(x, g, { state, weekly, readOnly: personal, editable: opts.barEditing === true, dependencies: opts.dependencies }) : x.start || x.end ? ganttMark(x, g, weekly, personal) : ""}</div>`);
     }

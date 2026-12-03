@@ -199,7 +199,7 @@ h1, h2, h3 { text-wrap: balance; }
 .org-menu-list[hidden], .account-menu-list[hidden] { display: none; }
 /* 開くときだけ押した場所から短く出す。hidden への切り替えには退場の待ちを入れない。
    配置用の transform と干渉しないよう、動きには個別の translate を使う。 */
-:is(.org-menu-list, .account-menu-list):not(.row-menu-list):not([hidden]) {
+:is(.org-menu-list, .account-menu-list):not(.row-menu-list, .attr-panel):not([hidden]) {
   opacity: 1; translate: 0 0;
   transition: opacity var(--duration-fast) var(--ease-out), translate var(--duration-fast) var(--ease-out);
   @starting-style { opacity: 0; translate: 0 -4px; }
@@ -2361,7 +2361,7 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 /* 引き出しの帯の「⋯」（ストーリーの引き出しの親を移すと削除）は、ホバーする行が無いので常に出す */
 /* 見出しと引き出しの操作は、行のホバーに関わらず常に出す */
 :is(.drawer, .page-actions) .row-menu-btn { opacity: 1; }
-.row-menu-list { position: fixed; z-index: 30; width: max-content; min-width: 12rem; max-width: min(20rem, calc(100vw - 2 * var(--space-4))); }
+:is(.row-menu-list, .attr-panel) { position: fixed; z-index: 30; width: max-content; min-width: 12rem; max-width: min(20rem, calc(100vw - 2 * var(--space-4))); }
 .row-menu-list .menu-item { display: flex; align-items: center; gap: var(--space-2); }
 .row-menu-list .menu-item .ico { flex: none; color: var(--color-muted); }
 .row-menu-list .menu-item.is-danger { color: var(--color-danger); }
@@ -3209,6 +3209,56 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-table .gantt-draft td { height: auto; padding: 0; white-space: normal; }
 .gantt-draft .draft-row { border-top: 0; padding-inline-start: var(--row-indent, var(--space-3)); }
 .gantt-draft .draft-error { padding-inline-start: calc(var(--row-indent, var(--space-3)) + var(--space-5) + var(--space-2)); }
+.gantt-gap { display: none; }
+.gantt-table .gantt-insert-draft td { background: var(--color-surface); border-block-start: 1px solid var(--color-accent); }
+.gantt-insert-draft .draft-attrs { padding: 0 var(--space-3) var(--space-2); }
+@media (max-width: 760px) {
+  .gantt-insert-draft td {
+    scroll-margin-block-end: calc(var(--mobile-navigation-clearance) + env(safe-area-inset-bottom) + var(--space-2));
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .gantt-insert-draft :is(.draft-row > .btn, .draft-attrs .chip-btn) { min-height: 44px; }
+  .gantt-insert-draft .draft-attrs .chip-btn::after { content: none; }
+}
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+  .gantt-gap {
+    position: absolute;
+    display: block;
+    z-index: 1;
+    inset: 0 0 auto;
+    height: var(--space-2);
+    translate: 0 -50%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-on-accent);
+    cursor: pointer;
+  }
+  .gantt-gap::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    border-block-start: 1px solid var(--color-accent);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .gantt-gap > span {
+    position: absolute;
+    z-index: 1;
+    inset: 50% auto auto 0;
+    translate: 0 -50%;
+    display: grid;
+    place-items: center;
+    width: var(--space-6);
+    height: var(--space-6);
+    border-radius: var(--radius-1);
+    background: var(--color-accent);
+    visibility: hidden;
+  }
+  .gantt-gap:is(:hover, :focus-visible)::after,
+  .gantt-gap:is(:hover, :focus-visible) > span { visibility: visible; }
+}
 .gantt-root-draft .select { width: auto; max-width: 100%; }
 [data-gantt-edit-sample] tfoot .gantt-sample-kind { display: none; }
 .gantt-table :is(.chip-btn, .row-menu-btn):focus-visible { outline-offset: calc(-1 * var(--space-half)); }

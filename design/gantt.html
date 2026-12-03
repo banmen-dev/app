@@ -51,7 +51,8 @@ const gantt = personal ? D.myGantt : dependencies ? {
     { id: "weekly-end", kind: "task", title: "告知を掲載する日", end: D.gantt.end },
   ],
 } : D.gantt;
-const state = { scale: ["day", "week", "month"].includes(params.get("scale")) ? params.get("scale") : "week", collapsed: new Set(dependencies ? ["s3"] : []), scroll: null };
+const state = { scale: ["day", "week", "month"].includes(params.get("scale")) ? params.get("scale") : "week", collapsed: new Set(dependencies ? ["s3"] : []), scroll: null, insertBefore: editing && params.get("insert") === "1" ? true : null, insertKind: null, insertOrigin: null };
+let draftSequence = 0;
 
 function centerOnToday(smooth) {
   const box = document.querySelector("[data-gantt-scroll]");
@@ -73,7 +74,7 @@ SQ.mount(personal ? "my-gantt" : "gantt", () => {
         <button class="btn is-sm" type="button" data-gantt-shift="1">${t("ganttNext")}</button>
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
-      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal, group, hideDone, dependencies })}
+      ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal, group, hideDone, dependencies, insertBefore: state.insertBefore, insertKind: state.insertKind })}
       ${SQ.ganttLegend()}
     </div>`;
 });
@@ -84,6 +85,7 @@ function afterDraw() {
   if (state.scroll == null) centerOnToday(false);
   else box.scrollLeft = state.scroll;
   box.addEventListener("scroll", () => { state.scroll = box.scrollLeft; }, { passive: true });
+  if (state.insertBefore === true) focusInsertDraft();
 }
 SQ.onRedraw(afterDraw);
 afterDraw();
@@ -96,6 +98,20 @@ document.addEventListener("change", (e) => {
     location.replace(url);
     return;
   }
+  if (e.target.matches("[data-gantt-insert-due]")) {
+    showInsertDue(e.target.closest(".draft-attrs"), e.target.value);
+    return;
+  }
+  if (e.target.matches("[data-gantt-insert-kind]")) {
+    state.insertKind = e.target.value;
+    const row = e.target.closest(".draft-row");
+    const hint = row.querySelector(".draft-hint");
+    const input = row.querySelector("input");
+    hint.hidden = state.insertKind !== "story";
+    if (hint.hidden) input.removeAttribute("aria-describedby");
+    else input.setAttribute("aria-describedby", hint.id);
+    return;
+  }
   if (!e.target.matches('input[name="gantt-scale"]')) return;
   state.scale = e.target.value;
   state.scroll = null;
@@ -106,13 +122,121 @@ function openGanttRelation(control) {
   SQ.openDialog(t("taskDependencies"), `<ul class="gantt-dependency-details">${entries.join("")}</ul>`, "");
 }
 
+function focusInsertDraft() {
+  const draft = document.querySelector(".gantt-insert-draft td");
+  draft?.querySelector("[data-gantt-insert-title]")?.focus();
+  if (matchMedia("(max-width: 760px)").matches) draft?.scrollIntoView({ block: "nearest" });
+}
+
+function showInsertDue(attrs, date) {
+  const chip = attrs.querySelector("[data-gantt-insert-due-chip]");
+  const label = t("due");
+  const text = date ? `${Number(date.slice(5, 7))}/${Number(date.slice(8))}` : label;
+  chip.querySelector(".chip-text").textContent = text;
+  chip.classList.toggle("is-unset", !date);
+  chip.setAttribute("aria-label", `${label}: ${date ? text : "未設定"}`);
+}
+
+function openInsertDue(chip) {
+  const panel = chip.nextElementSibling;
+  panel.hidden = false;
+  chip.setAttribute("aria-expanded", "true");
+  const box = chip.getBoundingClientRect();
+  panel.style.left = `${Math.max(8, Math.min(box.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8))}px`;
+  panel.style.top = `${box.bottom + panel.offsetHeight + 4 <= innerHeight
+    ? box.bottom + 4 : Math.max(8, box.top - panel.offsetHeight - 4)}px`;
+  const input = panel.querySelector("[data-gantt-insert-due]");
+  input.dataset.previous = input.value;
+  input.focus();
+}
+
+function closeInsertDue(panel, { cancel = false, focus = false } = {}) {
+  const chip = panel.previousElementSibling;
+  if (cancel) {
+    const input = panel.querySelector("[data-gantt-insert-due]");
+    input.value = input.dataset.previous;
+    showInsertDue(panel.closest(".draft-attrs"), input.value);
+  }
+  panel.hidden = true;
+  chip.setAttribute("aria-expanded", "false");
+  if (focus) chip.focus();
+}
+
+function createSampleGanttIssue() {
+  const draft = document.querySelector(".gantt-insert-draft");
+  const input = draft?.querySelector("[data-gantt-insert-title]");
+  const title = input?.value.trim();
+  const below = draft?.nextElementSibling?.dataset.rowId;
+  const at = gantt.rows.findIndex(({ id }) => id === below);
+  if (!title || at < 0) return;
+  const select = draft.querySelector("[data-gantt-insert-kind]");
+  const kind = select.value;
+  const due = draft.querySelector("[data-gantt-insert-due]").value || null;
+  const id = `gantt-insert-${++draftSequence}`;
+  const parent = kind === "epic" ? null : select.dataset.parent || null;
+  if (kind === "epic") D.epics[id] = { title, due, requester: D.me };
+  else D.stories[id] = { title, due, epic: parent, issueType: kind, ac: [] };
+  gantt.rows.splice(at, 0, { id, kind: kind === "epic" ? "epic" : "story", parent, end: due, drafted: true });
+  state.collapsed.add(id);
+  state.insertBefore = below;
+  state.insertKind = kind;
+  SQ.redraw();
+  focusInsertDraft();
+}
+
 document.addEventListener("keydown", (e) => {
+  if (e.target.matches("[data-gantt-insert-title]") && e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault();
+    createSampleGanttIssue();
+    return;
+  }
+  const panel = e.target.closest("[data-gantt-insert-due-panel]");
+  if (panel && (e.key === "Escape" || (e.key === "Enter" && e.target.matches("[data-gantt-insert-due]")))) {
+    e.preventDefault();
+    closeInsertDue(panel, { cancel: e.key === "Escape", focus: true });
+    return;
+  }
+  if (e.target.closest(".gantt-insert-draft") && e.key === "Escape" && !e.isComposing) {
+    if (e.defaultPrevented) return;
+    state.insertBefore = null;
+    SQ.redraw();
+    const row = document.querySelector(`[data-row-id="${CSS.escape(state.insertOrigin ?? "")}"]`);
+    const menu = [...(row?.querySelectorAll(".row-menu-btn") ?? [])].find((button) => button.getClientRects().length > 0);
+    menu?.focus();
+    return;
+  }
   const line = e.target.closest("g[data-gantt-relation]");
   if (!line || (e.key !== "Enter" && e.key !== " ")) return;
   e.preventDefault();
   openGanttRelation(line);
 });
 document.addEventListener("click", (e) => {
+  const insertion = e.target.closest("[data-gantt-insert]");
+  if (insertion) {
+    state.insertBefore = insertion.dataset.ganttInsert;
+    state.insertOrigin = insertion.closest("[data-row-id]")?.dataset.rowId;
+    SQ.redraw();
+    focusInsertDraft();
+    return;
+  }
+  const chip = e.target.closest("[data-gantt-insert-due-chip]");
+  if (chip) {
+    if (chip.nextElementSibling.hidden) openInsertDue(chip);
+    else closeInsertDue(chip.nextElementSibling);
+    return;
+  }
+  const panel = document.querySelector("[data-gantt-insert-due-panel]:not([hidden])");
+  if (panel && e.target.closest("[data-gantt-insert-clear]")) {
+    panel.querySelector("[data-gantt-insert-due]").value = "";
+    showInsertDue(panel.closest(".draft-attrs"), "");
+    closeInsertDue(panel, { focus: true });
+    return;
+  }
+  if (panel && !panel.contains(e.target)) closeInsertDue(panel);
+  if (e.target.closest("[data-gantt-insert-submit]")) {
+    createSampleGanttIssue();
+    return;
+  }
   const relation = e.target.closest("[data-gantt-relation]");
   if (relation) {
     openGanttRelation(relation);
