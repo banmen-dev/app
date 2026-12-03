@@ -3221,7 +3221,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-insert-draft :is(.draft-row > .btn, .draft-attrs .chip-btn) { min-height: 44px; }
   .gantt-insert-draft .draft-attrs .chip-btn::after { content: none; }
 }
-@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+@media (width > 760px) and (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .gantt-gap {
     position: absolute;
     display: block;
