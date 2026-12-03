@@ -47,7 +47,7 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');
   await expect(group.getByText('サブタスクはまだありません')).toBeVisible();
 
-  // ストーリーの末尾の「タスクを足す」の空の行で、その下に作る。ポイントは作った後に行のチップで選ぶ
+  // 親の詳細からサブタスクを作り、木に戻って行のチップでポイントを選ぶ
   await addTaskRow(page, '付与のバッチを書く', 'ポイント制度を公開する');
   await expect(group.locator('.tree-children')).toBeVisible();
   // トーストには親の題を添える
@@ -55,7 +55,7 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
     page.getByRole('status').filter({ hasText: 'ストーリー「ポイント制度を公開する」の末尾に足しました' }),
   ).toBeVisible();
 
-  // 読み直さずに、親の配下に出る。「全体」のポイントには足される
+  // 親の配下に出る。ポイントを付けると親の「全体」に足される
   const row = group.locator('.entry', { hasText: '付与のバッチを書く' });
   await expect(row).toHaveCount(1);
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');

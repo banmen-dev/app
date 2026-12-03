@@ -66,7 +66,12 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await addTaskRow(page, first, parent);
 
   const tree = page.locator('.tree');
-  await tree.getByRole('link', { name: parent, exact: true }).click();
+  const parentLink = page.getByRole('link', { name: parent, exact: true });
+  const group = tree.locator(':scope > .tree-group', { has: parentLink });
+  const toggle = group.locator('.tree-row .tree-caret');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await group.getByRole('link', { name: parent, exact: true }).click();
   const drawer = page.getByRole('dialog', { name: parent, exact: true });
   const section = drawer.getByRole('region', { name: 'サブタスク', exact: true });
   const field = section.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
@@ -87,9 +92,9 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await expect(field).toHaveValue('');
   await drawer.getByRole('button', { name: '閉じる', exact: true }).click();
   await expect(drawer).toBeHidden();
-  const group = page.locator('.tree > .tree-group', {
-    has: page.getByRole('link', { name: parent, exact: true }),
-  });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(group.getByRole('link', { name: second, exact: true })).toBeVisible();
   await expect(group.locator('.entry-title')).toHaveText([first, second]);
   await expect(group.locator('.draft-row')).toHaveCount(0);
 

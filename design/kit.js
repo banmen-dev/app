@@ -1617,7 +1617,7 @@
         ${done ? completedTasks(key, list.filter(x => x.doneAt), { title: st.title, tail }) : ""}${!list.length ? `<p class="tree-folded"${dropAttr(tail)}>${t("task")}はまだありません</p>` : ""}</div>
     </div>`;
   }
-  // 木の行の開閉。行（div）の中の caret のボタンだけが開閉を受け持ち。題は詳細を開く
+  // 木の行の開閉。行（div）の中の caret のボタンだけが開閉を受け持つ。題は詳細を開く
   function treeCaret(bodyId, title) {
     return `<button class="tree-caret" type="button" aria-expanded="true" aria-controls="${bodyId}" aria-label="${esc(title)}を閉じる" data-tree-toggle="${bodyId}" data-tree-title="${esc(title)}">${icon("chevron")}</button>`;
   }
