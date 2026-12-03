@@ -60,8 +60,9 @@ const SCHEDULED_ONLY = new Set([
 ]);
 const SCHEDULED_DIR = 'src/server/scheduled/';
 // 組織の外の操作の文脈（src/server/operations/account.ts）だけが使える db/ の関数。
-// readBillingOrganizationSummary は、承諾済みの担当者かを共通の表で確かめ、1組織の人数と容量の合計の2値だけを返す口
-const ACCOUNT_ONLY = new Set(['readBillingOrganizationSummary']);
+// readBillingOrganizationSummary は、承諾済みの担当者かを共通の表で確かめ、1組織の人数と容量の合計の2値だけを返す口。
+// appendBillingChangeLog は、請求管理者が担当組織のプランを変えた操作を、その組織の変更の履歴に1行足す口
+const ACCOUNT_ONLY = new Set(['readBillingOrganizationSummary', 'appendBillingChangeLog']);
 const ACCOUNT_FILE = 'src/server/operations/account.ts';
 // 第2引数に名前を取って、プロパティを読む関数
 const PROPERTY_READERS = new Set(['get', 'getOwnPropertyDescriptor']);
@@ -93,7 +94,7 @@ const rule = {
       operatorToolsOnly:
         '運用者の履歴の関数、管理者の指名し直しの関数、組織をまたいで数える関数は、運用者の道具（src/server/operations/operator-tools.ts）だけが使う。処理には道具が包んだ関数を渡す',
       accountOnly:
-        '請求管理者に見せる使用量の集計は、組織の外の操作の文脈（src/server/operations/account.ts）だけが使う。請求の操作には account.billingOrganization を通して渡す',
+        '請求管理者の使用量の集計と、請求管理者の操作の履歴は、組織の外の操作の文脈（src/server/operations/account.ts）だけが使う。請求の操作には account.billingOrganization と account.logBillingPlanChange を通して渡す',
       scheduledOnly:
         '定期処理専用の関数は、定期処理（src/server/scheduled/）のファイルだけが使う。ほかの処理から組織の確認を経ずに組織のデータを読み書きさせない',
       createRequire:

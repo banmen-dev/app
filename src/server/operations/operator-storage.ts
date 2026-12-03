@@ -16,7 +16,7 @@ export const organizationStorageUpdateOperation = implement(
   organizationStorageUpdate,
   async ({ db, operator, input }) => {
     const at = now();
-    const current = await readOrganizationWithContract(db, input.slug);
+    const current = await readOrganizationWithContract(db, input.slug, { kind: 'operator' });
     const due =
       current.suspended_at !== null && (isPurgeDue(current.purge_on, at) || Number(current.due_in_database) === 1);
     if (due) throw new ApiError(409, 'purge_due');

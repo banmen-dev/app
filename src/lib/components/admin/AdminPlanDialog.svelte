@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { z } from 'zod';
   import type { organizationContract } from '../../../shared/operations/operator/index.ts';
+  import { billingPlanChange } from '../../../shared/operations/billing.ts';
   import { organizationInfo, organizationPlanChange } from '../../../shared/operations/organization/index.ts';
   import {
     selfServePlans,
@@ -27,7 +28,9 @@
   // 変えた後の上限（追加容量の口数は残す）と、今の人数と合計が超えるときの注意、ベータの間は無料であることを出す。
   // 添付ファイルと Wiki の合計は重い読み取りなので、プランの節を開いたときではなく、このダイアログを開いたときに読む。
   // 読む間は送らず（超過の注意を見ないまま下げないため）、読めなければ確かめられないことを出す。
-  // 結果は onfinish で渡し、プランの節が読み直す。書かれたか分からない失敗（5xx、通信の切れ）は、閉じたときに読み直す
+  // 結果は onfinish で渡し、プランの節が読み直す。書かれたか分からない失敗（5xx、通信の切れ）は、閉じたときに読み直す。
+  // 請求の画面（billing）からは、承諾済みの請求管理者が同じ規則で担当組織のプランを変える（billing-plan-change）。
+  // そのときは、請求の画面が読んだ合計（storage_used）を受け取り、開いたときに読み直さない
   type Outcome = PlanChangeOutcome | 'reload';
   type Contract = z.infer<typeof organizationContract>;
   type Target = {
@@ -36,8 +39,14 @@
     attachment_quota_bytes: number;
     seats_used: number;
     trial: boolean;
+    // 請求の画面が読んだ添付ファイルと Wiki の合計。無ければ開いたときに読む
+    storage_used?: number;
   };
-  let { slug, onfinish }: { slug: string; onfinish: (outcome: Outcome) => void } = $props();
+  let {
+    slug,
+    billing = false,
+    onfinish,
+  }: { slug: string; billing?: boolean; onfinish: (outcome: Outcome) => void } = $props();
 
   let open = $state(false);
   let dialog = $state<ReturnType<typeof Dialog>>();
@@ -94,10 +103,11 @@
     reloadOnClose = false;
     submitting = false;
     submitError = null;
-    storageUsed = null;
-    storageLoading = true;
+    storageUsed = current.storage_used ?? null;
+    storageLoading = current.storage_used === undefined;
     storageFailed = false;
     dialog?.show(trigger);
+    if (current.storage_used !== undefined) return;
     void callOperation(organizationInfo, { include_storage: true }, { slug }).then((result) => {
       if (mine !== generation) return;
       storageLoading = false;
@@ -130,11 +140,10 @@
     submitting = true;
     submitError = null;
     try {
-      const result = await callOperation(
-        organizationPlanChange,
-        { plan, billing_interval: interval, expected: target.contract },
-        { slug },
-      );
+      const body = { plan, billing_interval: interval, expected: target.contract };
+      const result = billing
+        ? await callOperation(billingPlanChange, { slug, ...body })
+        : await callOperation(organizationPlanChange, body, { slug });
       if (mine !== generation) return;
       const outcome = planChangeResultOf(result);
       if ('close' in outcome) {
@@ -240,7 +249,9 @@
       {#if target?.trial && !unchanged}
         <p class="field-hint">{t('operatorPlanTrialNote')}</p>
       {/if}
-      <p class="field-hint">{t('orgPlanChangeHistoryNote', { organization: t('organization') })}</p>
+      <p class="field-hint">
+        {t(billing ? 'billingPlanChangeHistoryNote' : 'orgPlanChangeHistoryNote', { organization: t('organization') })}
+      </p>
     </div>
     {#if submitError !== null}
       <div class="callout is-danger" role="alert"><Icon name="alert" /><span>{submitError}</span></div>

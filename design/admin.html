@@ -31,6 +31,7 @@ const AUDIT = {
   adminDesignated: (name) => `${name}を${t("admin")}に指名しました`,
   userDisabled: (name) => `${name}を無効にしました`,
   workspaceDeleted: (name) => `${t("workspace")}「${name}」を削除しました`,
+  planChanged: (terms) => { const [from, to] = terms.split(" → "); return `プランを${from}から${to}に変更しました`; },
 };
 const deletedStorage = SQ.first ? null : D.storage.deletedWorkspace;
 // お試しの節の状態。?trial=lastday（期限の当日）か ?trial=expired（期限を過ぎて、定期処理が止めるまでの間）で切り替える。
@@ -158,11 +159,11 @@ SQ.mount("admin", () => `
         ${Object.entries(SQ.PROVIDER).map(([v, name]) => `<label class="choice"><input type="radio" name="ai-provider" value="${v}" data-ai-provider ${D.ai.provider === v ? "checked" : ""} ${D.ai.enabled ? "" : "disabled"}><div><b>${name}</b><span>${v === "claude" ? "既定。Anthropic の API で呼びます" : "OpenAI の API で呼びます"}。送る先を変えても、できることは変わりません</span></div></label>`).join("")}</div>
       ${D.ai.enabled ? "" : `<p class="field-hint">送る先は、有効にすると選べます。</p>`}
       ${meter(D.ai.used, D.ai.limit, { unit: "百万トークン", note: `今月の利用。${D.ai.resets} に 0 に戻ります。縦の線は 80% の位置。上限は運用者が決めます。上限に達すると、その月は AI の機能が止まります。` })}`)}
-    ${setting("変更の履歴", `${t("admin")}の指名、運用者の操作、${t("workspace")}の作成・終了・削除など、${t("organization")}の単位の変更を新しい順に出します。${t("workspace")}の中の変更（${t("member")}の所属など）は出しません。`, !A.audit.length
+    ${setting("変更の履歴", `${t("admin")}の指名、運用者と請求管理者の操作、${t("workspace")}の作成・終了・削除など、${t("organization")}の単位の変更を新しい順に出します。${t("workspace")}の中の変更（${t("member")}の所属など）は出しません。`, !A.audit.length
       ? SQ.emptyState("clock", "まだ変更の履歴がありません", `${t("admin")}の指名や${t("workspace")}の作成をすると、ここに残ります。`)
       : `
       <div class="table-wrap"><table class="table is-stacked" aria-label="${t("organization")}の変更の履歴"><thead><tr><th>日時</th><th>した人</th><th>内容</th></tr></thead>
-        <tbody>${A.audit.map(([at, who, kind, name]) => `<tr><td class="mono">${at}</td><td data-label="した人">${who ? `<span class="person is-wrap">${avatarOf(who)}${esc(user(who).name)}</span>` : `<span class="props-note">運用者</span>`}</td><td class="is-wrap" data-label="内容">${esc(AUDIT[kind](name))}</td></tr>`).join("")}</tbody></table></div>
+        <tbody>${A.audit.map(([at, who, kind, name]) => `<tr><td class="mono">${at}</td><td data-label="した人">${who === "billing" ? `<span class="props-note">請求管理者</span>` : who ? `<span class="person is-wrap">${avatarOf(who)}${esc(user(who).name)}</span>` : `<span class="props-note">運用者</span>`}</td><td class="is-wrap" data-label="内容">${esc(AUDIT[kind](name))}</td></tr>`).join("")}</tbody></table></div>
       ${A.auditMore ? `<div class="form-actions"><button class="btn is-sm" type="button">古い履歴を読む</button></div>` : ""}`)}
   </div>`);
 // 自分用の名簿。見本だけのデータで操作を確かめる。

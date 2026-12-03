@@ -305,6 +305,7 @@ export async function createChangeLog(
     workspace_id: null,
     actor_user_id: null,
     operator: null,
+    billing_account_id: null,
     entity_type: 'organization',
     entity_id: organization.id,
     action: 'update',

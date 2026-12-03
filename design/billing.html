@@ -42,6 +42,8 @@ const ORGS = {
 const terms = (org) => t("planTerms").replace("{plan}", org.plan).replace("{interval}", org.interval);
 const stateChip = (org) => chip(t(org.state), org.state === "billingStateActive" ? "" : "is-warn");
 const planChip = (org) => org.plan === null ? chip(t("operatorPlanNone")) : chip(org.plan);
+// チーム用で個別でなく、利用中の組織だけ、組織の管理と同じ「プランを変える」を出す（停止中は変えられない）
+const changeable = (org) => !org.personal && !org.custom && org.state === "billingStateActive";
 const summary = (org) => `<section class="gate-sheet">
   ${title("billingSummary", org.name)}
   <dl class="props">
@@ -54,7 +56,9 @@ const summary = (org) => `<section class="gate-sheet">
   </dl>
   ${org.personal ? `<p class="props-note">${t("orgPlanPersonalNote")}</p>` : org.plan === null ? `<p class="props-note">${t("orgPlanNoneNote")}</p>` : ""}
   <p class="props-note">${t("billingUsageNote")}</p>
-  <div class="callout is-info">${icon("mail")}<span>${t(org.personal ? "orgPlanContactPersonal" : "orgPlanContact")}</span></div>
+  ${changeable(org) ? `<p class="props-note">${t("orgPlanBetaFree")}</p>
+  <div class="form-actions"><button class="btn" type="button" data-dialog="adminChangePlan">${t("orgPlanChangeAction")}</button></div>` : ""}
+  <div class="callout is-info">${icon("mail")}<span>${t(org.personal ? "orgPlanContactPersonal" : org.custom ? "orgPlanContactCustom" : org.state === "billingStateActive" ? "orgPlanContactExtra" : "orgPlanContact")}</span></div>
 </section>`;
 // 契約と使用量だけが読めなかったとき。担当者の紙はそのまま出す
 const summaryFailed = (org) => `<section class="gate-sheet">

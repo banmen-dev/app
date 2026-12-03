@@ -15,9 +15,25 @@ import {
 import { ApiError } from '../errors.ts';
 import { contractOf, type Contract } from './organization-contract.ts';
 
+// このアカウントが組織の承諾済みの請求管理者であること（共通の表の billing_administrators）。読む文と書く文の両方に置く
+const activeBillingAdmin = (eb: ExpressionBuilder<CommonTables, 'organizations'>, accountId: string) =>
+  eb.exists(
+    eb
+      .selectFrom('billing_administrators')
+      .select('billing_administrators.id')
+      .whereRef('billing_administrators.organization_id', '=', 'organizations.id')
+      .where('billing_administrators.account_id', '=', accountId)
+      .where('billing_administrators.status', '=', 'active'),
+  );
+
+// 契約を変える人。運用者（停止中も書ける）、組織の管理者、承諾済みの請求管理者（担当を読む文と書く文の両方で確かめる）。
+// 省ける引数にすると、請求管理者の確認の渡し忘れが型で見つからないので、必ず渡させる
+export type PlanWriter = { kind: 'operator' } | { kind: 'admin' } | { kind: 'billing'; accountId: string };
+
 // slug の組織と、その契約（無ければ null）。組織が無ければ 404（別の組織と存在しないものを分けない）。
+// 誰が変えるか（PlanWriter）は省けない。請求管理者（billing）なら、そのアカウントが承諾済みの担当である組織だけを読む（担当外も同じ 404）。
 // purge_on は organizations だけが持つ列なので、purgeDueInDatabase の式は結合した文でも organizations の列を指す
-export async function readOrganizationWithContract(db: CommonDb, slug: string) {
+export async function readOrganizationWithContract(db: CommonDb, slug: string, writer: PlanWriter) {
   const row = await db.first(
     db.statement((q) =>
       q
@@ -40,7 +56,10 @@ export async function readOrganizationWithContract(db: CommonDb, slug: string) {
           'organization_contracts.custom_member_limit',
           'organization_contracts.custom_attachment_quota_bytes',
         ])
-        .where('organizations.slug', '=', slug),
+        .where('organizations.slug', '=', slug)
+        .$if(writer.kind === 'billing', (query) =>
+          query.where((eb) => (writer.kind === 'billing' ? activeBillingAdmin(eb, writer.accountId) : eb.lit(true))),
+        ),
     ),
   );
   if (row === undefined) throw new ApiError(404, 'not_found');
@@ -87,9 +106,12 @@ export async function writeOrganizationPlan(
   terms: PlanTerms,
   expected: ExpectedContract,
   at: Date,
-  // 停止中の組織にも書くか。運用者は停止中も切り替えられる（再開はしない）。組織の管理者は停止中は変えない
-  options: { allowSuspended: boolean } = { allowSuspended: true },
+  // 誰が変えるか。運用者だけが停止中も切り替えられる（再開はしない）。組織の管理者と請求管理者は停止中は変えない。
+  // 請求管理者は、書く文にも、そのアカウントが今も承諾済みの担当者であることを条件に置く
+  writer: PlanWriter,
 ): Promise<PlanWriteResult> {
+  const allowSuspended = writer.kind === 'operator';
+  const billingAccountId = writer.kind === 'billing' ? writer.accountId : undefined;
   const due =
     current.suspended_at !== null && (isPurgeDue(current.purge_on, at) || Number(current.due_in_database) === 1);
   if (due) throw new ApiError(409, 'purge_due');
@@ -146,9 +168,10 @@ export async function writeOrganizationPlan(
       eb('organizations.id', '=', current.id),
       eb('organizations.member_limit', '=', current.member_limit),
       eb('organizations.attachment_quota_bytes', '=', current.attachment_quota_bytes),
-      options.allowSuspended
+      allowSuspended
         ? eb.or([eb('organizations.suspended_at', 'is', null), purgeNotDue(today)])
         : eb('organizations.suspended_at', 'is', null),
+      ...(billingAccountId === undefined ? [] : [activeBillingAdmin(eb, billingAccountId)]),
     ]);
 
   const [written] = await db.batch([
@@ -228,11 +251,23 @@ export async function writeOrganizationPlan(
     ),
   ]);
   if (written.changes === 0) {
+    // 請求管理者の変更で、読んだ後に担当を解除されていたら、担当外と同じ 404。
     // 停止中を許さない呼び出しで、読んだ後に停止されていたら、入口と同じ 403（競合の 409 と分ける）
-    if (!options.allowSuspended) {
+    if (!allowSuspended) {
       const row = await db.first(
-        db.statement((q) => q.selectFrom('organizations').select('suspended_at').where('id', '=', current.id)),
+        db.statement((q) =>
+          q
+            .selectFrom('organizations')
+            .select((eb) => [
+              'organizations.suspended_at',
+              (billingAccountId === undefined ? eb.lit(1) : activeBillingAdmin(eb, billingAccountId)).as(
+                'billing_active',
+              ),
+            ])
+            .where('organizations.id', '=', current.id),
+        ),
       );
+      if (billingAccountId !== undefined && !Number(row?.billing_active)) throw new ApiError(404, 'not_found');
       if (row?.suspended_at != null) throw new ApiError(403, 'organization_suspended');
     }
     throw new ApiError(409, 'conflict');

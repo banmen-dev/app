@@ -559,6 +559,8 @@ export const organizationTableColumns = {
     workspace_id: textOrNull,
     actor_user_id: textOrNull,
     operator: textOrNull,
+    // migrations/0057_add_change_log_billing_account.sql。請求管理者の操作のときの accounts の ID（外部キーは張らない）
+    billing_account_id: textOrNull,
     entity_type: text,
     entity_id: text,
     action: text,

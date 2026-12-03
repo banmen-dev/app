@@ -31,6 +31,8 @@ type HistoryRow = {
   workspace_name: string | null;
   // 運用者の操作か（operator の列が空でない）。SQLite の真偽は 0 と 1
   by_operator: unknown;
+  // 請求管理者の操作か（billing_account_id の列が空でない）。SQLite の真偽は 0 と 1
+  by_billing_admin: unknown;
 };
 
 type Changes = Record<string, unknown>;
@@ -207,9 +209,11 @@ function organizationEvent(changes: Changes, row: HistoryRow): HistoryEvent {
       const plan = planChange(changes);
       if (plan !== undefined) return plan;
       // 契約・追加容量の記録にも上限は入る。契約の項目が壊れた行を上限の直接変更として扱わない。
-      // 上限だけの行は、運用者の上限の変更か、同じ契約のまま上限だけを揃えた契約の変更（運用者か組織の管理者）が書く。
-      // 定期処理の行と、運用者と利用者の両方を持つ壊れた行は上限の変更にしない
-      const byOne = row.by_operator ? row.actor_user_id === null : row.actor_user_id !== null;
+      // 上限だけの行は、運用者の上限の変更か、同じ契約のまま上限だけを揃えた契約の変更（運用者、組織の管理者、請求管理者）が書く。
+      // 定期処理の行と、した人を2つ以上持つ壊れた行は上限の変更にしない
+      const byOne =
+        [Boolean(row.by_operator), row.actor_user_id !== null, Boolean(row.by_billing_admin)].filter(Boolean).length ===
+        1;
       if (byOne && !('plan' in changes || 'billing_interval' in changes)) {
         const memberLimit = limitChange(changes, 'member_limit');
         const quotaBytes = limitChange(changes, 'attachment_quota_bytes');
@@ -304,8 +308,9 @@ export function organizationHistoryStatement(db: OrganizationDb, before: Cursor 
         'cl.action',
         'cl.changes_json',
         'cl.actor_user_id',
-        // 運用者のログインの ID は読まず、運用者の操作かどうかだけを読む
+        // 運用者のログインの ID と請求管理者のアカウントの ID は読まず、運用者か請求管理者の操作かどうかだけを読む
         eb('cl.operator', 'is not', null).as('by_operator'),
+        eb('cl.billing_account_id', 'is not', null).as('by_billing_admin'),
         eb.case().when('au.login_subject', 'is not', null).then(eb.ref('au.name')).else(null).end().as('actor_name'),
         eb
           .case()
@@ -342,7 +347,9 @@ export const organizationHistoryOperation = implement(organizationHistory, async
         ? { kind: 'user', id: row.actor_user_id, name: row.actor_name }
         : row.by_operator
           ? { kind: 'operator' }
-          : { kind: 'system' },
+          : row.by_billing_admin
+            ? { kind: 'billing_admin' }
+            : { kind: 'system' },
     event: historyEvent(row),
   }));
   return {

@@ -14,7 +14,7 @@ import { readOrganizationWithContract, writeOrganizationPlan } from './organizat
 // 3. 書いたときだけ、組織の DB の change_logs に、契約の組と変わった列の前後の値で残す（失敗しても成功として返す）
 export const organizationPlanUpdateOperation = implement(organizationPlanUpdate, async ({ db, operator, input }) => {
   const at = now();
-  const current = await readOrganizationWithContract(db, input.slug);
+  const current = await readOrganizationWithContract(db, input.slug, { kind: 'operator' });
   const { changes, ...result } = await writeOrganizationPlan(
     db,
     current,
@@ -26,6 +26,7 @@ export const organizationPlanUpdateOperation = implement(organizationPlanUpdate,
     },
     input.expected,
     at,
+    { kind: 'operator' },
   );
   if (changes !== null) {
     await logOperatorChange(operator, {

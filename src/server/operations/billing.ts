@@ -5,6 +5,7 @@ import {
   billingInvitationRespond,
   billingAdminRemove,
   billingOrganizationSummary,
+  billingPlanChange,
   operatorBillingAdminInvite,
 } from '../../shared/operations/billing.ts';
 import { now } from '../../shared/clock.ts';
@@ -15,7 +16,9 @@ import {
   respondBillingInvitation,
   removeBillingAdministrator,
 } from '../db/index.ts';
+import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
+import { readOrganizationWithContract, writeOrganizationPlan } from './organization-plan-write.ts';
 
 export const myBillingOrganizationsOperation = implement(
   myBillingOrganizations,
@@ -45,6 +48,51 @@ export const billingAdminRemoveOperation = implement(billingAdminRemove, async (
   await removeBillingAdministrator(db, input.slug, input.administrator_id, accountId, now());
   return {};
 });
+// 請求管理者による担当組織の契約の変更（billing-plan-change）。規則は組織の管理者の organization-plan-change と同じ。
+// 順: 1. 共通の DB で、slug の組織をこのアカウントが承諾済みの担当である条件で読む（担当外と存在しない組織は 404）
+// 2. 停止中は 403、個別の契約は 409（custom_contract）
+// 3. 契約を書く（organization-plan-write.ts。書く文にも承諾済みの担当であることと停止していないことを条件に置く）
+// 4. 書いたときだけ、組織の DB の change_logs に請求管理者の操作として別の batch() で残す（履歴を書けなくても成功として返す）
+export const billingPlanChangeOperation = implement(billingPlanChange, async ({ db, accountId, account, input }) => {
+  const at = now();
+  const current = await readOrganizationWithContract(db, input.slug, { kind: 'billing', accountId });
+  if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
+  if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
+  const { changes, contract, member_limit, attachment_quota_bytes } = await writeOrganizationPlan(
+    db,
+    current,
+    {
+      plan: input.plan,
+      billing_interval: input.billing_interval,
+      custom_member_limit: null,
+      custom_attachment_quota_bytes: null,
+    },
+    input.expected,
+    at,
+    { kind: 'billing', accountId },
+  );
+  if (changes !== null) {
+    try {
+      await account.logBillingPlanChange(current.id, changes, at);
+    } catch (err) {
+      // 契約は書けているので投げない。欠けた行を補えるよう、組織の ID、変更の前後の値（プラン、周期、上限、日付だけ）、日時を残す
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          code: 'internal',
+          operation: billingPlanChange.name,
+          reason: '契約は書けたが、変更の履歴を書けなかった',
+          organizationId: current.id,
+          billingAccountId: accountId,
+          changes,
+          at: at.toISOString(),
+          error: err instanceof Error ? err.name : typeof err,
+        }),
+      );
+    }
+  }
+  return { contract, member_limit, attachment_quota_bytes };
+});
 export const operatorBillingAdminInviteOperation = implement(
   operatorBillingAdminInvite,
   async ({ db, accountId, input }) => inviteBillingAdministrator(db, input, accountId, now(), true),
@@ -56,5 +104,6 @@ export const billingOperations = [
   billingAdminInviteOperation,
   billingInvitationRespondOperation,
   billingAdminRemoveOperation,
+  billingPlanChangeOperation,
   operatorBillingAdminInviteOperation,
 ];
