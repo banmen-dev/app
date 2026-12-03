@@ -236,8 +236,9 @@
       const status = result?.status ?? followingStatus;
       if (status === 401) editing.onstale();
       if (result?.error?.code === 'workspace_closed') {
+        showToast(t('workspaceClosedReadOnly', { workspace: t('workspace') }), 'alert');
         editing.onstale();
-        return t('workspaceClosedReadOnly', { workspace: t('workspace') });
+        return null;
       }
       if (status !== 404 && status !== 409) {
         return t(position.kind === 'epic' ? 'epicCreateFailed' : 'storyCreateFailed');
