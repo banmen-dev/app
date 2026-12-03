@@ -3227,6 +3227,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-table .gantt-insert-draft td { border-block-start: 1px solid var(--color-accent); }
 .gantt-table .gantt-insert-draft:not([data-drop="into"]) td { background: var(--color-surface); }
 .gantt-insert-draft .draft-attrs { padding: 0 var(--space-3) var(--space-2); }
+.gantt-insert-draft .draft-row > .input::placeholder { color: var(--color-muted); opacity: 1; }
+.gantt-insert-draft .draft-attrs .chip-btn.is-unset { border-color: var(--color-control-edge); }
 @media (max-width: 760px) {
   .gantt-insert-draft td {
     scroll-margin-block-end: calc(var(--mobile-navigation-clearance) + env(safe-area-inset-bottom) + var(--space-2));

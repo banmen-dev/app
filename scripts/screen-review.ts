@@ -343,17 +343,24 @@ const screens: Record<ScreenReviewScreen, Screen> = {
   },
 };
 
+async function showGanttFooter(page: Page) {
+  await page.locator('.gantt-root-create').click();
+  if (page.viewportSize()!.width <= 760) {
+    // 最下段と凡例が固定メニューの上に見える、スクロール末尾を撮る。
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  }
+  await checkGanttDraftAlignment(page);
+}
+
 const ganttFooter: Screen = {
   prepare: prepareGantt,
   async app(page, origin, time) {
     await openGantt(page, origin, time);
-    await page.locator('.gantt-root-create').click();
-    await checkGanttDraftAlignment(page);
+    await showGanttFooter(page);
   },
   async reference(page, origin) {
     await page.goto(`${origin}/gantt.html?view=editing`, { waitUntil: 'domcontentloaded' });
-    await page.locator('.gantt-root-create').click();
-    await checkGanttDraftAlignment(page);
+    await showGanttFooter(page);
   },
 };
 
