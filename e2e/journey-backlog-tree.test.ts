@@ -1,4 +1,3 @@
-import { taskCreate } from '../src/shared/operations/task/index.ts';
 import { operationPath } from '../src/shared/operations/define.ts';
 import { workspaceClose } from '../src/shared/operations/workspace/index.ts';
 import { expect, test } from './fixtures.ts';
@@ -13,7 +12,6 @@ import {
   signIn,
   waitForResponses,
 } from './helpers.ts';
-import { routeOperation } from './operations.ts';
 import { journeyTitle, openMemberBacklog } from './task-journey-fixture.ts';
 
 test('エピック・ストーリー・タスクを起票し、並べ替えと親の移動が読み直しても残る', async ({ page, baseURL }) => {
@@ -72,17 +70,9 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   const drawer = page.getByRole('dialog', { name: parent, exact: true });
   const section = drawer.getByRole('region', { name: 'サブタスク', exact: true });
   const field = section.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
+  await expect(page).toHaveURL((url) => url.searchParams.has('story'));
   const url = new URL(page.url());
-  const slug = url.pathname.split('/')[1]!;
-  const unroute = await routeOperation(page, taskCreate, { slug }, async ({ input, fail }) => {
-    expect(input.story_id).toBe(url.searchParams.get('story'));
-    await fail(400, 'invalid_input');
-  });
   await field.fill(second);
-  await field.press('Enter');
-  await expect(section.getByRole('alert')).toContainText('タイトルに使えない文字');
-  await expect(field).toHaveValue(second);
-  await unroute();
   await field.press('Enter');
 
   await expect(section.getByRole('link')).toHaveText([first, second]);
@@ -113,7 +103,7 @@ test('ストーリーの詳細で足したサブタスクが配下の末尾と�
   await expect(gantt.getByRole('link', { name: third, exact: true })).toBeVisible();
 
   await signIn(page.context(), baseURL, 'admin');
-  const closed = await page.request.post(operationPath(workspaceClose, slug), {
+  const closed = await page.request.post(operationPath(workspaceClose, 'aoba'), {
     headers: { Origin: url.origin },
     data: { workspace_id: url.pathname.split('/').at(-1) },
   });

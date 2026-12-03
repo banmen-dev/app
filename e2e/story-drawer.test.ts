@@ -12,6 +12,7 @@ import { operationPath } from '../src/shared/operations/define.ts';
 import { categoryCreate } from '../src/shared/operations/definition/category.ts';
 import { storyGet } from '../src/shared/operations/story/story-get.ts';
 import { storyUpdate } from '../src/shared/operations/story/story-update.ts';
+import { taskCreate } from '../src/shared/operations/task/index.ts';
 import { routeOperation } from './operations.ts';
 import {
   addEpicRow,
@@ -343,6 +344,20 @@ test('引き出しから「完了にする」と「取り消す」ができる�
   const drawer = await openStory(page, '配下のないストーリー');
   const subtaskDraft = drawer.getByRole('textbox', { name: 'サブタスクを足す', exact: true });
   await expect(subtaskDraft).toBeVisible();
+  await expect(page).toHaveURL((url) => url.searchParams.has('story'));
+  const parentId = new URL(page.url()).searchParams.get('story');
+  const rejectCreate = await routeOperation(page, taskCreate, { slug: 'aoba' }, async ({ input, fail }) => {
+    expect(input.story_id).toBe(parentId);
+    await fail(400, 'invalid_input');
+  });
+  await subtaskDraft.fill('まだ作れないサブタスク');
+  await subtaskDraft.press('Enter');
+  const subtaskSection = drawer.getByRole('region', { name: 'サブタスク', exact: true });
+  await expect(subtaskSection.getByRole('alert')).toContainText('タイトルに使えない文字');
+  await expect(subtaskDraft).toHaveValue('まだ作れないサブタスク');
+  await subtaskDraft.press('Escape');
+  await expect(subtaskDraft).toHaveValue('');
+  await rejectCreate();
   const completed = waitForResponses(page, '/story-complete');
   await drawer.getByRole('button', { name: '完了にする' }).click();
   await completed;
