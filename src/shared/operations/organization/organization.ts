@@ -66,8 +66,8 @@ export const organizationInfo = defineOperation({
         seats_used: z.number().int(),
         // プランの変更を Stripe Checkout で行うか（Issue #1902）。false なら organization-plan-change で直接変える
         checkout_enabled: z.boolean(),
-        // Stripe のカスタマーポータルでプランと周期を変えられるか（Issue #1903）。checkout_enabled が真で、
-        // 組織の管理者用のポータルの設定があり、サブスクリプションの記録があるとき true。真なら画面は organization-portal-start を使う
+        // プランと支払いの周期の変更、支払い方法の更新ができる Stripe のカスタマーポータルを開けるか（Issue #1903、#1917）。
+        // Checkout が使え、管理者用の設定とサブスクリプションの記録があり、チーム用で個別契約でないとき true。真なら画面は organization-portal-start を使う
         portal: z.boolean(),
         // サブスクリプションの記録があるか（Issue #1903）。checkout_enabled が偽なら false。
         // 真で portal が偽なら、プランの変更は請求管理者に頼む
