@@ -7,7 +7,8 @@
 //    プランの変更しか開かないので、変えるものが無い）
 // 4. Stripe にポータルのセッションを作る。請求管理者はアカウントの既定の設定（configuration を送らず、戻り先は請求の画面）、
 //    組織の管理者はプランの変更だけの設定（戻り先は組織の管理の画面）。契約は書かない（反映は webhook）。
-//    停止中の組織でも開ける（請求書を見る、解約で止まった後の支払いの確かめ。組織の管理者は停止中の組織に入れない）
+//    請求管理者は停止中の組織でも開ける（請求書を見る、解約で止まった後の支払いの確かめ）。組織の管理者は、停止中（入口が断るが、
+//    読む間に止まったときも）を 403、自分用と個別の契約を 409 で断る（ポータルでプランを変えても webhook が契約に反映しないため）
 import { ApiError } from '../errors.ts';
 import { stripeCheckoutEnabled, stripePortalAdminConfiguration } from '../billing/stripe-config.ts';
 import { createPortalSessionUrl } from '../billing/stripe-portal.ts';
@@ -25,7 +26,12 @@ export async function startPortal(
   if (writer.kind === 'admin' && configuration === null) throw new ApiError(404, 'not_found');
   const planWriter: PlanWriter = writer.kind === 'admin' ? { kind: 'admin' } : writer;
   const current = await readOrganizationWithContract(commonDb(env), input.slug, planWriter);
-  if (writer.kind === 'admin' && current.id !== writer.organizationId) throw new ApiError(404, 'not_found');
+  if (writer.kind === 'admin') {
+    if (current.id !== writer.organizationId) throw new ApiError(404, 'not_found');
+    if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
+    if (current.kind === 'personal') throw new ApiError(409, 'conflict', { reason: 'personal_organization' });
+    if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
+  }
   const customer = await stripeCustomerOf(env, current.id);
   if (customer === null) throw new ApiError(409, 'conflict', { reason: 'no_customer' });
   if (writer.kind === 'admin' && customer.subscriptionId === null) {

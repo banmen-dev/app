@@ -193,7 +193,6 @@ async function prepareDelegatees(target: Target): Promise<void> {
   );
 }
 
-// 請求の組織外操作用に、呼ぶ本人へ独立した請求権限だけを用意する。
 // 組織に架空の Stripe の顧客（と、subscribed ならサブスクリプション）を結ぶ。同じ組織に2回呼んでも1行のまま（Issue #1903）
 async function linkStripeCustomer(organizationId: string, subscribed: boolean): Promise<void> {
   const db = commonDb(env);
@@ -214,6 +213,7 @@ async function linkStripeCustomer(organizationId: string, subscribed: boolean): 
   ]);
 }
 
+// 請求の組織外操作用に、呼ぶ本人へ独立した請求権限だけを用意する。
 async function billingFor(caller: Person, status: 'active' | 'pending' = 'active') {
   const organization = await createOrganization();
   const db = commonDb(env);

@@ -211,7 +211,7 @@
   }
 
   // 担当組織の Stripe のカスタマーポータル（支払い方法、請求書と領収書、解約、プランの変更）を開く（Issue #1903）。
-  // 送っている間は押し直せない。移るときは、画面が離れるまで押せないままにする（戻るで戻ったときの pageshow で戻す）
+  // 送っている間は押し直せない。移るときは、画面が離れるまで押せないままにする（戻るで戻ったときは、root のレイアウトが読み直す）
   let portalBusy = $state(false);
   async function openPortal(): Promise<void> {
     const slug = data.selected?.slug;
@@ -219,13 +219,16 @@
     const version = navigationVersion;
     portalBusy = true;
     const outcome = portalStartResultOf(await callOperation(billingPortalStart, { slug }));
+    // 送っている間に別の組織や画面へ移っていれば、移らず、その画面に知らせも出さない（作ったポータルは短い時間で切れる）
+    if (version !== navigationVersion) {
+      portalBusy = false;
+      return;
+    }
     if ('redirect' in outcome) {
       window.location.assign(outcome.redirect);
       return;
     }
     portalBusy = false;
-    // 送っている間に別の組織や画面へ移っていれば、その画面に知らせを出さない
-    if (version !== navigationVersion) return;
     if (outcome.error === 'unauthenticated') {
       window.location.assign(loginUrl(page.url));
       return;
@@ -251,12 +254,6 @@
   </p>
 {/snippet}
 
-<!-- ポータルから戻るで戻ったとき（ブラウザが画面を残していたとき）は、押せない状態のままにしない -->
-<svelte:window
-  onpageshow={(event) => {
-    if (event.persisted) portalBusy = false;
-  }}
-/>
 <svelte:head><title>{t('pageTitle', { page: t('billingTitle'), app: t('appName') })}</title></svelte:head>
 
 {#if data.failed}

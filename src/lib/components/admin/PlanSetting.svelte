@@ -60,20 +60,23 @@
     }
     dialog?.show({ ...plan, trial: trial.active }, trigger);
   }
-  // 送っている間は押し直せない。移るときは、画面が離れるまで押せないままにする（戻るで戻ったときの pageshow で戻す）
+  // 送っている間は押し直せない。移るときは、画面が離れるまで押せないままにする（戻るで戻ったときは、root のレイアウトが読み直す）
   let portalBusy = $state(false);
   async function openPortal(): Promise<void> {
     if (portalBusy) return;
     const openedFor = currentSlug;
     portalBusy = true;
     const outcome = portalStartResultOf(await callOperation(organizationPortalStart, {}, { slug: openedFor }));
+    // 送っている間に別の組織へ替わっていれば、移らず、その組織の画面に知らせも出さない（作ったポータルは短い時間で切れる）
+    if (openedFor !== currentSlug) {
+      portalBusy = false;
+      return;
+    }
     if ('redirect' in outcome) {
       window.location.assign(outcome.redirect);
       return;
     }
     portalBusy = false;
-    // 送っている間に別の組織へ替わっていれば、その組織の画面に知らせを出さない
-    if (openedFor !== currentSlug) return;
     if (outcome.error === 'unauthenticated') {
       window.location.assign(loginUrl(page.url));
       return;
@@ -118,11 +121,6 @@
   }
 </script>
 
-<svelte:window
-  onpageshow={(event) => {
-    if (event.persisted) portalBusy = false;
-  }}
-/>
 <Setting title={t('orgPlanTitle')} description={t('orgPlanDesc')}>
   <SectionBoundary {section} failedTitle={t('orgPlanLoadFailed')} refreshFailedText={t('orgPlanRefreshFailed')}>
     {#if plan !== null}<PlanDetails {plan} {kind} onchange={openDialog} busy={portalBusy} />{/if}

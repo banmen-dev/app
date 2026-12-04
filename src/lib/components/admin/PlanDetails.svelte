@@ -81,6 +81,7 @@
       class="btn"
       type="button"
       aria-disabled={busy}
+      aria-busy={busy}
       onclick={(event) => {
         if (!busy) onchange?.(event.currentTarget);
       }}

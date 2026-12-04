@@ -378,9 +378,9 @@ Checkout の戻り先（#1902）。`organization-checkout-start` と `billing-ch
 入口の出し分け（`checkout_enabled` と同じく、フラグがオフなら Stripe を一切呼ばない）。
 
 - 請求管理者（`billing-portal-start`、`billing-organization-summary` の `portal`）: Checkout が使える（`stripeCheckoutEnabled`）ことと、Stripe の顧客が組織に結ばれていること。サブスクリプションの記録が無くても（顧客だけが結ばれた）開ける。停止中の組織でも開ける（請求書を見る、解約で止まった後の支払いの確かめ）。顧客が無い組織は 409 の `conflict`（`details.reason` が `no_customer`。自分用の組織は顧客が結ばれないので同じ）
-- 組織の管理者（`organization-portal-start`、`organization-info` の `plan.portal`）: Checkout が使える、`STRIPE_PORTAL_ADMIN_CONFIGURATION` が合う、サブスクリプションの記録がある。顧客が無ければ 409（`no_customer`）、記録が無ければ 409（`no_subscription`。プランの変更しか開かないので、変えるものが無い）
+- 組織の管理者（`organization-portal-start`、`organization-info` の `plan.portal`）: Checkout が使える、`STRIPE_PORTAL_ADMIN_CONFIGURATION` が合う、サブスクリプションの記録がある。顧客が無ければ 409（`no_customer`）、記録が無ければ 409（`no_subscription`。プランの変更しか開かないので、変えるものが無い）。自分用の組織は 409（`personal_organization`）、個別の契約の組織は 409（`custom_contract`）で、`plan.portal` も偽（ポータルでプランを変えても webhook が契約に反映しないため）。読む間に停止された組織は 403（`organization_suspended`）。請求管理者は、個別の契約の組織でも支払い方法と請求書のためにポータルを開ける。個別の契約にするときは、先に Stripe でサブスクリプションを解約する（上の「契約への反映」）
 - サブスクリプションの記録がある組織（`subscribed`）の「プランを変える」は、Checkout を作らない（作っても 409 の `subscription_exists`）。請求管理者の画面は「支払いを管理する」だけを出し、組織の管理者はポータルが開ければ同じ「プランを変える」でポータルへ移り、開けなければ請求管理者に頼む案内を出す
-- ポータルの URL は `https://billing.stripe.com/` で始まるものだけを返す。形が違う応答、Stripe の失敗、キーの欠けは 503 の `unavailable`。戻り先は `PUBLIC_ORIGIN` から作り、入力から受け取らない。API トークンでは `billing-portal-start` を呼べない（Cookie のセッションだけ）。回数は操作ごとにアカウントあたり10分に10回
+- ポータルの URL は `https://billing.stripe.com/` で始まるものだけを返す。形が違う応答、Stripe の失敗、キーの欠けは 503 の `unavailable`。戻り先は `PUBLIC_ORIGIN` から作り、入力から受け取らない。API トークンでは `billing-portal-start` を呼べない（Cookie のセッションだけ）。`organization-portal-start` は組織の中の操作なので、管理者の書き込みの権限を持つ API トークン（CLI と MCP）からも呼べる（`organization-checkout-start` と同じ。開けるのはプランの変更だけの設定）。回数は操作ごとにアカウントあたり10分に10回
 - ログは1行の JSON（`source: "stripe_portal"`、`organizationId`、`result`（`stripe_failed`、`invalid_url`）、`status`、`type`、`code`）。本文、キー、顧客のメール、ポータルの URL は出さない。ポータルが開かないという連絡では、まずこのログの `status` と `code` を見る（`resource_missing` は結んだ顧客が Stripe に無い、`invalid_request_error` で configuration を指すときは設定の ID がそのモードに無い、など）
 
 契約へ反映する処理の決まり（`src/server/billing/stripe-handlers.ts`）。

@@ -151,6 +151,7 @@
       class="btn"
       type="button"
       aria-disabled={portalBusy}
+      aria-busy={portalBusy}
       aria-describedby="billing-portal-note"
       onclick={(event) => {
         if (!portalBusy) onportal?.(event.currentTarget);

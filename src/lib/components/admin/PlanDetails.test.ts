@@ -236,3 +236,41 @@ test('個別の契約と自分用の組織は、変える道があってもボ�
   });
   expect(personal).not.toContain('<button');
 });
+
+// Stripe のカスタマーポータル（Issue #1903）。組織の管理者は、組織管理者用の設定があるときだけプランの変更をポータルで行う
+const subscribedPlan = (portal: boolean) => ({
+  contract: {
+    custom_member_limit: null,
+    custom_attachment_quota_bytes: null,
+    plan: 'team' as const,
+    billing_interval: 'monthly' as const,
+    extra_10gb_units: 0,
+    extra_50gb_units: 0,
+  },
+  member_limit: 15,
+  attachment_quota_bytes: 30 * GIB,
+  seats_used: 1,
+  checkout_enabled: true,
+  portal,
+  subscribed: true,
+});
+const noop = () => {};
+
+test('サブスクリプションがあり、組織の管理者にポータルを開けないときは「プランを変える」を出さず、請求管理者に頼む案内を出す', () => {
+  const body = bodyOf({ kind: 'team', plan: subscribedPlan(false), onchange: noop });
+  expect(body).not.toContain('プランを変える');
+  expect(body).toContain('プランの変更は請求管理者に頼んでください。');
+});
+
+test('ポータルを開けるときは「プランを変える」を出し、頼む案内は出さない', () => {
+  const body = bodyOf({ kind: 'team', plan: subscribedPlan(true), onchange: noop });
+  expect(body).toContain('プランを変える');
+  expect(body).not.toContain('プランの変更は請求管理者に頼んでください。');
+});
+
+test('送っている間（busy）は「プランを変える」を aria-disabled と aria-busy にする', () => {
+  const body = bodyOf({ kind: 'team', plan: subscribedPlan(true), onchange: noop, busy: true });
+  expect(body).toMatch(/<button[^>]*aria-disabled="true"[^>]*aria-busy="true"[^>]*>\s*プランを変える/);
+  const idle = bodyOf({ kind: 'team', plan: subscribedPlan(true), onchange: noop });
+  expect(idle).not.toMatch(/aria-disabled="true"/);
+});

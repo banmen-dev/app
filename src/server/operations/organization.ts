@@ -105,7 +105,8 @@ export const organizationInfoOperation = implement(
             // プランの変更を Stripe Checkout で行うか（請求のフラグがオンで、キーと Price の対応が揃っているとき。Issue #1902）
             checkout_enabled: tools.checkoutEnabled(),
             // カスタマーポータルの入口（Issue #1903）。共通の表の stripe_customers だけを別の文で読み、組織の中の表とは結合しない
-            portal: portalState.portal,
+            // 個別の契約と自分用の組織は、ポータルでプランを変えても契約に反映されないので開かない
+            portal: portalState.portal && organization.kind === 'team' && contractOf(planRow)?.plan !== 'custom',
             subscribed: portalState.subscribed,
           };
 

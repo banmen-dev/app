@@ -791,3 +791,48 @@ describe('画面の出し分け: organization-info の plan.portal と subscribe
     }
   });
 });
+
+// レビューで見つかった筋（PR の前の点検）
+describe('レビューの指摘: 組織の管理者のポータルは、契約に反映できる組織だけ', () => {
+  async function setContractPlan(organization: { id: string }, plan: 'custom') {
+    const db = commonDb(env);
+    await db.batch([
+      db.statement((q) =>
+        q
+          .updateTable('organization_contracts')
+          .set({ plan, custom_member_limit: 80, custom_attachment_quota_bytes: 200 * 1024 ** 3 })
+          .where('organization_id', '=', organization.id),
+      ),
+    ]);
+  }
+
+  test('個別の契約の組織は、サブスクリプションの記録があっても 409（custom_contract）で、Stripe を呼ばず、plan.portal は偽', async () => {
+    const { organization, admin } = await subscribedTeam('custom');
+    await setContractPlan(organization, 'custom');
+    const stripe = fakeStripe();
+    await expectError(await orgPortal(stripe.app, organization, admin), 409, 'conflict', 'custom_contract');
+    expect(stripe.fetcher).not.toHaveBeenCalled();
+    const res = await post(createApp(implementedOperations), organizationInfo, {
+      slug: organization.slug,
+      token: admin.token,
+      body: { include_plan: true },
+      env: portalEnv(),
+    });
+    expect(((await res.json()) as { plan: { portal: boolean } }).plan.portal).toBe(false);
+  });
+
+  test('請求管理者の要約は、Checkout が使えなければ、サブスクリプションの記録があっても subscribed も偽', async () => {
+    const organization = await createOrganization();
+    await linkCustomer(organization, 'cus_FAKE1903subOff', 'sub_FAKE1903subOff');
+    const admin = await billingAdmin(organization);
+    for (const off of [testEnv, portalEnv({ STRIPE_BILLING_ENABLED: 'false' }), portalEnv({ STRIPE_SECRET_KEY: '' })]) {
+      const res = await post(createApp(implementedOperations), billingOrganizationSummary, {
+        token: admin.token,
+        body: { slug: organization.slug },
+        env: off,
+      });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { subscribed: boolean }).subscribed).toBe(false);
+    }
+  });
+});
