@@ -21,7 +21,11 @@ import {
 } from '../import/index.ts';
 import { syncConnection, type SyncResult } from '../import/sync.ts';
 import { ApiError } from '../errors.ts';
-import { stripeBillingEnabled, stripeCheckoutEnabled } from '../billing/stripe-config.ts';
+import {
+  stripeBillingEnabled,
+  stripeCheckoutEnabled,
+  stripePortalAdminConfiguration,
+} from '../billing/stripe-config.ts';
 import { startCheckout } from './checkout-start.ts';
 import { startPortal } from './portal-start.ts';
 import {
@@ -37,6 +41,7 @@ import {
   markAttachmentQuotaCheck,
   readOrganizationPlanRow,
   readOrganizationRow,
+  stripeCustomerOf,
   userAvatarsOf,
   type OrganizationPlanRow,
   type OrganizationActor,
@@ -66,6 +71,9 @@ export type OrganizationTools = {
   ): Promise<PlanWriteResult>;
   // プランの変更を Stripe Checkout で行うか（請求のフラグがオンで、キーと Price の対応が揃っているとき true。Issue #1902）
   checkoutEnabled(): boolean;
+  // 管理者の画面がカスタマーポータルの入口を出すか（Issue #1903）。portal は checkoutEnabled が真で、組織の管理者用のポータルの設定があり、
+  // Stripe のサブスクリプションの記録がある。subscribed は記録があるか（checkoutEnabled が偽なら false。Stripe の記録は読まない）
+  readPortalState(): Promise<{ portal: boolean; subscribed: boolean }>;
   // 管理者が自分の組織の Checkout を作り、移る先の URL を返す（Stripe の呼び出しは env のキーで行い、契約は書かない）。
   // 請求のフラグがオフなら 404。停止中は 403、自分用、個別の契約、サブスクリプションを持つ組織は 409 の conflict
   startCheckout(input: { plan: SelfServePlan; billing_interval: BillingInterval }, at: Date): Promise<{ url: string }>;
@@ -161,6 +169,13 @@ export function organizationTools(
         );
       }),
     checkoutEnabled: () => admin(() => stripeCheckoutEnabled(env)),
+    readPortalState: () =>
+      admin(async () => {
+        if (!stripeCheckoutEnabled(env)) return { portal: false, subscribed: false };
+        const customer = await stripeCustomerOf(env, db.organizationId);
+        const subscribed = customer?.subscriptionId != null;
+        return { portal: subscribed && stripePortalAdminConfiguration(env) !== null, subscribed };
+      }),
     startCheckout: (input, at) =>
       admin(() =>
         startCheckout(env, importFetcher, { slug, ...input }, { kind: 'admin', organizationId: db.organizationId }, at),

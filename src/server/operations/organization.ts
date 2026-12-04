@@ -90,12 +90,12 @@ export const organizationInfoOperation = implement(
 
     // 契約は、管理画面のプランの節が明示した管理者の呼び出しでだけ読む。組織の枠とメンバーの呼び出しでは契約の表を引かない
     // 今の人数は組織の中の表だけを読む（共通の表と結合しない）
-    const [planRow, seats] =
+    const [planRow, seats, portalState] =
       actor.isAdmin && input.include_plan === true
-        ? await Promise.all([tools.readOrganizationPlan(), seatHoldersOf(db, at)])
-        : [null, null];
+        ? await Promise.all([tools.readOrganizationPlan(), seatHoldersOf(db, at), tools.readPortalState()])
+        : [null, null, null];
     const plan =
-      planRow === null || seats === null
+      planRow === null || seats === null || portalState === null
         ? null
         : {
             contract: contractOf(planRow),
@@ -104,6 +104,9 @@ export const organizationInfoOperation = implement(
             seats_used: seats.size,
             // プランの変更を Stripe Checkout で行うか（請求のフラグがオンで、キーと Price の対応が揃っているとき。Issue #1902）
             checkout_enabled: tools.checkoutEnabled(),
+            // カスタマーポータルの入口（Issue #1903）。共通の表の stripe_customers だけを別の文で読み、組織の中の表とは結合しない
+            portal: portalState.portal,
+            subscribed: portalState.subscribed,
           };
 
     return {

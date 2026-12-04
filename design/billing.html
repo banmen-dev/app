@@ -20,6 +20,7 @@
 // ?organization=aoba は契約と使用量・担当者・履歴、?operator=1 は最初の指名を確認する。
 // ?organization=fujino は未契約でお試し中、?organization=kaede は解約で停止して消す予定日を過ぎた組織、?organization=sakura は一時停止中の個別契約、
 // ?organization=own は自分用の組織、?organization=aoba&state=summaryFailed は契約と使用量だけが読めなかったときを確認する（#1241）。
+// ?organization=aoba&state=portal は Stripe の顧客とサブスクリプションがある組織で、「支払いを管理する」（カスタマーポータル）が出る状態を確認する（#1903）。
 const { esc, icon } = SQ;
 const t = (key) => SQ.t(key).replaceAll("{organization}", SQ.t("organization")).replaceAll("{admin}", SQ.t("admin"));
 const params = new URLSearchParams(location.search);
@@ -43,7 +44,9 @@ const terms = (org) => t("planTerms").replace("{plan}", org.plan).replace("{inte
 const stateChip = (org) => chip(t(org.state), org.state === "billingStateActive" ? "" : "is-warn");
 const planChip = (org) => org.plan === null ? chip(t("operatorPlanNone")) : chip(org.plan);
 // チーム用で個別でなく、利用中の組織だけ、組織の管理と同じ「プランを変える」を出す（停止中は変えられない）
-const changeable = (org) => !org.personal && !org.custom && org.state === "billingStateActive";
+// サブスクリプションがある組織（state=portal）は、プランの変更も Stripe のカスタマーポータルで行うので、Checkout の「プランを変える」を出さない
+const portalOn = (org) => state === "portal" && !org.personal;
+const changeable = (org) => !org.personal && !org.custom && org.state === "billingStateActive" && !portalOn(org);
 // お試しの期限切れか解約で止まった組織（repurchase）は、停止中の案内の下に「プランを買い直す」を出す（支払いが済むと自動で再開する）
 const summary = (org) => `<section class="gate-sheet">
   ${title("billingSummary", org.name)}
@@ -59,6 +62,9 @@ const summary = (org) => `<section class="gate-sheet">
   <p class="props-note">${t("billingUsageNote")}</p>
   ${changeable(org) ? `<p class="props-note">${t("orgPlanBetaFree")}</p>
   <div class="form-actions"><button class="btn" type="button" data-dialog="adminChangePlan">${t("orgPlanChangeAction")}</button></div>` : ""}
+  ${portalOn(org) ? `<p class="props-note">${t("billingPortalPlanNote")}</p>
+  <div class="form-actions"><button class="btn" type="button" aria-describedby="billing-portal-note" data-toast="見本のため、Stripe の画面へは移りません">${t("billingPortalAction")}</button></div>
+  <p class="props-note" id="billing-portal-note">${t("billingPortalNote")}</p>` : ""}
   <div class="callout is-info">${icon("mail")}<span>${t(org.personal ? "orgPlanContactPersonal" : org.custom ? "orgPlanContactCustom" : org.state === "billingStateActive" ? "orgPlanContactExtra" : "orgPlanContact")}</span></div>
   ${org.repurchase ? `<div class="form-actions"><button class="btn" type="button" data-dialog="adminChangePlan">${t("billingRepurchaseAction")}</button></div>
   <p class="props-note">${t("billingRepurchaseNote")}</p>` : ""}
@@ -98,7 +104,7 @@ SQ.mount("billing", () => `
       <a href="billing.html?operator=1">${t("billingBootstrap")}</a> ·
       <a href="billing.html?organization=fujino">${t("operatorPlanNone")}</a> · <a href="billing.html?organization=kaede">${t("billingStateCancelled")}</a> ·
       <a href="billing.html?organization=sakura">${t("billingStateSuspended")}</a> · <a href="billing.html?organization=own">${t("personalOrganizationName")}</a> ·
-      <a href="billing.html?organization=aoba&amp;state=summaryFailed">${t("billingSummaryLoadFailed")}</a> · <a href="billing.html?organization=aoba&amp;state=summaryRetrying">${t("billingSummaryRetrying")}</a> · <a href="billing.html?organization=aoba&amp;state=summaryRetryFailed">${t("billingSummaryRetryFailed")}</a> · <a href="billing.html?organization=hinata">${t("trialExpired")}</a>
+      <a href="billing.html?organization=aoba&amp;state=summaryFailed">${t("billingSummaryLoadFailed")}</a> · <a href="billing.html?organization=aoba&amp;state=summaryRetrying">${t("billingSummaryRetrying")}</a> · <a href="billing.html?organization=aoba&amp;state=summaryRetryFailed">${t("billingSummaryRetryFailed")}</a> · <a href="billing.html?organization=hinata">${t("trialExpired")}</a> · <a href="billing.html?organization=aoba&amp;state=portal">${t("billingPortalAction")}</a>
     </p>
   </section>
   ${state === "failed" ? "" : state === "refreshFailed" ? `<section class="gate-sheet"><p class="field-error" role="alert">${t("billingRefreshFailed")}</p><a class="btn is-sm" href="billing.html">${t("retry")}</a></section>` : selected ? `

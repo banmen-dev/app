@@ -32,7 +32,10 @@
     "STRIPE_BILLING_ENABLED": "false",
     // プランと支払いの周期を Stripe の Price の ID に対応させる JSON の文字列。キーは small、team、business、pro の
     // monthly と yearly の8つ（team:monthly など）、値は price_ で始まる ID。Price の ID は秘密でないので vars に置く。空のままなら対応なし
-    "STRIPE_PRICES": ""
+    "STRIPE_PRICES": "",
+    // 組織の管理者に開く Stripe のカスタマーポータルの設定（プランと支払いの周期の変更だけを有効にしたもの）の ID（bpc_ で始まる）。
+    // 秘密でないので vars に置く。空か形が合わなければ、組織の管理の画面からポータルを開く入口を出さない（請求管理者は既定の設定を開く）
+    "STRIPE_PORTAL_ADMIN_CONFIGURATION": ""
   },
   // database_id を替えるときは scripts/preview-config.ts の PRODUCTION_DATABASE_ID も同じ ID にする。替えた版を出した時点で本番は
   // その D1 に切り替わり、空の D1 なら全マイグレーションを当てた空の本番になる。データを写し終えてから出す

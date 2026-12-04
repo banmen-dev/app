@@ -165,6 +165,12 @@ export const dictionary = defineDictionary({
   // 解約かお試しの期限切れで止まった組織を、請求管理者がプランを買い直して自動で再開する（#1907）。ボタンは Checkout のダイアログを開く
   billingRepurchaseAction: 'プランを買い直す',
   billingRepurchaseNote: '支払いが済むと、{organization}は使えるようになります。',
+  // Stripe のカスタマーポータル（支払い方法、請求書と領収書、解約、プランの変更。#1903）。顧客が結ばれた組織の請求の画面に出す。
+  // サブスクリプションがあれば、プランの変更もポータルで行う（「プランを変える」の Checkout は出さない）
+  billingPortalAction: '支払いを管理する',
+  billingPortalNote: '支払い方法、請求書と領収書、解約は Stripe の画面で行います。',
+  billingPortalPlanNote: 'プランの変更も Stripe の画面で行います。',
+  billingPortalFailed: '支払いの管理の画面を開けませんでした。もう一度試してください。',
 
   delegateeEmptyText: 'サブタスクの引き出しで新しい名前を入力すると、名簿に追加できます。',
   delegateeAssignFailed: '依頼先を変更できませんでした。サブタスクの状態や名簿を確認し、もう一度選んでください。',
@@ -2190,8 +2196,10 @@ export const dictionary = defineDictionary({
   // 支払いの画面から戻ったとき（?checkout=success と ?checkout=cancel）
   orgPlanCheckoutSuccess: '支払いを受け付けました。反映まで少し時間がかかることがあります',
   orgPlanCheckoutCancel: '支払いを取りやめました',
-  // サブスクリプションを持つ組織（409 の subscription_exists）。支払いの管理の画面の入口は #1903
+  // サブスクリプションを持つ組織（409 の subscription_exists）。支払いの管理の画面（Stripe のカスタマーポータル）の入口は #1903
   orgPlanCheckoutExists: 'プランの変更は支払いの管理の画面で行います',
+  // サブスクリプションを持つ組織で、組織の管理者用のポータルの設定が無いとき。請求管理者は支払いの管理の画面でプランも変えられる（#1903）
+  orgPlanAskBillingAdmin: 'プランの変更は請求管理者に頼んでください。',
   // 自分用の組織。プランはパーソナルに固定で、運用者も変えない（organization-plan-update は 409）。追加容量だけは足せる（docs/business.md の「追加容量」）
   orgPlanPersonalNote: '自分用の{organization}は、人数が本人1人のパーソナルに決まっています。',
   orgPlanContactPersonal: '容量を足すときは、運用者に問い合わせてください。',

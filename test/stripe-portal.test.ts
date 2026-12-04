@@ -585,8 +585,7 @@ describe('Stripe の失敗', () => {
   });
 
   test('Stripe が返した URL が https://billing.stripe.com/ で始まらなければ返さず 503 の unavailable', async () => {
-    const { organization, admin } = await subscribedTeam('badUrl');
-    const billing = await billingAdmin(organization);
+    const { organization } = await subscribedTeam('badUrl');
     const urls: unknown[] = [
       'https://evil.example/p/session/test_FAKE',
       'http://billing.stripe.com/p/session/test_FAKE',
@@ -601,6 +600,9 @@ describe('Stripe の失敗', () => {
       undefined,
     ];
     for (const url of urls) {
+      // 1人で 11 回呼ぶと、回数の上限（10 分に 10 回）に当たるので、周ごとに請求管理者と組織の管理者を足す
+      const billing = await billingAdmin(organization);
+      const admin = await createPerson({ organization, admin: true });
       const stripe = fakeStripe(() => Response.json({ id: 'bps_FAKE', object: 'billing_portal.session', url }));
       for (const res of [
         await billingPortal(stripe.app, organization.slug, billing),

@@ -27,6 +27,8 @@ const summary: Summary = {
   usage: { seats_used: 3, attachment_used_bytes: 0 },
   checkout_enabled: false,
   repurchase: false,
+  portal: false,
+  subscribed: false,
 };
 
 type Row = { slug: string; name: string; kind: 'team' | 'personal'; plan: string | null; state: string };

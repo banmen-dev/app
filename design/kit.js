@@ -242,6 +242,11 @@
     // 解約かお試しの期限切れで止まった組織を、請求管理者がプランを買い直して自動で再開する（#1907）
     billingRepurchaseAction: 'プランを買い直す',
     billingRepurchaseNote: '支払いが済むと、{organization}は使えるようになります。',
+    // Stripe のカスタマーポータル（#1903）
+    billingPortalAction: '支払いを管理する',
+    billingPortalNote: '支払い方法、請求書と領収書、解約は Stripe の画面で行います。',
+    billingPortalPlanNote: 'プランの変更も Stripe の画面で行います。',
+    billingPortalFailed: '支払いの管理の画面を開けませんでした。もう一度試してください。',
     // 契約の表示（請求画面の見本が使う。組織の管理の画面の見本は文を直に書いている）
     orgTrialEndsOn: '{datetime} ごろに止まります',
     orgPlanTermsLabel: '契約',
@@ -265,6 +270,7 @@
     orgPlanCheckoutSuccess: '支払いを受け付けました。反映まで少し時間がかかることがあります',
     orgPlanCheckoutCancel: '支払いを取りやめました',
     orgPlanCheckoutExists: 'プランの変更は支払いの管理の画面で行います',
+    orgPlanAskBillingAdmin: 'プランの変更は請求管理者に頼んでください。',
     orgHistoryActorStripe: 'Stripe',
     planTerms: '{plan}・{interval}',
     operatorPlanNone: '未契約',

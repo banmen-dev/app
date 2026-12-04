@@ -66,6 +66,12 @@ export const organizationInfo = defineOperation({
         seats_used: z.number().int(),
         // プランの変更を Stripe Checkout で行うか（Issue #1902）。false なら organization-plan-change で直接変える
         checkout_enabled: z.boolean(),
+        // Stripe のカスタマーポータルでプランと周期を変えられるか（Issue #1903）。checkout_enabled が真で、
+        // 組織の管理者用のポータルの設定があり、サブスクリプションの記録があるとき true。真なら画面は organization-portal-start を使う
+        portal: z.boolean(),
+        // サブスクリプションの記録があるか（Issue #1903）。checkout_enabled が偽なら false。
+        // 真で portal が偽なら、プランの変更は請求管理者に頼む
+        subscribed: z.boolean(),
       })
       .nullable(),
     // 所属するワークスペース。closed_at は閉じた日時（閉じていなければ null）。組織の枠のメニューは閉じたものも並べ、組織のホームのワークスペースの面だけが閉じたものを外す

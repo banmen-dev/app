@@ -3,6 +3,5 @@
 export const STRIPE_PORTAL_URL_PREFIX = 'https://billing.stripe.com/';
 
 export function isStripePortalUrl(value: unknown): value is string {
-  void value;
-  throw new Error('未実装');
+  return typeof value === 'string' && value.startsWith(STRIPE_PORTAL_URL_PREFIX);
 }

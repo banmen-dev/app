@@ -14,16 +14,30 @@
   // 追加容量と個別の契約は運用者が変えるので、問い合わせの案内を出す（組織の管理のプランの節と同じ）。
   // 請求を始めている間（checkout_enabled）は、ベータの間は無料である案内を出さない（変えるときは Stripe の支払いの画面へ移る）。
   // 解約かお試しの期限切れで止まった組織（repurchase）は、停止中の案内の下に「プランを買い直す」を置き、同じ Checkout のダイアログを開く
-  // （支払いが済むと自動で再開する。運用者の停止と、消す予定日のある停止には出さない）
+  // （支払いが済むと自動で再開する。運用者の停止と、消す予定日のある停止には出さない）。
+  // Stripe の顧客が結ばれた組織（portal）は、「支払いを管理する」でカスタマーポータル（支払い方法、請求書と領収書、解約）を開く（onportal。Issue #1903）。
+  // サブスクリプションの記録がある組織（subscribed）は、プランの変更もポータルで行うので、「プランを変える」（Checkout）を出さない。
+  // ポータルは停止中の組織でも開ける（請求書を見る、解約で止まった後の支払いの確かめ）。送っている間（portalBusy）は押し直せない
   type Summary = OutputOf<typeof billingOrganizationSummary>;
-  let { summary, onchange }: { summary: Summary; onchange?: (trigger: HTMLElement) => void } = $props();
+  let {
+    summary,
+    onchange,
+    onportal,
+    portalBusy = false,
+  }: {
+    summary: Summary;
+    onchange?: (trigger: HTMLElement) => void;
+    onportal?: (trigger: HTMLElement) => void;
+    portalBusy?: boolean;
+  } = $props();
 
   const contract = $derived(summary.contract);
   const custom = $derived(contract?.plan === 'custom');
   // 停止中は変えられない（サーバーも 403 で断る）
   const changeable = $derived(
-    summary.kind === 'team' && !custom && summary.state === 'active' && onchange !== undefined,
+    summary.kind === 'team' && !custom && summary.state === 'active' && !summary.subscribed && onchange !== undefined,
   );
+  const portalShown = $derived(summary.portal && onportal !== undefined);
   const repurchasable = $derived(summary.repurchase && summary.state === 'suspended' && onchange !== undefined);
   const extras = $derived(
     contract === null
@@ -129,6 +143,23 @@
       {t('orgPlanChangeAction')}
     </button>
   </div>
+{/if}
+{#if portalShown}
+  {#if summary.subscribed}<p class="props-note">{t('billingPortalPlanNote')}</p>{/if}
+  <div class="form-actions">
+    <button
+      class="btn"
+      type="button"
+      aria-disabled={portalBusy}
+      aria-describedby="billing-portal-note"
+      onclick={(event) => {
+        if (!portalBusy) onportal?.(event.currentTarget);
+      }}
+    >
+      {t('billingPortalAction')}
+    </button>
+  </div>
+  <p class="props-note" id="billing-portal-note">{t('billingPortalNote')}</p>
 {/if}
 <div class="callout is-info">
   <Icon name="mail" /><span>

@@ -94,6 +94,12 @@ export const billingOrganizationSummary = defineOperation({
     // 停止中の組織を、プランを買い直して自動で再開できるか（Issue #1907）。解約かお試しの期限切れで止まり、消す予定日が無く、
     // checkout_enabled が真のチーム用の組織（個別の契約でない）で true。運用者の停止、消す予定日のある停止は false
     repurchase: z.boolean(),
+    // Stripe のカスタマーポータル（支払い方法、請求書と領収書、解約、プランの変更）を開けるか（Issue #1903）。
+    // checkout_enabled が真で、Stripe の顧客が結ばれた組織で true。真なら画面は billing-portal-start を使う
+    portal: z.boolean(),
+    // サブスクリプションの記録があるか（Issue #1903）。checkout_enabled が偽なら false。真ならプランの変更は Stripe の画面で行う
+    // （Checkout は新しい購入だけで、サブスクリプションを持つ組織には作れない）
+    subscribed: z.boolean(),
   }),
 });
 // 承諾済みの請求管理者が、担当組織の契約を定額プランと支払いの周期に変える。規則は組織の管理者の organization-plan-change と同じ

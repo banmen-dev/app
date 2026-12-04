@@ -26,6 +26,8 @@ const base: Summary = {
   usage: { seats_used: 4, attachment_used_bytes: GIB },
   checkout_enabled: false,
   repurchase: false,
+  portal: false,
+  subscribed: false,
 };
 const onchange = () => {};
 const bodyOf = (summary: Summary, withChange = true) =>

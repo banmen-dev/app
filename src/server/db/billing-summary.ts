@@ -10,6 +10,7 @@ import { isAutoResumableSuspension } from '../../shared/suspension-cause.ts';
 import { stripeCheckoutEnabled } from '../billing/stripe-config.ts';
 import { ApiError } from '../errors.ts';
 import { commonDb, orgDb, type CommonDb } from './entries.ts';
+import { stripeCustomerOf } from './stripe.ts';
 import { seatHoldersOf } from './seats.ts';
 import { issueVerifiedOrganization } from './verify-organization.ts';
 import { organizationStorageBytes } from './wiki.ts';
@@ -82,6 +83,8 @@ export async function readBillingOrganizationSummary(
   if (!(await stillActive(common, organization.id, slug, accountId))) throw new ApiError(404, 'not_found');
   const suspended = organization.suspended_at !== null;
   const checkoutEnabled = stripeCheckoutEnabled(env);
+  // Stripe の顧客とサブスクリプションの記録（共通の表 stripe_customers。請求のフラグがオフなら読まない）
+  const customer = checkoutEnabled ? await stripeCustomerOf(env, organization.id) : null;
   return {
     // 列の CHECK が守る値
     kind: organization.kind as OrganizationKind,
@@ -114,5 +117,9 @@ export async function readBillingOrganizationSummary(
       organization.kind === 'team' &&
       organization.plan !== 'custom' &&
       isAutoResumableSuspension(organization),
+    // カスタマーポータルを開けるか（Issue #1903）。請求の Checkout が使え、Stripe の顧客が結ばれている。停止中も開ける
+    portal: customer !== null,
+    // サブスクリプションの記録があるか。フラグがオフなら false
+    subscribed: customer?.subscriptionId != null,
   };
 }

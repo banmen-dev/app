@@ -66,9 +66,12 @@ export function stripeCheckoutEnabled(env: Env): boolean {
   );
 }
 
+const STRIPE_PORTAL_CONFIGURATION = /^bpc_[A-Za-z0-9]+$/;
+
 // 組織の管理者に開くカスタマーポータルの設定（プランの変更だけを有効にしたもの）の ID（Issue #1903）。
 // STRIPE_PORTAL_ADMIN_CONFIGURATION が /^bpc_[A-Za-z0-9]+$/ に合えば返し、ほかは null（組織の管理者の入口を出さない）
 export function stripePortalAdminConfiguration(env: Env): string | null {
-  void env;
-  throw new Error('未実装');
+  // Wrangler の型は設定の既定値をリテラル型（""）にするが、動作時の値は版ごとの設定を受け取る。未設定の env も読めるよう unknown に受ける
+  const configured: unknown = env.STRIPE_PORTAL_ADMIN_CONFIGURATION;
+  return typeof configured === 'string' && STRIPE_PORTAL_CONFIGURATION.test(configured) ? configured : null;
 }

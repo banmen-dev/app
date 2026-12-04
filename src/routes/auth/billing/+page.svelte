@@ -16,6 +16,7 @@
   import { loginUrl } from '../../../lib/login-redirect.ts';
   import { page } from '$app/state';
   import type { PlanChangeOutcome } from '../../../lib/components/admin/admin-plan-change.ts';
+  import { portalStartResultOf } from '../../../lib/billing-portal.ts';
   import { billingStateKeys, planName } from '../../../lib/plan-terms.ts';
   import { callOperation, type ApiResult } from '../../../lib/api.ts';
   import { t } from '../../../lib/vocabulary.svelte.ts';
@@ -24,6 +25,7 @@
     billingAdminInvite,
     billingAdminRemove,
     billingInvitationRespond,
+    billingPortalStart,
     operatorBillingAdminInvite,
   } from '../../../shared/operations/billing.ts';
   import type { DictionaryKey } from '../../../shared/vocabulary.ts';
@@ -208,6 +210,33 @@
     void invalidateAll().catch(() => {});
   }
 
+  // 担当組織の Stripe のカスタマーポータル（支払い方法、請求書と領収書、解約、プランの変更）を開く（Issue #1903）。
+  // 送っている間は押し直せない。移るときは、画面が離れるまで押せないままにする（戻るで戻ったときの pageshow で戻す）
+  let portalBusy = $state(false);
+  async function openPortal(): Promise<void> {
+    const slug = data.selected?.slug;
+    if (portalBusy || !slug) return;
+    const version = navigationVersion;
+    portalBusy = true;
+    const outcome = portalStartResultOf(await callOperation(billingPortalStart, { slug }));
+    if ('redirect' in outcome) {
+      window.location.assign(outcome.redirect);
+      return;
+    }
+    portalBusy = false;
+    // 送っている間に別の組織や画面へ移っていれば、その画面に知らせを出さない
+    if (version !== navigationVersion) return;
+    if (outcome.error === 'unauthenticated') {
+      window.location.assign(loginUrl(page.url));
+      return;
+    }
+    if (outcome.error === 'unavailable') showToast(t('billingPlanChangeUnavailable'), 'alert');
+    else if (outcome.error === 'rate_limited') showToast(t('billingRateLimited'), 'alert');
+    else showToast(t('billingPortalFailed'), 'alert');
+    // 顧客が無くなっているなど、状態が変わっていたときは、入口の出し分けを読み直す
+    if (outcome.error === 'state_changed' || outcome.error === 'unavailable') void invalidateAll().catch(() => {});
+  }
+
   async function remove(slug: string, id: string, name: string, trigger: HTMLElement) {
     if (busy) return;
     removeName = name;
@@ -222,6 +251,12 @@
   </p>
 {/snippet}
 
+<!-- ポータルから戻るで戻ったとき（ブラウザが画面を残していたとき）は、押せない状態のままにしない -->
+<svelte:window
+  onpageshow={(event) => {
+    if (event.persisted) portalBusy = false;
+  }}
+/>
 <svelte:head><title>{t('pageTitle', { page: t('billingTitle'), app: t('appName') })}</title></svelte:head>
 
 {#if data.failed}
@@ -263,6 +298,8 @@
         {:else}<BillingSummary
             summary={selected.summary}
             onchange={checkoutPending ? undefined : openPlanDialog}
+            onportal={openPortal}
+            {portalBusy}
           />{/if}
       </GateSheet>
       <GateSheet title={t('billingAdministrators', { name: organizationName(selected) })}>
