@@ -9,6 +9,7 @@ import { env as workerEnv } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
 import { createApp } from '../src/server/app.ts';
 import { stripeEventHandlers } from '../src/server/billing/stripe-handlers.ts';
+import { startCheckout } from '../src/server/operations/checkout-start.ts';
 import { commonDb, orgDb, recordStripeSubscription } from '../src/server/db/index.ts';
 import { envWithD1Hooks, verifiedOrganizationForTest } from '../src/server/db/testing.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
@@ -1491,5 +1492,138 @@ describe('断る場合: 買い直せない停止と組織', () => {
       env: stripeEnv(),
     });
     expect(summary.status).toBe(404);
+  });
+});
+
+// レビューで見つかった筋（Issue #1907 の PR の前の点検）
+describe('レビューの指摘: 払っていない終わり、同じ秒、履歴の並び', () => {
+  test('支払いが一度も済まずに終わった（incomplete_expired）サブスクリプションの解約は、記録を空にするだけで、お試し中の組織を止めない', async () => {
+    const organization = await createOrganization({ ...PLAN_LIMITS.team, trial_ends_on: '2026-12-20' });
+    const customer = newCustomerId();
+    const sub = newSubscriptionId();
+    await linkCustomer(organization.id, customer, sub, isoOf(T - 1000));
+    const body = deletedEvent(
+      { organizationId: organization.id, customer, subscription: sub, status: 'incomplete_expired' },
+      { created: T },
+    );
+    await sendOk(body);
+    expect(await organizationRow(organization.id)).toMatchObject({
+      suspended_at: null,
+      suspension_cause: null,
+      trial_ends_on: '2026-12-20',
+    });
+    expect(await customerRow(organization.id)).toMatchObject({
+      stripe_subscription_id: null,
+      subscription_event_at: isoOf(T),
+    });
+    expect(await organizationLogs(organization.id)).toHaveLength(0);
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 1 });
+    expect(loggedResult('subscription_expired', organization.id)).toBe(true);
+    expect(loggedResult('suspended', organization.id)).toBe(false);
+  });
+
+  test('支払いが済まずに終わった後も、請求管理者は Checkout を作れる（記録が空なので subscription_exists に当たらない）', async () => {
+    const organization = await createOrganization({ ...PLAN_LIMITS.team, trial_ends_on: '2026-12-20' });
+    const customer = newCustomerId();
+    const sub = newSubscriptionId();
+    await linkCustomer(organization.id, customer, sub, isoOf(T - 1000));
+    await sendOk(
+      deletedEvent({ organizationId: organization.id, customer, subscription: sub, status: 'incomplete_expired' }),
+    );
+    const admin = await billingAdmin(organization);
+    const stripe = fakeStripe();
+    expect((await billingCheckout(stripe.app, organization.slug, admin)).status).toBe(200);
+  });
+
+  test('解約と同じ秒の、同じサブスクリプションの updated（active）は、保留にせず ignored_stale で終える', async () => {
+    const { organization, customer, sub } = await subscribedOrganization();
+    await sendOk(deletedEvent({ organizationId: organization.id, customer, subscription: sub }, { created: T }));
+    const same = subscription(
+      'customer.subscription.updated',
+      { organizationId: organization.id, customer, subscription: sub, price: PRICES['business:yearly'] },
+      { created: T },
+    );
+    await sendOk(same);
+    expect(await customerRow(organization.id)).toMatchObject({ stripe_subscription_id: null });
+    expect(await organizationRow(organization.id)).toMatchObject({ suspension_cause: 'billing' });
+    expect(await eventRow(same.id as string)).toMatchObject({ is_handled: 1 });
+    expect(loggedResult('ignored_stale', organization.id)).toBe(true);
+  });
+
+  test('買い直しで再開した履歴は、契約の変更の行より再開の行が新しく、毎回同じ並びになる', async () => {
+    for (let round = 0; round < 5; round++) {
+      vi.setSystemTime(NOW);
+      const { organization, customer, sub } = await subscribedOrganization();
+      await sendOk(deletedEvent({ organizationId: organization.id, customer, subscription: sub }));
+      vi.setSystemTime(LATER);
+      await sendOk(
+        subscription(
+          'customer.subscription.created',
+          {
+            organizationId: organization.id,
+            customer,
+            subscription: newSubscriptionId(),
+            price: PRICES['business:yearly'],
+          },
+          { created: T + 100 },
+        ),
+      );
+      const logs = await organizationLogs(organization.id);
+      expect(logs.map((row) => row.action)).toEqual(['suspend', 'update', 'resume']);
+      expect(logs[2]!.created_at > logs[1]!.created_at).toBe(true);
+    }
+  });
+});
+
+describe('レビューの指摘: 停止中の Checkout は請求管理者だけ', () => {
+  test('startCheckout は、組織の管理者の書き手では、自動で再開できる停止でも 403 で断る', async () => {
+    const { organization } = await billingSuspendedOrganization('billing');
+    const stripe = fakeStripe();
+    await expect(
+      startCheckout(
+        stripeEnv(),
+        stripe.fetcher,
+        { slug: organization.slug, plan: 'team', billing_interval: 'monthly' },
+        { kind: 'admin', organizationId: organization.id },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ status: 403, code: 'organization_suspended' });
+    expect(stripe.fetcher).not.toHaveBeenCalled();
+  });
+});
+
+describe('レビューの指摘: 読んだ後に停止の日時だけが変わったら、保留にせず再送させる', () => {
+  test('組織を読んだ後に停止の日時が変わっても、今も自動で再開できる停止なら、投げて（500）再送で再開する', async () => {
+    const { organization, customer } = await billingSuspendedOrganization('billing');
+    let fired = false;
+    const racing = envWithD1Hooks(stripeEnv(), {
+      afterQuery: async (sql) => {
+        if (fired || !sql.startsWith('select') || !sql.includes('left join "organization_contracts"')) return;
+        fired = true;
+        await updateOrganization(organization.id, { suspended_at: NOW_ISO });
+      },
+    });
+    const body = subscription(
+      'customer.subscription.created',
+      {
+        organizationId: organization.id,
+        customer,
+        subscription: newSubscriptionId(),
+        price: PRICES['business:yearly'],
+      },
+      { created: T + 100 },
+    );
+    const first = await send(body, { env: racing });
+    expect(fired).toBe(true);
+    expect(first.status).toBe(500);
+    expect(await organizationRow(organization.id)).toMatchObject({
+      suspended_at: NOW_ISO,
+      suspension_cause: 'billing',
+    });
+    expect(loggedResult('organization_suspended', organization.id)).toBe(false);
+
+    await sendOk(body);
+    expect(await organizationRow(organization.id)).toMatchObject({ suspended_at: null, suspension_cause: null });
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'business', billing_interval: 'yearly' });
   });
 });

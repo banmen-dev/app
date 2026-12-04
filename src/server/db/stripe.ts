@@ -187,13 +187,22 @@ export async function advanceStripeSubscriptionEventAt(
 //    eventAt の新しい方」にする（印を戻さない。解約のイベントが印より古くても記録は空にする）
 // 2. 直前の文が当たったときだけ、organizations の、停止していないチーム用の組織を、at で一時的に止める（suspension_cause は billing、
 //    purge_on は空のまま）。個別の契約（organization_contracts.plan = 'custom'）の組織は止めない。契約の行は消さない
-// ended は記録を空にできたか（記録した ID が読んだ後に変わっていれば false で、止めない）、suspended は止めたか
+// ended は記録を空にできたか（記録した ID が読んだ後に変わっていれば false で、止めない）、suspended は止めたか。
+// suspend が false なら 1 だけを書く（支払いが一度も済まずに終わった incomplete_expired のサブスクリプション）
 export async function endStripeSubscription(
   env: Env,
-  end: { organizationId: string; customerId: string; subscriptionId: string; eventAt: string; at: Date },
+  end: {
+    organizationId: string;
+    customerId: string;
+    subscriptionId: string;
+    eventAt: string;
+    at: Date;
+    suspend?: boolean;
+  },
 ): Promise<{ ended: boolean; suspended: boolean }> {
   const db = commonDb(env);
   const stamp = end.at.toISOString();
+  const suspend = end.suspend ?? true;
   const [ended, suspended] = await db.batch([
     db.statement((q) =>
       q
@@ -208,28 +217,32 @@ export async function endStripeSubscription(
         .where('stripe_customer_id', '=', end.customerId)
         .where('stripe_subscription_id', '=', end.subscriptionId),
     ),
-    db.statement((q) =>
-      q
-        .updateTable('organizations')
-        .where(previousStatementChanged)
-        .set({ suspended_at: stamp, suspension_cause: 'billing', updated_at: stamp })
-        .where('id', '=', end.organizationId)
-        .where('suspended_at', 'is', null)
-        .where('kind', '=', 'team')
-        .where((eb) =>
-          eb.not(
-            eb.exists(
-              eb
-                .selectFrom('organization_contracts')
-                .select('organization_contracts.organization_id')
-                .where('organization_contracts.organization_id', '=', end.organizationId)
-                .where('organization_contracts.plan', '=', 'custom'),
-            ),
+    ...(suspend
+      ? [
+          db.statement((q) =>
+            q
+              .updateTable('organizations')
+              .where(previousStatementChanged)
+              .set({ suspended_at: stamp, suspension_cause: 'billing', updated_at: stamp })
+              .where('id', '=', end.organizationId)
+              .where('suspended_at', 'is', null)
+              .where('kind', '=', 'team')
+              .where((eb) =>
+                eb.not(
+                  eb.exists(
+                    eb
+                      .selectFrom('organization_contracts')
+                      .select('organization_contracts.organization_id')
+                      .where('organization_contracts.organization_id', '=', end.organizationId)
+                      .where('organization_contracts.plan', '=', 'custom'),
+                  ),
+                ),
+              ),
           ),
-        ),
-    ),
+        ]
+      : []),
   ]);
-  return { ended: ended.changes > 0, suspended: suspended.changes > 0 };
+  return { ended: ended!.changes > 0, suspended: (suspended?.changes ?? 0) > 0 };
 }
 
 // 組織に結んだ顧客、記録したサブスクリプションの ID、順序の印（subscription_event_at）。結ばれていなければ null

@@ -267,6 +267,10 @@ async function handleSubscription(event: StripeEvent, env: Env): Promise<Outcome
     // 読んだ後に停止された、読んだ後に停止の理由か消す予定日が変わった（運用者が直した後の再送で反映できる）、
     // 消す予定日を過ぎた（再送しても直らない）。ほかの失敗（同時の変更の 409 など）は再送で直りうるので投げる
     if (error instanceof ApiError && error.code === 'organization_suspended') {
+      // 読んだ後に停止の日時だけが変わった（お試しの期限切れの定期処理が先に止めた、など）で、今も自動で再開できる停止か、
+      // 停止が解けていれば、再送で書ける。投げて Stripe に再送させる。理由が運用者に変わったなどは保留
+      const latest = await readOrganizationWithContractById(commonDb(env), organizationId).catch(() => undefined);
+      if (latest !== undefined && (latest.suspended_at === null || isAutoResumableSuspension(latest))) throw error;
       return defer(event, error.code, { organizationId });
     }
     if (error instanceof ApiError && error.code === 'purge_due')
@@ -288,7 +292,8 @@ async function handleSubscription(event: StripeEvent, env: Env): Promise<Outcome
               purge_on: [null, null] as const,
               suspension_cause: [result.resumed.suspension_cause, null] as const,
             },
-            at,
+            // 契約の変更の行より 1ms 後にする（同じミリ秒だと、履歴の並びが id の乱数の部分で決まり、毎回入れ替わりうる）
+            at: new Date(at.getTime() + 1),
           },
         ]),
   ];
@@ -309,7 +314,7 @@ async function handleSubscription(event: StripeEvent, env: Env): Promise<Outcome
 async function handleSubscriptionDeleted(event: StripeEvent, env: Env): Promise<Outcome> {
   const checked = subscriptionEventOf(event, env);
   if ('outcome' in checked) return checked.outcome;
-  const { organizationId, customerId, subscriptionId, eventAt } = checked.parsed;
+  const { organizationId, customerId, subscriptionId, eventAt, object } = checked.parsed;
 
   // 解約のイベントでは顧客を結ばない。結ばれた顧客と違う、結ばれていないものは何もせず終える
   const record = await stripeSubscriptionRecordOf(env, organizationId);
@@ -318,11 +323,15 @@ async function handleSubscriptionDeleted(event: StripeEvent, env: Env): Promise<
   if (record.subscriptionId !== subscriptionId) return log('info', event, 'other_subscription', { organizationId });
 
   const at = now();
-  const ended = await endStripeSubscription(env, { organizationId, customerId, subscriptionId, eventAt, at });
+  // 支払いが一度も済まずに期限が切れた（incomplete_expired）サブスクリプションは、記録を空にするだけで止めない。
+  // 払ったことの無い組織（お試しの途中など）を、この終わりで止めないため
+  const suspend = object.status !== 'incomplete_expired';
+  const ended = await endStripeSubscription(env, { organizationId, customerId, subscriptionId, eventAt, at, suspend });
   // 読んだ後に記録が変わった。止めない（変えた方のイベントが決める）
   if (!ended.ended) return log('info', event, 'other_subscription', { organizationId });
-  // 運用者が先に止めた、個別の契約、自分用の組織は、記録を空にしただけ
-  if (!ended.suspended) return log('info', event, 'subscription_ended', { organizationId });
+  if (!suspend) return log('info', event, 'subscription_expired', { organizationId });
+  // 運用者が先に止めた、個別の契約、自分用の組織は、記録を空にしただけ。請求が止まったことを運用者が後から見つけられるよう warn に出す
+  if (!ended.suspended) return log('warn', event, 'subscription_ended', { organizationId });
 
   const entries: StripeChangeLog[] = [
     {
@@ -335,12 +344,12 @@ async function handleSubscriptionDeleted(event: StripeEvent, env: Env): Promise<
       at,
     },
   ];
+  // 停止は書けている。履歴を書けなくても止めたことが分かるよう、先に出す
+  log('info', event, 'suspended', { organizationId });
   try {
     await appendStripeChangeLog(env, organizationId, entries);
   } catch (error) {
     // 停止は書けているので投げない
     logHistoryFailed(event, organizationId, entries, at, error);
-    return;
   }
-  log('info', event, 'suspended', { organizationId });
 }

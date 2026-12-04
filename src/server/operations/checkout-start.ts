@@ -30,7 +30,9 @@ export async function startCheckout(
   const current = await readOrganizationWithContract(commonDb(env), input.slug, planWriter);
   // 組織の管理者は、読んだ行が入った組織でなければ（読む間に slug が付け替わった）存在しないものとして扱う
   if (writer.kind === 'admin' && current.id !== writer.organizationId) throw new ApiError(404, 'not_found');
-  if (current.suspended_at !== null && !isAutoResumableSuspension(current)) {
+  // 停止中に買い直せるのは請求管理者だけで、自動で再開できる停止（お試しの期限切れか解約で、消す予定日が無い）に限る。
+  // 組織の管理者は停止中の組織に入れない（入口が断る）が、ここでも重ねて断る
+  if (current.suspended_at !== null && (writer.kind !== 'billing' || !isAutoResumableSuspension(current))) {
     throw new ApiError(403, 'organization_suspended');
   }
   if (current.kind === 'personal') throw new ApiError(409, 'conflict', { reason: 'personal_organization' });

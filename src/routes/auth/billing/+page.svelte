@@ -41,6 +41,9 @@
   let confirmRemove: ReturnType<typeof ConfirmDialog>;
   let navigationVersion = 0;
   let checkoutReloadTimer: ReturnType<typeof setTimeout> | undefined;
+  // 支払いから戻ってから読み直すまでは、webhook の反映が遅れて「プランを変える」「プランを買い直す」がまだ出ていることがある。
+  // その間に2つ目の Checkout を作らないよう、ボタンを出さない（Issue #1907）
+  let checkoutPending = $state(false);
   onDestroy(() => clearTimeout(checkoutReloadTimer));
   afterNavigate(({ from, to }) => {
     // Checkout から戻った URL（?checkout=）を、着いたときに1回だけ知らせ、URL から除く（再読み込みで繰り返さない）。
@@ -56,7 +59,14 @@
       }
       if (returned.result === 'success') {
         clearTimeout(checkoutReloadTimer);
-        checkoutReloadTimer = setTimeout(() => void invalidateAll().catch(() => {}), CHECKOUT_RELOAD_DELAY_MS);
+        checkoutPending = true;
+        checkoutReloadTimer = setTimeout(
+          () =>
+            void invalidateAll()
+              .catch(() => {})
+              .finally(() => (checkoutPending = false)),
+          CHECKOUT_RELOAD_DELAY_MS,
+        );
       }
     }
     if (!from?.url || !to?.url || from.url.href === to.url.href) return;
@@ -250,7 +260,10 @@
           <p id="billing-status-summary" class:field-error={retryFailed} role="status">
             {retrying ? t('billingSummaryRetrying') : retryFailed ? t('billingSummaryRetryFailed') : ''}
           </p>
-        {:else}<BillingSummary summary={selected.summary} onchange={openPlanDialog} />{/if}
+        {:else}<BillingSummary
+            summary={selected.summary}
+            onchange={checkoutPending ? undefined : openPlanDialog}
+          />{/if}
       </GateSheet>
       <GateSheet title={t('billingAdministrators', { name: organizationName(selected) })}>
         <div class="form-actions"><a class="btn" href={resolve('/auth/billing')}>{t('billingBack')}</a></div>

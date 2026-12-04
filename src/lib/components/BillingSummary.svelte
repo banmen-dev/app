@@ -145,9 +145,16 @@
 </div>
 {#if repurchasable}
   <div class="form-actions">
-    <button class="btn" type="button" onclick={(event) => onchange?.(event.currentTarget)}>
+    <button
+      class="btn"
+      type="button"
+      aria-describedby="billing-repurchase-note"
+      onclick={(event) => onchange?.(event.currentTarget)}
+    >
       {t('billingRepurchaseAction')}
     </button>
   </div>
-  <p class="props-note">{t('billingRepurchaseNote', { organization: t('organization') })}</p>
+  <p class="props-note" id="billing-repurchase-note">
+    {t('billingRepurchaseNote', { organization: t('organization') })}
+  </p>
 {/if}

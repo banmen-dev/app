@@ -83,3 +83,15 @@ test('買い直せない停止（運用者の停止、解約で消す予定日�
     expect(body).not.toContain('支払いが済むと、');
   }
 });
+
+test('「プランを買い直す」は、支払いが済むと使えるようになる案内を説明として指す（aria-describedby）', () => {
+  const body = bodyOf({ ...base, state: 'suspended', checkout_enabled: true, repurchase: true });
+  expect(body).toMatch(/<button[^>]*aria-describedby="billing-repurchase-note"[^>]*>\s*プランを買い直す/);
+  expect(body).toMatch(/<p[^>]*id="billing-repurchase-note"[^>]*>\s*支払いが済むと、/);
+});
+
+// 支払いから戻って読み直すまで（画面が onchange を渡さない間）は、2つ目の Checkout を作らないようボタンを出さない
+test('変える道が無い（onchange が無い）ときは「プランを買い直す」も出さない', () => {
+  const body = bodyOf({ ...base, state: 'suspended', checkout_enabled: true, repurchase: true }, false);
+  expect(body).not.toContain('プランを買い直す');
+});
