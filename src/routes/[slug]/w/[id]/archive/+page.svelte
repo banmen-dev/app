@@ -96,7 +96,7 @@
       task: t('task'),
       workspace: t('workspace'),
       capacity: t('capacity'),
-      today: t('pageToday'),
+      today: t('paneToday'),
     })}
   </p>
   {#if tasks.length === 0}

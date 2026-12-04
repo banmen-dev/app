@@ -56,9 +56,9 @@ test('今日やることから一般のメンバーが一覧で所属先へ移�
   const nav = page.locator('#app-nav');
   await page.goto(backlog);
   await expect(nav.getByRole('link', { name: '受託開発チーム', exact: true })).toHaveAttribute('aria-current', 'page');
-  const todayLink = nav.getByRole('link', { name: '今日やること', exact: true });
+  const todayLink = nav.getByRole('link', { name: 'ホーム', exact: true });
   await todayLink.click();
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム', exact: true })).toBeVisible();
   const todayTasks = await page.locator('.content .entry-title').allTextContents();
   await expect(todayLink).toHaveAttribute('aria-current', 'page');
   // ワークスペースの機能は、ワークスペースの画面のタブにあり、組織の画面の左のメニューにもタブにも出さない（#1514）
@@ -235,7 +235,7 @@ test('所属0件の今日やることには見出しも一覧も行き先のな�
   await signIn(context, baseURL, 'admin');
   await rewriteOperation(page, organizationInfo, { slug: 'aoba' }, (body) => ({ ...body, workspaces: [] }));
   await page.goto('/aoba');
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム', exact: true })).toBeVisible();
   await expect(toggleOf(page)).toHaveCount(0);
   await expect(listOf(page)).toHaveCount(0);
   await expect(page.locator('#app-nav a[href*="/w/"]')).toHaveCount(0);
@@ -350,10 +350,10 @@ test('別のタブで一覧を畳むと、このタブで一覧の中にあっ�
   // 一覧の外にあったフォーカスは動かさない
   await toggleOf(other).click();
   await expect(listOf(page)).toBeVisible();
-  await page.getByRole('link', { name: '今日やること', exact: true }).first().focus();
+  await page.getByRole('link', { name: 'ホーム', exact: true }).first().focus();
   await toggleOf(other).click();
   await expect(listOf(page)).toBeHidden();
-  await expect(page.getByRole('link', { name: '今日やること', exact: true }).first()).toBeFocused();
+  await expect(page.getByRole('link', { name: 'ホーム', exact: true }).first()).toBeFocused();
   await other.close();
 });
 

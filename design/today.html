@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Banmen 今日やること</title>
+<title>Banmen ホーム</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;900&display=swap">
@@ -101,7 +101,7 @@ SQ.mount("today", () => {
   ];
   const activityPane = pane("p-activity", t("paneActivity"), activity(updates, { more: true }));
   // 見出しと「最初にやること」を全幅で置き、その下にダッシュボード。積載量は #66 で今日やるの近くに足す。
-  return `${pageHead(D.todayLabel, "今日やること", [
+  return `${pageHead(D.todayLabel, t("pageToday"), [
         ["", "sun", "今日やると決めたもの", todayList.length],
         ["is-danger", "alert", `${t("due")}切れ`, overdueList.length],
         ["is-warn", "clock", `今週が${t("due")}`, dueList.length],

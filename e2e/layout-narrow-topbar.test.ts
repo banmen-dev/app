@@ -31,7 +31,7 @@ for (const theme of LAYOUT_THEMES) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
-    await expect(tabs.getByRole('link', { name: '今日やること', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'ホーム', exact: true })).toHaveAttribute('aria-current', 'page');
     const mark = await tabs.locator('[aria-current="page"]').evaluate((element) => {
       const marker = getComputedStyle(element, '::after');
       const luminance = (color: string) =>
@@ -64,7 +64,7 @@ for (const theme of LAYOUT_THEMES) {
     await tabs.getByRole('link', { name: 'バックログ', exact: true }).click();
     await expect(page).toHaveURL(WORKSPACE);
     await expect(tabs.getByRole('link', { name: 'バックログ', exact: true })).toHaveAttribute('aria-current', 'page');
-    await tabs.getByRole('link', { name: '今日やること', exact: true }).click();
+    await tabs.getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(/\/aoba$/);
     // 最後に本文の末尾を画面内へ送り、固定タブの上に余白が残ることを測る。
     // ホームの本文の高さは、最近の更新の面が自分の読み込みを終えてから決まる（骨組みが行に替わって、面が伸びる）。
@@ -114,7 +114,7 @@ test('浮きメニューに全項目と切り替えがあり、Esc・外・リ�
   await expect(dialog).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(dialog.getByRole('button', { name: /組織を切り替える/ })).toBeVisible();
-  for (const name of ['今日やること', 'あおば開発の Wiki']) {
+  for (const name of ['ホーム', 'あおば開発の Wiki']) {
     await expect(dialog.getByRole('link', { name, exact: true })).toBeVisible();
   }
   // ワークスペースの機能の項目は、画面の上のタブで移るので浮きメニューには出さない（#1516）

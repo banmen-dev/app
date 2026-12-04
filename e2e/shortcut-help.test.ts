@@ -39,13 +39,13 @@ test('? で一覧が開き、この画面のキーを上に、どの画面でも
   await expect(group(page, 'どの画面でも').locator('.shortcut-row dt')).toHaveText([
     '画面とサブタスクを探す',
     'ボードへ移る',
-    '今日やることへ移る',
+    'ホームへ移る',
     'ショートカットの一覧',
   ]);
   await expect(rowOf(page, 'サブタスクを書く').locator('kbd')).toHaveText('c');
   await expect(rowOf(page, '画面とサブタスクを探す').locator('kbd')).toHaveText(/^(⌘K|Ctrl K)$/);
   await expect(rowOf(page, 'ボードへ移る').locator('kbd')).toHaveText('g s');
-  await expect(rowOf(page, '今日やることへ移る').locator('kbd')).toHaveText('g t');
+  await expect(rowOf(page, 'ホームへ移る').locator('kbd')).toHaveText('g t');
   await expect(rowOf(page, 'ショートカットの一覧').locator('kbd')).toHaveText('?');
   await expect(help(page).locator('.shortcut-row', { has: page.getByText('バックログへ移る') })).toHaveCount(0);
 

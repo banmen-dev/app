@@ -50,7 +50,7 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
       .getByRole('link', { name: /あおば開発/ })
       .click();
     await expect(page).toHaveURL(/\/aoba$/);
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(page.locator('.me')).toContainText('ハルカ');
     await expect(page.locator('.me .chip')).toHaveCount(0);
     // 1組織でもダッシュボードに戻れる。招待が無いので印は出ない
@@ -112,7 +112,7 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
 
   test('所属のある人には、ワークスペースの案内を出さない', async ({ page }) => {
     await page.goto('/aoba');
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(page.getByText('まだワークスペースがありません')).toHaveCount(0);
     await expect(page.getByText('どのワークスペースにも所属していません')).toHaveCount(0);
   });
@@ -242,7 +242,7 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
     expect(calls).toBe(2);
 
     await retry.click();
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   });
 
   test('組織の外の画面は、テーマを既定に戻し、覚えたテーマも消す', async ({ page }) => {
@@ -307,7 +307,7 @@ test.describe('組織が1つの人（あおば開発のハルカ）', () => {
     });
     expect(covered).toBe(false);
     await expect(page.getByRole('heading', { level: 1, name: '読み込んでいます' })).toHaveCount(0);
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'simple_dark');
   });
 });
@@ -333,7 +333,7 @@ test.describe('組織が2つの人（あおば開発の管理者でひばり工�
       .getByRole('link', { name: /あおば開発/ })
       .click();
     await expect(page).toHaveURL(/\/aoba$/);
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     expect(await collect()).toEqual([]);
   });
 
@@ -407,7 +407,7 @@ test.describe('組織が2つの人（あおば開発の管理者でひばり工�
     await page.goto('/aoba');
     await menuButton(page).click();
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'true');
-    await page.getByRole('heading', { level: 1, name: '今日やること' }).click();
+    await page.getByRole('heading', { level: 1, name: 'ホーム' }).click();
     await expect(menuButton(page)).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -627,7 +627,7 @@ test('組織からダッシュボードへの遅い移動では、元の画面�
     await expect(menuButton(page)).toContainText('移っています');
     await expect(menuButton(page)).toHaveAccessibleName('組織 移っています。組織を切り替える');
     await expect(page.locator('.org-menu [role="status"]')).toHaveText('移っています');
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   } finally {
     release();
   }

@@ -23,7 +23,7 @@ async function openFresh(page: Page, width = 1280, stored: string | null = null)
     else localStorage.setItem('sg-nav-width', value);
   }, stored);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
 }
 
 // 境目の真ん中を掴み、dx だけ横へ動かして離す

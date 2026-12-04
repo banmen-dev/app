@@ -460,7 +460,7 @@ for (const scope of ['organization', 'workspace'] as const) {
     await page.locator('.crumbs a').filter({ hasText: '警告を残さない親-' }).click();
     await expect(page).toHaveURL(parent);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    // 組織の Wiki からは左のメニューの「今日やること」、ワークスペースの Wiki からは左のメニューの組織の Wiki へ移る
+    // 組織の Wiki からは左のメニューの「ホーム」、ワークスペースの Wiki からは左のメニューの組織の Wiki へ移る
     // （ワークスペースの Wiki はワークスペースの画面のタブにあり、組織の画面には出ない。#1514）
     const otherWiki =
       scope === 'organization'
@@ -537,7 +537,7 @@ for (const scope of ['organization', 'workspace'] as const) {
     await page.getByRole('button', { name: '消す', exact: true }).click();
     await deletion(page).getByRole('button', { name: '消す', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Wikiを読み直す', exact: true })).toBeFocused();
-    await page.getByRole('link', { name: '今日やること', exact: true }).click();
+    await page.getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(/\/aoba$/);
     await page.goBack();
     await expect(page).toHaveURL(target);

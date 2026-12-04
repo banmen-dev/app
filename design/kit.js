@@ -624,7 +624,7 @@
     taskDependencyCycle: "この関係を付けると、サブタスクが互いの完了を待つため付けられません。アーカイブや受信箱のサブタスクとの関係も含めて判定します。",
     historyCreated: "作成した", historyUpdated: "変更した", clear: "エピックを完了にする", create: "起票", leader: "リーダー",
     member: "メンバー", dod: "完成の定義", organization: "組織", admin: "管理者", assistant: "アシスタント",
-    epicPageRequest: "概要", accountMenuLabel: "{name}。アカウントのメニュー", pageToday: "今日やること", pageMe: "マイプロフィール", pageOrgAdmin: "組織の管理", navInvitationsBadge: "招待 {count}", navInvitationsLabel: "、届いた招待 {count}件", logout: "ログアウト", invitationCountLoading: "招待の件数を読み込んでいます", invitationCountFailed: "招待の件数を読み込めませんでした。",
+    epicPageRequest: "概要", accountMenuLabel: "{name}。アカウントのメニュー", pageToday: "ホーム", pageMe: "マイプロフィール", pageOrgAdmin: "組織の管理", navInvitationsBadge: "招待 {count}", navInvitationsLabel: "、届いた招待 {count}件", logout: "ログアウト", invitationCountLoading: "招待の件数を読み込んでいます", invitationCountFailed: "招待の件数を読み込めませんでした。",
     logoutMoving: "ログアウトしています", loggedOut: "ログアウトしました。", logoutFailed: "ログアウトできませんでした。時間をおいてもう一度試してください。",
     markdownPlainNote: "整形せずに表示しています", markdownNewTab: "新しいタブで開きます", markdownCodeRegion: "コード",
     termsTitle: "利用規約", privacyTitle: "プライバシーポリシー", retry: "もう一度試す", retrying: "読み込んでいます", retryFailed: "まだ読み込めませんでした",
@@ -4392,7 +4392,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   }
   const PAGES = [
     "organization",
-    ["today", "sun", () => "今日やること", "today.html"],
+    ["today", "sun", () => t("pageToday"), "today.html"],
     ["my-gantt", "calendar", () => "自分のガント", "gantt.html?view=personal"],
     ["notifications", "bell", () => "通知", "notifications.html", 3],
     ["orgwiki", "file", () => t("orgWiki").replace("{organization}", esc(orgName(D.organizations.find((k) => k.slug === D.organization) || D.organizations[0]))), "wiki.html?scope=organization"],
@@ -4753,7 +4753,9 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const org = document.getElementById("org-menu-slot");
     const nav = document.getElementById("app-nav");
     if (narrow) {
-      for (const node of [org, nav]) if (node && node.parentElement !== sheet) sheet.append(node);
+      // 末尾の操作（フィードバックを送る）より前に入れ、ナビの後ろに操作が来る並びを保つ
+      const foot = sheet.querySelector(":scope > .mobile-menu-foot");
+      for (const node of [org, nav]) if (node && node.parentElement !== sheet) foot ? foot.before(node) : sheet.append(node);
       return;
     }
     // アカウントが見出しから帯へまだ戻っていないとき（幅を広げた直後）は帯の末尾に置き、後から戻るアカウントがその右に付く
@@ -5123,7 +5125,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       </div>
     </div>
     <div id="mobile-navigation-slot"></div>
-    <dialog class="mobile-menu" id="mobile-menu" aria-label="${t("mobileMenu")}"><div class="mobile-menu-sheet"><div class="mobile-menu-head"><h2>${t("menu")}</h2><button class="icon-btn" type="button" data-mobile-menu-close aria-label="${t("close")}">${icon("x")}</button></div></div></dialog>
+    <dialog class="mobile-menu" id="mobile-menu" aria-label="${t("mobileMenu")}"><div class="mobile-menu-sheet"><div class="mobile-menu-head"><h2>${t("menu")}</h2><button class="icon-btn" type="button" data-mobile-menu-close aria-label="${t("close")}">${icon("x")}</button></div><div class="mobile-menu-foot"><button class="nav-item" type="button" data-dialog="feedback" aria-haspopup="dialog">${icon("message")}<span class="nav-item-label">${t("feedbackOpen")}</span></button></div></div></dialog>
     <div class="scrim" id="scrim" data-close-drawer hidden></div>
     <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden></aside>
     <button class="feedback-launch" type="button" data-dialog="feedback" aria-label="${t("feedbackOpen")}" title="${t("feedbackOpen")}" aria-haspopup="dialog">${icon("message")}</button>

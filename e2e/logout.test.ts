@@ -38,7 +38,7 @@ test.describe('組織の中（アカウントのメニュー）', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(context, baseURL, 'adminLogout');
     await page.goto('/aoba');
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     // 別の画面へ移ってからログアウトする（「戻る」の先に組織の画面がある）
     await page.goto('/aoba/admin');
     await expect(accountButton(page)).toBeVisible();

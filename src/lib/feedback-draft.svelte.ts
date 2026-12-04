@@ -21,3 +21,13 @@ export const feedbackDraft = $state({
   openCount: 0,
   sent: 0,
 });
+
+// 丸い入口の外（760px 以下の組織の枠では、下のタブのメニューの末尾）からダイアログを開く頼み。
+// 丸を出さない幅では、閉じたときのフォーカスを丸ではなく頼んだ側のボタンへ返すので、返す先を一緒に渡す。
+// seq は頼むたびに1つ増やし、FeedbackLauncher が同じ頼みを2回受けないようにする
+export const feedbackOpenRequest = $state({ seq: 0, returnTo: null as HTMLElement | null });
+
+export function requestFeedbackDialog(returnTo: HTMLElement): void {
+  feedbackOpenRequest.returnTo = returnTo;
+  feedbackOpenRequest.seq++;
+}

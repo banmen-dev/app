@@ -14,7 +14,7 @@ const NEWS = word('paneNews', { app: word('appName') });
 
 async function openNews(page: Page, slug: string) {
   await page.goto(`/${slug}`);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   const pane = page.getByRole('region', { name: NEWS, exact: true });
   await expect(pane).toBeVisible();
   return pane;

@@ -64,7 +64,7 @@ test('組織の画面のパンくずは組織と画面だけで、ワークス�
   const nav = body.match(/<nav class="breadcrumb"[\s\S]*?<\/nav>/)?.[0] ?? '';
   expect(nav).toContain('aria-label="パンくず"');
   expect(nav).toContain('架空の組織');
-  expect(nav).toContain('今日やること');
+  expect(nav).toContain('ホーム');
   expect(nav).not.toContain('ふくろう班');
   expect(nav.match(/aria-current="page"/g)).toHaveLength(1);
 });

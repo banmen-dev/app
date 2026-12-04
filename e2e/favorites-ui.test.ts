@@ -119,7 +119,7 @@ for (const kind of ['task', 'task-drawer', 'story', 'epic', 'org-wiki', 'workspa
     await expect(link).toHaveAttribute('href', item.href);
     await expect(link).toHaveAttribute('title', item.row.title);
     // 今と同じ URL を押す再読み込みでなく、別画面からお気に入りの行き先へ戻れることを確かめる。
-    await page.getByRole('link', { name: '今日やること', exact: true }).click();
+    await page.getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(new URL('/aoba', baseURL).href);
     await link.click();
     await expect(page).toHaveURL(new URL(item.href, baseURL).href);
@@ -251,7 +251,7 @@ test('実APIで星を付けてナビから開き、閉じたワークスペー�
     await star.click();
     await expect(star).toHaveAttribute('aria-pressed', 'true');
     await expect(link).toBeVisible();
-    await page.getByRole('link', { name: '今日やること', exact: true }).click();
+    await page.getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(new URL('/aoba', baseURL).href);
     await link.click();
     await expect(page).toHaveURL(new URL(item.href, baseURL).href);

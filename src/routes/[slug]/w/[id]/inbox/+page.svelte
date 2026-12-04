@@ -369,7 +369,7 @@
       {#if inbox.total > tasks.length}
         <p class="action-note">{t('inboxLimitNote', { shown: tasks.length, total: inbox.total })}</p>
       {/if}
-      <p class="action-note">{t('inboxNote', { backlog: t('backlog'), sprint: t('sprint'), today: t('pageToday') })}</p>
+      <p class="action-note">{t('inboxNote', { backlog: t('backlog'), sprint: t('sprint'), today: t('paneToday') })}</p>
     {/if}
   {/if}
 {/if}

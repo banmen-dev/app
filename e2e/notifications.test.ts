@@ -74,7 +74,7 @@ test('通知の容量警告から管理へ移れ、既読にすると未読だ�
     await call.fulfill({ id: warning.id, read_at: warning.created_at, unread_count: 0 });
   });
   await page.goto('/aoba');
-  const today = page.getByRole('heading', { name: '今日やること', level: 1 });
+  const today = page.getByRole('heading', { name: 'ホーム', level: 1 });
   await expect(today).toBeVisible();
   expect(
     await today.evaluate(async (heading) => {

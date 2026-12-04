@@ -60,7 +60,7 @@ test.describe('テーマの節（ハルカ）', () => {
       expect(await htmlTheme(page)).toBe('simple_dark');
 
       // 別の画面へ移って戻っても、選んだままに見える
-      await page.locator('.nav-item', { hasText: '今日やること' }).click();
+      await page.locator('.nav-item', { hasText: 'ホーム' }).click();
       await expect(page).toHaveURL(/\/aoba$/);
       expect(await htmlTheme(page)).toBe('simple_dark');
       await page.getByRole('button', { name: /アカウントのメニュー$/ }).click();
@@ -233,7 +233,7 @@ test.describe('届いた招待（ハルカ）', () => {
       };
       await stubInvitations(page, state);
       await page.goto('/aoba');
-      await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
       await expect(inviteDot(page)).toBeVisible();
       await expect(inviteDot(page)).toHaveAttribute('aria-hidden', 'true');
       await expect(accountButton(page)).toHaveAccessibleName('ハ ハルカ。アカウントのメニュー');
@@ -244,7 +244,7 @@ test.describe('届いた招待（ハルカ）', () => {
 
       state.invitations = [];
       await page.reload();
-      await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
       await expect(inviteDot(page)).toHaveCount(0);
       await expect(accountButton(page)).toHaveAccessibleName('ハ ハルカ。アカウントのメニュー');
       await accountButton(page).click();

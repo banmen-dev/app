@@ -29,7 +29,7 @@ async function measureFrame(page: Page) {
   });
 }
 for (const [path, name] of [
-  ['/aoba', '今日やること'],
+  ['/aoba', 'ホーム'],
   ['/aoba/admin', '組織の管理'],
   [WORKSPACE, 'バックログ'],
   [`${WORKSPACE}/inbox`, '受信箱'],
@@ -108,7 +108,7 @@ test('PageHead のない詳細では長いワークスペース名を出し、�
   expect((await measureFrame(page)).gap).toBeGreaterThanOrEqual(0);
   await page.getByRole('button', { name: '画面とサブタスクを探す' }).click();
   await page.getByRole('combobox', { name: '画面とサブタスクを探す' }).fill('今日');
-  await page.getByRole('option', { name: '今日やること', exact: true }).click();
+  await page.getByRole('option', { name: 'ホーム', exact: true }).click();
   await expect(page).toHaveURL('/aoba');
   await expect(page.locator('.mobile-page-head')).toHaveCount(0);
   await expect(page.locator('.page-head .mobile-page-tools')).toHaveCount(1);

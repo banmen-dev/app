@@ -49,7 +49,7 @@ test.describe('リーダー（あおば開発のミナト）', () => {
 
   test('組織の画面は本文を送ってもパンくずが上の帯の直下に残る', async ({ page }) => {
     await page.goto('/aoba');
-    await scrollContent(page, '今日やること');
+    await scrollContent(page, 'ホーム');
     const topbar = (await page.locator('.topbar').boundingBox())!;
     const crumbs = (await page.locator('.sheet-crumbs').boundingBox())!;
     expect(Math.abs(crumbs.y - (topbar.y + topbar.height))).toBeLessThan(1);
