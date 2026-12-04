@@ -27,6 +27,8 @@ test('契約のある組織は、契約、追加容量の口数、人数と添�
       attachment_quota_bytes: 100 * GIB,
       seats_used: 1,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
   });
   expect(body).toContain('チーム・月払い');
@@ -53,6 +55,8 @@ test('追加容量の口数が無い契約は「なし」と出す', () => {
       attachment_quota_bytes: 100 * GIB,
       seats_used: 1,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
   });
   expect(body).toContain('ビジネス・年払い');
@@ -68,6 +72,8 @@ test('未契約のチーム用の組織は「未契約」と今の上限を出�
       attachment_quota_bytes: 40 * GIB,
       seats_used: 3,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
   });
   expect(body).toContain('<span class="chip">未契約</span>');
@@ -81,7 +87,15 @@ test('未契約のチーム用の組織は「未契約」と今の上限を出�
 test('契約の無い自分用の組織は「パーソナル」と出し、「未契約」とは出さない', () => {
   const body = bodyOf({
     kind: 'personal',
-    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1, checkout_enabled: false },
+    plan: {
+      contract: null,
+      member_limit: 1,
+      attachment_quota_bytes: GIB,
+      seats_used: 1,
+      checkout_enabled: false,
+      portal: false,
+      subscribed: false,
+    },
   });
   expect(body).toContain('パーソナル');
   expect(body).not.toContain('未契約');
@@ -109,6 +123,8 @@ test('追加容量のある自分用の組織はパーソナルの契約と口�
       attachment_quota_bytes: 11 * GIB,
       seats_used: 1,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
   });
   expect(body).toContain('パーソナル・月払い');
@@ -133,6 +149,8 @@ test('個別の契約は人数と追加容量を含む上限を示す', () => {
       attachment_quota_bytes: 250 * GIB,
       seats_used: 1,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
   });
   expect(body).toContain('個別・年払い');
@@ -152,6 +170,8 @@ test('チーム用の組織は、変える道があればプランを変える�
       attachment_quota_bytes: 30 * GIB,
       seats_used: 3,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
     onchange,
   });
@@ -169,6 +189,8 @@ test('変える道を渡さなければボタンを出さない', () => {
       attachment_quota_bytes: 30 * GIB,
       seats_used: 3,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
   });
   expect(body).not.toContain('<button');
@@ -190,6 +212,8 @@ test('個別の契約と自分用の組織は、変える道があってもボ�
       attachment_quota_bytes: 200 * GIB,
       seats_used: 3,
       checkout_enabled: false,
+      portal: false,
+      subscribed: false,
     },
     onchange,
   });
@@ -199,8 +223,54 @@ test('個別の契約と自分用の組織は、変える道があってもボ�
   );
   const personal = bodyOf({
     kind: 'personal',
-    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1, checkout_enabled: false },
+    plan: {
+      contract: null,
+      member_limit: 1,
+      attachment_quota_bytes: GIB,
+      seats_used: 1,
+      checkout_enabled: false,
+      portal: false,
+      subscribed: false,
+    },
     onchange,
   });
   expect(personal).not.toContain('<button');
+});
+
+// Stripe のカスタマーポータル（Issue #1903）。組織の管理者は、組織管理者用の設定があるときだけプランの変更をポータルで行う
+const subscribedPlan = (portal: boolean) => ({
+  contract: {
+    custom_member_limit: null,
+    custom_attachment_quota_bytes: null,
+    plan: 'team' as const,
+    billing_interval: 'monthly' as const,
+    extra_10gb_units: 0,
+    extra_50gb_units: 0,
+  },
+  member_limit: 15,
+  attachment_quota_bytes: 30 * GIB,
+  seats_used: 1,
+  checkout_enabled: true,
+  portal,
+  subscribed: true,
+});
+const noop = () => {};
+
+test('サブスクリプションがあり、組織の管理者にポータルを開けないときは「プランを変える」を出さず、請求管理者に頼む案内を出す', () => {
+  const body = bodyOf({ kind: 'team', plan: subscribedPlan(false), onchange: noop });
+  expect(body).not.toContain('プランを変える');
+  expect(body).toContain('プランの変更は請求管理者に頼んでください。');
+});
+
+test('ポータルを開けるときは「プランを変える」を出し、頼む案内は出さない', () => {
+  const body = bodyOf({ kind: 'team', plan: subscribedPlan(true), onchange: noop });
+  expect(body).toContain('プランを変える');
+  expect(body).not.toContain('プランの変更は請求管理者に頼んでください。');
+});
+
+test('送っている間（busy）は「プランを変える」を aria-disabled と aria-busy にする', () => {
+  const body = bodyOf({ kind: 'team', plan: subscribedPlan(true), onchange: noop, busy: true });
+  expect(body).toMatch(/<button[^>]*aria-disabled="true"[^>]*aria-busy="true"[^>]*>\s*プランを変える/);
+  const idle = bodyOf({ kind: 'team', plan: subscribedPlan(true), onchange: noop });
+  expect(idle).not.toMatch(/aria-disabled="true"/);
 });

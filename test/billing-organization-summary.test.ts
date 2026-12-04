@@ -182,10 +182,12 @@ const SUMMARY_KEYS = [
   'contract',
   'kind',
   'member_limit',
+  'portal',
   'purge_due',
   'purge_on',
   'repurchase',
   'state',
+  'subscribed',
   'trial_ends_on',
   'usage',
   'usage.attachment_used_bytes',
@@ -231,6 +233,9 @@ describe('完了条件: 承諾済みの担当者が契約・上限・状態・�
       checkout_enabled: false,
       // 利用中なので買い直しの案内は出さない（Issue #1907）
       repurchase: false,
+      // Stripe の顧客もサブスクリプションも無いので、ポータルの入口は出さない（Issue #1903）
+      portal: false,
+      subscribed: false,
     });
   });
 

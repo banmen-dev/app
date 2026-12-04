@@ -8,9 +8,9 @@ import { implementedOperations } from '../../src/server/operations/index.ts';
 import { defineOperationChecks } from './harness.ts';
 import { fakeFeedbackGithubEnv } from '../feedback/fake-github-app.ts';
 import { feedbackSubmit } from '../../src/shared/operations/feedback.ts';
-import { billingCheckoutStart } from '../../src/shared/operations/billing.ts';
-import { organizationCheckoutStart } from '../../src/shared/operations/organization/index.ts';
-import { stripeEnv } from '../stripe-helpers.ts';
+import { billingCheckoutStart, billingPortalStart } from '../../src/shared/operations/billing.ts';
+import { organizationCheckoutStart, organizationPortalStart } from '../../src/shared/operations/organization/index.ts';
+import { FAKE_STRIPE_PORTAL_ADMIN_CONFIGURATION, stripeEnv } from '../stripe-helpers.ts';
 import { pointers, registryFetcher } from './pointers.ts';
 import { testEnv } from './world.ts';
 
@@ -42,6 +42,12 @@ export function defineProductionChunk(number: number): void {
       // Checkout を作る操作は、請求のフラグをオンにした env で回す（オフでは受け口が無いのと同じ 404 になる。Issue #1902）
       if (definition === billingCheckoutStart || definition === organizationCheckoutStart) {
         return Promise.resolve(stripeEnv());
+      }
+      // カスタマーポータルを開く操作は、請求のフラグと組織の管理者用のポータルの設定を置いた env で回す（Issue #1903）
+      if (definition === billingPortalStart || definition === organizationPortalStart) {
+        return Promise.resolve(
+          stripeEnv({ STRIPE_PORTAL_ADMIN_CONFIGURATION: FAKE_STRIPE_PORTAL_ADMIN_CONFIGURATION }),
+        );
       }
       return undefined;
     },

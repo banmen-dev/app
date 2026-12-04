@@ -25,6 +25,7 @@ import {
   type OrganizationDb,
 } from '../db/index.ts';
 import { startCheckout } from './checkout-start.ts';
+import { startPortal } from './portal-start.ts';
 import { readAccountRecentActivity } from './my-recent-activity.ts';
 import { readAccountWorkspaces } from './my-workspaces.ts';
 import { readToday } from './today.ts';
@@ -78,6 +79,8 @@ export type OutsideAccount = {
     input: { slug: string; plan: SelfServePlan; billing_interval: BillingInterval },
     at: Date,
   ): Promise<{ url: string }>;
+  // 承諾済みの担当組織の Stripe のカスタマーポータルを開き、移る先の URL を返す（Issue #1903）
+  startBillingPortal(input: { slug: string }): Promise<{ url: string }>;
   // 承諾済みの担当組織のプランを変えた操作を、その組織の変更の履歴に、このアカウントの請求管理者の操作として1行足す。
   // 組織の ID は、共通の表で担当を確かめて契約を書いた組織のもの
   logBillingPlanChange(
@@ -124,6 +127,7 @@ export function outsideAccount(
     billingOrganization: (slug, at) => readBillingOrganizationSummary(env, slug, accountId, at),
     billingCheckoutRequired: () => stripeBillingEnabled(env),
     startBillingCheckout: (input, at) => startCheckout(env, fetcher, input, { kind: 'billing', accountId }, at),
+    startBillingPortal: (input) => startPortal(env, fetcher, input, { kind: 'billing', accountId }),
     logBillingPlanChange: (organizationId, changes, at) =>
       appendBillingChangeLog(env, organizationId, { accountId, changes, at }),
   };
