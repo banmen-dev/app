@@ -339,19 +339,26 @@ export const organizationHistoryOperation = implement(organizationHistory, async
 
   const page = rows.slice(0, ORGANIZATION_HISTORY_PAGE_SIZE);
   const last = page.at(-1);
-  const entries: Entry[] = page.map((row) => ({
-    id: row.id,
-    created_at: row.created_at,
-    actor:
-      row.actor_user_id !== null
-        ? { kind: 'user', id: row.actor_user_id, name: row.actor_name }
-        : row.by_operator
-          ? { kind: 'operator' }
-          : row.by_billing_admin
-            ? { kind: 'billing_admin' }
-            : { kind: 'system' },
-    event: historyEvent(row),
-  }));
+  const entries: Entry[] = page.map((row) => {
+    const event = historyEvent(row);
+    // した人が空の行のうち、契約のプランと支払いの周期を変えた行は、Stripe が反映した変更（Issue #1902）。
+    // 定期処理の行（停止など）は契約を変えないので、自動の処理のまま
+    const automatic: Entry['actor'] =
+      event.kind === 'organization_plan_changed' ? { kind: 'stripe' } : { kind: 'system' };
+    return {
+      id: row.id,
+      created_at: row.created_at,
+      actor:
+        row.actor_user_id !== null
+          ? { kind: 'user', id: row.actor_user_id, name: row.actor_name }
+          : row.by_operator
+            ? { kind: 'operator' }
+            : row.by_billing_admin
+              ? { kind: 'billing_admin' }
+              : automatic,
+      event,
+    };
+  });
   return {
     entries,
     next:

@@ -338,9 +338,27 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 webhook の登録（Stripe のダッシュボード → Developers → Webhooks → Add endpoint。本番とテストモードは別に登録する）。
 
 1. Endpoint URL に `https://banmen.ucan-lab.workers.dev/api/billing/stripe/webhook`（独自ドメインへ移した後はそのドメイン。上の「ドメインへ移す」で直す）を入れる
-2. 受けるイベントは、契約へ反映する Issue が使うものだけを選ぶ（処理を持たない type は記録だけして（`is_handled = 0`）200 を返す。後から処理を足した type は、その ID の再送（Stripe の自動の再送か、ダッシュボードの Resend）で処理する。再送の期限の3日を過ぎた分は届かないので、処理を足す Issue で Stripe の API から読み直す手順を決める）
+2. 受けるイベントは、次の3つだけを選ぶ（#1902）: `checkout.session.completed`（Checkout の完了。顧客とサブスクリプションの ID を組織に結ぶ）、`customer.subscription.created` と `customer.subscription.updated`（契約へ反映する。`active` と `trialing` のときだけ）。`customer.subscription.deleted`（解約）は #1907 で足すので、今は選ばない。ほかの type を選んでも、処理を持たない type は記録だけして（`is_handled = 0`）200 を返す。後から処理を足した type は、その ID の再送（Stripe の自動の再送か、ダッシュボードの Resend）で処理する。再送の期限の3日を過ぎた分は届かないので、処理を足す Issue で Stripe の API から読み直す手順を決める。#1907 で `customer.subscription.deleted` を足したら、その登録を足す）
 3. 作ると表示される Signing secret（`whsec_`）を `STRIPE_WEBHOOK_SECRET` に入れる。本番のシークレットにはライブモードの登録の値、手元とプレビューにはテストモードの値だけを入れる。取り違えると、署名が合わず 400 になる
 4. Stripe のダッシュボードの「Send test webhook」で送り、200 が返ることを確かめる（フラグがオンの環境だけ。オフなら 404 で、受け口が無いのと同じ）
+
+Checkout の戻り先（#1902）。`organization-checkout-start` と `billing-checkout-start` は、Stripe に次の URL を送る。Stripe 側の設定は要らない（URL は Checkout を作るたびにこちらが渡す）。公開 URL は `PUBLIC_ORIGIN`（独自ドメインへ移した後は新しい値になる。上の「ドメインへ移す」）。
+
+| 呼んだ人 | `success_url` | `cancel_url` |
+| --- | --- | --- |
+| 組織の管理者 | `<PUBLIC_ORIGIN>/<組織の slug>/admin?checkout=success` | `<PUBLIC_ORIGIN>/<組織の slug>/admin?checkout=cancel` |
+| 請求管理者 | `<PUBLIC_ORIGIN>/auth/billing?checkout=success` | `<PUBLIC_ORIGIN>/auth/billing?checkout=cancel` |
+
+戻った画面は、`?checkout=` を見てトーストを1回出し、URL から除く。支払いが済んだ直後は webhook が着く前のことがあるので、契約の反映は少し遅れる（トーストでも伝える）。
+
+契約へ反映する処理の決まり（`src/server/billing/stripe-handlers.ts`）。
+
+- `STRIPE_SECRET_KEY` が `sk_live_`（か制限つきの `rk_live_`）なら、`livemode` が真のイベントだけを処理し、それ以外（`sk_test_` など）は `livemode` が真でないイベントだけを処理する。合わないイベントは何もせずに 200 を返す（記録は受け口がする）。本番にテストモードのイベントを登録しても、契約は変わらない
+- 組織は Checkout に持たせた `client_reference_id` と、サブスクリプションの `metadata.organization_id` で決める（UUID の形でない、組織が無い、結ばれた顧客と違うときは何もしない）。反映するプランと周期は、サブスクリプションの1つ目の項目の Price の ID を `STRIPE_PRICES` から逆に引いて決める。引けない Price（設定から外した Price を含む）は何もしない。**Stripe に新しい Price を足したら、先に `STRIPE_PRICES` を直して出す**
+- 順序は `stripe_customers.subscription_event_at` とイベントの `created` で守る（古いイベントは反映しない。`docs/data-model.md` の「stripe_customers・stripe_events」）
+- 停止中の組織、個別の契約の組織、自分用の組織には書かない。サブスクリプションの `status` が `active` と `trialing` 以外（`past_due`、`unpaid`、`canceled` など）のときも何もしない（停止の扱いは #1907 など別の Issue）
+- ログは1行の JSON（`source: "stripe_handler"`、`eventId`、`type`、`result`、`organizationId`）。`result` は `plan_applied`（反映した）、`unchanged`（今と同じ）、`ignored_stale`（古いイベント）、`ignored_livemode`、`ignored_status`、`unknown_price`、`customer_taken`、`organization_linked_elsewhere`、`organization_not_found`、`organization_suspended`、`custom_contract`、`personal_organization`、`history_failed`（契約は書けたが履歴を書けなかった。ログの `changes` で補う）など。反映されない組織があるときは、まず Stripe のダッシュボードの Webhooks の配信の履歴で応答を見て、この `result` を探す
+- 処理が投げるのは D1 の一時的な失敗など、再送で直りうるときだけ（500 を返して Stripe の再送に任せる）。再送しても直らない入力（形の崩れ、結べない顧客）は投げずに 200 で返す
 
 受け口の決まり（`src/server/billing/stripe-webhook.ts`）。
 

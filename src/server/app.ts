@@ -17,6 +17,7 @@ import type { AppEnv } from './app-env.ts';
 import { loginRoutes } from './auth/login-routes.ts';
 import { operatorLoginIds } from './auth/operators.ts';
 import { passwordLoginRoutes } from './auth/password-login.ts';
+import { stripeEventHandlers } from './billing/stripe-handlers.ts';
 import { stripeWebhookRoutes, type StripeEventHandler } from './billing/stripe-webhook.ts';
 import { clientErrorRoutes } from './client-errors.ts';
 import { DatabaseUnavailableError, pingDatabase } from './db/index.ts';
@@ -32,7 +33,7 @@ export type AppOptions = {
   fetcher?: typeof fetch;
   // メールアドレスとパスワードでのログインの口を登録するか。省略すると PASSWORD_LOGIN_ENABLED。テストが開いた経路を確かめるのに使う
   passwordLogin?: boolean;
-  // Stripe の webhook の type ごとの処理。省略すると、どの type も処理せず記録だけする（#1901 の土台。処理は後の Issue で足す）
+  // Stripe の webhook の type ごとの処理。省略すると stripeEventHandlers()（Checkout の完了とサブスクリプションの作成・更新。Issue #1902）。テストが差し替える
   stripeHandlers?: Partial<Record<string, StripeEventHandler>>;
 };
 
@@ -185,7 +186,7 @@ export function createApp(
 
   // Stripe の webhook（POST /api/billing/stripe/webhook）。Stripe が呼ぶので Cookie もトークンも Origin も無く、署名で守る。
   // 操作の定義の外に直に書く例外。フラグ STRIPE_BILLING_ENABLED がオフの間は 404 の not_found
-  app.route('/billing/stripe', stripeWebhookRoutes({ handlers: options.stripeHandlers }));
+  app.route('/billing/stripe', stripeWebhookRoutes({ handlers: options.stripeHandlers ?? stripeEventHandlers() }));
 
   // 操作の定義から登録するルート。ルートを直に書かない（/api/health、/api/auth/ の下の GET、POST /api/auth/google/start、
   // POST /api/auth/password/ のログインと指名、POST /api/client-errors、POST /api/billing/stripe/webhook が例外）

@@ -21,6 +21,8 @@ import {
 } from '../import/index.ts';
 import { syncConnection, type SyncResult } from '../import/sync.ts';
 import { ApiError } from '../errors.ts';
+import { stripeBillingEnabled, stripeCheckoutEnabled } from '../billing/stripe-config.ts';
+import { startCheckout } from './checkout-start.ts';
 import {
   readOrganizationWithContract,
   writeOrganizationPlan,
@@ -61,6 +63,11 @@ export type OrganizationTools = {
     expected: ExpectedContract,
     at: Date,
   ): Promise<PlanWriteResult>;
+  // プランの変更を Stripe Checkout で行うか（請求のフラグがオンで、キーと Price の対応が揃っているとき true。Issue #1902）
+  checkoutEnabled(): boolean;
+  // 管理者が自分の組織の Checkout を作り、移る先の URL を返す（Stripe の呼び出しは env のキーで行い、契約は書かない）。
+  // 請求のフラグがオフなら 404。停止中は 403、自分用、個別の契約、サブスクリプションを持つ組織は 409 の conflict
+  startCheckout(input: { plan: SelfServePlan; billing_interval: BillingInterval }, at: Date): Promise<{ url: string }>;
   // 組織の管理者が選ぶ、取り込み元の応答の保存設定
   readSourcePayloadSetting(): Promise<boolean>;
   updateSourcePayloadSetting(stores: boolean): Promise<void>;
@@ -137,6 +144,8 @@ export function organizationTools(
         // 管理者は変えない（運用者の契約の変更は停止中も書けるので、書く処理ではなくここで断る）
         if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
         if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
+        // 請求のフラグがオンの間は、契約を直接書かず Checkout に回す（Issue #1902）
+        if (stripeBillingEnabled(env)) throw new ApiError(409, 'conflict', { reason: 'checkout_required' });
         return writeOrganizationPlan(
           common,
           current,
@@ -146,6 +155,11 @@ export function organizationTools(
           { kind: 'admin' },
         );
       }),
+    checkoutEnabled: () => admin(() => stripeCheckoutEnabled(env)),
+    startCheckout: (input, at) =>
+      admin(() =>
+        startCheckout(env, importFetcher, { slug, ...input }, { kind: 'admin', organizationId: db.organizationId }, at),
+      ),
     readSourcePayloadSetting: () =>
       admin(async () => {
         const common = commonDb(env);

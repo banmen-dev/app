@@ -38,15 +38,28 @@ export function stripeSecret(env: Env, name: 'STRIPE_SECRET_KEY' | 'STRIPE_WEBHO
   return trimmed === '' ? undefined : trimmed;
 }
 
-// Price の ID から `<plan>:<interval>` を逆に引く（Issue #1902）。入れ物
+const STRIPE_PLANS: readonly StripePlan[] = ['team', 'business'];
+const STRIPE_INTERVALS: readonly StripeInterval[] = ['monthly', 'yearly'];
+
+// Price の ID から `<plan>:<interval>` を逆に引く（Issue #1902）。引くのは STRIPE_PRICES のチームとビジネスの4つのキーだけ。
+// 知らないキー、price_ で始まらない値は引かない。同じ Price が2つのキーにあれば、どちらとも決められないので null。
+// フラグがオフでも引く（反映するかは呼び出し側が決める）
 export function stripePlanOfPrice(env: Env, priceId: string): { plan: StripePlan; interval: StripeInterval } | null {
-  void env;
-  void priceId;
-  throw new Error('未実装');
+  const matches: Array<{ plan: StripePlan; interval: StripeInterval }> = [];
+  for (const plan of STRIPE_PLANS) {
+    for (const interval of STRIPE_INTERVALS) {
+      if (stripePriceId(env, plan, interval) === priceId) matches.push({ plan, interval });
+    }
+  }
+  return matches.length === 1 ? matches[0]! : null;
 }
 
-// 画面がプランの変更を Stripe Checkout で行うか（Issue #1902）。入れ物
+// 画面がプランの変更を Stripe Checkout で行うか（Issue #1902）。フラグがオンで、シークレットのキーがあり、
+// チームとビジネスの月払いと年払いの4つの Price がすべてあるとき true。webhook の署名の鍵は Checkout を作るのに要らないので見ない
 export function stripeCheckoutEnabled(env: Env): boolean {
-  void env;
-  throw new Error('未実装');
+  if (!stripeBillingEnabled(env)) return false;
+  if (stripeSecret(env, 'STRIPE_SECRET_KEY') === undefined) return false;
+  return STRIPE_PLANS.every((plan) =>
+    STRIPE_INTERVALS.every((interval) => stripePriceId(env, plan, interval) !== null),
+  );
 }

@@ -6,6 +6,7 @@ import { isPurgeDue } from '../../shared/operations/operator/organization-suspen
 import { billingOrganizationState, type billingOrganizationSummary } from '../../shared/operations/billing.ts';
 import type { OrganizationKind } from '../../shared/organization-kind.ts';
 import type { BillingInterval, OrganizationPlan } from '../../shared/organization-plan.ts';
+import { stripeCheckoutEnabled } from '../billing/stripe-config.ts';
 import { ApiError } from '../errors.ts';
 import { commonDb, orgDb, type CommonDb } from './entries.ts';
 import { seatHoldersOf } from './seats.ts';
@@ -65,7 +66,7 @@ export async function readBillingOrganizationSummary(
   slug: string,
   accountId: string,
   at: Date,
-): Promise<Omit<z.input<typeof billingOrganizationSummary.output>, 'checkout_enabled'>> {
+): Promise<z.input<typeof billingOrganizationSummary.output>> {
   const common = commonDb(env);
   const organization = await readOrganization(common, slug, accountId);
   if (organization === undefined) throw new ApiError(404, 'not_found');
@@ -101,5 +102,7 @@ export async function readBillingOrganizationSummary(
     member_limit: organization.member_limit,
     attachment_quota_bytes: organization.attachment_quota_bytes,
     usage: { seats_used: seats.size, attachment_used_bytes: Number(storage?.bytes ?? 0) },
+    // プランの変更を Stripe Checkout で行うか（請求のフラグがオンで、キーと Price の対応が揃っているとき。Issue #1902）
+    checkout_enabled: stripeCheckoutEnabled(env),
   };
 }

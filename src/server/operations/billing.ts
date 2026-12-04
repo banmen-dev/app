@@ -32,13 +32,8 @@ export const myBillingOrganizationsOperation = implement(
 export const billingAdminListOperation = implement(billingAdminList, async ({ db, accountId, input }) =>
   listBillingAdministrators(db, input.slug, accountId),
 );
-export const billingOrganizationSummaryOperation = implement(
-  billingOrganizationSummary,
-  async ({ account, input }) => ({
-    ...(await account.billingOrganization(input.slug, now())),
-    // 入れ物（Issue #1902）。実装の書き手が、請求のフラグとキーと Price の対応から決める
-    checkout_enabled: false,
-  }),
+export const billingOrganizationSummaryOperation = implement(billingOrganizationSummary, async ({ account, input }) =>
+  account.billingOrganization(input.slug, now()),
 );
 export const billingAdminInviteOperation = implement(billingAdminInvite, async ({ db, accountId, input }) =>
   inviteBillingAdministrator(db, input, accountId, now()),
@@ -57,13 +52,15 @@ export const billingAdminRemoveOperation = implement(billingAdminRemove, async (
 // 請求管理者による担当組織の契約の変更（billing-plan-change）。規則は組織の管理者の organization-plan-change と同じ。
 // 順: 1. 共通の DB で、slug の組織をこのアカウントが承諾済みの担当である条件で読む（担当外と存在しない組織は 404）
 // 2. 停止中は 403、個別の契約は 409（custom_contract）
-// 3. 契約を書く（organization-plan-write.ts。書く文にも承諾済みの担当であることと停止していないことを条件に置く）
+// 3. 請求のフラグがオンなら 409（checkout_required。Checkout に回す。Issue #1902）。オフなら契約を書く
+//    （organization-plan-write.ts。書く文にも承諾済みの担当であることと停止していないことを条件に置く）
 // 4. 書いたときだけ、組織の DB の change_logs に請求管理者の操作として別の batch() で残す（履歴を書けなくても成功として返す）
 export const billingPlanChangeOperation = implement(billingPlanChange, async ({ db, accountId, account, input }) => {
   const at = now();
   const current = await readOrganizationWithContract(db, input.slug, { kind: 'billing', accountId });
   if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
   if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
+  if (account.billingCheckoutRequired()) throw new ApiError(409, 'conflict', { reason: 'checkout_required' });
   const { changes, contract, member_limit, attachment_quota_bytes } = await writeOrganizationPlan(
     db,
     current,
@@ -99,10 +96,11 @@ export const billingPlanChangeOperation = implement(billingPlanChange, async ({ 
   }
   return { contract, member_limit, attachment_quota_bytes };
 });
-// 請求管理者の Checkout の作成（billing-checkout-start。Issue #1902）。入れ物
-export const billingCheckoutStartOperation = implement(billingCheckoutStart, async () => {
-  throw new Error('未実装');
-});
+// 請求管理者の Checkout の作成（billing-checkout-start。Issue #1902）。契約は書かず、Stripe の支払いの画面の URL だけを返す。
+// 規則と順は checkout-start.ts（担当外、承諾待ち、解除済み、無い組織は 404）
+export const billingCheckoutStartOperation = implement(billingCheckoutStart, async ({ account, input }) =>
+  account.startBillingCheckout(input, now()),
+);
 export const operatorBillingAdminInviteOperation = implement(
   operatorBillingAdminInvite,
   async ({ db, accountId, input }) => inviteBillingAdministrator(db, input, accountId, now(), true),

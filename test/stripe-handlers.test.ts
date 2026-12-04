@@ -873,7 +873,8 @@ describe('ランタイム: 失敗と再送', () => {
     expect(await contractRow(organization.id)).toMatchObject({ plan: 'team' });
     expect(await organizationLogs(organization.id)).toHaveLength(0);
     expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 1 });
-    const errors = vi.mocked(console.error).mock.calls.map((call) => call.map(String).join(' '));
+    // Workers の実行環境では、テストから読んだ console.error がスパイそのものにならないので、beforeEach のスパイを読む
+    const errors = logSpies[3]!.mock.calls.map((call) => call.map(String).join(' '));
     expect(errors.some((line) => line.includes(organization.id))).toBe(true);
     for (const line of loggedLines()) expect(line).not.toContain('secret SQL detail');
   });

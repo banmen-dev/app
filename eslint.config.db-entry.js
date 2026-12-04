@@ -18,6 +18,9 @@
 //     （運用者の道具だけの関数と同じ形で止める）。
 //     使えるのは定期処理 src/server/scheduled/ のファイルだけ。operator-tools.ts や、ほかの場所からは使えない。
 //     運用者の道具だけの関数とは別の集合で、appendOperatorChangeLog は定期処理から使えないまま
+//   - Stripe の履歴の appendStripeChangeLog（運用者の道具だけの関数と同じ形で止める）。
+//     使えるのは Stripe の webhook の処理 src/server/billing/stripe-handlers.ts だけ。
+//     共通の表で Stripe の顧客に結ばれた組織に、した人のいない履歴を1行足す口で、別の集合
 //   - 請求管理者に見せる使用量の集計の readBillingOrganizationSummary（運用者の道具だけの関数と同じ形で止める）。
 //     使えるのは組織の外の操作の文脈 src/server/operations/account.ts だけ。operator-tools.ts や定期処理、ほかの場所からは使えない。
 //     共通の表で承諾済みの担当者を確かめた後に、1組織の人数と容量の合計の2値だけを返す口で、別の集合
@@ -64,6 +67,10 @@ const SCHEDULED_DIR = 'src/server/scheduled/';
 // appendBillingChangeLog は、請求管理者が担当組織のプランを変えた操作を、その組織の変更の履歴に1行足す口
 const ACCOUNT_ONLY = new Set(['readBillingOrganizationSummary', 'appendBillingChangeLog']);
 const ACCOUNT_FILE = 'src/server/operations/account.ts';
+// Stripe の webhook の処理（src/server/billing/stripe-handlers.ts）だけが使える db/ の関数。
+// appendStripeChangeLog は、Stripe が契約へ反映した変更を、その組織の変更の履歴に、した人を空にして1行足す口（組織の中の入口を渡さない）
+const STRIPE_ONLY = new Set(['appendStripeChangeLog']);
+const STRIPE_FILE = 'src/server/billing/stripe-handlers.ts';
 // 第2引数に名前を取って、プロパティを読む関数
 const PROPERTY_READERS = new Set(['get', 'getOwnPropertyDescriptor']);
 
@@ -95,6 +102,8 @@ const rule = {
         '運用者の履歴の関数、管理者の指名し直しの関数、組織をまたいで数える関数は、運用者の道具（src/server/operations/operator-tools.ts）だけが使う。処理には道具が包んだ関数を渡す',
       accountOnly:
         '請求管理者の使用量の集計と、請求管理者の操作の履歴は、組織の外の操作の文脈（src/server/operations/account.ts）だけが使う。請求の操作には account.billingOrganization と account.logBillingPlanChange を通して渡す',
+      stripeOnly:
+        'Stripe の履歴の関数は、Stripe の webhook の処理（src/server/billing/stripe-handlers.ts）だけが使う。ほかの処理から、した人のいない履歴を組織に書かせない',
       scheduledOnly:
         '定期処理専用の関数は、定期処理（src/server/scheduled/）のファイルだけが使う。ほかの処理から組織の確認を経ずに組織のデータを読み書きさせない',
       createRequire:
@@ -112,6 +121,7 @@ const rule = {
     const isOperatorTools = rel === OPERATOR_TOOLS;
     const isScheduled = rel.startsWith(SCHEDULED_DIR);
     const isAccount = rel === ACCOUNT_FILE;
+    const isStripe = rel === STRIPE_FILE;
 
     // 使える場所を絞った関数の名前（運用者の道具だけの関数と、定期処理だけの関数と、組織の外の操作の文脈だけの関数）を、使えない場所で見つけたら報告する
     function checkOperatorToolsOnly(node, name) {
@@ -123,6 +133,9 @@ const rule = {
       }
       if (!isAccount && name !== undefined && ACCOUNT_ONLY.has(name)) {
         context.report({ node, messageId: 'accountOnly' });
+      }
+      if (!isStripe && name !== undefined && STRIPE_ONLY.has(name)) {
+        context.report({ node, messageId: 'stripeOnly' });
       }
     }
 

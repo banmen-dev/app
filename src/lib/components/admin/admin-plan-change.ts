@@ -9,7 +9,9 @@ import {
 } from '../../../shared/operations/organization/organization-plan-change.ts';
 import { PLAN_LIMITS, type BillingInterval } from '../../../shared/organization-plan.ts';
 
-export type PlanChangeOutcome = 'done' | 'state_changed' | 'custom_contract' | 'unavailable' | 'unauthenticated';
+// subscription_exists は、Checkout で買った組織（サブスクリプションを持つ）に、Checkout を作ろうとした（Issue #1902）
+export type PlanChangeOutcome =
+  'done' | 'state_changed' | 'custom_contract' | 'subscription_exists' | 'unavailable' | 'unauthenticated';
 // unknown は書かれたか分からない失敗（5xx、通信の切れ）。開いたまま失敗を出し、閉じたときに読み直す。failed はほかの失敗
 export type PlanChangeResult = { close: PlanChangeOutcome } | { stay: 'unknown' | 'failed' };
 

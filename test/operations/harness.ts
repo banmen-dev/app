@@ -219,11 +219,15 @@ export async function checkRowIsolation(
   own: Target,
   other: Target,
   credential: Credential = 'cookie',
+  // 操作ごとの env（envFor）。省くと testEnv
+  env?: Env,
 ): Promise<void> {
   const caller = await credentialOf(own.admin, credential);
+  const withEnv = env === undefined ? {} : { env };
   const ok = await postOperation(app, definition, {
     slug: own.slug,
     ...caller,
+    ...withEnv,
     body: await inputFor(pointers, definition, own, own.admin),
   });
   expect(ok.status, '自分の組織の行を指す入力').toBe(200);
@@ -232,6 +236,7 @@ export async function checkRowIsolation(
   const res = await postOperation(app, definition, {
     slug: own.slug,
     ...caller,
+    ...withEnv,
     body: await inputFor(pointers, definition, other, own.admin),
   });
   expect(res.status, '別の組織の行を指す入力').toBe(404);
@@ -444,8 +449,8 @@ export function defineOperationChecks(
     // トークンで呼べない操作は、組織の確かめの後のトークンの範囲の検査で 403 になる（上の Origin の検査が確かめる）。
     // 成功を前提にする検査（行の分離、役割、閉じたワークスペース）は Cookie の周で確かめる
     if (!refusesToken(definition)) {
-      test('自分の組織の行を指す入力は成功し、別の組織の行を指す入力は 404', () =>
-        checkRowIsolation(app, definition, pointers, own, other, credential));
+      test('自分の組織の行を指す入力は成功し、別の組織の行を指す入力は 404', async () =>
+        checkRowIsolation(app, definition, pointers, own, other, credential, await options.envFor?.(definition)));
     }
 
     // 停止した組織は、停止していなければ入れた人（管理者、所属、承諾待ちの招待）にだけ停止を伝え、入れない人は組織が無いときと同じ 404。

@@ -1,8 +1,12 @@
 <script lang="ts">
   import type { z } from 'zod';
   import type { organizationContract } from '../../../shared/operations/operator/index.ts';
-  import { billingPlanChange } from '../../../shared/operations/billing.ts';
-  import { organizationInfo, organizationPlanChange } from '../../../shared/operations/organization/index.ts';
+  import { billingCheckoutStart, billingPlanChange } from '../../../shared/operations/billing.ts';
+  import {
+    organizationCheckoutStart,
+    organizationInfo,
+    organizationPlanChange,
+  } from '../../../shared/operations/organization/index.ts';
   import {
     selfServePlans,
     type SelfServePlan,
@@ -14,6 +18,7 @@
     type BillingInterval,
   } from '../../../shared/organization-plan.ts';
   import { callOperation } from '../../api.ts';
+  import { checkoutStartResultOf } from '../../billing-checkout.ts';
   import { formatCount, quotaSize } from '../../format.ts';
   import { planLabel } from '../../plan-terms.ts';
   import { t } from '../../vocabulary.svelte.ts';
@@ -30,7 +35,11 @@
   // 読む間は送らず（超過の注意を見ないまま下げないため）、読めなければ確かめられないことを出す。
   // 結果は onfinish で渡し、プランの節が読み直す。書かれたか分からない失敗（5xx、通信の切れ）は、閉じたときに読み直す。
   // 請求の画面（billing）からは、承諾済みの請求管理者が同じ規則で担当組織のプランを変える（billing-plan-change）。
-  // そのときは、請求の画面が読んだ合計（storage_used）を受け取り、開いたときに読み直さない
+  // そのときは、請求の画面が読んだ合計（storage_used）を受け取り、開いたときに読み直さない。
+  // 請求のフラグがオンのとき（target.checkout_enabled）は、契約を直接書かず、確定でプランと周期の Checkout を作り（organization-checkout-start、
+  // 請求の画面からは billing-checkout-start）、返った Stripe の URL へ移る。契約は支払いが済んだ後に webhook が書くので、
+  // 今の契約と同じ選び方も送れる（ベータの間に直接変えた契約から、同じプランで買い始める）。サブスクリプションを持つ組織は 409 で閉じ、
+  // 支払いの管理の画面で変える案内を出す
   type Outcome = PlanChangeOutcome | 'reload';
   type Contract = z.infer<typeof organizationContract>;
   type Target = {
@@ -39,6 +48,8 @@
     attachment_quota_bytes: number;
     seats_used: number;
     trial: boolean;
+    // プランの変更を Stripe Checkout で行うか（organization-info と billing-organization-summary の checkout_enabled）
+    checkout_enabled: boolean;
     // 請求の画面が読んだ添付ファイルと Wiki の合計。無ければ開いたときに読む
     storage_used?: number;
   };
@@ -123,8 +134,10 @@
       extra_50gb_units: target?.contract?.extra_50gb_units ?? 0,
     }),
   );
+  const checkout = $derived(target?.checkout_enabled === true);
   const unchanged = $derived(
-    target !== null &&
+    !checkout &&
+      target !== null &&
       target.contract !== null &&
       target.contract.plan === plan &&
       target.contract.billing_interval === interval &&
@@ -140,6 +153,25 @@
     submitting = true;
     submitError = null;
     try {
+      if (target.checkout_enabled) {
+        const body = { plan, billing_interval: interval };
+        const result = billing
+          ? await callOperation(billingCheckoutStart, { slug, ...body })
+          : await callOperation(organizationCheckoutStart, body, { slug });
+        if (mine !== generation) return;
+        const started = checkoutStartResultOf(result);
+        if ('redirect' in started) {
+          window.location.assign(started.redirect);
+        } else if ('close' in started) {
+          // ログインへ移るときは、移る前に閉じない
+          if (started.close !== 'unauthenticated') open = false;
+          onfinish(started.close);
+        } else {
+          // Checkout は何も書いていないので、そのまま選び直してもう一度送れる
+          submitError = t('orgPlanCheckoutFailed');
+        }
+        return;
+      }
       const body = { plan, billing_interval: interval, expected: target.contract };
       const result = billing
         ? await callOperation(billingPlanChange, { slug, ...body })
@@ -162,7 +194,7 @@
     }
   }
 
-  const status = $derived(submitting ? t('operatorChanging') : '');
+  const status = $derived(submitting ? t(checkout ? 'orgPlanCheckoutMoving' : 'operatorChanging') : '');
   const text = $derived(
     target === null
       ? ''
@@ -196,7 +228,9 @@
         {t('orgPlanChangeStorageFailed')}
       {/if}
     </p>
-    <div class="callout is-info"><Icon name="check" /><span>{t('orgPlanBetaFree')}</span></div>
+    <div class="callout is-info">
+      <Icon name="check" /><span>{t(checkout ? 'orgPlanCheckoutNote' : 'orgPlanBetaFree')}</span>
+    </div>
     <div class="form-fields">
       <div class="field">
         <span class="field-label" id={planLabelId}>{t('operatorPlanChoices')}</span>
@@ -250,7 +284,14 @@
         <p class="field-hint">{t('operatorPlanTrialNote')}</p>
       {/if}
       <p class="field-hint">
-        {t(billing ? 'billingPlanChangeHistoryNote' : 'orgPlanChangeHistoryNote', { organization: t('organization') })}
+        {t(
+          checkout
+            ? 'orgPlanCheckoutHistoryNote'
+            : billing
+              ? 'billingPlanChangeHistoryNote'
+              : 'orgPlanChangeHistoryNote',
+          { organization: t('organization') },
+        )}
       </p>
     </div>
     {#if submitError !== null}
@@ -267,7 +308,9 @@
       aria-disabled={submitting || unchanged || storageLoading}
       aria-describedby={unchanged ? unchangedHintId : storageLoading ? storageHintId : undefined}
     >
-      {submitting ? t('operatorChanging') : t('operatorChangeSubmit')}
+      {submitting
+        ? t(checkout ? 'orgPlanCheckoutMoving' : 'operatorChanging')
+        : t(checkout ? 'orgPlanCheckoutSubmit' : 'operatorChangeSubmit')}
     </button>
   {/snippet}
 </Dialog>

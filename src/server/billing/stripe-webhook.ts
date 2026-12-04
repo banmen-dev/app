@@ -128,7 +128,7 @@ function logEvent(requestId: string, result: 'handled' | 'ignored' | 'duplicate'
 }
 
 // 組織の ID は、Checkout の client_reference_id か metadata.organization_id に入れてもらう値。UUID の形のときだけログに出す
-function isOrganizationId(value: unknown): value is string {
+export function isOrganizationId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 }
 
