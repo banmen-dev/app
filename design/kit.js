@@ -4392,7 +4392,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
   }
   const PAGES = [
     "organization",
-    ["today", "sun", () => t("pageToday"), "today.html"],
+    ["today", "house", () => t("pageToday"), "today.html"],
     ["my-gantt", "calendar", () => "自分のガント", "gantt.html?view=personal"],
     ["notifications", "bell", () => "通知", "notifications.html", 3],
     ["orgwiki", "file", () => t("orgWiki").replace("{organization}", esc(orgName(D.organizations.find((k) => k.slug === D.organization) || D.organizations[0]))), "wiki.html?scope=organization"],
@@ -4738,9 +4738,9 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     sheet.showModal(); title.focus();
   });
   function mobileTabsHtml(current, { live = true } = {}) {
-    const tabs = [["today", "sun", "pageToday", "today.html"], ["favorites", "star", "favorites", "favorites.html"],
+    const tabs = [["today", "house", "pageToday", "today.html"], ["favorites", "star", "favorites", "favorites.html"],
       ...(Object.keys(D.workspaces).length ? [["backlog", "board", "backlog", `backlog.html?workspace=${encodeURIComponent(D.workspace)}`]] : [])];
-    return `<div class="mobile-navigation"><nav class="mobile-tabs" aria-label="${t("mobileTabs")}">${tabs.map(([id, ic, key, href]) => `<a class="mobile-tab" href="${firstHref(href)}" aria-label="${t(key)}" ${current === id ? 'aria-current="page" data-selected' : ""}>${icon(ic)}</a>`).join("")}<button class="mobile-tab" type="button" aria-label="${t("mobileMenu")}" aria-haspopup="dialog" aria-expanded="false" ${live ? 'data-mobile-menu-open aria-controls="mobile-menu"' : ""}><span class="mobile-menu-arrows" aria-hidden="true">${icon("chevron")}${icon("chevron")}</span></button></nav><div class="mobile-create-slot">${Object.keys(D.workspaces).length > 0 ? `<button class="mobile-create" type="button" aria-label="${t("createSheet")}" data-create-sheet-open>${icon("plus")}</button>` : ""}</div></div>`;
+    return `<div class="mobile-navigation"><nav class="mobile-tabs" aria-label="${t("mobileTabs")}">${tabs.map(([id, ic, key, href]) => `<a class="mobile-tab" href="${firstHref(href)}" aria-label="${t(key)}" ${current === id ? 'aria-current="page" data-selected' : ""}>${icon(ic)}<span class="mobile-tab-label">${t(key)}</span></a>`).join("")}<button class="mobile-tab" type="button" aria-label="${t("mobileMenu")}" aria-haspopup="dialog" aria-expanded="false" ${live ? 'data-mobile-menu-open aria-controls="mobile-menu"' : ""}><span class="mobile-menu-arrows" aria-hidden="true">${icon("chevron")}${icon("chevron")}</span><span class="mobile-tab-label">${t("menu")}</span></button></nav><div class="mobile-create-slot">${Object.keys(D.workspaces).length > 0 ? `<button class="mobile-create" type="button" aria-label="${t("createSheet")}" data-create-sheet-open>${icon("plus")}</button>` : ""}</div></div>`;
   }
   // 中身を複製せず、狭い幅では同じ組織切り替えと nav をダイアログに移す。
   // 広い幅に戻すときは、組織切り替えを上の帯のアカウントの前へ、nav を左のメニューへ戻す（本番の AppShell と同じ位置）

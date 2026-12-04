@@ -1028,14 +1028,17 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
     pointer-events: none;
   }
   .mobile-tabs {
-    display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2);
+    /* タブは名前の幅に左右の内側を足して並べ、間は空けない（375px の画面で起票のボタンと並べて収めるため） */
+    display: flex; align-items: center; gap: 0; padding: var(--space-2);
     border: 1px solid var(--color-line); border-radius: var(--radius-full);
     background: var(--color-surface); box-shadow: var(--shadow-float); pointer-events: auto;
   }
   .mobile-tab {
     position: relative;
-    display: inline-flex; align-items: center; justify-content: center; flex: none;
-    width: var(--mobile-tab-size); height: var(--mobile-tab-size); padding: 0; border: 1px solid transparent; border-radius: var(--radius-full);
+    /* アイコンの下に名前を置く。幅は名前に合わせ、押せる範囲は 48px より狭くしない。下の現在地の点の分を下に空ける */
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--space-half); flex: none;
+    min-width: var(--mobile-tab-size); height: var(--mobile-tab-height); padding: var(--space-2) var(--space-1) 0;
+    border: 1px solid transparent; border-radius: var(--radius-full);
     color: var(--color-muted); background: transparent; text-decoration: none;
     -webkit-tap-highlight-color: transparent;
     transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out),
@@ -1075,8 +1078,17 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   }
-  .mobile-tab .ico { width: var(--text-xl); height: var(--text-xl); }
-  .mobile-menu-arrows { display: grid; grid-template-rows: repeat(2, var(--space-3)); }
+  .mobile-tab .ico { width: var(--text-xl); height: var(--text-xl); flex: none; }
+  .mobile-tab-label { font-size: var(--text-xs); line-height: 1.2; white-space: nowrap; }
+  /* 359px 以下は名前を付けた帯（4つで 264px）が起票のボタンと並ばないので、アイコンだけの 48px のタブに戻す。
+     名前は各タブの aria-label で読み上げに残る */
+  @media (max-width: 359px) {
+    :root { --mobile-tab-height: var(--mobile-tab-size); }
+    .mobile-tab { justify-content: center; padding: 0; }
+    .mobile-tab-label { display: none; }
+  }
+  /* 2つの矢印をほかのタブのアイコンと同じ高さに収め、名前の行をそろえる */
+  .mobile-menu-arrows { display: grid; grid-template-rows: repeat(2, calc(var(--text-xl) / 2)); }
   .mobile-menu-arrows .ico { width: var(--text-lg); height: var(--text-lg); }
   .mobile-menu-arrows .ico:first-child { transform: rotate(-90deg); }
   .mobile-menu-arrows .ico:last-child { transform: rotate(90deg); }

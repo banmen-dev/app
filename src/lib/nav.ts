@@ -148,7 +148,7 @@ const tabItems = (manage: boolean): NavItem[] =>
 export const navSections: NavSection[] = [
   {
     items: [
-      { icon: 'sun', label: 'pageToday', href: '/[slug]' },
+      { icon: 'house', label: 'pageToday', href: '/[slug]' },
       { icon: 'calendar', label: 'myGanttTitle', href: '/[slug]/gantt' },
       { icon: 'bell', label: 'pageNotifications', href: '/[slug]/notifications' },
       { icon: 'file', label: 'orgWiki', href: '/[slug]/wiki' },
