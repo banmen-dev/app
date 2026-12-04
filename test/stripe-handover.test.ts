@@ -215,8 +215,11 @@ describe('Stripe の顧客が結ばれた組織の最後の担当者', () => {
     ]);
   });
 
-  test('顧客も契約も無い組織では、今のとおり最後の担当者を外せる', async () => {
+  test('顧客も契約も無い組織では、ほかの組織に顧客があっても、今のとおり最後の担当者を外せる', async () => {
     const { app } = fakeStripe();
+    const other = await createOrganization();
+    await linkCustomer(other, 'cus_FAKE1904other', null);
+    await firstAdministrator(app, other);
     const organization = await createOrganization();
     const first = await firstAdministrator(app, organization);
     expect((await remove(app, first.person, organization.slug, first.id)).status).toBe(200);
@@ -266,7 +269,7 @@ describe('退会の道（#1790 が使う確かめ）', () => {
     expect(held.map((row) => row.slug).sort()).toEqual([contracted.slug, customerOnly.slug].sort());
   });
 
-  test('承諾待ちと解除済みの行は数えず、担当の無い人は空を返す', async () => {
+  test('承諾待ちの人と担当の無い人は空を返す', async () => {
     const { app } = fakeStripe();
     const organization = await createOrganization();
     await insertContract(organization);
@@ -279,5 +282,60 @@ describe('退会の道（#1790 が使う確かめ）', () => {
     expect((await lastBillingAdministrations(commonDb(env), first.person.accountId)).map((row) => row.slug)).toEqual([
       organization.slug,
     ]);
+  });
+
+  test('解除された担当者と辞退した人は数えず、残った1人の組織を返す', async () => {
+    const { app } = fakeStripe();
+    const organization = await createOrganization();
+    await insertContract(organization);
+    const first = await firstAdministrator(app, organization);
+    const next = await successor(app, organization, first.person);
+    expect((await remove(app, next.person, organization.slug, first.id)).status).toBe(200);
+    const declining = await createPerson();
+    const invitation = await ok(app, next.person, billingAdminInvite, {
+      slug: organization.slug,
+      account_id: declining.accountId,
+    });
+    await ok(app, declining, billingInvitationRespond, { invitation_id: invitation.id, accept: false });
+
+    expect((await lastBillingAdministrations(commonDb(env), next.person.accountId)).map((row) => row.slug)).toEqual([
+      organization.slug,
+    ]);
+    expect(await lastBillingAdministrations(commonDb(env), first.person.accountId)).toEqual([]);
+    expect(await lastBillingAdministrations(commonDb(env), declining.accountId)).toEqual([]);
+  });
+
+  test('消す予定日を過ぎた組織は返さず、予定日の前の停止中の組織は返す', async () => {
+    const { app } = fakeStripe();
+    const due = await createOrganization();
+    await insertContract(due);
+    const pending = await createOrganization();
+    await insertContract(pending);
+    const leaving = await createPerson();
+    for (const organization of [due, pending]) {
+      const invitation = await ok(app, await getOperator(), operatorBillingAdminInvite, {
+        slug: organization.slug,
+        account_id: leaving.accountId,
+      });
+      await ok(app, leaving, billingInvitationRespond, { invitation_id: invitation.id, accept: true });
+    }
+    const db = commonDb(env);
+    await db.batch([
+      db.statement((q) =>
+        q
+          .updateTable('organizations')
+          .set({ suspended_at: '2026-01-01T00:00:00.000Z', purge_on: '2026-01-31' })
+          .where('id', '=', due.id),
+      ),
+      db.statement((q) =>
+        q
+          .updateTable('organizations')
+          .set({ suspended_at: '2026-01-01T00:00:00.000Z', purge_on: '2099-12-31' })
+          .where('id', '=', pending.id),
+      ),
+    ]);
+
+    const held = await lastBillingAdministrations(db, leaving.accountId, new Date('2026-12-04T00:00:00.000Z'));
+    expect(held.map((row) => row.slug)).toEqual([pending.slug]);
   });
 });

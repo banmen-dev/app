@@ -168,6 +168,7 @@ export {
   respondBillingInvitation,
   removeBillingAdministrator,
   lastBillingAdministrations,
+  retainsBillingAdministrator,
 } from './billing.ts';
 export { readBillingOrganizationSummary } from './billing-summary.ts';
 export { appendBillingChangeLog, type BillingChangeLog } from './billing-change-log.ts';
