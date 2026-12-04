@@ -100,7 +100,7 @@ export const billingOrganizationSummary = defineOperation({
 export const billingPlanChange = defineOperation({
   name: 'billing-plan-change',
   description:
-    '承諾済みの請求管理者が、担当組織の契約を定額プラン（スモール、チーム、ビジネス、プロ）と支払いの周期に変え、人数と添付ファイルの上限をプランの値にする。ベータの間は無料。expected は画面が見ていた前の契約（未契約なら null）で、今の契約と違えば 409。自分用と個別の契約の組織は 409',
+    '承諾済みの請求管理者が、担当組織の契約を定額プラン（スモール、チーム、ビジネス、プロ）と支払いの周期に変え、人数と添付ファイルの上限をプランの値にする。ベータの間は無料。expected は画面が見ていた前の契約（未契約なら null）で、今の契約と違えば 409。自分用と個別の契約の組織は 409。請求を始めている間は契約を直接書かず 409（checkout_required。billing-checkout-start を使う）',
   mode: 'write',
   rateLimit: { max: 30, windowSeconds: 600 },
   permission: 'login',

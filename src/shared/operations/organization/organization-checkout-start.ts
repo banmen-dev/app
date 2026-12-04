@@ -19,10 +19,3 @@ export const organizationCheckoutStart = defineOperation({
   }),
   output: z.object({ url: z.string() }),
 });
-
-// Checkout を作る操作（organization-checkout-start、billing-checkout-start）が 409 の conflict で断る理由
-export const checkoutStartConflictReasons = [
-  'personal_organization',
-  'custom_contract',
-  'subscription_exists',
-] as const;

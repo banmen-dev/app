@@ -30,13 +30,14 @@ const activeBillingAdmin = (eb: ExpressionBuilder<CommonTables, 'organizations'>
 // 契約を変える人。運用者（停止中も書ける）、組織の管理者、承諾済みの請求管理者（担当を読む文と書く文の両方で確かめる）、
 // Stripe の webhook（Issue #1902。支払いが済んだサブスクリプションを契約へ反映する。停止中は書かない）。
 // 省ける引数にすると、請求管理者の確認の渡し忘れが型で見つからないので、必ず渡させる。
-// stripe は、反映する Stripe のイベントの created（ISO）と、その組織に結んだ顧客の ID を持つ。書く batch() の先頭で
-// stripe_customers.subscription_event_at が空かこの値以下のときだけ更新し、更新できたときだけ契約を書く（古いイベントで新しい契約を上書きしない）
+// stripe は、反映する Stripe のイベントの created（ISO）と、その組織に結んだ顧客とサブスクリプションの ID を持つ。書く batch() の先頭で
+// stripe_customers の行が同じ顧客と同じサブスクリプションで、subscription_event_at が空かこの値以下のときだけ更新し、
+// 更新できたときだけ契約を書く（古いイベントと、記録したものと別のサブスクリプションのイベントで契約を上書きしない）
 export type PlanWriter =
   | { kind: 'operator' }
   | { kind: 'admin' }
   | { kind: 'billing'; accountId: string }
-  | { kind: 'stripe'; customerId: string; eventAt: string };
+  | { kind: 'stripe'; customerId: string; subscriptionId: string; eventAt: string };
 
 // slug の組織と、その契約（無ければ null）。組織が無ければ 404（別の組織と存在しないものを分けない）。
 // 誰が変えるか（PlanWriter）は省けない。請求管理者（billing）なら、そのアカウントが承諾済みの担当である組織だけを読む（担当外も同じ 404）。
@@ -153,6 +154,7 @@ export async function writeOrganizationPlan(
               .set({ subscription_event_at: stripeWriter.eventAt, updated_at: stamp })
               .where('organization_id', '=', current.id)
               .where('stripe_customer_id', '=', stripeWriter.customerId)
+              .where('stripe_subscription_id', '=', stripeWriter.subscriptionId)
               .where((eb) =>
                 eb.or([
                   eb('subscription_event_at', 'is', null),

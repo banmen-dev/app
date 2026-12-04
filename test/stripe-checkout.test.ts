@@ -40,6 +40,8 @@ const GIB = 1024 ** 3;
 // 時計を止める時刻。Idempotency-Key は UTC の分まで（秒とミリ秒は落とす）
 const NOW = new Date('2026-12-04T10:15:42.123Z');
 const MINUTE = '2026-12-04T10:15';
+// Checkout の期限（UNIX 秒）。分の頭から 1 時間
+const expiresAt = (minute: string) => String(Date.parse(`${minute}:00.000Z`) / 1000 + 60 * 60);
 const ORIGIN = testEnv.PUBLIC_ORIGIN;
 const CHECKOUT_URL = 'https://checkout.stripe.com/c/pay/cs_test_FAKE1902';
 // Stripe の応答に混ぜ、ログに出ないことを確かめる値（架空）
@@ -211,15 +213,17 @@ describe('完了条件: 組織の管理者が Checkout を作る（organization-
       mode: 'subscription',
       'line_items[0][price]': 'price_FAKEteamMonthly',
       'line_items[0][quantity]': '1',
+      'payment_method_types[0]': 'card',
       client_reference_id: organization.id,
       'subscription_data[metadata][organization_id]': organization.id,
       'metadata[organization_id]': organization.id,
       success_url: `${ORIGIN}/${organization.slug}/admin?checkout=success`,
       cancel_url: `${ORIGIN}/${organization.slug}/admin?checkout=cancel`,
+      expires_at: expiresAt(MINUTE),
     });
     // 顧客が結ばれていなければ customer を送らない（Checkout が作る）
     expect(sent!.form.has('customer')).toBe(false);
-    expect(sent!.headers.get('Idempotency-Key')).toBe(`checkout:${organization.id}:team:monthly:${MINUTE}`);
+    expect(sent!.headers.get('Idempotency-Key')).toBe(`checkout:${organization.id}:team:monthly:admin:new:${MINUTE}`);
 
     // 支払いが済むまで契約も上限もお試しも変えない（反映は webhook）
     expect(await contractRow(organization.id)).toBeUndefined();
@@ -237,7 +241,7 @@ describe('完了条件: 組織の管理者が Checkout を作る（organization-
     expect(res.status).toBe(200);
     expect(stripe.sent[0]!.form.get('line_items[0][price]')).toBe('price_FAKEbusinessYearly');
     expect(stripe.sent[0]!.headers.get('Idempotency-Key')).toBe(
-      `checkout:${organization.id}:business:yearly:${MINUTE}`,
+      `checkout:${organization.id}:business:yearly:admin:new:${MINUTE}`,
     );
   });
 
@@ -254,10 +258,10 @@ describe('完了条件: 組織の管理者が Checkout を作る（organization-
     ).toBe(200);
     const keys = stripe.sent.map((sent) => sent.headers.get('Idempotency-Key'));
     expect(keys).toEqual([
-      `checkout:${organization.id}:team:monthly:2026-12-04T10:15`,
-      `checkout:${organization.id}:team:monthly:2026-12-04T10:15`,
-      `checkout:${organization.id}:team:monthly:2026-12-04T10:16`,
-      `checkout:${organization.id}:team:yearly:2026-12-04T10:16`,
+      `checkout:${organization.id}:team:monthly:admin:new:2026-12-04T10:15`,
+      `checkout:${organization.id}:team:monthly:admin:new:2026-12-04T10:15`,
+      `checkout:${organization.id}:team:monthly:admin:new:2026-12-04T10:16`,
+      `checkout:${organization.id}:team:yearly:admin:new:2026-12-04T10:16`,
     ]);
   });
 
@@ -297,14 +301,17 @@ describe('完了条件: 請求管理者が Checkout を作る（billing-checkout
       mode: 'subscription',
       'line_items[0][price]': 'price_FAKEbusinessMonthly',
       'line_items[0][quantity]': '1',
+      'payment_method_types[0]': 'card',
       client_reference_id: organization.id,
       'subscription_data[metadata][organization_id]': organization.id,
       'metadata[organization_id]': organization.id,
       success_url: `${ORIGIN}/auth/billing?checkout=success`,
       cancel_url: `${ORIGIN}/auth/billing?checkout=cancel`,
+      expires_at: expiresAt(MINUTE),
     });
+    // 戻り先が組織の管理者と違うので、同じ分に同じ選び方をしても組織の管理者のキーと重ならない
     expect(stripe.sent[0]!.headers.get('Idempotency-Key')).toBe(
-      `checkout:${organization.id}:business:monthly:${MINUTE}`,
+      `checkout:${organization.id}:business:monthly:billing:new:${MINUTE}`,
     );
     expect(await contractRow(organization.id)).toBeUndefined();
   });
@@ -479,6 +486,35 @@ describe('フラグがオンなら、契約の直接の変更は Checkout に回
     expect(await organizationRow(organization.id)).toMatchObject({ member_limit: 20 });
   });
 
+  test('自分用の組織は、フラグがオンでも checkout_required ではなく personal_organization を返す（どちらの操作も）', async () => {
+    const personal = await createPersonalTarget();
+    const app = createApp(implementedOperations);
+    await expectError(
+      await post(app, organizationPlanChange, {
+        slug: personal.organization.slug,
+        token: personal.admin.token,
+        body: { plan: 'team', billing_interval: 'monthly', expected: null },
+        env: stripeEnv(),
+      }),
+      409,
+      'conflict',
+      'personal_organization',
+    );
+    const owner = await createPerson();
+    const organization = await createPersonalOrganizationRow(owner.accountId);
+    await billingAdmin(organization, owner);
+    await expectError(
+      await post(app, billingPlanChange, {
+        token: owner.token,
+        body: { slug: organization.slug, plan: 'team', billing_interval: 'monthly', expected: null },
+        env: stripeEnv(),
+      }),
+      409,
+      'conflict',
+      'personal_organization',
+    );
+  });
+
   test('運用者の契約の変更（organization-plan-update）はフラグがオンでも書ける（個別の契約のため）', async () => {
     const organization = await createOrganization({ member_limit: 20 });
     const { token } = await withNewSession(await getOperator());
@@ -582,10 +618,13 @@ describe('断る場合: Checkout を作らない組織', () => {
       503,
       'unavailable',
     );
-    // スモールとプロには Price の対応が無い（STRIPE_PRICES のキーはチームとビジネスだけ）
+    // スモールとプロも、その Price が無ければ同じ
+    const teamOnly = stripeEnv({
+      STRIPE_PRICES: JSON.stringify({ 'team:monthly': 'price_FAKEteamMonthly' }),
+    });
     for (const plan of ['small', 'pro'] as const) {
       await expectError(
-        await orgCheckout(stripe.app, organization, admin, { plan, billing_interval: 'monthly' }),
+        await orgCheckout(stripe.app, organization, admin, { plan, billing_interval: 'monthly' }, teamOnly),
         503,
         'unavailable',
       );
@@ -706,14 +745,14 @@ describe('checkout_enabled: 画面がどちらで変えるか', () => {
     return (await res.json()) as { checkout_enabled: boolean };
   };
 
-  test('フラグがオンで、キーがあり、Price の対応が4つ（チームとビジネスの月払いと年払い）揃えば true', async () => {
+  test('フラグがオンで、キーと署名の鍵があり、Price の対応が8つ（定額プランの月払いと年払い）揃えば true', async () => {
     const { organization, admin } = await teamWithAdmin();
     const billing = await billingAdmin(organization);
     expect((await readPlan(organization, admin, stripeEnv()))?.checkout_enabled).toBe(true);
     expect((await readSummary(organization.slug, billing, stripeEnv())).checkout_enabled).toBe(true);
   });
 
-  test('フラグがオフ、キーが無い、Price の対応が1つでも欠けると false', async () => {
+  test('フラグがオフ、キーか署名の鍵が無い、Price の対応が1つでも欠けると false', async () => {
     const { organization, admin } = await teamWithAdmin();
     const billing = await billingAdmin(organization);
     const prices = JSON.parse(FAKE_STRIPE_PRICES) as Record<string, string>;
@@ -727,6 +766,8 @@ describe('checkout_enabled: 画面がどちらで変えるか', () => {
       stripeEnv({ STRIPE_BILLING_ENABLED: 'false' }),
       stripeEnv({ STRIPE_SECRET_KEY: undefined }),
       stripeEnv({ STRIPE_SECRET_KEY: '' }),
+      // 署名の鍵が無いと、払った結果を受けられない
+      stripeEnv({ STRIPE_WEBHOOK_SECRET: undefined }),
       stripeEnv({ STRIPE_PRICES: undefined }),
       stripeEnv({ STRIPE_PRICES: '{}' }),
       ...missingOne,

@@ -88,6 +88,18 @@
     };
   });
 
+  // Stripe へ移った後にブラウザの「戻る」で戻ると（bfcache）、移る途中の状態のまま残るので、送る前の状態に戻して閉じる
+  $effect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      generation++;
+      submitting = false;
+      open = false;
+    };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  });
+
   $effect(() => {
     if (open || !reloadOnClose) return;
     reloadOnClose = false;
@@ -152,6 +164,8 @@
     const mine = generation;
     submitting = true;
     submitError = null;
+    // Stripe へ移る間は、押し直せないよう送る途中の状態のままにする
+    let leaving = false;
     try {
       if (target.checkout_enabled) {
         const body = { plan, billing_interval: interval };
@@ -161,6 +175,7 @@
         if (mine !== generation) return;
         const started = checkoutStartResultOf(result);
         if ('redirect' in started) {
+          leaving = true;
           window.location.assign(started.redirect);
         } else if ('close' in started) {
           // ログインへ移るときは、移る前に閉じない
@@ -168,7 +183,7 @@
           onfinish(started.close);
         } else {
           // Checkout は何も書いていないので、そのまま選び直してもう一度送れる
-          submitError = t('orgPlanCheckoutFailed');
+          submitError = t(started.stay === 'rate_limited' ? 'orgPlanCheckoutRateLimited' : 'orgPlanCheckoutFailed');
         }
         return;
       }
@@ -190,7 +205,7 @@
         submitError = t('orgPlanChangeFailed');
       }
     } finally {
-      if (mine === generation) submitting = false;
+      if (mine === generation && !leaving) submitting = false;
     }
   }
 
@@ -281,7 +296,7 @@
         {/if}
       </div>
       {#if target?.trial && !unchanged}
-        <p class="field-hint">{t('operatorPlanTrialNote')}</p>
+        <p class="field-hint">{t(checkout ? 'orgPlanCheckoutTrialNote' : 'operatorPlanTrialNote')}</p>
       {/if}
       <p class="field-hint">
         {t(

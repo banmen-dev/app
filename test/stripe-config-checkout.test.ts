@@ -4,8 +4,12 @@ import { stripeCheckoutEnabled, stripePlanOfPrice } from '../src/server/billing/
 import { FAKE_STRIPE_PRICES, stripeEnv } from './stripe-helpers.ts';
 
 describe('stripePlanOfPrice', () => {
-  test('STRIPE_PRICES の4つの Price を、プランと周期に逆に引く', () => {
+  test('STRIPE_PRICES の8つの Price（定額プランと周期）を、プランと周期に逆に引く', () => {
     const env = stripeEnv();
+    expect(stripePlanOfPrice(env, 'price_FAKEsmallMonthly')).toEqual({ plan: 'small', interval: 'monthly' });
+    expect(stripePlanOfPrice(env, 'price_FAKEsmallYearly')).toEqual({ plan: 'small', interval: 'yearly' });
+    expect(stripePlanOfPrice(env, 'price_FAKEproMonthly')).toEqual({ plan: 'pro', interval: 'monthly' });
+    expect(stripePlanOfPrice(env, 'price_FAKEproYearly')).toEqual({ plan: 'pro', interval: 'yearly' });
     expect(stripePlanOfPrice(env, 'price_FAKEteamMonthly')).toEqual({ plan: 'team', interval: 'monthly' });
     expect(stripePlanOfPrice(env, 'price_FAKEteamYearly')).toEqual({ plan: 'team', interval: 'yearly' });
     expect(stripePlanOfPrice(env, 'price_FAKEbusinessMonthly')).toEqual({ plan: 'business', interval: 'monthly' });
@@ -34,11 +38,11 @@ describe('stripePlanOfPrice', () => {
     }
   });
 
-  test('知らないキー（スモール、プロ、形の崩れたキー）に置いた Price と、price_ で始まらない値は引かない', () => {
+  test('知らないキー（個別、パーソナル、形の崩れたキー）に置いた Price と、price_ で始まらない値は引かない', () => {
     const env = stripeEnv({
       STRIPE_PRICES: JSON.stringify({
-        'small:monthly': 'price_FAKEsmall',
-        'pro:yearly': 'price_FAKEpro',
+        'custom:monthly': 'price_FAKEcustom',
+        'personal:yearly': 'price_FAKEpersonal',
         'team:weekly': 'price_FAKEweekly',
         team: 'price_FAKEbare',
         ['__proto__']: 'price_FAKEproto',
@@ -46,8 +50,8 @@ describe('stripePlanOfPrice', () => {
       }),
     });
     for (const price of [
-      'price_FAKEsmall',
-      'price_FAKEpro',
+      'price_FAKEcustom',
+      'price_FAKEpersonal',
       'price_FAKEweekly',
       'price_FAKEbare',
       'price_FAKEproto',
@@ -78,7 +82,7 @@ describe('stripePlanOfPrice', () => {
 });
 
 describe('stripeCheckoutEnabled', () => {
-  test('フラグがオンで、キーがあり、4つの Price が揃えば true', () => {
+  test('フラグがオンで、キーと署名の鍵があり、8つの Price が揃えば true', () => {
     expect(stripeCheckoutEnabled(stripeEnv())).toBe(true);
   });
 
@@ -110,7 +114,9 @@ describe('stripeCheckoutEnabled', () => {
     }
   });
 
-  test('webhook の署名の鍵は見ない（Checkout を作るのに要らない）', () => {
-    expect(stripeCheckoutEnabled(stripeEnv({ STRIPE_WEBHOOK_SECRET: undefined }))).toBe(true);
+  test('webhook の署名の鍵が無い、空、空白だけなら false（払った結果を受けられず、契約に反映されない）', () => {
+    for (const secret of [undefined, '', '   ']) {
+      expect(stripeCheckoutEnabled(stripeEnv({ STRIPE_WEBHOOK_SECRET: secret })), String(secret)).toBe(false);
+    }
   });
 });

@@ -53,11 +53,14 @@ describe('Checkout の作成を送った結果', () => {
     expect(checkoutStartResultOf(failure(401, 'unauthenticated'))).toEqual({ close: 'unauthenticated' });
   });
 
-  test('503（Stripe の失敗）、5xx、通信の切れ、429 は開いたまま失敗を出す（Checkout はまだ何も書いていない）', () => {
+  test('503（Stripe の失敗）、5xx、通信の切れは開いたまま失敗を出す（Checkout はまだ何も書いていない）', () => {
     expect(checkoutStartResultOf(failure(503, 'unavailable'))).toEqual({ stay: 'failed' });
     expect(checkoutStartResultOf(failure(500))).toEqual({ stay: 'failed' });
     expect(checkoutStartResultOf({ ok: false, status: 0, error: null })).toEqual({ stay: 'failed' });
-    expect(checkoutStartResultOf(failure(429, 'rate_limited'))).toEqual({ stay: 'failed' });
+  });
+
+  test('429 は開いたまま、待ってから試す案内を出す（すぐに押し直しても通らない）', () => {
+    expect(checkoutStartResultOf(failure(429, 'rate_limited'))).toEqual({ stay: 'rate_limited' });
   });
 });
 

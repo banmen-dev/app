@@ -10,7 +10,7 @@ export type CheckoutStartResult =
   | {
       close: 'subscription_exists' | 'custom_contract' | 'state_changed' | 'unavailable' | 'unauthenticated';
     }
-  | { stay: 'failed' };
+  | { stay: 'failed' | 'rate_limited' };
 
 function conflictReasonOf(details: unknown): unknown {
   return typeof details === 'object' && details !== null && 'reason' in details ? details.reason : undefined;
@@ -28,7 +28,9 @@ export function checkoutStartResultOf(result: ApiResult<{ url: string }>): Check
   }
   // 管理者でなくなった、組織に入れなくなった、組織が停止された、請求が止まっている
   if (result.status === 404 || result.status === 403) return { close: 'unavailable' };
-  // Checkout はまだ何も書いていないので、5xx、通信の切れ、回数の上限（429）も開いたまま失敗を出して、もう一度試せる
+  // Checkout はまだ何も書いていないので、5xx、通信の切れ、回数の上限（429）も開いたまま失敗を出して、もう一度試せる。
+  // 回数の上限は、すぐに押し直しても通らないので、待つように出す
+  if (result.status === 429) return { stay: 'rate_limited' };
   return { stay: 'failed' };
 }
 

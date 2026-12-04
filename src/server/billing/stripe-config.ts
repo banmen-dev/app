@@ -2,7 +2,7 @@
 // STRIPE_BILLING_ENABLED は "true" のときだけオン（空、"TRUE"、"1"、未設定はオフ）。ベータの間も本番もオフのまま置く。
 // STRIPE_PRICES は wrangler.jsonc の vars の JSON の文字列。シークレットではないので vars に置く（Price の ID は公開してよい）。
 // 型はリテラルなので unknown に受けて読む。シークレット（キーと webhook の署名の鍵）は Env の型に無いので、`'X' in env` で読む
-export type StripePlan = 'team' | 'business';
+export type StripePlan = 'small' | 'team' | 'business' | 'pro';
 export type StripeInterval = 'monthly' | 'yearly';
 
 export function stripeBillingEnabled(env: Env): boolean {
@@ -38,10 +38,10 @@ export function stripeSecret(env: Env, name: 'STRIPE_SECRET_KEY' | 'STRIPE_WEBHO
   return trimmed === '' ? undefined : trimmed;
 }
 
-const STRIPE_PLANS: readonly StripePlan[] = ['team', 'business'];
+const STRIPE_PLANS: readonly StripePlan[] = ['small', 'team', 'business', 'pro'];
 const STRIPE_INTERVALS: readonly StripeInterval[] = ['monthly', 'yearly'];
 
-// Price の ID から `<plan>:<interval>` を逆に引く（Issue #1902）。引くのは STRIPE_PRICES のチームとビジネスの4つのキーだけ。
+// Price の ID から `<plan>:<interval>` を逆に引く（Issue #1902）。引くのは STRIPE_PRICES の定額プラン（スモール、チーム、ビジネス、プロ）と周期の8つのキーだけ。
 // 知らないキー、price_ で始まらない値は引かない。同じ Price が2つのキーにあれば、どちらとも決められないので null。
 // フラグがオフでも引く（反映するかは呼び出し側が決める）
 export function stripePlanOfPrice(env: Env, priceId: string): { plan: StripePlan; interval: StripeInterval } | null {
@@ -54,11 +54,13 @@ export function stripePlanOfPrice(env: Env, priceId: string): { plan: StripePlan
   return matches.length === 1 ? matches[0]! : null;
 }
 
-// 画面がプランの変更を Stripe Checkout で行うか（Issue #1902）。フラグがオンで、シークレットのキーがあり、
-// チームとビジネスの月払いと年払いの4つの Price がすべてあるとき true。webhook の署名の鍵は Checkout を作るのに要らないので見ない
+// 画面がプランの変更を Stripe Checkout で行うか（Issue #1902）。フラグがオンで、シークレットのキーと webhook の署名の鍵があり、
+// 定額プランの月払いと年払いの8つの Price がすべてあるとき true。署名の鍵が無いと、払った結果を webhook で受けられず
+// 契約に反映されないので、Checkout を出さない
 export function stripeCheckoutEnabled(env: Env): boolean {
   if (!stripeBillingEnabled(env)) return false;
   if (stripeSecret(env, 'STRIPE_SECRET_KEY') === undefined) return false;
+  if (stripeSecret(env, 'STRIPE_WEBHOOK_SECRET') === undefined) return false;
   return STRIPE_PLANS.every((plan) =>
     STRIPE_INTERVALS.every((interval) => stripePriceId(env, plan, interval) !== null),
   );

@@ -2179,6 +2179,11 @@ export const dictionary = defineDictionary({
   orgPlanCheckoutSubmit: 'お支払いへ進む',
   orgPlanCheckoutMoving: '支払いの画面へ移っています',
   orgPlanCheckoutFailed: '支払いの画面を開けませんでした。もう一度試してください。',
+  orgPlanCheckoutRateLimited: '短い間に試しすぎました。少し待ってからもう一度試してください。',
+  // 支払いが済んだときにお試しが終わる（契約を直接書くときの operatorPlanTrialNote の代わり）
+  orgPlanCheckoutTrialNote: '支払いが済むと、お試しは終わり、期限で止まらなくなります。',
+  // 請求を始めているが、支払いの画面をまだ出せない（設定が揃っていない。409 の checkout_required）
+  orgPlanCheckoutRequired: '今はプランを変えられません。時間をおいてもう一度試してください。',
   // 支払いの画面から戻ったとき（?checkout=success と ?checkout=cancel）
   orgPlanCheckoutSuccess: '支払いを受け付けました。反映まで少し時間がかかることがあります',
   orgPlanCheckoutCancel: '支払いを取りやめました',

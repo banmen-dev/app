@@ -4,10 +4,14 @@ import { testEnv } from './operations/world.ts';
 export const FAKE_STRIPE_SECRET_KEY = 'sk_test_FAKE0000000000000000000000000000unit';
 export const FAKE_STRIPE_WEBHOOK_SECRET = 'whsec_FAKE00000000000000000000000000unit';
 export const FAKE_STRIPE_PRICES = JSON.stringify({
+  'small:monthly': 'price_FAKEsmallMonthly',
+  'small:yearly': 'price_FAKEsmallYearly',
   'team:monthly': 'price_FAKEteamMonthly',
   'team:yearly': 'price_FAKEteamYearly',
   'business:monthly': 'price_FAKEbusinessMonthly',
   'business:yearly': 'price_FAKEbusinessYearly',
+  'pro:monthly': 'price_FAKEproMonthly',
+  'pro:yearly': 'price_FAKEproYearly',
 });
 
 const STRIPE_KEYS = ['STRIPE_BILLING_ENABLED', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICES'] as const;

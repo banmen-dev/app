@@ -144,6 +144,8 @@ export function organizationTools(
         // 管理者は変えない（運用者の契約の変更は停止中も書けるので、書く処理ではなくここで断る）
         if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
         if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
+        // 自分用の組織は、請求のフラグに関わらずプランを変えられない理由を先に返す
+        if (current.kind === 'personal') throw new ApiError(409, 'conflict', { reason: 'personal_organization' });
         // 請求のフラグがオンの間は、契約を直接書かず Checkout に回す（Issue #1902）
         if (stripeBillingEnabled(env)) throw new ApiError(409, 'conflict', { reason: 'checkout_required' });
         return writeOrganizationPlan(

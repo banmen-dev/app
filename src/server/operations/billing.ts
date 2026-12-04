@@ -51,7 +51,7 @@ export const billingAdminRemoveOperation = implement(billingAdminRemove, async (
 });
 // 請求管理者による担当組織の契約の変更（billing-plan-change）。規則は組織の管理者の organization-plan-change と同じ。
 // 順: 1. 共通の DB で、slug の組織をこのアカウントが承諾済みの担当である条件で読む（担当外と存在しない組織は 404）
-// 2. 停止中は 403、個別の契約は 409（custom_contract）
+// 2. 停止中は 403、個別の契約は 409（custom_contract）、自分用は 409（personal_organization）
 // 3. 請求のフラグがオンなら 409（checkout_required。Checkout に回す。Issue #1902）。オフなら契約を書く
 //    （organization-plan-write.ts。書く文にも承諾済みの担当であることと停止していないことを条件に置く）
 // 4. 書いたときだけ、組織の DB の change_logs に請求管理者の操作として別の batch() で残す（履歴を書けなくても成功として返す）
@@ -60,6 +60,8 @@ export const billingPlanChangeOperation = implement(billingPlanChange, async ({ 
   const current = await readOrganizationWithContract(db, input.slug, { kind: 'billing', accountId });
   if (current.suspended_at !== null) throw new ApiError(403, 'organization_suspended');
   if (current.contract?.plan === 'custom') throw new ApiError(409, 'conflict', { reason: 'custom_contract' });
+  // 自分用の組織は、請求のフラグに関わらずプランを変えられない理由を先に返す
+  if (current.kind === 'personal') throw new ApiError(409, 'conflict', { reason: 'personal_organization' });
   if (account.billingCheckoutRequired()) throw new ApiError(409, 'conflict', { reason: 'checkout_required' });
   const { changes, contract, member_limit, attachment_quota_bytes } = await writeOrganizationPlan(
     db,

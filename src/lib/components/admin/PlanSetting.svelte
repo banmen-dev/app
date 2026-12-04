@@ -5,7 +5,8 @@
   import { t } from '../../vocabulary.svelte.ts';
   import { afterNavigate, replaceState } from '$app/navigation';
   import { page } from '$app/state';
-  import { announceCheckoutReturn } from '../../checkout-return.ts';
+  import { onDestroy } from 'svelte';
+  import { announceCheckoutReturn, CHECKOUT_RELOAD_DELAY_MS } from '../../checkout-return.ts';
   import { loginUrl } from '../../login-redirect.ts';
   import { showToast } from '../../toast.svelte.ts';
   import Setting from '../Setting.svelte';
@@ -53,15 +54,22 @@
     dialog?.show({ ...plan, trial: trial.active }, trigger);
   }
   // Checkout から戻った URL（?checkout=）を、着いたときに1回だけ知らせる。URL は知らせの後に差し替える（再読み込みで繰り返さない）。
-  // 差し替えに失敗しても（遷移の準備前など）知らせは出ているので、そのままにする
+  // 差し替えに失敗しても（遷移の準備前など）知らせは出ているので、そのままにする。
+  // 支払いが済んだときは、webhook の反映が戻りより遅れることがあるので、少し後にプランの節をもう一度読む
+  let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(reloadTimer));
   afterNavigate(() => {
-    const cleaned = announceCheckoutReturn(page.url.href);
-    if (cleaned === null) return;
+    const returned = announceCheckoutReturn(page.url.href);
+    if (returned === null) return;
     try {
       // eslint-disable-next-line svelte/no-navigation-without-resolve -- 今の経路から ?checkout= を除くだけ
-      replaceState(cleaned, page.state);
+      replaceState(returned.url, page.state);
     } catch {
       // 知らせは出した
+    }
+    if (returned.result === 'success') {
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => void section.load(), CHECKOUT_RELOAD_DELAY_MS);
     }
   });
   function finish(outcome: PlanChangeOutcome | 'reload'): void {
@@ -72,6 +80,7 @@
     if (outcome === 'done') showToast(t('orgPlanChangeDone'), 'check');
     else if (outcome === 'state_changed') showToast(t('orgPlanChangeConflict'), 'alert');
     else if (outcome === 'custom_contract') showToast(t('orgPlanChangeCustom'), 'alert');
+    else if (outcome === 'checkout_required') showToast(t('orgPlanCheckoutRequired'), 'alert');
     else if (outcome === 'subscription_exists') showToast(t('orgPlanCheckoutExists'), 'alert');
     else if (outcome === 'unavailable') showToast(t('orgPlanChangeUnavailable'), 'alert');
     void section.load();

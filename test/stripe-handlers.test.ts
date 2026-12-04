@@ -17,6 +17,7 @@ import { AT, createOrganization, createPersonalOrganizationRow, uuidv7 } from '.
 import { post } from './operations/harness.ts';
 import { createPerson } from './operations/world.ts';
 import {
+  FAKE_STRIPE_PRICES,
   FAKE_STRIPE_SECRET_KEY,
   FAKE_STRIPE_WEBHOOK_SECRET,
   stripeEnv,
@@ -30,12 +31,14 @@ const T = unixSeconds(NOW);
 const GIB = 1024 ** 3;
 // 本文に混ぜ、ログに出ないことを確かめる値（架空）
 const CUSTOMER_EMAIL = 'aoba-webhook@example.test';
-const FAKE_LIVE_KEY = // 架空の値。秘密の検出に当たらないよう、つないで作る
-  ['sk', 'live', 'FAKE0000000000000000000000000000unit'].join('_');
+// 架空の値。GitHub の秘密の検出に当たらないよう、つないで作る
+const FAKE_LIVE_KEY = ['sk', 'live', 'FAKE0000000000000000000000000000unit'].join('_');
 
 const newEventId = () => `evt_FAKE${crypto.randomUUID().replaceAll('-', '')}`;
 const newCustomerId = () => `cus_FAKE${crypto.randomUUID().replaceAll('-', '').slice(0, 14)}`;
 const newSubscriptionId = () => `sub_FAKE${crypto.randomUUID().replaceAll('-', '').slice(0, 14)}`;
+// subscription() が省いたときに使う、顧客ごとのサブスクリプションの ID
+const subscriptionOf = (customer: string) => `sub_${customer.slice('cus_'.length)}`;
 const isoOf = (seconds: number) => new Date(seconds * 1000).toISOString();
 
 const PRICES = {
@@ -100,7 +103,8 @@ function subscription(
   return event(
     type,
     {
-      id: values.subscription ?? newSubscriptionId(),
+      // 省けば顧客ごとに1つのサブスクリプション（同じ顧客のイベントは同じサブスクリプション）
+      id: values.subscription ?? subscriptionOf(values.customer),
       object: 'subscription',
       customer: values.customer,
       status: values.status ?? 'active',
@@ -380,7 +384,7 @@ describe('完了条件: サブスクリプションの作成・更新で、契�
   test('subscription.created（active）で、契約ができ、人数と添付ファイルの上限がチームの値になり、お試しが終わり、履歴が1行残る', async () => {
     const organization = await freshOrganization();
     const customer = newCustomerId();
-    await linkCustomer(organization.id, customer, newSubscriptionId());
+    await linkCustomer(organization.id, customer, subscriptionOf(customer));
     const created = T - 30;
     await sendOk(
       subscription(
@@ -424,7 +428,7 @@ describe('完了条件: サブスクリプションの作成・更新で、契�
     const organization = await freshOrganization({ ...PLAN_LIMITS.team, trial_ends_on: null });
     await insertContract(organization.id, { plan: 'team', billing_interval: 'monthly' });
     const customer = newCustomerId();
-    await linkCustomer(organization.id, customer, newSubscriptionId());
+    await linkCustomer(organization.id, customer, subscriptionOf(customer));
     await sendOk(
       subscription('customer.subscription.updated', {
         organizationId: organization.id,
@@ -699,7 +703,7 @@ describe('断る場合: 反映しないイベント（どれも 200 で記録さ
     expect(await organizationRow(owner.id)).toMatchObject({ member_limit: 20 });
   });
 
-  test('停止中の組織には書かない（投げずに 200）', async () => {
+  test('停止中の組織には書かず（投げずに 200）、保留にする。再開した後に同じイベントを再送すると反映する', async () => {
     const organization = await freshOrganization({ suspended_at: AT });
     const body = subscription('customer.subscription.created', {
       organizationId: organization.id,
@@ -708,6 +712,14 @@ describe('断る場合: 反映しないイベント（どれも 200 で記録さ
     await sendOk(body);
     expect(await contractRow(organization.id)).toBeUndefined();
     expect(await organizationRow(organization.id)).toMatchObject({ member_limit: 20, suspended_at: AT });
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 0 });
+
+    const db = commonDb(workerEnv);
+    await db.batch([
+      db.statement((q) => q.updateTable('organizations').set({ suspended_at: null }).where('id', '=', organization.id)),
+    ]);
+    await sendOk(body);
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'team', billing_interval: 'monthly' });
     expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 1 });
   });
 
@@ -805,7 +817,7 @@ describe('組織の分離', () => {
     const bystander = await freshOrganization({ ...PLAN_LIMITS.team, trial_ends_on: '2026-12-20' });
     await insertContract(bystander.id, { plan: 'team', billing_interval: 'monthly' });
     const bystanderCustomer = newCustomerId();
-    await linkCustomer(bystander.id, bystanderCustomer, newSubscriptionId());
+    await linkCustomer(bystander.id, bystanderCustomer, subscriptionOf(bystanderCustomer));
     const bystanderBefore = {
       contract: await contractRow(bystander.id),
       organization: await organizationRow(bystander.id),
@@ -813,7 +825,7 @@ describe('組織の分離', () => {
     };
 
     const customer = newCustomerId();
-    await sendOk(checkoutCompleted({ organizationId: target.id, customer, subscription: newSubscriptionId() }));
+    await sendOk(checkoutCompleted({ organizationId: target.id, customer, subscription: subscriptionOf(customer) }));
     await sendOk(
       subscription('customer.subscription.updated', {
         organizationId: target.id,
@@ -903,5 +915,211 @@ describe('subscription_event_at の列（migrations/0060）', () => {
     for (const bad of ['2026-12-04', '2026-12-04T09:00:00Z', String(T), '']) {
       await expect(write(bad), bad).rejects.toThrow();
     }
+  });
+});
+
+describe('レビューの指摘（Issue #1902）: サブスクリプションの ID の照合', () => {
+  test('subscription.created が Checkout の完了より先に届いても、サブスクリプションの ID を記録する', async () => {
+    const organization = await freshOrganization();
+    const customer = newCustomerId();
+    await sendOk(subscription('customer.subscription.created', { organizationId: organization.id, customer }));
+    expect(await customerRow(organization.id)).toMatchObject({
+      stripe_customer_id: customer,
+      stripe_subscription_id: subscriptionOf(customer),
+    });
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'team', billing_interval: 'monthly' });
+  });
+
+  test('記録したものと別のサブスクリプションのイベントは、契約も記録も変えず、保留にする', async () => {
+    const organization = await freshOrganization({ ...PLAN_LIMITS.business, trial_ends_on: null });
+    await insertContract(organization.id, { plan: 'business', billing_interval: 'yearly' });
+    const customer = newCustomerId();
+    await linkCustomer(organization.id, customer, subscriptionOf(customer));
+    const other = newSubscriptionId();
+    const body = subscription('customer.subscription.updated', {
+      organizationId: organization.id,
+      customer,
+      subscription: other,
+      price: PRICES['team:monthly'],
+    });
+    await sendOk(body);
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'business', billing_interval: 'yearly' });
+    expect(await customerRow(organization.id)).toMatchObject({ stripe_subscription_id: subscriptionOf(customer) });
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 0 });
+    expect(loggedLines().some((line) => line.includes('other_subscription'))).toBe(true);
+  });
+
+  test('Checkout の完了で別のサブスクリプションが届いても、記録した ID を上書きせず保留にする', async () => {
+    const organization = await freshOrganization();
+    const customer = newCustomerId();
+    await linkCustomer(organization.id, customer, subscriptionOf(customer));
+    const body = checkoutCompleted({ organizationId: organization.id, customer, subscription: newSubscriptionId() });
+    await sendOk(body);
+    expect(await customerRow(organization.id)).toMatchObject({ stripe_subscription_id: subscriptionOf(customer) });
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 0 });
+  });
+
+  test('Checkout の完了の metadata が別の組織を指すなら、どちらの組織にも結ばない', async () => {
+    const organization = await freshOrganization();
+    const other = await freshOrganization();
+    const body = checkoutCompleted({
+      organizationId: organization.id,
+      customer: newCustomerId(),
+      subscription: newSubscriptionId(),
+    });
+    (body.data as { object: { metadata: Record<string, string> } }).object.metadata = { organization_id: other.id };
+    await sendOk(body);
+    expect(await customerRow(organization.id)).toBeUndefined();
+    expect(await customerRow(other.id)).toBeUndefined();
+  });
+
+  test('顧客が別の組織に結ばれているイベントは保留にする（運用者が is_handled = 0 の行で見つける）', async () => {
+    const owner = await freshOrganization();
+    const customer = newCustomerId();
+    await linkCustomer(owner.id, customer);
+    const other = await freshOrganization();
+    const body = subscription('customer.subscription.created', { organizationId: other.id, customer });
+    await sendOk(body);
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 0 });
+  });
+});
+
+describe('レビューの指摘（Issue #1902）: 順序の印', () => {
+  test('同じ created の2つのイベントは、後から届いた方を反映する（以下で比べる）', async () => {
+    const organization = await freshOrganization();
+    const customer = newCustomerId();
+    await sendOk(
+      subscription(
+        'customer.subscription.created',
+        { organizationId: organization.id, customer, price: PRICES['team:monthly'] },
+        { created: T },
+      ),
+    );
+    await sendOk(
+      subscription(
+        'customer.subscription.updated',
+        { organizationId: organization.id, customer, price: PRICES['business:yearly'] },
+        { created: T },
+      ),
+    );
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'business', billing_interval: 'yearly' });
+  });
+
+  test('契約が同じイベントでも印を進め、その後に届いた古いイベントで契約を戻さない', async () => {
+    const organization = await freshOrganization({ ...PLAN_LIMITS.team, trial_ends_on: null });
+    await insertContract(organization.id, { plan: 'team', billing_interval: 'monthly' });
+    const customer = newCustomerId();
+    await linkCustomer(organization.id, customer, subscriptionOf(customer));
+    await sendOk(
+      subscription(
+        'customer.subscription.updated',
+        { organizationId: organization.id, customer, price: PRICES['team:monthly'] },
+        { created: T },
+      ),
+    );
+    expect(await customerRow(organization.id)).toMatchObject({ subscription_event_at: isoOf(T) });
+    await sendOk(
+      subscription(
+        'customer.subscription.updated',
+        { organizationId: organization.id, customer, price: PRICES['business:yearly'] },
+        { created: T - 50 },
+      ),
+    );
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'team', billing_interval: 'monthly' });
+    expect(await customerRow(organization.id)).toMatchObject({ subscription_event_at: isoOf(T) });
+  });
+
+  test('反映しない status のイベントも印を進め、後から届く古い active で契約を戻さない', async () => {
+    const organization = await freshOrganization();
+    const customer = newCustomerId();
+    await sendOk(
+      subscription(
+        'customer.subscription.created',
+        { organizationId: organization.id, customer, price: PRICES['team:monthly'] },
+        { created: T - 100 },
+      ),
+    );
+    await sendOk(
+      subscription(
+        'customer.subscription.updated',
+        { organizationId: organization.id, customer, status: 'past_due', price: PRICES['team:monthly'] },
+        { created: T },
+      ),
+    );
+    expect(await customerRow(organization.id)).toMatchObject({ subscription_event_at: isoOf(T) });
+    await sendOk(
+      subscription(
+        'customer.subscription.updated',
+        { organizationId: organization.id, customer, price: PRICES['business:yearly'] },
+        { created: T - 50 },
+      ),
+    );
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'team', billing_interval: 'monthly' });
+  });
+
+  test('created が年 9999 を超える値なら、反映せずに処理を終える（500 で再送を繰り返さない）', async () => {
+    const organization = await freshOrganization();
+    const body = subscription(
+      'customer.subscription.created',
+      { organizationId: organization.id, customer: newCustomerId() },
+      { created: 253402300800 },
+    );
+    await sendOk(body);
+    expect(await contractRow(organization.id)).toBeUndefined();
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 1 });
+  });
+});
+
+describe('レビューの指摘（Issue #1902）: 直せば反映できるイベントの保留', () => {
+  test('Price を引けないイベントは保留にし、STRIPE_PRICES を直してから再送すると反映する', async () => {
+    const organization = await freshOrganization();
+    const body = subscription('customer.subscription.created', {
+      organizationId: organization.id,
+      customer: newCustomerId(),
+      price: 'price_FAKEteamMonthlyOld',
+    });
+    await sendOk(body);
+    expect(await contractRow(organization.id)).toBeUndefined();
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 0 });
+
+    const fixed = stripeEnv({
+      STRIPE_PRICES: JSON.stringify({ ...JSON.parse(FAKE_STRIPE_PRICES), 'team:monthly': 'price_FAKEteamMonthlyOld' }),
+    });
+    await sendOk(body, { env: fixed });
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'team', billing_interval: 'monthly' });
+    expect(await eventRow(body.id as string)).toMatchObject({ is_handled: 1 });
+  });
+
+  test('STRIPE_SECRET_KEY が無いと livemode を決められないので、何もせず保留にする', async () => {
+    const organization = await freshOrganization();
+    const customer = newCustomerId();
+    const env = stripeEnv({ STRIPE_SECRET_KEY: undefined });
+    const completed = checkoutCompleted({
+      organizationId: organization.id,
+      customer,
+      subscription: subscriptionOf(customer),
+    });
+    const created = subscription('customer.subscription.created', { organizationId: organization.id, customer });
+    await sendOk(completed, { env });
+    await sendOk(created, { env });
+    expect(await customerRow(organization.id)).toBeUndefined();
+    expect(await contractRow(organization.id)).toBeUndefined();
+    expect(await eventRow(completed.id as string)).toMatchObject({ is_handled: 0 });
+    expect(await eventRow(created.id as string)).toMatchObject({ is_handled: 0 });
+  });
+
+  test('制限つきのライブのキー（rk_live_）でも、livemode が true のイベントだけを処理する', async () => {
+    const live = stripeEnv({ STRIPE_SECRET_KEY: ['rk', 'live', 'FAKE0000000000000000000000000000unit'].join('_') });
+    const organization = await freshOrganization();
+    const customer = newCustomerId();
+    await sendOk(subscription('customer.subscription.created', { organizationId: organization.id, customer }), {
+      env: live,
+    });
+    expect(await contractRow(organization.id)).toBeUndefined();
+    await sendOk(
+      subscription('customer.subscription.created', { organizationId: organization.id, customer }, { livemode: true }),
+      { env: live },
+    );
+    expect(await contractRow(organization.id)).toMatchObject({ plan: 'team' });
   });
 });

@@ -333,7 +333,9 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 - 請求のフラグは `wrangler.jsonc` の vars の `STRIPE_BILLING_ENABLED`（既定 `"false"`）。`"true"` のときだけオンで、空、`"TRUE"`、`"1"`、未設定はすべてオフ。オフの間は Stripe を一切呼ばず（fetch しない）、webhook の受け口 `POST /api/billing/stripe/webhook` は、シークレットも署名も見ずに 404 の `not_found` を返す。**本番はオフのまま置く。フラグを `"true"` に替える版は、正式の開始の Release でだけ出す**（この Issue の Release では替えない）。`wrangler secret put` で `STRIPE_*` を入れても、フラグがオフなら何も起きない
 - シークレットは2つ。`wrangler secret put STRIPE_SECRET_KEY` と `wrangler secret put STRIPE_WEBHOOK_SECRET`（か、ダッシュボードの Worker の Settings → Variables and Secrets で Type を `Secret`。`Variable` で入れると Workers Builds の次のデプロイで消える。上の「シークレット」）。値は git、ログ、Issue、PR に書かない。フラグがオンでもシークレットが空か未設定なら、webhook は 503 の `unavailable`、Stripe の client は作らない（呼ばない）。`/api/health` は Stripe を検査しない
 - API の版。client は `Stripe-Version` を送らず、Stripe のアカウントの既定の版に従う（`src/server/billing/stripe-client.ts`）。既定の版は、ダッシュボード（Developers → Overview の API version）で上げるまで変わらない。上げるときは、先にテストモードで上げ、Checkout とポータルの流れと webhook の処理を通して、応答とイベントの形が変わっていないかを確かめてから、本番（ライブモード）を上げる。webhook のイベントの形も、登録の Endpoint の API version で決まるので、同じ順で上げる
-- Price の対応は vars の `STRIPE_PRICES`（JSON の文字列）。キーは `team:monthly`、`team:yearly`、`business:monthly`、`business:yearly`、値は Stripe の Price の ID（`price_` で始まる）。Price の ID は秘密でないので vars に置く。形が合わないキーは対応なしとして扱い、例外にしない
+- Price の対応は vars の `STRIPE_PRICES`（JSON の文字列）。キーは自分で選べる定額プランと周期の8つ（`small:monthly`、`small:yearly`、`team:monthly`、`team:yearly`、`business:monthly`、`business:yearly`、`pro:monthly`、`pro:yearly`）、値は Stripe の Price の ID（`price_` で始まる）。Price の ID は秘密でないので vars に置く。形が合わないキーは対応なしとして扱い、例外にしない
+- 画面がプランの変更を Checkout で行う（`checkout_enabled`）のは、フラグがオンで、`STRIPE_SECRET_KEY` と `STRIPE_WEBHOOK_SECRET` があり、8つの Price が揃うときだけ（`stripeCheckoutEnabled`。署名の鍵が無いと払った結果を受けられないため）。フラグがオンなのにどれかが欠けると、契約の直接の変更は 409 の `checkout_required` で断られ、画面は「今はプランを変えられません」を出す。**フラグを `"true"` にする前に、シークレット2つと8つの Price を入れる**
+- **フラグを `"true"` にするのは、カスタマーポータル（#1903）と解約の反映（#1907）が入った後**。#1902 だけでは、買った組織がプランを変える入口（ポータル）が無く、解約しても契約が残る
 
 webhook の登録（Stripe のダッシュボード → Developers → Webhooks → Add endpoint。本番とテストモードは別に登録する）。
 
@@ -354,17 +356,21 @@ Checkout の戻り先（#1902）。`organization-checkout-start` と `billing-ch
 契約へ反映する処理の決まり（`src/server/billing/stripe-handlers.ts`）。
 
 - `STRIPE_SECRET_KEY` が `sk_live_`（か制限つきの `rk_live_`）なら、`livemode` が真のイベントだけを処理し、それ以外（`sk_test_` など）は `livemode` が真でないイベントだけを処理する。合わないイベントは何もせずに 200 を返す（記録は受け口がする）。本番にテストモードのイベントを登録しても、契約は変わらない
-- 組織は Checkout に持たせた `client_reference_id` と、サブスクリプションの `metadata.organization_id` で決める（UUID の形でない、組織が無い、結ばれた顧客と違うときは何もしない）。反映するプランと周期は、サブスクリプションの1つ目の項目の Price の ID を `STRIPE_PRICES` から逆に引いて決める。引けない Price（設定から外した Price を含む）は何もしない。**Stripe に新しい Price を足したら、先に `STRIPE_PRICES` を直して出す**
-- 順序は `stripe_customers.subscription_event_at` とイベントの `created` で守る（古いイベントは反映しない。`docs/data-model.md` の「stripe_customers・stripe_events」）
-- 停止中の組織、個別の契約の組織、自分用の組織には書かない。サブスクリプションの `status` が `active` と `trialing` 以外（`past_due`、`unpaid`、`canceled` など）のときも何もしない（停止の扱いは #1907 など別の Issue）
-- ログは1行の JSON（`source: "stripe_handler"`、`eventId`、`type`、`result`、`organizationId`）。`result` は `plan_applied`（反映した）、`unchanged`（今と同じ）、`ignored_stale`（古いイベント）、`ignored_livemode`、`ignored_status`、`unknown_price`、`customer_taken`、`organization_linked_elsewhere`、`organization_not_found`、`organization_suspended`、`custom_contract`、`personal_organization`、`history_failed`（契約は書けたが履歴を書けなかった。ログの `changes` で補う）など。反映されない組織があるときは、まず Stripe のダッシュボードの Webhooks の配信の履歴で応答を見て、この `result` を探す
-- 処理が投げるのは D1 の一時的な失敗など、再送で直りうるときだけ（500 を返して Stripe の再送に任せる）。再送しても直らない入力（形の崩れ、結べない顧客）は投げずに 200 で返す
+- 組織は Checkout に持たせた `client_reference_id` と、サブスクリプションの `metadata.organization_id` で決める（UUID の形でない、組織が無いときは何もしない。Checkout の完了の `metadata.organization_id` が `client_reference_id` と違うときも何もしない）。反映するプランと周期は、サブスクリプションの1つ目の項目の Price の ID を `STRIPE_PRICES` から逆に引いて決める。**Stripe に新しい Price を足したら、先に `STRIPE_PRICES` を直して出す**。Price を作り直すときは、古い Price の ID で開いた Checkout（期限は1時間）と既存のサブスクリプションが残るので、古い ID を外すのは、そのサブスクリプションを新しい Price に移した後にする
+- 1つの組織に結ぶサブスクリプションは1つ（`stripe_customers.stripe_subscription_id`）。Checkout の完了かサブスクリプションのイベントの、先に届いた方で記録し、記録したものと別のサブスクリプション（同じ組織で2つ目に払ったもの、ダッシュボードで作ったもの）のイベントは反映しない
+- 順序は `stripe_customers.subscription_event_at` とイベントの `created` で守る（古いイベントは反映しない。同じ秒は後に届いた方を反映する。`docs/data-model.md` の「stripe_customers・stripe_events」）。`status` が対象外のイベントも、印だけは進める
+- 個別の契約の組織と自分用の組織には書かない。サブスクリプションの `status` が `active` と `trialing` 以外（`incomplete`、`past_due`、`unpaid`、`canceled` など）のときは契約を書かない（停止の扱いは #1907 など別の Issue）
+- サブスクリプションを持つ組織の契約は、Stripe が正。運用者が `organization-plan-update` で変えても、次のサブスクリプションのイベント（更新日を過ぎたときなど）で Stripe の Price の契約に戻る。上位のプランを付けるときは、Stripe のダッシュボードでサブスクリプションの Price を替える（個別の契約にするなら、先にサブスクリプションを解約する）
+- ログは1行の JSON（`source: "stripe_handler"`、`eventId`、`type`、`result`、`organizationId`）。`result` は `plan_applied`（反映した）、`unchanged`（今と同じ）、`ignored_stale`（古いイベント）、`ignored_livemode`、`ignored_status`、`unknown_price`、`customer_taken`、`organization_linked_elsewhere`、`organization_not_found`、`organization_suspended`、`other_subscription`、`no_secret_key`、`organization_mismatch`、`custom_contract`、`personal_organization`、`history_failed`（契約は書けたが履歴を書けなかった。ログの `changes` で補う）など。反映されない組織があるときは、まず Stripe のダッシュボードの Webhooks の配信の履歴で応答を見て、この `result` を探す
+- 処理が投げるのは D1 の一時的な失敗など、再送で直りうるときだけ（500 を返して Stripe の再送に任せる）。再送しても直らない入力（形の崩れ、組織が無い、個別の契約、自分用、古いイベント）は投げずに 200 で返し、処理済みにする
+- **保留**。運用者が直せば反映できるものは、200 を返し、イベントを記録だけして（`stripe_events.is_handled = 0`）保留にする: `STRIPE_SECRET_KEY` が無い（`no_secret_key`）、Price を引けない（`unknown_price`）、組織が停止中（`organization_suspended`）、顧客が別の組織に結ばれている（`customer_taken`）、組織が別の顧客に結ばれている（`organization_linked_elsewhere`）、別のサブスクリプションを記録済み（`other_subscription`）。保留のイベントは、D1 の `SELECT id, type, received_at FROM stripe_events WHERE is_handled = 0 AND type IN ('checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated')` で見つけ、ログの `result` で理由を見る。設定を直す、組織を再開するなどで原因を除いてから、Stripe のダッシュボードの Events でそのイベントを Resend すると処理し直す（反映したら `is_handled = 1`）。新しいイベントが先に反映されていれば、古い保留は順序の印で飛ばされる。`customer_taken`、`organization_linked_elsewhere`、`other_subscription` は二重の購入のことが多いので、Stripe で余分なサブスクリプションを解約・返金する
+- Checkout は支払い方法をカードに限る（`payment_method_types[0]=card`）。銀行振込などの後払いの方法は、支払いが済む前に Checkout の完了が届き、払われないままサブスクリプションの ID が残るので出さない。Checkout の期限は1時間（`expires_at`。開いたまま残したタブから後で2つ目を払わないため）
 
 受け口の決まり（`src/server/billing/stripe-webhook.ts`）。
 
 - 署名は `Stripe-Signature`（`t=<UNIX秒>,v1=<hex>`）。`HMAC-SHA256(シークレット, "<t>.<生の本文>")` が `v1` のどれかと一致し、`t` と今の差が300秒以内のときだけ通す。無い、形が崩れている、合わない、古い、未来すぎるときは 400 の `invalid_input`（`details` なし）。本文は256KiBまで（超えたら 413）。Origin とセッションは見ない
 - 同じイベントの ID の2回目は、処理を呼ばずに 200。処理が投げたら 500 にして記録せず、Stripe が再送する
-- ログは1行の JSON（`source: "stripe_webhook"`、`requestId`、`result`（`handled`、`ignored`、`duplicate`）、`eventId`、`type`、`organizationId`）だけで、本文、顧客のメール、署名、キーは出さない。Stripe のダッシュボードの Webhooks の配信の履歴で、各イベントの応答の status を見られる。400 が続くときは、シークレットの取り違え（本番とテストモード）と、Worker の時計のずれを疑う
+- ログは1行の JSON（`source: "stripe_webhook"`、`requestId`、`result`（`handled`、`ignored`、`deferred`（保留）、`duplicate`）、`eventId`、`type`、`organizationId`）だけで、本文、顧客のメール、署名、キーは出さない。Stripe のダッシュボードの Webhooks の配信の履歴で、各イベントの応答の status を見られる。400 が続くときは、シークレットの取り違え（本番とテストモード）と、Worker の時計のずれを疑う
 
 シークレットを入れ替えるときは、Stripe のダッシュボードの Webhooks で「Roll secret」し、猶予の間（Stripe は古いシークレットの署名も一時的に並べて送る。`v1` が複数並ぶ形も受ける）に新しいシークレットを入れる。Stripe のキーが漏れたと分かったら、Stripe のダッシュボードで直ちに roll してから入れ替える。
 
