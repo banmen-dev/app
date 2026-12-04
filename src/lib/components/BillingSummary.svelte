@@ -17,7 +17,8 @@
   // （支払いが済むと自動で再開する。運用者の停止と、消す予定日のある停止には出さない）。
   // Stripe の顧客が結ばれた組織（portal）は、「支払いを管理する」でカスタマーポータル（支払い方法、請求書と領収書、解約）を開く（onportal。Issue #1903）。
   // サブスクリプションの記録がある組織（subscribed）は、プランの変更もポータルで行うので、「プランを変える」（Checkout）を出さない。
-  // ポータルは停止中の組織でも開ける（請求書を見る、解約で止まった後の支払いの確かめ）。送っている間（portalBusy）は押し直せない
+  // ポータルは停止中の組織でも開ける（請求書を見る、解約で止まった後の支払いの確かめ）。送っている間（portalBusy）は押し直せない。
+  // 請求のメールの送り先も、引き継いだ担当者がポータルで自分のものに変える（アプリはメールを持たない。Issue #1904）
   type Summary = OutputOf<typeof billingOrganizationSummary>;
   let {
     summary,
@@ -161,6 +162,7 @@
     </button>
   </div>
   <p class="props-note" id="billing-portal-note">{t('billingPortalNote')}</p>
+  <p class="props-note">{t('billingPortalEmailNote')}</p>
 {/if}
 <div class="callout is-info">
   <Icon name="mail" /><span>

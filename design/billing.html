@@ -64,7 +64,8 @@ const summary = (org) => `<section class="gate-sheet">
   <div class="form-actions"><button class="btn" type="button" data-dialog="adminChangePlan">${t("orgPlanChangeAction")}</button></div>` : ""}
   ${portalOn(org) ? `<p class="props-note">${t("billingPortalPlanNote")}</p>
   <div class="form-actions"><button class="btn" type="button" aria-describedby="billing-portal-note" data-toast="見本のため、Stripe の画面へは移りません">${t("billingPortalAction")}</button></div>
-  <p class="props-note" id="billing-portal-note">${t("billingPortalNote")}</p>` : ""}
+  <p class="props-note" id="billing-portal-note">${t("billingPortalNote")}</p>
+  <p class="props-note">${t("billingPortalEmailNote")}</p>` : ""}
   <div class="callout is-info">${icon("mail")}<span>${t(org.personal ? "orgPlanContactPersonal" : org.custom ? "orgPlanContactCustom" : org.state === "billingStateActive" ? "orgPlanContactExtra" : "orgPlanContact")}</span></div>
   ${org.repurchase ? `<div class="form-actions"><button class="btn" type="button" data-dialog="adminChangePlan">${t("billingRepurchaseAction")}</button></div>
   <p class="props-note">${t("billingRepurchaseNote")}</p>` : ""}

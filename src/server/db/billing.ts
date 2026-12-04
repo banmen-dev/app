@@ -20,6 +20,21 @@ const writableOrganization = (organizationId: string | ReturnType<typeof sql.ref
   SELECT 1 FROM organizations WHERE id = ${organizationId} AND (suspended_at IS NULL OR ${purgeNotDue(at.toISOString().slice(0, 10))})
 )`;
 
+// 承諾済みの担当者を0人にできない組織: 契約の行があるか、Stripe の顧客が結ばれている（支払い方法、請求書、解約を扱う人を残す。#1904）
+const needsBillingAdministrator = (organizationId: string | ReturnType<typeof sql.ref>) => sql<boolean>`(
+  EXISTS (SELECT 1 FROM organization_contracts WHERE organization_id = ${organizationId})
+  OR EXISTS (SELECT 1 FROM stripe_customers WHERE organization_id = ${organizationId})
+)`;
+
+// billing_administrators の行を active でなくする書き込みの WHERE に置く条件。その行が active でないか、担当者が要らない組織か、
+// ほかに承諾済みの担当者がいる。同じ文の中で数えるので、同時の解除でも0人にならない。退会（#1790）の書き込みも、読んだ
+// lastBillingAdministrations だけで判定せず、この条件を書く文に置く（読んでから書く間に、ほかの担当者が同時に退会しうるため）
+export const retainsBillingAdministrator = (
+  organizationId: string,
+) => sql<boolean>`(billing_administrators.status <> 'active'
+  OR NOT ${needsBillingAdministrator(organizationId)}
+  OR (SELECT count(*) FROM billing_administrators AS remaining WHERE remaining.organization_id = ${organizationId} AND remaining.status = 'active') > 1)`;
+
 // 指名元が現在も権限を持つことを、読むときと書くときの両方で検査する。
 // 運用者の初回指名は、誰かが承諾した時点で残りも失効する。
 function validInvitation(table: 'b' | 'billing_administrators') {
@@ -363,9 +378,7 @@ export async function removeBillingAdministrator(
   );
   if (!target) throw new ApiError(404, 'not_found');
   // 同じ UPDATE 内で数えるので、2人の同時の自己解除でも契約中の担当者は残る。
-  const retainsAdministrator = sql<boolean>`(billing_administrators.status <> 'active'
-    OR NOT EXISTS (SELECT 1 FROM organization_contracts WHERE organization_id = ${organization.id})
-    OR (SELECT count(*) FROM billing_administrators AS remaining WHERE remaining.organization_id = ${organization.id} AND remaining.status = 'active') > 1)`;
+  const retainsAdministrator = retainsBillingAdministrator(organization.id);
   const [result] = await db.batch([
     db.statement((q) =>
       q
@@ -393,4 +406,31 @@ export async function removeBillingAdministrator(
     ),
   ]);
   if (result.changes === 0) throw new ApiError(409, 'conflict');
+}
+
+// このアカウントが、承諾済みの担当者を0人にできない組織（契約か Stripe の顧客がある）の、ただ1人の承諾済みの担当者である組織。
+// 退会（#1790）は、これが空でないうちは断り、組織の名前を示して交代（追加指名、承諾、解除）を促す。書く文には
+// retainsBillingAdministrator も置く（この読み取りだけでは同時の退会を防げない）。#1904
+// 消す予定日を過ぎた組織は返さない（解除も追加指名も purge_due で断られ、運用者が組織を消すと担当者の行も消えるので、退会を止めない）
+export async function lastBillingAdministrations(db: CommonDb, accountId: string, at: Date = new Date()) {
+  return db.rows(
+    db.statement((q) =>
+      q
+        .selectFrom('billing_administrators as b')
+        .innerJoin('organizations as o', 'o.id', 'b.organization_id')
+        .select(['o.id', 'o.slug', 'o.name'])
+        .where('b.account_id', '=', accountId)
+        .where('b.status', '=', 'active')
+        .where(needsBillingAdministrator(sql.ref('b.organization_id')))
+        .where(writableOrganization(sql.ref('b.organization_id'), at))
+        .where(
+          sql<boolean>`NOT EXISTS (
+            SELECT 1 FROM billing_administrators AS other
+            WHERE other.organization_id = b.organization_id AND other.account_id <> b.account_id AND other.status = 'active'
+          )`,
+        )
+        .orderBy('o.name')
+        .orderBy('o.id'),
+    ),
+  );
 }
