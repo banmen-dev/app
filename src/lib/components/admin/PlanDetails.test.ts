@@ -237,7 +237,7 @@ test('個別の契約と自分用の組織は、変える道があってもボ�
   expect(personal).not.toContain('<button');
 });
 
-// Stripe のカスタマーポータル（Issue #1903）。組織の管理者は、組織管理者用の設定があるときだけプランの変更をポータルで行う
+// Stripe のカスタマーポータル（Issue #1903）。設定があれば、組織の管理者はプランの変更や支払い方法の更新ができるポータルへ移る
 const subscribedPlan = (portal: boolean) => ({
   contract: {
     custom_member_limit: null,
