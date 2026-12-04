@@ -906,8 +906,13 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
 /* 枠の外の紙（.gate-sheet。全組織のダッシュボード）に載せた面は、紙が既に枠なので、自分の枠と地と内側の余白を外す。
    面の区切りは見出しの下の線（.pane-head）と面の間の余白（.dashboard の --space-8）だけにし、紙と面の枠が入れ子に重ならないようにする。
    .gate-sheet の中の .pane は、どの画面でも常にこの形にする。面の中の部品（組織のまとまり、台帳、行）の枠は残す。
-   枠の中の画面（組織のホーム）の面は枠のまま */
+   枠の中の画面（組織のホーム）の面は、広い幅では枠のまま。760px 以下は画面の端の余白の内側にさらに枠と余白を重ねると本文の幅が削れるので、同じく外す */
 .gate-sheet .pane { border: 0; background: transparent; padding: 0; }
+/* 枠を外すと、題の下の線（.page-head）のすぐ下に最初の面の見出しの線が来て2本続くので、ダッシュボードが題の直下にあるときは題の線を外し、区切りを面の見出しの線に任せる */
+@media (max-width: 760px) {
+  .pane { border: 0; background: transparent; padding: 0; }
+  .page-head:has(+ .layout-main > .dashboard:first-child) { border-bottom: 0; }
+}
 /* 面に属さない、単独の押すと移る行（受信箱の「アーカイブを見る」）。アイコンと文字だけで、枠も地も持たない。.pane-link（面の中の一覧の行）とは使い分ける */
 .solo-link { display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; padding: var(--space-1) var(--space-2); margin-inline-start: calc(var(--space-2) * -1); color: var(--color-muted); font-size: var(--text-sm); font-weight: 600; text-decoration: none; border-radius: var(--radius-1); }
 .solo-link:hover, .solo-link:focus-visible { background: var(--color-accent-soft); color: var(--color-accent); }
