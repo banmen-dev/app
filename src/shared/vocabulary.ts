@@ -162,6 +162,9 @@ export const dictionary = defineDictionary({
   billingUsageStorage: '{used} / {quota}',
   billingUsageNote:
     '使用量は{organization}全体の合計です。人数は招待中の人を含み、容量は添付ファイルと Wiki（過去の版を含む）の合計です。',
+  // 解約かお試しの期限切れで止まった組織を、請求管理者がプランを買い直して自動で再開する（#1907）。ボタンは Checkout のダイアログを開く
+  billingRepurchaseAction: 'プランを買い直す',
+  billingRepurchaseNote: '支払いが済むと、{organization}は使えるようになります。',
 
   delegateeEmptyText: 'サブタスクの引き出しで新しい名前を入力すると、名簿に追加できます。',
   delegateeAssignFailed: '依頼先を変更できませんでした。サブタスクの状態や名簿を確認し、もう一度選んでください。',

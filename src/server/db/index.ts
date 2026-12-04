@@ -177,6 +177,7 @@ export { readAccountTaskOrganizations, reportOrganizationReadFailure } from './c
 // Stripe の顧客と受けたイベント（共通の表。Issue #1901）
 export {
   advanceStripeSubscriptionEventAt,
+  endStripeSubscription,
   hasStripeEvent,
   isStripeCustomerId,
   isStripeSubscriptionId,
@@ -187,6 +188,7 @@ export {
   recordStripeSubscription,
   stripeCustomerOf,
   stripeEventState,
+  stripeSubscriptionRecordOf,
   type StripeCustomerLink,
   type StripeCustomerLinkResult,
 } from './stripe.ts';

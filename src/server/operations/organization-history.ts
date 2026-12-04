@@ -275,6 +275,17 @@ function historyEvent(row: HistoryRow): HistoryEvent {
   }
 }
 
+// Stripe が書いた停止と再開の行か（した人は呼び出し側が空と確かめる）。理由（suspension_cause）の前後の値で見分ける。
+// 停止は理由が billing へ変わった行、再開は billing か trial から空へ変わった行。運用者の理由（operator）や理由の列が無い行は違う
+function byStripeSuspension(row: HistoryRow): boolean {
+  if (row.entity_type !== 'organization' || (row.action !== 'suspend' && row.action !== 'resume')) return false;
+  const cause = pairOf(parseChanges(row.changes_json), 'suspension_cause');
+  if (cause === undefined) return false;
+  return row.action === 'suspend'
+    ? cause[1] === 'billing'
+    : (cause[0] === 'billing' || cause[0] === 'trial') && cause[1] === null;
+}
+
 // 1回に PAGE_SIZE + 1 行を読み、余った1行で続きがあるかを決める。並びは created_at と id の新しい順で、同じ日時は id で決める。
 // 部分索引 change_logs_organization_history (organization_id, created_at, id) を、組織の等号と created_at <= カーソルの範囲で使い、
 // 並べ替えも索引の順で済ませる。部分索引を使わせるため、出す行の条件は索引と同じ式（organizationHistoryRowFilter）で書く。
@@ -342,9 +353,10 @@ export const organizationHistoryOperation = implement(organizationHistory, async
   const entries: Entry[] = page.map((row) => {
     const event = historyEvent(row);
     // した人が空の行のうち、契約のプランと支払いの周期を変えた行は、Stripe が反映した変更（Issue #1902）。
-    // 定期処理の行（停止など）は契約を変えないので、自動の処理のまま
+    // 停止と再開の行は、停止の理由が billing へ変わった停止、billing か trial から空に変わった再開が Stripe（解約と買い直し。Issue #1907）。
+    // ほかの定期処理の行（お試しの期限切れの停止など）は、自動の処理のまま
     const automatic: Entry['actor'] =
-      event.kind === 'organization_plan_changed' ? { kind: 'stripe' } : { kind: 'system' };
+      event.kind === 'organization_plan_changed' || byStripeSuspension(row) ? { kind: 'stripe' } : { kind: 'system' };
     return {
       id: row.id,
       created_at: row.created_at,

@@ -2709,3 +2709,37 @@ describe('Stripe の共通の表のスキーマ（migrations/0059、Issue #1901�
     await expect(event({ receivedAt })).rejects.toThrow(/CHECK/);
   });
 });
+
+describe('組織の停止の理由（migrations/0061、Issue #1907）', () => {
+  const setCause = (organizationId: string, cause: string | null) =>
+    run('UPDATE organizations SET suspension_cause = ? WHERE id = ?', cause, organizationId);
+  const causeOf = async (organizationId: string) =>
+    (
+      await env.DB.prepare('SELECT suspension_cause FROM organizations WHERE id = ?')
+        .bind(organizationId)
+        .first<{ suspension_cause: string | null }>()
+    )?.suspension_cause;
+
+  test('列を省いて作った組織は NULL', async () => {
+    expect(await causeOf(await organization())).toBeNull();
+  });
+
+  test.each([['operator'], ['trial'], ['billing']])('%s と NULL を受け付ける', async (cause) => {
+    const organizationId = await organization();
+    await expect(setCause(organizationId, cause)).resolves.toBeDefined();
+    expect(await causeOf(organizationId)).toBe(cause);
+    await expect(setCause(organizationId, null)).resolves.toBeDefined();
+    expect(await causeOf(organizationId)).toBeNull();
+  });
+
+  test.each([
+    ['大文字', 'Billing'],
+    ['空', ''],
+    ['決めていない理由', 'stripe'],
+    ['前後の空白', ' billing'],
+  ])('%s の値は断る', async (_, cause) => {
+    const organizationId = await organization();
+    await expect(setCause(organizationId, cause)).rejects.toThrow(/CHECK/);
+    expect(await causeOf(organizationId)).toBeNull();
+  });
+});

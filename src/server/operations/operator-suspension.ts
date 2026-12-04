@@ -77,7 +77,8 @@ export const organizationSuspendOperation = implement(organizationSuspend, async
     db.statement((q) =>
       q
         .updateTable('organizations')
-        .set({ ...after, updated_at: suspendedAt })
+        // 運用者の停止は自動で再開しない理由（operator）にする（Issue #1907）
+        .set({ ...after, suspension_cause: 'operator', updated_at: suspendedAt })
         .where('id', '=', current.id)
         .where('suspended_at', 'is', null),
     ),
@@ -114,7 +115,8 @@ export const organizationSuspensionUpdateOperation = implement(
       db.statement((q) =>
         q
           .updateTable('organizations')
-          .set({ purge_on: purgeOn, updated_at: at.toISOString() })
+          // 運用者が切り替えた停止は、元の理由が解約やお試しの期限切れでも、自動で再開しない理由（operator）にする（Issue #1907）
+          .set({ purge_on: purgeOn, suspension_cause: 'operator', updated_at: at.toISOString() })
           .where('id', '=', current.id)
           .where('suspended_at', 'is not', null)
           .where('purge_on', 'is', current.purge_on)
@@ -151,7 +153,7 @@ export const organizationResumeOperation = implement(organizationResume, async (
       q
         .updateTable('organizations')
         // 再開でお試しが終わる。期限を空にして、以後の定期処理（お試しの期限切れの停止）の対象から外す
-        .set({ ...after, trial_ends_on: null, updated_at: at.toISOString() })
+        .set({ ...after, suspension_cause: null, trial_ends_on: null, updated_at: at.toISOString() })
         .where('id', '=', current.id)
         .where('suspended_at', '=', current.suspended_at)
         .where(notPurgeDue(at)),

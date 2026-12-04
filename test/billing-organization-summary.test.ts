@@ -184,6 +184,7 @@ const SUMMARY_KEYS = [
   'member_limit',
   'purge_due',
   'purge_on',
+  'repurchase',
   'state',
   'trial_ends_on',
   'usage',
@@ -228,6 +229,8 @@ describe('完了条件: 承諾済みの担当者が契約・上限・状態・�
       usage: { seats_used: 0, attachment_used_bytes: 0 },
       // 請求のフラグがオフ（testEnv の既定）なので、プランの変更は直接（Issue #1902）
       checkout_enabled: false,
+      // 利用中なので買い直しの案内は出さない（Issue #1907）
+      repurchase: false,
     });
   });
 

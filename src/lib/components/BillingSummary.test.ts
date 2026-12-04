@@ -25,6 +25,7 @@ const base: Summary = {
   attachment_quota_bytes: 30 * GIB,
   usage: { seats_used: 4, attachment_used_bytes: GIB },
   checkout_enabled: false,
+  repurchase: false,
 };
 const onchange = () => {};
 const bodyOf = (summary: Summary, withChange = true) =>
@@ -63,4 +64,34 @@ test('停止中、解約で停止、個別の契約、自分用の組織はボ�
   const personal = bodyOf({ ...base, kind: 'personal', contract: null, member_limit: 1 });
   expect(personal).not.toContain('プランを変える');
   expect(personal).toContain('容量を足すときは、運用者に問い合わせてください。');
+});
+
+// 解約かお試しの期限切れで止まった組織は、請求管理者が買い直せる（Issue #1907）
+test('買い直せる停止（repurchase）は、停止中の案内の下に「プランを買い直す」と、支払いが済むと使えるようになる案内を出す', () => {
+  const body = bodyOf({ ...base, state: 'suspended', checkout_enabled: true, repurchase: true });
+  expect(body).toContain('プランを買い直す');
+  expect(body).toContain('支払いが済むと、');
+  expect(body).toContain('は使えるようになります。');
+  // 変えるボタンは出さない（停止中は変えられない）
+  expect(body).not.toContain('プランを変える');
+});
+
+test('買い直せない停止（運用者の停止、解約で消す予定日あり）は「プランを買い直す」を出さない', () => {
+  for (const state of ['suspended', 'cancelled'] as const) {
+    const body = bodyOf({ ...base, state, checkout_enabled: true, repurchase: false });
+    expect(body).not.toContain('プランを買い直す');
+    expect(body).not.toContain('支払いが済むと、');
+  }
+});
+
+test('「プランを買い直す」は、支払いが済むと使えるようになる案内を説明として指す（aria-describedby）', () => {
+  const body = bodyOf({ ...base, state: 'suspended', checkout_enabled: true, repurchase: true });
+  expect(body).toMatch(/<button[^>]*aria-describedby="billing-repurchase-note"[^>]*>\s*プランを買い直す/);
+  expect(body).toMatch(/<p[^>]*id="billing-repurchase-note"[^>]*>\s*支払いが済むと、/);
+});
+
+// 支払いから戻って読み直すまで（画面が onchange を渡さない間）は、2つ目の Checkout を作らないようボタンを出さない
+test('変える道が無い（onchange が無い）ときは「プランを買い直す」も出さない', () => {
+  const body = bodyOf({ ...base, state: 'suspended', checkout_enabled: true, repurchase: true }, false);
+  expect(body).not.toContain('プランを買い直す');
 });
