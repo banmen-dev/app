@@ -14,7 +14,7 @@
     feedbackStallMs,
     validateFeedback,
   } from '../feedback-form.ts';
-  import { feedbackDraft } from '../feedback-draft.svelte.ts';
+  import { feedbackDraft, feedbackOpenRequest } from '../feedback-draft.svelte.ts';
   import { consentUrl, isTermsRequired, isUnauthenticated, loginUrl } from '../login-redirect.ts';
   import { showToast } from '../toast.svelte.ts';
   import { t } from '../vocabulary.svelte.ts';
@@ -78,12 +78,21 @@
     if (feedbackDraft.error !== null && open) untrack(() => textarea?.focus());
   });
 
-  function show(): void {
+  function show(returnTo: HTMLElement | undefined = launcher): void {
     setError(null);
     feedbackDraft.imageProblems = [];
     imageStatus = '';
-    dialog?.show(launcher);
+    dialog?.show(returnTo);
   }
+
+  // 丸の外の入口（下のタブのメニュー）からの頼み。置いた時点までの頼みは見送り、後から来た頼みだけで開く
+  let seenRequest = untrack(() => feedbackOpenRequest.seq);
+  $effect(() => {
+    const seq = feedbackOpenRequest.seq;
+    if (seq === seenRequest) return;
+    seenRequest = seq;
+    untrack(() => show(feedbackOpenRequest.returnTo ?? launcher));
+  });
 
   function setError(value: DictionaryKey | null): void {
     feedbackDraft.error = value;
@@ -331,7 +340,7 @@
   aria-label={t('feedbackOpen')}
   title={t('feedbackOpen')}
   aria-haspopup="dialog"
-  onclick={show}
+  onclick={() => show()}
 >
   <Icon name="message" />
 </button>

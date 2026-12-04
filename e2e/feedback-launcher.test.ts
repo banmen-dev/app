@@ -380,35 +380,37 @@ test.describe('ログインした画面', () => {
     await expect(dialog(page)).toBeVisible();
   });
 
-  test('狭い幅では下のタブと重ならず、送れた知らせはボタンに隠れずに出る', async ({ page }) => {
+  test('狭い幅の組織の画面では丸を出さず、下のタブのメニューの末尾から開いて送れる', async ({ page }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await mockOperation(page, feedbackSubmit, { feedback_id: FEEDBACK_ID });
     await page.goto('/aoba');
-    const button = launcher(page);
-    await expect(button).toBeVisible();
-    const tabs = page.locator('.mobile-navigation');
-    await expect(tabs).toBeVisible();
-    expect(await overlaps(button, page.locator('.mobile-tabs').first())).toBe(false);
-    expect(await overlaps(button, page.locator('.app-version'))).toBe(false);
-    await button.click();
+    const menuButton = page.locator('.mobile-tabs').getByRole('button', { name: 'すべてのメニュー' });
+    await expect(menuButton).toBeVisible();
+    await expect(page.locator('.feedback-launch')).toBeHidden();
+    await menuButton.click();
+    const menu = page.getByRole('dialog', { name: 'すべてのメニュー' });
+    await menu.getByRole('button', { name: 'フィードバックを送る' }).click();
+    await expect(menu).toBeHidden();
+    await expect(dialog(page)).toBeVisible();
+    // 閉じたら、丸ではなくメニューのボタンへフォーカスを返す
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await expect(menuButton).toBeFocused();
+    await menuButton.click();
+    await menu.getByRole('button', { name: 'フィードバックを送る' }).click();
     await field(page).fill('狭い幅から送ります');
     await dialog(page).getByRole('button', { name: '送る' }).click();
-    const toast = page.locator('.toasts .toast').filter({ hasText: 'フィードバックを送りました', visible: true });
-    await expect(toast).toBeVisible();
-    // トーストはボタンより上に重なる。トーストの中ほどを指すと、トーストの中の要素に当たる
-    const box = await toast.boundingBox();
-    if (box === null) throw new Error('トーストの箱が無い');
-    const hit = await page.evaluate(
-      ({ x, y }) => {
-        const element = document.elementFromPoint(x, y);
-        return element !== null && element.closest('.toast') !== null;
-      },
-      {
-        x: box.x + box.width - 12,
-        y: box.y + box.height / 2,
-      },
-    );
-    expect(hit).toBe(true);
+    await expect(
+      page.locator('.toasts .toast').filter({ hasText: 'フィードバックを送りました', visible: true }),
+    ).toBeVisible();
+  });
+
+  test('狭い幅でも下のタブが無い組織の選択の画面では丸を出し、版と重ならない', async ({ page }) => {
+    await page.setViewportSize(NARROW_VIEWPORT);
+    await page.goto('/');
+    const button = page.locator('.feedback-launch');
+    await expect(button).toBeVisible();
+    expect(await overlaps(button, page.locator('.app-version'))).toBe(false);
   });
 });
 

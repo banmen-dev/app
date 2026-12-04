@@ -4752,7 +4752,9 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const org = document.getElementById("org-menu-slot");
     const nav = document.getElementById("app-nav");
     if (narrow) {
-      for (const node of [org, nav]) if (node && node.parentElement !== sheet) sheet.append(node);
+      // 末尾の操作（フィードバックを送る）より前に入れ、ナビの後ろに操作が来る並びを保つ
+      const foot = sheet.querySelector(":scope > .mobile-menu-foot");
+      for (const node of [org, nav]) if (node && node.parentElement !== sheet) foot ? foot.before(node) : sheet.append(node);
       return;
     }
     // アカウントが見出しから帯へまだ戻っていないとき（幅を広げた直後）は帯の末尾に置き、後から戻るアカウントがその右に付く
@@ -5122,7 +5124,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       </div>
     </div>
     <div id="mobile-navigation-slot"></div>
-    <dialog class="mobile-menu" id="mobile-menu" aria-label="${t("mobileMenu")}"><div class="mobile-menu-sheet"><div class="mobile-menu-head"><h2>${t("menu")}</h2><button class="icon-btn" type="button" data-mobile-menu-close aria-label="${t("close")}">${icon("x")}</button></div></div></dialog>
+    <dialog class="mobile-menu" id="mobile-menu" aria-label="${t("mobileMenu")}"><div class="mobile-menu-sheet"><div class="mobile-menu-head"><h2>${t("menu")}</h2><button class="icon-btn" type="button" data-mobile-menu-close aria-label="${t("close")}">${icon("x")}</button></div><div class="mobile-menu-foot"><button class="nav-item" type="button" data-dialog="feedback" aria-haspopup="dialog">${icon("message")}<span class="nav-item-label">${t("feedbackOpen")}</span></button></div></div></dialog>
     <div class="scrim" id="scrim" data-close-drawer hidden></div>
     <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden></aside>
     <button class="feedback-launch" type="button" data-dialog="feedback" aria-label="${t("feedbackOpen")}" title="${t("feedbackOpen")}" aria-haspopup="dialog">${icon("message")}</button>

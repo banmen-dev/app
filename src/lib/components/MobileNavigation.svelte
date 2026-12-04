@@ -2,6 +2,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { resolve } from '$app/paths';
   import { navigating } from '$app/state';
+  import { requestFeedbackDialog } from '../feedback-draft.svelte.ts';
   import { modalState } from '../toast.svelte.ts';
   import { isWorkspaceId } from '../nav.ts';
   import { t } from '../vocabulary.svelte.ts';
@@ -62,6 +63,12 @@
   function show(): void {
     dialog.showModal();
     open = true;
+  }
+
+  // メニューを閉じてから、フィードバックのダイアログを開く。閉じたらメニューのボタンへフォーカスを返す
+  function sendFeedback(): void {
+    close();
+    requestFeedbackDialog(trigger);
   }
 
   // ショートカットとトーストにも、モーダルが開いていることを伝える。
@@ -160,5 +167,10 @@
     </div>
     {@render organizationSwitcher?.()}
     {@render menu()}
+    <div class="mobile-menu-foot">
+      <button class="nav-item" type="button" aria-haspopup="dialog" onclick={sendFeedback}>
+        <Icon name="message" /><span class="nav-item-label">{t('feedbackOpen')}</span>
+      </button>
+    </div>
   </div>
 </dialog>
