@@ -10,7 +10,7 @@ export type HistoryEntry = OutputOf<typeof organizationHistory>['entries'][numbe
 
 type Translate = (key: DictionaryKey, params?: TemplateParams) => string;
 
-// した人の表示名。users は名前（分からなければ「名前の分からない人」）、運用者は「運用者」だけ、どちらでもなければ「自動の処理」
+// した人の表示名。users は名前（分からなければ「名前の分からない人」）、運用者は「運用者」だけ、Stripe は「Stripe」、どれでもなければ「自動の処理」
 export function historyActorName(actor: HistoryEntry['actor'], translate: Translate): string {
   switch (actor.kind) {
     case 'user':
@@ -19,6 +19,8 @@ export function historyActorName(actor: HistoryEntry['actor'], translate: Transl
       return translate('orgHistoryActorOperator');
     case 'billing_admin':
       return translate('orgHistoryActorBillingAdmin');
+    case 'stripe':
+      return translate('orgHistoryActorStripe');
     case 'system':
       return translate('orgHistoryActorSystem');
   }

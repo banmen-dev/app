@@ -102,6 +102,8 @@ export const organizationInfoOperation = implement(
             member_limit: planRow.member_limit,
             attachment_quota_bytes: planRow.attachment_quota_bytes,
             seats_used: seats.size,
+            // プランの変更を Stripe Checkout で行うか（請求のフラグがオンで、キーと Price の対応が揃っているとき。Issue #1902）
+            checkout_enabled: tools.checkoutEnabled(),
           };
 
     return {

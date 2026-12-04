@@ -315,6 +315,7 @@ describe('Cookie セッション専用の操作', () => {
       'billing-admin-invite',
       'billing-admin-list',
       'billing-admin-remove',
+      'billing-checkout-start',
       'billing-invitation-respond',
       'billing-organization-summary',
       'billing-plan-change',

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { afterNavigate, invalidateAll } from '$app/navigation';
-  import { tick } from 'svelte';
+  import { afterNavigate, invalidateAll, replaceState } from '$app/navigation';
+  import { onDestroy, tick } from 'svelte';
   import { focusIsFree } from '../../../lib/focus-heading.ts';
   import { resolve } from '$app/paths';
   import Gate from '../../../lib/components/Gate.svelte';
@@ -11,6 +11,7 @@
   import Icon from '../../../lib/components/Icon.svelte';
   import BillingSummary from '../../../lib/components/BillingSummary.svelte';
   import AdminPlanDialog from '../../../lib/components/admin/AdminPlanDialog.svelte';
+  import { announceCheckoutReturn, CHECKOUT_RELOAD_DELAY_MS } from '../../../lib/checkout-return.ts';
   import { showToast } from '../../../lib/toast.svelte.ts';
   import { loginUrl } from '../../../lib/login-redirect.ts';
   import { page } from '$app/state';
@@ -39,7 +40,25 @@
   let removeName = $state('');
   let confirmRemove: ReturnType<typeof ConfirmDialog>;
   let navigationVersion = 0;
+  let checkoutReloadTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(checkoutReloadTimer));
   afterNavigate(({ from, to }) => {
+    // Checkout から戻った URL（?checkout=）を、着いたときに1回だけ知らせ、URL から除く（再読み込みで繰り返さない）。
+    // 差し替えに失敗しても（遷移の準備前など）知らせは出ているので、そのままにする
+    // 支払いが済んだときは、webhook の反映が戻りより遅れることがあるので、少し後にもう一度読む
+    const returned = from === null ? announceCheckoutReturn(page.url.href) : null;
+    if (returned !== null) {
+      try {
+        // eslint-disable-next-line svelte/no-navigation-without-resolve -- 今の経路から ?checkout= を除くだけ
+        replaceState(returned.url, page.state);
+      } catch {
+        // 知らせは出した
+      }
+      if (returned.result === 'success') {
+        clearTimeout(checkoutReloadTimer);
+        checkoutReloadTimer = setTimeout(() => void invalidateAll().catch(() => {}), CHECKOUT_RELOAD_DELAY_MS);
+      }
+    }
     if (!from?.url || !to?.url || from.url.href === to.url.href) return;
     navigationVersion++;
     message = null;
@@ -160,6 +179,7 @@
         seats_used: summary.usage.seats_used,
         storage_used: summary.usage.attachment_used_bytes,
         trial: summary.trial_ends_on !== null,
+        checkout_enabled: summary.checkout_enabled,
       },
       trigger,
     );
@@ -172,6 +192,8 @@
     if (outcome === 'done') showToast(t('orgPlanChangeDone'), 'check');
     else if (outcome === 'state_changed') showToast(t('orgPlanChangeConflict'), 'alert');
     else if (outcome === 'custom_contract') showToast(t('orgPlanChangeCustom'), 'alert');
+    else if (outcome === 'checkout_required') showToast(t('orgPlanCheckoutRequired'), 'alert');
+    else if (outcome === 'subscription_exists') showToast(t('orgPlanCheckoutExists'), 'alert');
     else if (outcome === 'unavailable') showToast(t('billingPlanChangeUnavailable'), 'alert');
     void invalidateAll().catch(() => {});
   }

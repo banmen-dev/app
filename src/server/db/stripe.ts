@@ -7,6 +7,13 @@ export type StripeCustomerLinkResult =
   'linked' | 'already_linked' | 'customer_taken' | 'organization_linked_elsewhere' | 'organization_not_found';
 
 const STRIPE_CUSTOMER_ID = /^cus_[A-Za-z0-9]+$/;
+const STRIPE_SUBSCRIPTION_ID = /^sub_[A-Za-z0-9]+$/;
+
+// Stripe から届いた値の形を確かめる（列の CHECK と同じ形）
+export const isStripeCustomerId = (value: unknown): value is string =>
+  typeof value === 'string' && STRIPE_CUSTOMER_ID.test(value);
+export const isStripeSubscriptionId = (value: unknown): value is string =>
+  typeof value === 'string' && STRIPE_SUBSCRIPTION_ID.test(value);
 
 // 受けたイベントの ID があるか。ID はそのままの値で比べる（=）
 export async function hasStripeEvent(env: Env, id: string): Promise<boolean> {
@@ -101,6 +108,67 @@ async function settledLink(env: Env, link: StripeCustomerLink): Promise<StripeCu
     ),
   );
   return byCustomer === undefined ? undefined : 'customer_taken';
+}
+
+// 組織に結んだ顧客の行に、サブスクリプションの ID を記録する（Checkout の完了とサブスクリプションのイベント。Issue #1902）。
+// 顧客が組織に結ばれていて、まだ ID が無いか同じ ID の行だけを更新する（別のサブスクリプションの ID で上書きしない）。
+// 同じ ID が別の組織の行にあれば、一意の索引に当たらないよう何も書かない。書かなかったら false。
+// ID の形が sub_ でなければ RangeError（呼び出し側が先に形を確かめる）
+export async function recordStripeSubscription(
+  env: Env,
+  record: { organizationId: string; customerId: string; subscriptionId: string; at: Date },
+): Promise<boolean> {
+  if (!STRIPE_SUBSCRIPTION_ID.test(record.subscriptionId))
+    throw new RangeError('Stripe のサブスクリプションの ID の形が合わない');
+  const db = commonDb(env);
+  const [result] = await db.batch([
+    db.statement((q) =>
+      q
+        .updateTable('stripe_customers')
+        .set({ stripe_subscription_id: record.subscriptionId, updated_at: record.at.toISOString() })
+        .where('organization_id', '=', record.organizationId)
+        .where('stripe_customer_id', '=', record.customerId)
+        .where((eb) =>
+          eb.or([eb('stripe_subscription_id', 'is', null), eb('stripe_subscription_id', '=', record.subscriptionId)]),
+        )
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('stripe_customers as other')
+                .select('other.organization_id')
+                .where('other.stripe_subscription_id', '=', record.subscriptionId)
+                .where('other.organization_id', '<>', record.organizationId),
+            ),
+          ),
+        ),
+    ),
+  ]);
+  return result.changes > 0;
+}
+
+// 契約に反映しないサブスクリプションのイベント（status が active でも trialing でもない）でも、順序の印
+// （subscription_event_at）だけを進める（Issue #1902）。後から届く古い active のイベントで契約を戻さないため。
+// 組織に結んだ顧客と、記録したサブスクリプションの ID が合う行で、印が空かこのイベント以下のときだけ書く
+export async function advanceStripeSubscriptionEventAt(
+  env: Env,
+  mark: { organizationId: string; customerId: string; subscriptionId: string; eventAt: string; at: Date },
+): Promise<boolean> {
+  const db = commonDb(env);
+  const [result] = await db.batch([
+    db.statement((q) =>
+      q
+        .updateTable('stripe_customers')
+        .set({ subscription_event_at: mark.eventAt, updated_at: mark.at.toISOString() })
+        .where('organization_id', '=', mark.organizationId)
+        .where('stripe_customer_id', '=', mark.customerId)
+        .where('stripe_subscription_id', '=', mark.subscriptionId)
+        .where((eb) =>
+          eb.or([eb('subscription_event_at', 'is', null), eb('subscription_event_at', '<=', mark.eventAt)]),
+        ),
+    ),
+  ]);
+  return result.changes > 0;
 }
 
 export async function organizationIdOfStripeCustomer(env: Env, customerId: string): Promise<string | null> {

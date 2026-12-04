@@ -1,5 +1,6 @@
 // 組織の契約（プラン、個別の標準値、支払いの周期）を書く共通の処理（docs/data-model.md の「書き込みの単位」の契約の変更）。
-// 運用者の organization-plan-update と、組織の管理者の organization-plan-change が同じ規則で書く。
+// 運用者の organization-plan-update と、組織の管理者の organization-plan-change と、請求管理者の billing-plan-change と、
+// Stripe の webhook（stripe-handlers.ts）が同じ規則で書く。
 // 共通の DB の organization_contracts と organizations を1回の batch() で書く（どちらも共通の表）。
 // 変更の履歴（組織の DB の change_logs）は、呼び出し側が返した changes を、自分の操作として別の batch() で書く
 import { isPurgeDue, utcDateOf } from '../../shared/operations/operator/index.ts';
@@ -26,14 +27,35 @@ const activeBillingAdmin = (eb: ExpressionBuilder<CommonTables, 'organizations'>
       .where('billing_administrators.status', '=', 'active'),
   );
 
-// 契約を変える人。運用者（停止中も書ける）、組織の管理者、承諾済みの請求管理者（担当を読む文と書く文の両方で確かめる）。
-// 省ける引数にすると、請求管理者の確認の渡し忘れが型で見つからないので、必ず渡させる
-export type PlanWriter = { kind: 'operator' } | { kind: 'admin' } | { kind: 'billing'; accountId: string };
+// 契約を変える人。運用者（停止中も書ける）、組織の管理者、承諾済みの請求管理者（担当を読む文と書く文の両方で確かめる）、
+// Stripe の webhook（Issue #1902。支払いが済んだサブスクリプションを契約へ反映する。停止中は書かない）。
+// 省ける引数にすると、請求管理者の確認の渡し忘れが型で見つからないので、必ず渡させる。
+// stripe は、反映する Stripe のイベントの created（ISO）と、その組織に結んだ顧客とサブスクリプションの ID を持つ。書く batch() の先頭で
+// stripe_customers の行が同じ顧客と同じサブスクリプションで、subscription_event_at が空かこの値以下のときだけ更新し、
+// 更新できたときだけ契約を書く（古いイベントと、記録したものと別のサブスクリプションのイベントで契約を上書きしない）
+export type PlanWriter =
+  | { kind: 'operator' }
+  | { kind: 'admin' }
+  | { kind: 'billing'; accountId: string }
+  | { kind: 'stripe'; customerId: string; subscriptionId: string; eventAt: string };
 
 // slug の組織と、その契約（無ければ null）。組織が無ければ 404（別の組織と存在しないものを分けない）。
 // 誰が変えるか（PlanWriter）は省けない。請求管理者（billing）なら、そのアカウントが承諾済みの担当である組織だけを読む（担当外も同じ 404）。
 // purge_on は organizations だけが持つ列なので、purgeDueInDatabase の式は結合した文でも organizations の列を指す
 export async function readOrganizationWithContract(db: CommonDb, slug: string, writer: PlanWriter) {
+  return readOrganizationRow(db, { slug }, writer);
+}
+
+// 組織の ID で読む版。Stripe の webhook が、metadata の組織の ID から読む（slug を持たない）。無ければ 404
+export async function readOrganizationWithContractById(db: CommonDb, organizationId: string) {
+  return readOrganizationRow(db, { id: organizationId }, undefined);
+}
+
+async function readOrganizationRow(
+  db: CommonDb,
+  by: { slug: string } | { id: string },
+  writer: PlanWriter | undefined,
+) {
   const row = await db.first(
     db.statement((q) =>
       q
@@ -56,9 +78,9 @@ export async function readOrganizationWithContract(db: CommonDb, slug: string, w
           'organization_contracts.custom_member_limit',
           'organization_contracts.custom_attachment_quota_bytes',
         ])
-        .where('organizations.slug', '=', slug)
-        .$if(writer.kind === 'billing', (query) =>
-          query.where((eb) => (writer.kind === 'billing' ? activeBillingAdmin(eb, writer.accountId) : eb.lit(true))),
+        .where((eb) => ('slug' in by ? eb('organizations.slug', '=', by.slug) : eb('organizations.id', '=', by.id)))
+        .$if(writer?.kind === 'billing', (query) =>
+          query.where((eb) => (writer?.kind === 'billing' ? activeBillingAdmin(eb, writer.accountId) : eb.lit(true))),
         ),
     ),
   );
@@ -85,6 +107,8 @@ export type PlanWriteResult = {
   trial_ends_on: string | null;
   // 書いたときの変わった列の前後の値。何も書かなかった（今と同じ契約で、上限も契約から決まる値と一致した）ときは null
   changes: Record<string, readonly [unknown, unknown]> | null;
+  // Stripe の反映で、記録より古いイベントのために書かなかった（Issue #1902）
+  stale?: true;
 };
 
 // 順: 1. 解約で消す予定日を過ぎた組織（Worker の now() の UTC の日付か、D1 の date('now') のどちらかで purge_on が今日より前）は
@@ -98,6 +122,9 @@ export type PlanWriteResult = {
 //    - organizations: 人数と添付ファイルの上限を契約から決まる値にし、お試しの期限を空にする（プランを決めたらお試しを終える）。
 //      この batch() が書いた契約の行（プラン、支払いの周期、更新日時がこの値）があるときだけ書く。契約が書けずに 409 で返すときに、
 //      上限だけが変わらないようにするため。添付ファイルの上限を上げたら、容量の通知の日時を空に戻す（80% の通知をやり直す）
+//    Stripe の webhook（Issue #1902）は、この batch() の先頭に stripe_customers の順序の記録の条件付きの UPDATE を足し、契約の文と
+//    organizations の文は、直前の文が当たったときだけ書く。当たらなければ（記録より古いイベント）何も書かず stale を返す。
+//    expected は見ず、停止中は書かない（停止中を許すのは運用者だけ）。契約が今と同じでも、順序の記録だけは進める
 // 4. 契約が書けていなければ（読んだ後に別の人が先に変えた）409
 // 5. 履歴に残す変わった列の前後の値を返す（書くのは呼び出し側）
 export async function writeOrganizationPlan(
@@ -107,11 +134,35 @@ export async function writeOrganizationPlan(
   expected: ExpectedContract,
   at: Date,
   // 誰が変えるか。運用者だけが停止中も切り替えられる（再開はしない）。組織の管理者と請求管理者は停止中は変えない。
-  // 請求管理者は、書く文にも、そのアカウントが今も承諾済みの担当者であることを条件に置く
+  // 請求管理者は、書く文にも、そのアカウントが今も承諾済みの担当者であることを条件に置く。
+  // Stripe は expected を見ず（支払いが済んだ今の契約で上書きする）、停止中は書かない
   writer: PlanWriter,
 ): Promise<PlanWriteResult> {
   const allowSuspended = writer.kind === 'operator';
   const billingAccountId = writer.kind === 'billing' ? writer.accountId : undefined;
+  const stripeWriter = writer.kind === 'stripe' ? writer : undefined;
+  const stamp = at.toISOString();
+  // Stripe のイベントの順序の記録。この文が当たったとき（記録が空か、このイベントの created 以下）だけ、続く契約の文が書く。
+  // 同じ秒のイベントも反映するため、以下（<=）にする
+  const orderStatement =
+    stripeWriter === undefined
+      ? []
+      : [
+          db.statement((q) =>
+            q
+              .updateTable('stripe_customers')
+              .set({ subscription_event_at: stripeWriter.eventAt, updated_at: stamp })
+              .where('organization_id', '=', current.id)
+              .where('stripe_customer_id', '=', stripeWriter.customerId)
+              .where('stripe_subscription_id', '=', stripeWriter.subscriptionId)
+              .where((eb) =>
+                eb.or([
+                  eb('subscription_event_at', 'is', null),
+                  eb('subscription_event_at', '<=', stripeWriter.eventAt),
+                ]),
+              ),
+          ),
+        ];
   const due =
     current.suspended_at !== null && (isPurgeDue(current.purge_on, at) || Number(current.due_in_database) === 1);
   if (due) throw new ApiError(409, 'purge_due');
@@ -137,6 +188,8 @@ export async function writeOrganizationPlan(
     current.member_limit === limits.member_limit &&
     current.attachment_quota_bytes === limits.attachment_quota_bytes
   ) {
+    // Stripe は、書かなくても順序の記録を進める（同じ契約のイベントの後に、古いイベントが届いて上書きしないため）
+    if (orderStatement.length > 0) await db.batch(orderStatement);
     return {
       contract,
       member_limit: current.member_limit,
@@ -146,7 +199,8 @@ export async function writeOrganizationPlan(
     };
   }
   const matchesExpected =
-    expected === null
+    stripeWriter !== undefined ||
+    (expected === null
       ? contract === null
       : contract !== null &&
         contract.plan === expected.plan &&
@@ -154,11 +208,10 @@ export async function writeOrganizationPlan(
         contract.extra_10gb_units === expected.extra_10gb_units &&
         contract.extra_50gb_units === expected.extra_50gb_units &&
         contract.custom_member_limit === expected.custom_member_limit &&
-        contract.custom_attachment_quota_bytes === expected.custom_attachment_quota_bytes;
+        contract.custom_attachment_quota_bytes === expected.custom_attachment_quota_bytes);
   if (!matchesExpected) throw new ApiError(409, 'conflict');
 
   const raised = limits.attachment_quota_bytes > current.attachment_quota_bytes;
-  const stamp = at.toISOString();
   const today = utcDateOf(at);
   // 契約を書く文の条件。組織が、読んだときの上限のままで、消す予定日を過ぎた解約の停止でないこと。
   // 読んだ後に別の人が上限を値で変えていたら書かない（履歴の前の値と、通知の日時を戻すかの判断を、読んだ値で決めているため）。
@@ -173,8 +226,12 @@ export async function writeOrganizationPlan(
         : eb('organizations.suspended_at', 'is', null),
       ...(billingAccountId === undefined ? [] : [activeBillingAdmin(eb, billingAccountId)]),
     ]);
+  // Stripe の書き込みは、直前の順序の文が当たったときだけ契約を書く（changes() は直前の文の件数）
+  const afterOrder = (eb: ExpressionBuilder<CommonTables, 'organizations'>) =>
+    stripeWriter === undefined ? organizationAsRead(eb) : eb.and([organizationAsRead(eb), previousStatementChanged]);
 
-  const [written] = await db.batch([
+  const results = await db.batch([
+    ...orderStatement,
     contract === null
       ? db.statement((q) =>
           q
@@ -204,7 +261,7 @@ export async function writeOrganizationPlan(
                   eb.val(stamp).as('created_at'),
                   eb.val(stamp).as('updated_at'),
                 ])
-                .where(organizationAsRead),
+                .where(afterOrder),
             )
             .onConflict((oc) => oc.column('organization_id').doNothing()),
         )
@@ -219,6 +276,7 @@ export async function writeOrganizationPlan(
             .where('extra_50gb_units', '=', contract.extra_50gb_units)
             .where('custom_member_limit', 'is', contract.custom_member_limit)
             .where('custom_attachment_quota_bytes', 'is', contract.custom_attachment_quota_bytes)
+            .$if(stripeWriter !== undefined, (query) => query.where(previousStatementChanged))
             .where((eb) =>
               eb.exists(eb.selectFrom('organizations').select('organizations.id').where(organizationAsRead)),
             ),
@@ -250,6 +308,18 @@ export async function writeOrganizationPlan(
         ),
     ),
   ]);
+  // 順序の文が当たらなかった（今の記録より古いイベント）。何も書かず、履歴も残さない
+  if (stripeWriter !== undefined && results[0]!.changes === 0) {
+    return {
+      contract: contract ?? next,
+      member_limit: current.member_limit,
+      attachment_quota_bytes: current.attachment_quota_bytes,
+      trial_ends_on: current.trial_ends_on,
+      changes: null,
+      stale: true,
+    };
+  }
+  const written = results[orderStatement.length]!;
   if (written.changes === 0) {
     // 請求管理者の変更で、読んだ後に担当を解除されていたら、担当外と同じ 404。
     // 停止中を許さない呼び出しで、読んだ後に停止されていたら、入口と同じ 403（競合の 409 と分ける）

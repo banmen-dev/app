@@ -79,6 +79,8 @@ describe('組織と顧客を結ぶ', () => {
         organization_id: org.id,
         stripe_customer_id: cus,
         stripe_subscription_id: null,
+        // migrations/0060 で足した列。反映する前は空（Issue #1902）
+        subscription_event_at: null,
         created_at: AT.toISOString(),
         updated_at: AT.toISOString(),
       },

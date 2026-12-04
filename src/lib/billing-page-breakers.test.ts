@@ -25,6 +25,7 @@ const summary: Summary = {
   member_limit: 15,
   attachment_quota_bytes: 30 * GIB,
   usage: { seats_used: 3, attachment_used_bytes: 0 },
+  checkout_enabled: false,
 };
 
 type Row = { slug: string; name: string; kind: 'team' | 'personal'; plan: string | null; state: string };

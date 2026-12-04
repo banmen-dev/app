@@ -11,7 +11,8 @@
   // 使用量は組織全体の合計の2値だけで、内訳やワークスペースの名前は受け取らない（docs/requirements.md の「請求管理者（#1241）」）。
   // 契約の語は組織の管理のプランの節（PlanDetails.svelte）と同じ。個別契約は人数と標準容量も添える（planTermsText）。
   // チーム用の組織は、定額プランと支払いの周期を「プランを変える」で自分で変えられる（onchange。docs/requirements.md の「請求管理者」）。
-  // 追加容量と個別の契約は運用者が変えるので、問い合わせの案内を出す（組織の管理のプランの節と同じ）
+  // 追加容量と個別の契約は運用者が変えるので、問い合わせの案内を出す（組織の管理のプランの節と同じ）。
+  // 請求を始めている間（checkout_enabled）は、ベータの間は無料である案内を出さない（変えるときは Stripe の支払いの画面へ移る）
   type Summary = OutputOf<typeof billingOrganizationSummary>;
   let { summary, onchange }: { summary: Summary; onchange?: (trigger: HTMLElement) => void } = $props();
 
@@ -119,7 +120,7 @@
 {:else if contract === null}<p class="props-note">{t('orgPlanNoneNote')}</p>{/if}
 <p class="props-note">{t('billingUsageNote', { organization: t('organization') })}</p>
 {#if changeable}
-  <p class="props-note">{t('orgPlanBetaFree')}</p>
+  {#if !summary.checkout_enabled}<p class="props-note">{t('orgPlanBetaFree')}</p>{/if}
   <div class="form-actions">
     <button class="btn" type="button" onclick={(event) => onchange?.(event.currentTarget)}>
       {t('orgPlanChangeAction')}

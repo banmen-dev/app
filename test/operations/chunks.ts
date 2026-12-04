@@ -8,6 +8,9 @@ import { implementedOperations } from '../../src/server/operations/index.ts';
 import { defineOperationChecks } from './harness.ts';
 import { fakeFeedbackGithubEnv } from '../feedback/fake-github-app.ts';
 import { feedbackSubmit } from '../../src/shared/operations/feedback.ts';
+import { billingCheckoutStart } from '../../src/shared/operations/billing.ts';
+import { organizationCheckoutStart } from '../../src/shared/operations/organization/index.ts';
+import { stripeEnv } from '../stripe-helpers.ts';
 import { pointers, registryFetcher } from './pointers.ts';
 import { testEnv } from './world.ts';
 
@@ -34,8 +37,14 @@ export function defineProductionChunk(number: number): void {
   const chunk = operationChunk(implementedOperations, number - 1, productionChunkCount);
   const options = {
     fetcher: registryFetcher,
-    envFor: (definition: ImplementedOperation['definition']) =>
-      definition === feedbackSubmit ? fakeFeedbackGithubEnv(testEnv) : undefined,
+    envFor: (definition: ImplementedOperation['definition']) => {
+      if (definition === feedbackSubmit) return fakeFeedbackGithubEnv(testEnv);
+      // Checkout を作る操作は、請求のフラグをオンにした env で回す（オフでは受け口が無いのと同じ 404 になる。Issue #1902）
+      if (definition === billingCheckoutStart || definition === organizationCheckoutStart) {
+        return Promise.resolve(stripeEnv());
+      }
+      return undefined;
+    },
   };
   describe('本番の一覧の分離と権限', () => defineOperationChecks(chunk, pointers, options));
   describe('本番の一覧の分離と権限（API トークン）', () =>

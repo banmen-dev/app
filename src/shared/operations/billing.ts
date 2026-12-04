@@ -89,6 +89,8 @@ export const billingOrganizationSummary = defineOperation({
     member_limit: z.number().int(),
     attachment_quota_bytes: z.number().int(),
     usage: z.object({ seats_used: z.number().int(), attachment_used_bytes: z.number().int() }),
+    // プランの変更を Stripe Checkout で行うか（Issue #1902）。false なら billing-plan-change で直接変える
+    checkout_enabled: z.boolean(),
   }),
 });
 // 承諾済みの請求管理者が、担当組織の契約を定額プランと支払いの周期に変える。規則は組織の管理者の organization-plan-change と同じ
@@ -98,7 +100,7 @@ export const billingOrganizationSummary = defineOperation({
 export const billingPlanChange = defineOperation({
   name: 'billing-plan-change',
   description:
-    '承諾済みの請求管理者が、担当組織の契約を定額プラン（スモール、チーム、ビジネス、プロ）と支払いの周期に変え、人数と添付ファイルの上限をプランの値にする。ベータの間は無料。expected は画面が見ていた前の契約（未契約なら null）で、今の契約と違えば 409。自分用と個別の契約の組織は 409',
+    '承諾済みの請求管理者が、担当組織の契約を定額プラン（スモール、チーム、ビジネス、プロ）と支払いの周期に変え、人数と添付ファイルの上限をプランの値にする。ベータの間は無料。expected は画面が見ていた前の契約（未契約なら null）で、今の契約と違えば 409。自分用と個別の契約の組織は 409。請求を始めている間は契約を直接書かず 409（checkout_required。billing-checkout-start を使う）',
   mode: 'write',
   rateLimit: { max: 30, windowSeconds: 600 },
   permission: 'login',
@@ -114,6 +116,23 @@ export const billingPlanChange = defineOperation({
     member_limit: z.number().int(),
     attachment_quota_bytes: z.number().int(),
   }),
+});
+// 承諾済みの請求管理者が、担当組織のプランと支払いの周期を選んで Stripe Checkout を作る（Issue #1902）。
+// 規則は組織の管理者の organization-checkout-start と同じ。担当外は存在しない組織と同じ 404
+export const billingCheckoutStart = defineOperation({
+  name: 'billing-checkout-start',
+  description:
+    '承諾済みの請求管理者が、担当組織の定額プランと支払いの周期を選んで Stripe Checkout を作り、移る先の URL を返す。請求を始めていなければ 404。サブスクリプションを持つ組織、自分用、個別の契約の組織は 409',
+  mode: 'write',
+  rateLimit: { max: 10, windowSeconds: 600 },
+  permission: 'login',
+  cookieOnly: true,
+  input: z.object({
+    slug,
+    plan: z.enum(selfServePlans),
+    billing_interval: z.enum(billingIntervals),
+  }),
+  output: z.object({ url: z.string() }),
 });
 export const billingAdminInvite = defineOperation({
   name: 'billing-admin-invite',

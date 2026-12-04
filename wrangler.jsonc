@@ -30,8 +30,8 @@
     // Stripe の請求のフラグ。"true" のときだけオン（それ以外はオフ）。オフの間は Stripe を一切呼ばず、webhook の受け口は 404。
     // 本番はオフのまま置き、正式の開始で有効にする（docs/operations.md の「Stripe」）
     "STRIPE_BILLING_ENABLED": "false",
-    // プランと支払いの周期を Stripe の Price の ID に対応させる JSON の文字列。キーは team:monthly、team:yearly、
-    // business:monthly、business:yearly、値は price_ で始まる ID。Price の ID は秘密でないので vars に置く。空のままなら対応なし
+    // プランと支払いの周期を Stripe の Price の ID に対応させる JSON の文字列。キーは small、team、business、pro の
+    // monthly と yearly の8つ（team:monthly など）、値は price_ で始まる ID。Price の ID は秘密でないので vars に置く。空のままなら対応なし
     "STRIPE_PRICES": ""
   },
   // database_id を替えるときは scripts/preview-config.ts の PRODUCTION_DATABASE_ID も同じ ID にする。替えた版を出した時点で本番は

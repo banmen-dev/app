@@ -8,7 +8,8 @@
 
   // プランの節の中身（PlanSetting.svelte が読んだ plan を出す）。
   // チーム用の組織の管理者は、定額プランと支払いの周期を「プランを変える」で自分で変えられる（onchange。docs/requirements.md の「組織と運用者」）。
-  // 追加容量と、個別の契約は運用者が変えるので、問い合わせの案内を出す。自分用はプランが固定なので、容量を足す案内だけにする
+  // 追加容量と、個別の契約は運用者が変えるので、問い合わせの案内を出す。自分用はプランが固定なので、容量を足す案内だけにする。
+  // 請求を始めている間（checkout_enabled）は、ベータの間は無料である案内を出さない（変えるときは Stripe の支払いの画面へ移る）
   type Plan = NonNullable<OutputOf<typeof organizationInfo>['plan']>;
   let { plan, kind, onchange }: { plan: Plan; kind: 'team' | 'personal'; onchange?: (trigger: HTMLElement) => void } =
     $props();
@@ -61,7 +62,7 @@
 {#if kind === 'personal'}<p class="props-note">{t('orgPlanPersonalNote', { organization: t('organization') })}</p>
 {:else if contract === null}<p class="props-note">{t('orgPlanNoneNote')}</p>{/if}
 {#if changeable}
-  <p class="props-note">{t('orgPlanBetaFree')}</p>
+  {#if !plan.checkout_enabled}<p class="props-note">{t('orgPlanBetaFree')}</p>{/if}
   <div class="form-actions">
     <button class="btn" type="button" onclick={(event) => onchange?.(event.currentTarget)}>
       {t('orgPlanChangeAction')}

@@ -3,11 +3,15 @@
   import { organizationInfo } from '../../../shared/operations/organization/index.ts';
   import { callOperation } from '../../api.ts';
   import { t } from '../../vocabulary.svelte.ts';
+  import { afterNavigate, replaceState } from '$app/navigation';
   import { page } from '$app/state';
+  import { onDestroy } from 'svelte';
+  import { announceCheckoutReturn, CHECKOUT_RELOAD_DELAY_MS } from '../../checkout-return.ts';
   import { loginUrl } from '../../login-redirect.ts';
   import { showToast } from '../../toast.svelte.ts';
   import Setting from '../Setting.svelte';
   import AdminPlanDialog from './AdminPlanDialog.svelte';
+  import type { PlanChangeOutcome } from './admin-plan-change.ts';
   import PlanDetails from './PlanDetails.svelte';
   import SectionBoundary from './SectionBoundary.svelte';
   import { SectionLoad } from './section-load.svelte.ts';
@@ -16,7 +20,8 @@
   // organization を include_plan:true で読み直す（運用者が契約を変えた後に開き直すと、新しい契約が出る）。
   // 組織の種類は契約に関わらず変わらないので、枠の値を受け取る。
   // 契約を付けるとお試しが終わる（trial が null になる）ので、同じ応答の trial を ontrial で画面へ渡し、お試しの節も同じ時点の値にそろえる。
-  // チーム用の組織の管理者は「プランを変える」で定額プランを選べる（AdminPlanDialog）。変えた後と、先に変えられていたときは読み直す
+  // チーム用の組織の管理者は「プランを変える」で定額プランを選べる（AdminPlanDialog）。変えた後と、先に変えられていたときは読み直す。
+  // 請求のフラグがオンのときは、Stripe Checkout で買い、戻ったとき（?checkout=success か cancel）に知らせを出して、URL から ?checkout= を除く
   type Output = OutputOf<typeof organizationInfo>;
   type Plan = NonNullable<Output['plan']>;
   let { slug, kind, ontrial }: { slug: string; kind: 'team' | 'personal'; ontrial?: (trial: Output['trial']) => void } =
@@ -48,9 +53,26 @@
     if (plan === null) return;
     dialog?.show({ ...plan, trial: trial.active }, trigger);
   }
-  function finish(
-    outcome: 'done' | 'state_changed' | 'custom_contract' | 'unavailable' | 'unauthenticated' | 'reload',
-  ): void {
+  // Checkout から戻った URL（?checkout=）を、着いたときに1回だけ知らせる。URL は知らせの後に差し替える（再読み込みで繰り返さない）。
+  // 差し替えに失敗しても（遷移の準備前など）知らせは出ているので、そのままにする。
+  // 支払いが済んだときは、webhook の反映が戻りより遅れることがあるので、少し後にプランの節をもう一度読む
+  let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+  onDestroy(() => clearTimeout(reloadTimer));
+  afterNavigate(() => {
+    const returned = announceCheckoutReturn(page.url.href);
+    if (returned === null) return;
+    try {
+      // eslint-disable-next-line svelte/no-navigation-without-resolve -- 今の経路から ?checkout= を除くだけ
+      replaceState(returned.url, page.state);
+    } catch {
+      // 知らせは出した
+    }
+    if (returned.result === 'success') {
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(() => void section.load(), CHECKOUT_RELOAD_DELAY_MS);
+    }
+  });
+  function finish(outcome: PlanChangeOutcome | 'reload'): void {
     if (outcome === 'unauthenticated') {
       window.location.assign(loginUrl(page.url));
       return;
@@ -58,6 +80,8 @@
     if (outcome === 'done') showToast(t('orgPlanChangeDone'), 'check');
     else if (outcome === 'state_changed') showToast(t('orgPlanChangeConflict'), 'alert');
     else if (outcome === 'custom_contract') showToast(t('orgPlanChangeCustom'), 'alert');
+    else if (outcome === 'checkout_required') showToast(t('orgPlanCheckoutRequired'), 'alert');
+    else if (outcome === 'subscription_exists') showToast(t('orgPlanCheckoutExists'), 'alert');
     else if (outcome === 'unavailable') showToast(t('orgPlanChangeUnavailable'), 'alert');
     void section.load();
   }

@@ -90,6 +90,7 @@ import { firstStepsOperation } from './first-steps.ts';
 import { organizationHistoryOperation } from './organization-history.ts';
 import { sourcePayloadSettingOperation, sourcePayloadSettingUpdateOperation } from './source-payload-setting.ts';
 import { organizationPlanChangeOperation } from './organization-plan-change.ts';
+import { organizationCheckoutStartOperation } from './organization-checkout-start.ts';
 import {
   organizationHolidayAddOperation,
   organizationHolidayDeleteOperation,
@@ -256,6 +257,7 @@ const listedOperations: readonly ImplementedOperation[] = [
   sourcePayloadSettingOperation,
   sourcePayloadSettingUpdateOperation,
   organizationPlanChangeOperation,
+  organizationCheckoutStartOperation,
   userListOperation,
   userAdminUpdateOperation,
   userDisableOperation,

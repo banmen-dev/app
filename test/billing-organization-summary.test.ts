@@ -178,6 +178,7 @@ function deepKeys(value: unknown, prefix = ''): string[] {
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 const SUMMARY_KEYS = [
   'attachment_quota_bytes',
+  'checkout_enabled',
   'contract',
   'kind',
   'member_limit',
@@ -225,6 +226,8 @@ describe('完了条件: 承諾済みの担当者が契約・上限・状態・�
       member_limit: 30,
       attachment_quota_bytes: 200 * GIB,
       usage: { seats_used: 0, attachment_used_bytes: 0 },
+      // 請求のフラグがオフ（testEnv の既定）なので、プランの変更は直接（Issue #1902）
+      checkout_enabled: false,
     });
   });
 

@@ -47,6 +47,12 @@ describe('送った結果', () => {
     });
   });
 
+  test('409 の checkout_required（請求を始めているが支払いの画面をまだ出せない）は、別の人が変えたとせず checkout_required で閉じる', () => {
+    expect(planChangeResultOf(failure(409, 'conflict', { reason: 'checkout_required' }))).toEqual({
+      close: 'checkout_required',
+    });
+  });
+
   test('404 と 403 は閉じて unavailable、401 はログインへ', () => {
     expect(planChangeResultOf(failure(404, 'not_found'))).toEqual({ close: 'unavailable' });
     expect(planChangeResultOf(failure(403, 'organization_suspended'))).toEqual({ close: 'unavailable' });

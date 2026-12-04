@@ -2172,6 +2172,23 @@ export const dictionary = defineDictionary({
   orgPlanChangeFailed: 'プランを変えられませんでした。もう一度試してください。',
   orgPlanChangeFailedUnknown:
     'プランを変えられませんでした。変わっていることもあるので、閉じた後のプランの節で確かめてからもう一度試してください。',
+  // 請求のフラグがオンのとき（Stripe Checkout。Issue #1902）。確定すると Stripe の支払いの画面へ移り、支払いが済んだ後に契約へ反映する
+  orgPlanCheckoutNote: 'お支払いは Stripe の画面で行います。支払いが済むと、プランが変わります。',
+  orgPlanCheckoutHistoryNote:
+    '支払いが済んだ後のプランの変更は、{organization}の変更の履歴に「Stripe」の操作として残ります。',
+  orgPlanCheckoutSubmit: 'お支払いへ進む',
+  orgPlanCheckoutMoving: '支払いの画面へ移っています',
+  orgPlanCheckoutFailed: '支払いの画面を開けませんでした。もう一度試してください。',
+  orgPlanCheckoutRateLimited: '短い間に試しすぎました。少し待ってからもう一度試してください。',
+  // 支払いが済んだときにお試しが終わる（契約を直接書くときの operatorPlanTrialNote の代わり）
+  orgPlanCheckoutTrialNote: '支払いが済むと、お試しは終わり、期限で止まらなくなります。',
+  // 請求を始めているが、支払いの画面をまだ出せない（設定が揃っていない。409 の checkout_required）
+  orgPlanCheckoutRequired: '今はプランを変えられません。時間をおいてもう一度試してください。',
+  // 支払いの画面から戻ったとき（?checkout=success と ?checkout=cancel）
+  orgPlanCheckoutSuccess: '支払いを受け付けました。反映まで少し時間がかかることがあります',
+  orgPlanCheckoutCancel: '支払いを取りやめました',
+  // サブスクリプションを持つ組織（409 の subscription_exists）。支払いの管理の画面の入口は #1903
+  orgPlanCheckoutExists: 'プランの変更は支払いの管理の画面で行います',
   // 自分用の組織。プランはパーソナルに固定で、運用者も変えない（organization-plan-update は 409）。追加容量だけは足せる（docs/business.md の「追加容量」）
   orgPlanPersonalNote: '自分用の{organization}は、人数が本人1人のパーソナルに決まっています。',
   orgPlanContactPersonal: '容量を足すときは、運用者に問い合わせてください。',
@@ -2370,6 +2387,7 @@ export const dictionary = defineDictionary({
   orgHistoryColumnEvent: '内容',
   orgHistoryActorOperator: '運用者',
   orgHistoryActorBillingAdmin: '請求管理者',
+  orgHistoryActorStripe: 'Stripe',
   orgHistoryActorSystem: '自動の処理',
   // 人の行が無い（まとめて消えた）か、まだ名前の分からない人
   orgHistoryUnknownPerson: '名前の分からない人',

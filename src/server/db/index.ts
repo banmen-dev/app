@@ -170,16 +170,21 @@ export {
 } from './billing.ts';
 export { readBillingOrganizationSummary } from './billing-summary.ts';
 export { appendBillingChangeLog, type BillingChangeLog } from './billing-change-log.ts';
+export { appendStripeChangeLog, type StripeChangeLog } from './stripe-change-log.ts';
 
 export { readAccountTaskOrganizations, reportOrganizationReadFailure } from './cross-organization.ts';
 
 // Stripe の顧客と受けたイベント（共通の表。Issue #1901）
 export {
+  advanceStripeSubscriptionEventAt,
   hasStripeEvent,
+  isStripeCustomerId,
+  isStripeSubscriptionId,
   linkStripeCustomer,
   markStripeEventHandled,
   organizationIdOfStripeCustomer,
   recordStripeEvent,
+  recordStripeSubscription,
   stripeCustomerOf,
   stripeEventState,
   type StripeCustomerLink,

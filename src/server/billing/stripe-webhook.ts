@@ -4,7 +4,8 @@
 // 検査の順は フラグ（オフなら 404）→ シークレット（無ければ 503）→ 本文を読む（256KiB まで、超えたら 413）→ 署名（400）→
 // 本文の形（400）→ 処理済みの ID なら 200 → 処理 → 記録 → 200。処理を持たない type は記録だけして（is_handled = 0）200 を返し、
 // 後から処理を足した type は、その ID の再送で処理し直す。Content-Type は見ない（署名が本文を守る）。
-// 処理が投げたら記録せず 500 にする（Stripe が再送する）。同じ ID を同時に2回受けると処理が2回走りうるので、処理は何度走っても結果が同じになるように書く。
+// 処理が投げたら記録せず 500 にする（Stripe が再送する）。処理が deferred を返したら（運用者が設定や組織を直せば反映できるが、
+// 今は反映できない）、記録だけして（is_handled = 0）200 を返し、直した後に Stripe のダッシュボードから同じ ID を再送すると処理し直す。同じ ID を同時に2回受けると処理が2回走りうるので、処理は何度走っても結果が同じになるように書く。
 // ログは1行の JSON で、イベント ID、type、組織 ID までにする（本文、顧客のメール、署名、キーを出さない）
 import { Hono } from 'hono';
 import type { AppEnv } from '../app-env.ts';
@@ -16,7 +17,8 @@ import { verifyStripeSignature } from './stripe-signature.ts';
 
 export type StripeEvent = { id: string; type: string; data: { object: unknown }; created?: number };
 
-export type StripeEventHandler = (event: StripeEvent, env: Env) => Promise<void>;
+// deferred は、今は反映できないが運用者が直せば反映できる（記録だけして、再送で処理し直す）。void は処理を終えた
+export type StripeEventHandler = (event: StripeEvent, env: Env) => Promise<void | 'deferred'>;
 
 export type StripeWebhookOptions = {
   handlers?: Partial<Record<string, StripeEventHandler>>;
@@ -49,7 +51,7 @@ export function stripeWebhookRoutes(options: StripeWebhookOptions = {}): Hono<Ap
     if (event === undefined) throw new ApiError(400, 'invalid_input');
 
     const handler = Object.hasOwn(handlers, event.type) ? handlers[event.type] : undefined;
-    // 処理を呼んだ ID は飛ばす。記録だけした ID（そのときは処理を持たない type だった）は、今は処理があれば処理し直す
+    // 処理を終えた ID は飛ばす。記録だけした ID（そのときは処理を持たない type だったか、処理が deferred を返した）は、今は処理があれば処理し直す
     const state = await stripeEventState(c.env, event.id);
     if (state === 'handled' || (state === 'ignored' && handler === undefined)) {
       logEvent(c.get('requestId'), 'duplicate', event);
@@ -57,9 +59,10 @@ export function stripeWebhookRoutes(options: StripeWebhookOptions = {}): Hono<Ap
     }
     // 処理が投げたものは何でも（ApiError も Error でない値も）決まった形の 500 にし、記録しない（Stripe の再送で処理し直す）。
     // 投げた値の中身（顧客のメールなどを含みうる）はログに出さない
+    let outcome: void | 'deferred' = undefined;
     if (handler !== undefined) {
       try {
-        await handler(event, c.env);
+        outcome = await handler(event, c.env);
       } catch (error) {
         console.error(
           JSON.stringify({
@@ -77,9 +80,11 @@ export function stripeWebhookRoutes(options: StripeWebhookOptions = {}): Hono<Ap
         throw new Error('Stripe の webhook の処理が失敗した');
       }
     }
-    if (state === 'ignored') await markStripeEventHandled(c.env, event.id);
-    else await recordStripeEvent(c.env, { id: event.id, type: event.type, at, handled: handler !== undefined });
-    logEvent(c.get('requestId'), handler === undefined ? 'ignored' : 'handled', event);
+    const handled = handler !== undefined && outcome !== 'deferred';
+    if (state === 'ignored') {
+      if (handled) await markStripeEventHandled(c.env, event.id);
+    } else await recordStripeEvent(c.env, { id: event.id, type: event.type, at, handled });
+    logEvent(c.get('requestId'), handler === undefined ? 'ignored' : handled ? 'handled' : 'deferred', event);
     return c.json({ received: true });
   });
 
@@ -113,7 +118,11 @@ function parseEvent(raw: string): StripeEvent | undefined {
   };
 }
 
-function logEvent(requestId: string, result: 'handled' | 'ignored' | 'duplicate', event: StripeEvent): void {
+function logEvent(
+  requestId: string,
+  result: 'handled' | 'ignored' | 'deferred' | 'duplicate',
+  event: StripeEvent,
+): void {
   console.info(
     JSON.stringify({
       level: 'info',
@@ -128,7 +137,7 @@ function logEvent(requestId: string, result: 'handled' | 'ignored' | 'duplicate'
 }
 
 // 組織の ID は、Checkout の client_reference_id か metadata.organization_id に入れてもらう値。UUID の形のときだけログに出す
-function isOrganizationId(value: unknown): value is string {
+export function isOrganizationId(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 }
 

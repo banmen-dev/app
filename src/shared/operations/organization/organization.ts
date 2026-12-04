@@ -64,6 +64,8 @@ export const organizationInfo = defineOperation({
         member_limit: z.number().int(),
         attachment_quota_bytes: z.number().int(),
         seats_used: z.number().int(),
+        // プランの変更を Stripe Checkout で行うか（Issue #1902）。false なら organization-plan-change で直接変える
+        checkout_enabled: z.boolean(),
       })
       .nullable(),
     // 所属するワークスペース。closed_at は閉じた日時（閉じていなければ null）。組織の枠のメニューは閉じたものも並べ、組織のホームのワークスペースの面だけが閉じたものを外す

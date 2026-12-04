@@ -6,7 +6,9 @@ import type { billingOrganizationSummary } from '../../shared/operations/billing
 import type { myRecentActivity } from '../../shared/operations/organization/my-recent-activity.ts';
 import type { myToday } from '../../shared/operations/organization/my-today.ts';
 import type { myWorkspaces } from '../../shared/operations/organization/my-workspaces.ts';
-import { SELF_SERVICE_TRIAL_DAYS } from '../../shared/organization-plan.ts';
+import type { SelfServePlan } from '../../shared/operations/organization/organization-plan-change.ts';
+import { SELF_SERVICE_TRIAL_DAYS, type BillingInterval } from '../../shared/organization-plan.ts';
+import { stripeBillingEnabled } from '../billing/stripe-config.ts';
 import { accountLogins } from '../auth/account-logins.ts';
 import { isOperatorLogin, operatorLoginIdOf } from '../auth/operators.ts';
 import {
@@ -22,6 +24,7 @@ import {
   type LoginId,
   type OrganizationDb,
 } from '../db/index.ts';
+import { startCheckout } from './checkout-start.ts';
 import { readAccountRecentActivity } from './my-recent-activity.ts';
 import { readAccountWorkspaces } from './my-workspaces.ts';
 import { readToday } from './today.ts';
@@ -67,6 +70,14 @@ export type OutsideAccount = {
   logins(): Promise<readonly LoginId[]>;
   // 承諾済みの担当組織の契約・上限・利用の状態と、人数と容量の使用量。担当外は存在しない組織と同じ 404
   billingOrganization(slug: string, at: Date): Promise<z.input<typeof billingOrganizationSummary.output>>;
+  // 請求のフラグがオンか。オンの間は、契約を直接書く billing-plan-change を 409 の checkout_required で断り、Checkout に回す（Issue #1902）
+  billingCheckoutRequired(): boolean;
+  // 承諾済みの担当組織の Checkout を作り、移る先の URL を返す（契約は書かない）。請求のフラグがオフなら 404、担当外は 404、
+  // 停止中は 403、自分用、個別の契約、サブスクリプションを持つ組織は 409 の conflict
+  startBillingCheckout(
+    input: { slug: string; plan: SelfServePlan; billing_interval: BillingInterval },
+    at: Date,
+  ): Promise<{ url: string }>;
   // 承諾済みの担当組織のプランを変えた操作を、その組織の変更の履歴に、このアカウントの請求管理者の操作として1行足す。
   // 組織の ID は、共通の表で担当を確かめて契約を書いた組織のもの
   logBillingPlanChange(
@@ -76,7 +87,13 @@ export type OutsideAccount = {
   ): Promise<void>;
 };
 
-export function outsideAccount(env: Env, accountId: string, authenticatedAt: string): OutsideAccount {
+export function outsideAccount(
+  env: Env,
+  accountId: string,
+  authenticatedAt: string,
+  // Stripe への通信（Checkout の作成）に使う。テストが差し替える
+  fetcher: typeof fetch = (input, init) => fetch(input, init),
+): OutsideAccount {
   let logins: Promise<LoginId[]> | undefined;
   const loadLogins = () => (logins ??= accountLogins(env, accountId));
   let organizations: Promise<AccountOrganizations> | undefined;
@@ -105,6 +122,8 @@ export function outsideAccount(env: Env, accountId: string, authenticatedAt: str
     isOperator: async () => isOperatorLogin(env, await loadLogins()),
     operatorLoginId: async () => operatorLoginIdOf(env, await loadLogins()),
     billingOrganization: (slug, at) => readBillingOrganizationSummary(env, slug, accountId, at),
+    billingCheckoutRequired: () => stripeBillingEnabled(env),
+    startBillingCheckout: (input, at) => startCheckout(env, fetcher, input, { kind: 'billing', accountId }, at),
     logBillingPlanChange: (organizationId, changes, at) =>
       appendBillingChangeLog(env, organizationId, { accountId, changes, at }),
   };

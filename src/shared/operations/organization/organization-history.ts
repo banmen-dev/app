@@ -13,12 +13,14 @@ const cursor = z.object({
   id: idSchema.min(1),
 });
 
-// した人。users の行（今の名前。行が無いときは null）、運用者（ログインの ID は返さない）、請求管理者、どれも空なら自動の処理
+// した人。users の行（今の名前。行が無いときは null）、運用者（ログインの ID は返さない）、請求管理者、Stripe（支払いが済んで契約を反映した変更。
+// した人が空の契約の変更の行。Issue #1902）、どれも空なら自動の処理
 const actor = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('user'), id: z.string(), name: z.string().nullable() }),
   z.object({ kind: z.literal('operator') }),
   // 請求管理者（組織の利用者ではないので、名前もアカウントの ID も返さない）
   z.object({ kind: z.literal('billing_admin') }),
+  z.object({ kind: z.literal('stripe') }),
   z.object({ kind: z.literal('system') }),
 ]);
 
