@@ -264,7 +264,8 @@ test('担当組織の一覧にプランと利用の状態を出し、選ぶと�
       quota: t('operatorQuotaSize', { size: '50' }),
     }),
   );
-  await expect(sheet).toContainText(t('orgPlanContact'));
+  // 利用中の定額プランは自分で変えられるので、運用者に頼むのは追加容量と個別の契約だけ（#1892）
+  await expect(sheet).toContainText(t('orgPlanContactExtra'));
   // 契約と使用量の紙は担当者の紙より前に並ぶ
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents();
   expect(headings.indexOf(t('billingSummary', { name: organization.name }))).toBeLessThan(
