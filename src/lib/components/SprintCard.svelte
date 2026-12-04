@@ -498,17 +498,18 @@
         class:is-wrapping={task.story.issue_key != null}
         data-story-filter={task.story.id}
         type="button"
-        aria-label={t('sprintStoryFilterLabel', { story: t('issue'), title: task.story.title })}
-        aria-describedby={task.story.issue_key == null
-          ? `${issueTypeId}-parent`
-          : `${issueTypeId}-parent ${issueTypeId}-parent-key`}
+        aria-label={t('sprintStoryFilterLabel', {
+          story: t('issue'),
+          title: task.story.issue_key == null ? task.story.title : `${task.story.issue_key} ${task.story.title}`,
+        })}
+        aria-describedby="{issueTypeId}-parent"
         title={task.story.title}
         onfocus={() => onstoryfocus?.(task.story!.id)}
         onblur={() => onstoryfocus?.(null)}
         onclick={() => onstoryfilter?.(task.story!.id)}
       >
         <IssueTypeIcon id={`${issueTypeId}-parent`} type={task.story.issue_type ?? 'story'} />
-        <IssueKey id="{issueTypeId}-parent-key" value={task.story.issue_key} />
+        <IssueKey value={task.story.issue_key} />
         {task.story.title}
       </button>
     {/if}

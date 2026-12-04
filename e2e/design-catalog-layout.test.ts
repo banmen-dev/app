@@ -38,8 +38,8 @@ test('組織のホームの見本: タスク行とゴールの貼り紙に本番
   const carried = rows.filter({ has: page.locator('[data-task="t8"]') });
   await expect(carried.locator('.entry-meta .tag')).toHaveText('受託開発チーム');
   await expect(carried.locator('.entry-meta .is-name')).toHaveText('スプリント：第14回');
-  await expect(carried.locator('.props-note')).toHaveText('1日前に印を付けた');
-  await expect(carried.getByText('決済の失敗をすぐ検知できる', { exact: true })).toHaveCount(0);
+  await expect(carried.locator('.entry-meta').getByText('1日前に印を付けた', { exact: true })).toBeVisible();
+  await expect(carried.locator('.entry-meta').getByText('決済の失敗をすぐ検知できる', { exact: true })).toBeVisible();
   await expect(carried.locator('.entry-chips .chip')).toContainText('期日切れ');
   await expect(carried.locator('.entry-chips .pts')).toHaveText('1');
   await expect(carried.locator('.entry-chips').getByRole('img', { name: 'ミナト' })).toBeVisible();

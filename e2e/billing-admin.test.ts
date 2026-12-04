@@ -263,7 +263,8 @@ test('担当組織の一覧にプランと利用の状態を出し、選ぶと�
       quota: t('operatorQuotaSize', { size: '50' }),
     }),
   );
-  await expect(sheet).toContainText(t('orgPlanContact'));
+  await expect(sheet).toContainText(t('orgPlanContactExtra'));
+  await expect(sheet.getByRole('button', { name: t('orgPlanChangeAction') })).toBeVisible();
   // 契約と使用量の紙は担当者の紙より前に並ぶ
   const headings = await page.getByRole('heading', { level: 2 }).allTextContents();
   expect(headings.indexOf(t('billingSummary', { name: organization.name }))).toBeLessThan(

@@ -63,7 +63,7 @@ export default defineConfig({
                   // $app/navigation を読む LoadFailed は含めない。Kit の payload と env が
                   // 同じ束に入ると、init 前に version や base が空の値で固定されてしまう。
                   test: (id) =>
-                    /src[\\/]lib[\\/]components[\\/](Icon|Avatar|AttrChip|DefinitionChip|DueChip|RowMenu|Dialog|EmptyState|Section|PageHead|TodayMarkButton|AppVersionNotice|ConfirmDialog)\.svelte$/.test(
+                    /src[\\/]lib[\\/]components[\\/](Icon|Avatar|AttrChip|DefinitionChip|DueChip|RowMenu|Dialog|EmptyState|Section|PageHead|TodayMarkButton|AppVersionNotice|ConfirmDialog|IssueKey|IssueTypeIcon)\.svelte$/.test(
                       id,
                     ) || /src[\\/](lib|shared)[\\/]app-version\.ts$/.test(id),
                 },

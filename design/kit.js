@@ -1397,8 +1397,8 @@
     const k = opts.key ? `${opts.key}-` : "";
     const story = x.story ? D.stories[x.story] : null;
     const parent = story?.title;
+    const parentLabel = story?.issue_key ? `${story.issue_key} ${parent}` : parent;
     const parentTypeId = `card-${k}${x.id}-parent-type`;
-    const parentKeyId = `card-${k}${x.id}-parent-key`;
     const storyState = opts.highlightStory ? (x.story === opts.highlightStory ? " is-story-highlighted" : " is-story-dimmed") : "";
     // 選べるカードは、題を名前に、ポイントと担当の要約と見えない動かし方の説明（#board-key-hint）を説明に読む
     const who = x.who ? user(x.who).name : null;
@@ -1407,7 +1407,7 @@
       ${selectable ? `<span class="visually-hidden" id="card-${k}${x.id}-summary">${t("task")}、${summary}</span>` : ""}
       <div class="card-title-row">${issueTypeIcon("subtask")}${x.issue_key ? issueKey(x) : ""}<a class="card-title" id="card-${k}${x.id}-title" href="#" data-task="${x.id}" draggable="false">${titleOf(x)}</a>${selectable ? cardEdit(x, `card-${k}${x.id}-title`) : ""}</div>
       <div class="card-meta">${repoTag(x)}${sourceKey(x)}${taskFlags(x)}${taskDue(x)}</div>
-      <div class="card-foot">${parent ? `<button class="card-parent is-action${story.issue_key ? " is-wrapping" : ""}" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parent))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}" aria-describedby="${parentTypeId}${story.issue_key ? ` ${parentKeyId}` : ""}"><span id="${parentTypeId}">${issueTypeIcon(storyIconType(story))}</span>${story.issue_key ? issueKey(story, parentKeyId) : ""} ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
+      <div class="card-foot">${parent ? `<button class="card-parent is-action${story.issue_key ? " is-wrapping" : ""}" type="button" aria-label="${esc(storyFilterText("sprintStoryFilterLabel", parentLabel))}" title="${esc(parent)}" data-story-filter="${esc(x.story)}" aria-describedby="${parentTypeId}"><span id="${parentTypeId}">${issueTypeIcon(storyIconType(story))}</span>${story.issue_key ? issueKey(story) : ""} ${esc(parent)}</button>` : ""}<span class="card-end">${selectable ? attrChip(x, "pts") + attrChip(x, "who", { search: true }) : pts(x.pts) + avatarOf(x.who)}${order ? rowMenu(x.title, [
         { attr: `data-sun="${x.id}"`, label: x.todayOn === D.today ? "今日やるを外す" : "今日やる", icon: "sun" },
         { attr: `data-dialog="cardColumn" data-card-id="${x.id}"`, label: cardText("cardColumnChange"), icon: "columns" },
         ...orderItems(order),
