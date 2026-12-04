@@ -77,7 +77,7 @@ export type OrganizationTools = {
   // 管理者が自分の組織の Checkout を作り、移る先の URL を返す（Stripe の呼び出しは env のキーで行い、契約は書かない）。
   // 請求のフラグがオフなら 404。停止中は 403、自分用、個別の契約、サブスクリプションを持つ組織は 409 の conflict
   startCheckout(input: { plan: SelfServePlan; billing_interval: BillingInterval }, at: Date): Promise<{ url: string }>;
-  // 管理者が自分の組織の Stripe のカスタマーポータル（プランの変更だけ）を開き、移る先の URL を返す（Issue #1903）
+  // 管理者が自分の組織の Stripe のカスタマーポータル（プランと支払いの周期の変更、支払い方法の更新）を開き、移る先の URL を返す（Issue #1903）
   startPortal(): Promise<{ url: string }>;
   // 組織の管理者が選ぶ、取り込み元の応答の保存設定
   readSourcePayloadSetting(): Promise<boolean>;

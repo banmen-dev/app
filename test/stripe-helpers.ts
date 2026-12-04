@@ -14,7 +14,7 @@ export const FAKE_STRIPE_PRICES = JSON.stringify({
   'pro:yearly': 'price_FAKEproYearly',
 });
 
-// 組織の管理者に開くカスタマーポータルの設定（プランの変更だけ）の架空の ID（Issue #1903）
+// 組織の管理者に開くカスタマーポータルの設定（プランと支払いの周期の変更、支払い方法の更新）の架空の ID（Issue #1903）
 export const FAKE_STRIPE_PORTAL_ADMIN_CONFIGURATION = 'bpc_FAKE1903admin';
 
 const STRIPE_KEYS = [

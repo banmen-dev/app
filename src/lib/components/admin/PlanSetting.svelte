@@ -24,7 +24,7 @@
   // チーム用の組織の管理者は「プランを変える」で定額プランを選べる（AdminPlanDialog）。変えた後と、先に変えられていたときは読み直す。
   // 請求のフラグがオンのときは、Stripe Checkout で買い、戻ったとき（?checkout=success か cancel）に知らせを出して、URL から ?checkout= を除く。
   // サブスクリプションの記録がある組織は、plan.portal が真なら「プランを変える」でダイアログを開かず、Stripe のカスタマーポータル
-  // （プランと周期の変更だけ）へ移る。偽なら「プランを変える」を出さず、請求管理者に頼む案内を出す（Issue #1903）
+  // （プランと支払いの周期の変更、支払い方法の更新）へ移る。偽なら「プランを変える」を出さず、請求管理者に頼む案内を出す（Issue #1903）
   type Output = OutputOf<typeof organizationInfo>;
   type Plan = NonNullable<Output['plan']>;
   let { slug, kind, ontrial }: { slug: string; kind: 'team' | 'personal'; ontrial?: (trial: Output['trial']) => void } =
