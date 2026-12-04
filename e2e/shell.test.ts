@@ -1417,7 +1417,7 @@ test('組織の画面のパンくずは組織と画面で、ワークスペー�
   await page.goto(today);
   const crumbs = page.getByRole('navigation', { name: 'パンくず' });
   await expect(crumbs.getByRole('link', { name: 'あおば開発' })).toHaveAttribute('href', '/aoba');
-  await expect(crumbs.locator('[aria-current="page"]')).toHaveText('今日やること');
+  await expect(crumbs.locator('[aria-current="page"]')).toHaveText('ホーム');
   await expect(crumbs.getByRole('link')).toHaveCount(1);
 });
 

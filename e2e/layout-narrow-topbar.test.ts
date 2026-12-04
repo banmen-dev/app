@@ -114,7 +114,7 @@ test('浮きメニューに全項目と切り替えがあり、Esc・外・リ�
   await expect(dialog).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
   await expect(dialog.getByRole('button', { name: /組織を切り替える/ })).toBeVisible();
-  for (const name of ['今日やること', 'あおば開発の Wiki']) {
+  for (const name of ['ホーム', 'あおば開発の Wiki']) {
     await expect(dialog.getByRole('link', { name, exact: true })).toBeVisible();
   }
   // ワークスペースの機能の項目は、画面の上のタブで移るので浮きメニューには出さない（#1516）

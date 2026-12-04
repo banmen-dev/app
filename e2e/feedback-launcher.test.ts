@@ -380,7 +380,9 @@ test.describe('ログインした画面', () => {
     await expect(dialog(page)).toBeVisible();
   });
 
-  test('狭い幅の組織の画面では丸を出さず、下のタブのメニューの末尾から開いて送れる', async ({ page }) => {
+  test('狭い幅の組織の画面では丸を出さず、下のタブのメニューの末尾から開いて送れる。組織の選択の画面では丸を出す', async ({
+    page,
+  }) => {
     await page.setViewportSize(NARROW_VIEWPORT);
     await mockOperation(page, feedbackSubmit, { feedback_id: FEEDBACK_ID });
     await page.goto('/aoba');
@@ -403,10 +405,7 @@ test.describe('ログインした画面', () => {
     await expect(
       page.locator('.toasts .toast').filter({ hasText: 'フィードバックを送りました', visible: true }),
     ).toBeVisible();
-  });
-
-  test('狭い幅でも下のタブが無い組織の選択の画面では丸を出し、版と重ならない', async ({ page }) => {
-    await page.setViewportSize(NARROW_VIEWPORT);
+    // 下のタブが無い組織の選択の画面では、狭い幅でも丸を出し、版と重ならない
     await page.goto('/');
     const button = page.locator('.feedback-launch');
     await expect(button).toBeVisible();

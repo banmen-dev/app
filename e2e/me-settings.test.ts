@@ -60,7 +60,7 @@ test.describe('テーマの節（ハルカ）', () => {
       expect(await htmlTheme(page)).toBe('simple_dark');
 
       // 別の画面へ移って戻っても、選んだままに見える
-      await page.locator('.nav-item', { hasText: '今日やること' }).click();
+      await page.locator('.nav-item', { hasText: 'ホーム' }).click();
       await expect(page).toHaveURL(/\/aoba$/);
       expect(await htmlTheme(page)).toBe('simple_dark');
       await page.getByRole('button', { name: /アカウントのメニュー$/ }).click();

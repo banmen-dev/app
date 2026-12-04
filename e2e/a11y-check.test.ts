@@ -69,7 +69,7 @@ test('本物の画面の日本語の見出しを、axe が文字のコントラ�
     .filter((result) => result.id === 'color-contrast')
     .flatMap((result) => result.nodes.map((node) => node.html));
   expect(
-    judged.some((html) => html.startsWith('<h1') && html.includes('今日やること')),
+    judged.some((html) => html.startsWith('<h1') && html.includes('ホーム')),
     judged.join('\n'),
   ).toBe(true);
 });

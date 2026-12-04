@@ -1105,7 +1105,8 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
   .mobile-menu .nav-item-label { overflow-wrap: anywhere; }
   /* メニューの末尾の、画面を移らない操作（フィードバックを送る）。ナビの行と同じ形にし、上の罫でナビと分ける */
   .mobile-menu-foot { display: grid; padding-top: var(--space-3); border-top: 1px solid var(--color-rule); }
-  .mobile-menu-foot button.nav-item { width: 100%; border: 0; background: none; text-align: start; }
+  /* ボタンの既定の地だけを消す。:where で詳細度を上げず、.nav-item:hover の地を残す */
+  :where(.mobile-menu-foot) button.nav-item { width: 100%; border: 0; background: none; text-align: start; }
   .mobile-menu .org-menu { position: relative; min-width: 0; }
   /* 切り替えの一覧は面を押し広げる。スクロール領域の外へ切らない。 */
   .mobile-menu .org-menu-list { position: static; margin-top: var(--space-2); }

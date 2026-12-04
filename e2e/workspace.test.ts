@@ -672,7 +672,7 @@ test.describe('管理者（あおば開発のミナト）', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'ワークスペースが見つかりません' })).toBeVisible();
       await expect(page.getByText('URL が違うか、入れないワークスペースです。')).toBeVisible();
       // 組織の枠は残る
-      await expect(page.locator('.nav-item', { hasText: '今日やること' })).toBeVisible();
+      await expect(page.locator('.nav-item', { hasText: 'ホーム' })).toBeVisible();
     }
   });
 

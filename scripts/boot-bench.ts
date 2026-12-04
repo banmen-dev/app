@@ -7,6 +7,7 @@ import path from 'node:path';
 import { chromium, type Browser } from '@playwright/test';
 import { SEED_OPERATOR_LOGIN_ID, SEED_SESSIONS } from '../seed/sessions.ts';
 import { sessionCookieName } from '../src/shared/session-cookie.ts';
+import { word } from '../src/shared/vocabulary.ts';
 import { sessionInserts } from './seed.ts';
 import { fillSeedDates } from './seed-dates.ts';
 import { isBenchHealth, trackServer } from './loading-server.ts';
@@ -42,7 +43,7 @@ function option(name: string, fallback: string) {
 const runs = Number(option('--runs', '2'));
 const port = Number(option('--port', '9744'));
 const route = option('--path', '/aoba');
-const expectedHeading = option('--heading', route === '/aoba' ? '今日やること' : '');
+const expectedHeading = option('--heading', route === '/aoba' ? word('pageToday') : '');
 if (!expectedHeading.trim()) throw new Error('/aoba以外は --heading に目的の画面のh1の文字を指定してください');
 const network = option('--network', 'both');
 const output = option('--output', path.join(tmpdir(), `banmen-boot-${Date.now()}.json`));

@@ -174,7 +174,7 @@ Wikiの一括取り込みは、`requestRateLimit` の要求枠（本文を読む
   - `enabled` が `false` を返す間は働かない。
 - 同じキーを同時に2つ登録すると、開発（`import.meta.env.DEV`）では例外にして、本番では後の登録を無視する（先の登録を壊さない）。`Mod+K` と `Mod+k` のように、書き方が違っても同じキーなら重なりとして数える。同時に置く部品が同じキーを使わないよう、`id` は部品ごとに決める。
 - 続けて押すキーは `g b` のように空白で区切った2つの単キーで書く（`src/lib/shortcut-keys.ts`）。1つ目を押すと待ちに入り（1つ目は `preventDefault` する）、約1秒（`CHORD_TIMEOUT_MS`）のうちの2つ目で働く。待ち中に別のキーを押すと待ちは切れ、Shift など修飾キーだけの押下は待ちを切らない。文字を打つ場所、ダイアログが開いている間、変換中、続きが `enabled` でない間は、1つ目でも待ちに入らず、キーは奪わない。1つ目と同じ単キー（`g` と `g b`）は重なりとして数える。`aria-keyshortcuts` は空白区切りを「代わりのキー」と読むので、続けて押すキーには付けない（`ariaKeyshortcuts` は例外にする）。読み上げには、リンクの `aria-describedby` に結んだ見えない文（辞書の `shortcutGoHint`）で伝える。
-- 画面を移るキーは `g b`（バックログ）、`g s`（ボード。`s` はスプリントの頭文字のまま残す）、`g t`（今日やること）で、`AppShell` が `src/lib/nav.ts` の `GO_KEYS` から登録する（メニューの項目の説明の文も同じキーから作る）。バックログとボードは、メニューの対象のワークスペースがあるときだけ働き、今いる画面へは移らない。
+- 画面を移るキーは `g b`（バックログ）、`g s`（ボード。`s` はスプリントの頭文字のまま残す）、`g t`（ホーム）で、`AppShell` が `src/lib/nav.ts` の `GO_KEYS` から登録する（メニューの項目の説明の文も同じキーから作る）。バックログとボードは、メニューの対象のワークスペースがあるときだけ働き、今いる画面へは移らない。
 - 新規作成のキーは `c` で、今見ている一覧の空の行（`DraftRow`）へフォーカスを移す。バックログは親なしのタスクの空の行、ボードは完了でない最初の列の空の行で、空の行が無い画面（書き込めない、木を読み込み中など）では働かない。移す口は `DraftRow` の `focus()`。
 - ショートカットの一覧（`?` で開くダイアログ）は、登録から作る。`src/routes/+layout.svelte` に置いた `ShortcutHelp.svelte` が `?` を登録し、開いた時点の `shortcuts.items` を `src/lib/shortcut-help.ts` の `shortcutHelpGroups` で分ける（`enabled` が偽のものは出さない）。どの画面でも効くキー（検索、`g` の次のキー、`?`）の登録には `global: true` と `helpOrder`（検索 1、`g` の次のキー 2、`?` 9）を付け、それ以外は「この画面」に出る。キーと名前を一覧に別に書かない（登録の `label` が名前）。決まりは `docs/design.md` の「ショートカットの一覧」。
 - ブラウザの標準のショートカット（⌘N、⌘T、⌘W など）は奪えないので割り当てない。新規作成のような単独の操作は、修飾キーなしの単キーにする。
@@ -498,7 +498,7 @@ JavaScriptの本数の削減、チャンクの分け方と起票シートの遅�
 
 `pnpm bench:boot`（`scripts/boot-bench.ts`）で、本番の build を作り、公開 seed の管理者で `/aoba` を直接開く。API の待ちだけを測る `bench:loading` とは別の計測。Chromium が必要（初回は `pnpm exec playwright install chromium`）。Node と pnpm は指定版を使い、他の build・テスト・計測と同時に走らせない。
 
-既定は Fast 3G と Slow 3G を各2回。`pnpm bench:boot --runs 3 --network both --path /aoba --port 9744 --output /tmp/boot.json` のように変えられる。回線は `fast`、`slow`、`both`。パスは公開 seed の管理者が開ける、見出し h1 のある画面を指定する。`/aoba` は「今日やること」を確認し、他のパスでは `--heading 今日やること` のように目的の h1 の文字も指定する。HTTP 200 の SPA エラー画面を成功に混ぜないため、見出しが一致しない試行は失敗にする。指定ポート、+1（Worker）、+2（デバッガー）を使う。
+既定は Fast 3G と Slow 3G を各2回。`pnpm bench:boot --runs 3 --network both --path /aoba --port 9744 --output /tmp/boot.json` のように変えられる。回線は `fast`、`slow`、`both`。パスは公開 seed の管理者が開ける、見出し h1 のある画面を指定する。`/aoba` は「ホーム」（辞書の `pageToday`）を確認し、他のパスでは `--heading 組織の管理` のように目的の h1 の文字も指定する。HTTP 200 の SPA エラー画面を成功に混ぜないため、見出しが一致しない試行は失敗にする。指定ポート、+1（Worker）、+2（デバッガー）を使う。
 
 一時ディレクトリに独立した Wrangler 設定・D1・R2 を作り、マイグレーションと公開 seed・期限付きセッションを入れる。既存のローカル D1 と本番は使わず、Wrangler の作業ディレクトリも一時ディレクトリにして `.dev.vars` と `.env` を探索しない。起動ごとの版を health で照合する。通常終了、失敗、SIGINT・SIGTERM・SIGHUP では自分のブラウザ・サーバーを止めて一時ディレクトリを消す（SIGKILL やホスト停止では後片付けできない）。build/ は計測用の版で作り直される。
 

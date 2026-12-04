@@ -74,7 +74,8 @@ for (const width of [320, 390, 760]) {
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(search).toBeFocused();
     await search.fill('今日');
-    const option = page.getByRole('option', { name: '今日やること' });
+    // ホームは前の名前「今日やること」を別名に持つので、「今日」でも候補に出る
+    const option = page.getByRole('option', { name: 'ホーム' });
     await expect(option).toBeVisible();
     const box = await page.getByRole('listbox', { name: '画面とサブタスクを探す' }).boundingBox();
     expect(box).not.toBeNull();

@@ -822,7 +822,7 @@ export const dictionary = defineDictionary({
   feedbackImageTooLarge: '1枚 {size} MiB まで、一辺 {side} 画素までの画像だけ付けられます。',
   feedbackImageUnsupported: 'PNG、JPEG、WebP の静止画だけ付けられます。',
   // ダイアログを閉じた後に送れなかったときのトースト。reason は上の失敗の文
-  feedbackFailedClosed: '{reason}\n書いた文は残っています。フィードバックのボタンから開き直すと続けられます。',
+  feedbackFailedClosed: '{reason}\n書いた文は残っています。「フィードバックを送る」から開き直すと続けられます。',
 
   // メニューの項目と見出し。ワークスペースの外の画面は organization
   pageToday: 'ホーム',
@@ -859,7 +859,7 @@ export const dictionary = defineDictionary({
   recordsNextPage: '次のページ',
 
   // 今日やること
-  // 組織のホームの、自分のタスクの面の見出し。画面の見出し（pageToday）と文言は同じだが、役目が違うので分ける
+  // 組織のホームの、自分のタスクの面の見出し。画面の見出し（pageToday の「ホーム」）とは別の言葉にし、題と面の見出しを重ねない
   paneToday: '今日やること',
   paneMyToday: '全組織の今日やること',
   myTodayLoadFailed: '今日やることを読み込めませんでした',

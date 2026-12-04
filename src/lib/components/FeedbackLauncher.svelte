@@ -91,7 +91,12 @@
     const seq = feedbackOpenRequest.seq;
     if (seq === seenRequest) return;
     seenRequest = seq;
-    untrack(() => show(feedbackOpenRequest.returnTo ?? launcher));
+    untrack(() => {
+      const returnTo = feedbackOpenRequest.returnTo ?? launcher;
+      // 渡し終えた戻り先は持ち続けない（画面が外れた後の要素を掴まないため）
+      feedbackOpenRequest.returnTo = null;
+      show(returnTo);
+    });
   });
 
   function setError(value: DictionaryKey | null): void {
