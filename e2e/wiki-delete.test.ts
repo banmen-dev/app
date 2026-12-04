@@ -537,7 +537,7 @@ for (const scope of ['organization', 'workspace'] as const) {
     await page.getByRole('button', { name: '消す', exact: true }).click();
     await deletion(page).getByRole('button', { name: '消す', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Wikiを読み直す', exact: true })).toBeFocused();
-    await page.getByRole('link', { name: '今日やること', exact: true }).click();
+    await page.getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(/\/aoba$/);
     await page.goBack();
     await expect(page).toHaveURL(target);

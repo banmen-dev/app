@@ -54,7 +54,7 @@ test('組織の画面はシェルを返し、CSP の違反が無い', async ({ p
   expect(res?.status()).toBe(200);
   expect(res?.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
 
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   expect(await collect()).toEqual([]);
 });
 
@@ -94,7 +94,7 @@ test('1280px では左のメニューを閉じると列が残らず、本文が�
   // 開閉のボタンの aria-controls の先（nav）は DOM に残し、読み上げとキーボードからは外す
   await expect(page.locator('#app-nav')).toHaveCount(1);
   await expect(page.getByRole('complementary', { name: 'メニュー' })).toHaveCount(0);
-  await expect(page.locator('#app-nav').getByRole('link', { name: '今日やること' })).toBeHidden();
+  await expect(page.locator('#app-nav').getByRole('link', { name: 'ホーム' })).toBeHidden();
   // サイドバーの中に、キーボードで移れる（見える）要素が1つも無い
   expect(
     await binding.evaluate((element) =>
@@ -153,7 +153,7 @@ test('760px 以下では、閉じたままでも下のタブバーと浮きメ�
   await expect(page.locator('.binding')).toHaveCount(0);
   await expect(page.locator('.mobile-tabs')).toBeVisible();
   await page.getByRole('button', { name: 'すべてのメニュー', exact: true }).click();
-  await expect(page.locator('.mobile-menu').getByRole('link', { name: '今日やること' })).toBeVisible();
+  await expect(page.locator('.mobile-menu').getByRole('link', { name: 'ホーム' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // 広い幅へ戻すと、閉じたままで列は残らず、本文が左端から始まる
@@ -168,7 +168,7 @@ test('サイドバーの項目にフォーカスがあるまま別のタブで�
   await page.goto(today);
   await page.evaluate(() => localStorage.removeItem('sg-nav-collapsed'));
   await page.reload();
-  const item = page.locator('#app-nav').getByRole('link', { name: '今日やること' });
+  const item = page.locator('#app-nav').getByRole('link', { name: 'ホーム' });
   await item.focus();
   await expect(item).toBeFocused();
   // 別のタブの変更は storage のイベントで届く（同じタブの setItem では届かないので、値を書いてからイベントを送る）
@@ -186,7 +186,7 @@ test('760px 以下では、押したタブの読み込みを待つ間も先に�
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto(`${today}/favorites`);
   const tabs = page.locator('.mobile-tabs');
-  const todayTab = tabs.getByRole('link', { name: '今日やること', exact: true });
+  const todayTab = tabs.getByRole('link', { name: 'ホーム', exact: true });
   const favoritesTab = tabs.getByRole('link', { name: 'お気に入り', exact: true });
   await expect(favoritesTab).toHaveAttribute('aria-current', 'page');
 
@@ -203,7 +203,7 @@ test('760px 以下では、押したタブの読み込みを待つ間も先に�
   await expect(favoritesTab).not.toHaveCSS('border-top-color', selectedBorder);
 
   release();
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   await expect(todayTab).toHaveAttribute('aria-current', 'page');
   await expect(todayTab).toHaveAttribute('data-selected', '');
   await expect(favoritesTab).not.toHaveAttribute('data-selected');
@@ -252,8 +252,8 @@ test.describe('画面の入れ替え（View Transitions）', () => {
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto(`${today}/favorites`);
     expect(await page.evaluate(() => typeof document.startViewTransition)).toBe('function');
-    await page.locator('.mobile-tabs').getByRole('link', { name: '今日やること', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await page.locator('.mobile-tabs').getByRole('link', { name: 'ホーム', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect.poll(() => fadeCount(page)).toBe(1);
 
     await page.goBack();
@@ -265,8 +265,8 @@ test.describe('画面の入れ替え（View Transitions）', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 390, height: 700 });
     await page.goto(`${today}/favorites`);
-    await page.locator('.mobile-tabs').getByRole('link', { name: '今日やること', exact: true }).click();
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await page.locator('.mobile-tabs').getByRole('link', { name: 'ホーム', exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     expect(await fadeCount(page)).toBe(0);
   });
 
@@ -274,7 +274,7 @@ test.describe('画面の入れ替え（View Transitions）', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${today}/favorites`);
     await page.locator(`#app-nav a[href="${today}"]`).click();
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     expect(await fadeCount(page)).toBe(0);
   });
 });
@@ -355,7 +355,7 @@ test.describe('ホバーのできない端末（1024px の指のタブレット�
     await expect(page.locator('.binding')).toBeHidden();
     await page.getByRole('button', { name: 'メニューを開く' }).tap();
     await expect(page.locator('.binding')).toHaveJSProperty('offsetWidth', 240);
-    await expect(page.locator('#app-nav').getByRole('link', { name: '今日やること' })).toBeVisible();
+    await expect(page.locator('#app-nav').getByRole('link', { name: 'ホーム' })).toBeVisible();
   });
 });
 
@@ -600,16 +600,13 @@ test('書体を自分のオリジンから読み込み、外へ通信しない',
     if (/\.woff2?$/.test(new URL(request.url()).pathname)) fonts.push(request.url());
   });
   await page.goto(today);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
   expect([...origins]).toEqual([new URL(baseURL ?? '').origin]);
   expect(fonts.length).toBeGreaterThan(0);
   expect(fonts.every((url) => url.includes('noto-sans-jp'))).toBe(true);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toHaveCSS(
-    'font-family',
-    /"Noto Sans JP"/,
-  );
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toHaveCSS('font-family', /"Noto Sans JP"/);
   expect(await page.evaluate(() => document.fonts.check('700 16px "Noto Sans JP"'))).toBe(true);
   expect(await collect()).toEqual([]);
 });
@@ -627,7 +624,7 @@ test('覚えたテーマを、body ができる前に当てる', async ({ page }
     }).observe(document, { attributes: true, attributeFilter: ['data-theme'], subtree: true });
   });
   await page.goto(today);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
 
   const seen = await page.evaluate(
     () => (window as unknown as { __themeSeen: { theme: string | undefined; bodyExists: boolean }[] }).__themeSeen,
@@ -648,7 +645,7 @@ test('前に覚えたネオンの値は先当てせず、シンプル（自動�
     }).observe(document, { attributes: true, attributeFilter: ['data-theme'], subtree: true });
   });
   await page.goto(today);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
 
   const seen = await page.evaluate(
     () => (window as unknown as { __themeSeen: { theme: string | undefined; bodyExists: boolean }[] }).__themeSeen,
@@ -663,7 +660,7 @@ test('前に覚えたネオンの値は先当てせず、シンプル（自動�
 test('覚えた値が壊れていても、落ちずに描く', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('sg-theme', 'retro'));
   await page.goto(today);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   // 壊れた値は先当てで無視され、自分のテーマ（seed は選んでいない = simple）が当たる
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'simple');
 });
@@ -850,7 +847,7 @@ test('アバターの色相が当たり、CSP の違反が無い', async ({ page
 
 test('画面の題名は「画面 - Banmen」で、メニューには画面のある項目だけが出る', async ({ page }) => {
   await page.goto(today);
-  await expect(page).toHaveTitle('今日やること - Banmen');
+  await expect(page).toHaveTitle('ホーム - Banmen');
   // 出る項目はすべて行き先を持つ（画面のある項目だけ）。今の画面は1つだけ
   await expect(page.locator('.nav-item')).not.toHaveCount(0);
   for (const item of await page.locator('.nav-item').all()) await expect(item).toHaveAttribute('href', /^\/aoba/);
@@ -927,7 +924,7 @@ for (const width of [390, 672]) {
     await mockOperation(page, firstSteps, { slug: 'aoba' }, { role: null, steps: [] });
     await mockOperation(page, recentActivity, { slug: 'aoba' }, { entries: [], next: null });
     await page.goto(today);
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
     expect(pageHeight, '画面の内容が高さを超えたので、height を上げる').toBeLessThanOrEqual(height);
     await expect(page.locator('.binding')).toHaveCount(0);
@@ -963,7 +960,7 @@ async function versionBadgeInset(page: Page) {
 test('組織の画面の右下に、画面の build の版を出し、スクロールしても残る', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(today);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   const badge = page.locator('.app-version');
   await expect(badge).toHaveText(`版 ${version}`);
   // 空白の正規化に頼らず、読み上げ用のラベルと版の間の区切りも確かめる
@@ -1109,7 +1106,7 @@ test('4000px の幅でも、マイプロフィールの API トークンの発�
 test('4000px の幅でも、今日やることの画面に、アクセシビリティの違反が無い', async ({ page }) => {
   await page.setViewportSize(WIDE_VIEWPORT);
   await page.goto(today);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   await expectNoA11yViolationsInThemes(page, 'today', exclusionsFor('today', isAxeCheck));
 });
 

@@ -89,7 +89,7 @@ test('HTML を png と偽って上げても添付として取得し、埋め込�
   expect(response.headers()['content-security-policy']).toContain('sandbox');
   expect(response.headers()['x-content-type-options']).toBe('nosniff');
   await page.goto('/aoba');
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   await page.evaluate((path) => {
     const link = document.createElement('a');
     link.href = path;

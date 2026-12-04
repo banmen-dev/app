@@ -90,7 +90,7 @@ test('区分は期日切れ、今日やると決めたもの、今週が期日�
   await mockOperation(page, today, { slug: 'aoba' }, { tasks: ALL_SECTIONS, sprint_goals: [] });
   await page.goto('/aoba');
 
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   await expect(sectionHeadings(page)).toHaveText([
     '期日切れ',
     '今日やると決めたもの',
@@ -118,7 +118,7 @@ test.describe('見出しの上の今日の日付', () => {
     await mockOperation(page, today, { slug: 'aoba' }, { tasks, sprint_goals: [] });
     await page.goto('/aoba');
 
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(page.locator('.page-head .page-eyebrow')).toHaveText('2026年11月4日（水）');
   });
 
@@ -228,7 +228,7 @@ test('依頼先の付いた行が無ければ「依頼中」の区分は出な�
   await mockOperation(page, today, { slug: 'aoba' }, { tasks: ALL_SECTIONS, sprint_goals: [] });
   await page.goto('/aoba');
 
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   await expect(region(page, '期日切れ')).toBeVisible();
   await expect(region(page, '依頼中')).toHaveCount(0);
 });
@@ -650,7 +650,7 @@ test('今日やることを読めなかったときは、空の一覧にせず�
   await unroute();
   await mockOperation(page, today, { slug: 'aoba' }, { tasks: [], sprint_goals: [] });
   await page.getByRole('button', { name: 'もう一度試す' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
   await expect(page.getByText('今日やるサブタスクはまだありません')).toBeVisible();
 });
 
@@ -825,7 +825,7 @@ test('行が消えていて印を 404 で断られたら、読み直して行を
   await page.getByRole('button', { name: '今日やる: 消えた行' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'このサブタスクは見つかりません' })).toBeVisible();
   await expect(page.locator('.entry-title')).toHaveText(['残る行']);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeFocused();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeFocused();
 });
 
 test('完了を 409 の conflict で断られたとき、読み直して完了していれば「すでに完了」、行が外れていれば「見つかりません」、未完了のままなら失敗の知らせを出す', async ({

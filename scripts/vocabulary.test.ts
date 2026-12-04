@@ -47,7 +47,7 @@ describe('言葉の辞書', () => {
   test('題名の組み立ては辞書の1項目で、画面の既定の題名は辞書の名前と同じ', () => {
     const html = readFileSync(new URL('../src/app.html', import.meta.url), 'utf8');
     assert.equal(/<title>([^<]*)<\/title>/.exec(html)?.[1], dictionary.appName);
-    assert.equal(word('pageTitle', { page: word('pageToday'), app: word('appName') }), '今日やること - Banmen');
+    assert.equal(word('pageTitle', { page: word('pageToday'), app: word('appName') }), 'ホーム - Banmen');
   });
 
   test('最初の読み込みで出す文（src/app.html の #boot-loading）は辞書と同じ', () => {

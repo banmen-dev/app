@@ -51,7 +51,7 @@ test('g の次の s / b / t で画面を移る。g だけでは移らない', as
   await page.keyboard.press('g');
   await page.keyboard.press('t');
   await expect(page).toHaveURL(/\/aoba$/);
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
 
   await page.keyboard.press('g');
   await page.keyboard.press('b');
@@ -61,7 +61,7 @@ test('g の次の s / b / t で画面を移る。g だけでは移らない', as
   await expect(page.getByRole('link', { name: 'ボード', exact: true })).toHaveAccessibleDescription(
     'ショートカット: g を押してから s を押す',
   );
-  await expect(page.getByRole('link', { name: '今日やること', exact: true })).toHaveAccessibleDescription(
+  await expect(page.getByRole('link', { name: 'ホーム', exact: true })).toHaveAccessibleDescription(
     'ショートカット: g を押してから t を押す',
   );
   await expect(page.getByRole('link', { name: 'バックログ', exact: true })).toHaveAccessibleDescription(

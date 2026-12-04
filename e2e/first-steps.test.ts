@@ -146,14 +146,14 @@ test.describe('一般', () => {
     await mockOperation(page, firstSteps, { slug: 'aoba' }, { role: null, steps: [] });
     await page.goto('/aoba');
 
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
   });
 
   test('seed の一般のユーザーは起票を済ませているので、差し替えなくても面は出ない', async ({ page }) => {
     await page.goto('/aoba');
 
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
   });
 
@@ -161,7 +161,7 @@ test.describe('一般', () => {
     await failOperation(page, firstSteps, { slug: 'aoba' }, 500, 'internal');
     await page.goto('/aoba');
 
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
   });
 });
@@ -221,7 +221,7 @@ test.describe('リーダー', () => {
     await mockOperation(page, firstSteps, { slug: 'aoba' }, { role: null, steps: [] });
     await page.goto('/aoba');
 
-    await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
     await expect(panel(page)).toHaveCount(0);
   });
 });

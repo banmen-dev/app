@@ -310,7 +310,7 @@ const screens: Record<ScreenReviewScreen, Screen> = {
     },
     async reference(page: Page, origin: string) {
       await page.goto(`${origin}/today.html`, { waitUntil: 'domcontentloaded' });
-      await page.getByRole('heading', { level: 1, name: '今日やること', exact: true }).waitFor();
+      await page.getByRole('heading', { level: 1, name: word('pageToday'), exact: true }).waitFor();
       await page.getByRole('heading', { level: 3, name: PINNED_LIST }).waitFor();
     },
   },

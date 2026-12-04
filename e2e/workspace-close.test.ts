@@ -827,7 +827,7 @@ test.describe('管理者がワークスペース1つにだけ所属している�
 
   // 管理の画面から、画面内のリンクでホームへ戻る
   async function backHome(page: Page) {
-    await page.locator('#app-nav').getByRole('link', { name: '今日やること', exact: true }).click();
+    await page.locator('#app-nav').getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(/\/aoba$/);
   }
 

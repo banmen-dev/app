@@ -55,7 +55,7 @@ export const a11yScreens: {
     screen: 'today',
     path: '/aoba',
     ready: (page) => [
-      page.getByRole('heading', { level: 1, name: '今日やること' }),
+      page.getByRole('heading', { level: 1, name: 'ホーム' }),
       page.getByRole('region', { name: '今日やると決めたもの' }),
     ],
   },

@@ -7,7 +7,7 @@ test('組織の URL を直接開くと、配信された HTML から今日やる
   expect(document?.status()).toBe(200);
   expect(document?.headers()['content-type']).toContain('text/html');
   await expect(page).toHaveURL('/aoba');
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
 });
 
 test('未ログインで組織の URL を直接開くと、元の URL を保持してログインへ移る', async ({ page }) => {

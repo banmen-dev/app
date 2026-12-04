@@ -233,7 +233,7 @@ test.describe('届いた招待（ハルカ）', () => {
       };
       await stubInvitations(page, state);
       await page.goto('/aoba');
-      await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
       await expect(inviteDot(page)).toBeVisible();
       await expect(inviteDot(page)).toHaveAttribute('aria-hidden', 'true');
       await expect(accountButton(page)).toHaveAccessibleName('ハ ハルカ。アカウントのメニュー');
@@ -244,7 +244,7 @@ test.describe('届いた招待（ハルカ）', () => {
 
       state.invitations = [];
       await page.reload();
-      await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
       await expect(inviteDot(page)).toHaveCount(0);
       await expect(accountButton(page)).toHaveAccessibleName('ハ ハルカ。アカウントのメニュー');
       await accountButton(page).click();

@@ -46,8 +46,7 @@ for (const kind of ['task', 'story'] as const) {
     await signIn(context, baseURL, 'admin');
     const target = await setup(page, baseURL);
     // 今日やることからも、直前に開いたメニューのワークスペースへ作る。
-    if (kind === 'story')
-      await page.locator('.mobile-tabs').getByRole('link', { name: '今日やること', exact: true }).click();
+    if (kind === 'story') await page.locator('.mobile-tabs').getByRole('link', { name: 'ホーム', exact: true }).click();
     const trigger = page.getByRole('button', { name: '起票', exact: true });
     await trigger.click();
     const sheet = page.getByRole('dialog', { name: '起票', exact: true });
@@ -270,7 +269,7 @@ test('書きかけで戻るのをやめれば残り、捨てて戻った後も�
   if (!baseURL) throw new Error('baseURL が無い');
   await signIn(context, baseURL, 'admin');
   const { workspace_id } = await setup(page, baseURL);
-  await page.locator('.mobile-tabs').getByRole('link', { name: '今日やること', exact: true }).click();
+  await page.locator('.mobile-tabs').getByRole('link', { name: 'ホーム', exact: true }).click();
   await expect(page).toHaveURL(new URL('/aoba', baseURL).href);
   await page.getByRole('button', { name: '起票', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: '起票', exact: true });

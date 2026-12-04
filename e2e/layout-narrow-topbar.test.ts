@@ -31,7 +31,7 @@ for (const theme of LAYOUT_THEMES) {
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
     }
-    await expect(tabs.getByRole('link', { name: '今日やること', exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(tabs.getByRole('link', { name: 'ホーム', exact: true })).toHaveAttribute('aria-current', 'page');
     const mark = await tabs.locator('[aria-current="page"]').evaluate((element) => {
       const marker = getComputedStyle(element, '::after');
       const luminance = (color: string) =>
@@ -64,7 +64,7 @@ for (const theme of LAYOUT_THEMES) {
     await tabs.getByRole('link', { name: 'バックログ', exact: true }).click();
     await expect(page).toHaveURL(WORKSPACE);
     await expect(tabs.getByRole('link', { name: 'バックログ', exact: true })).toHaveAttribute('aria-current', 'page');
-    await tabs.getByRole('link', { name: '今日やること', exact: true }).click();
+    await tabs.getByRole('link', { name: 'ホーム', exact: true }).click();
     await expect(page).toHaveURL(/\/aoba$/);
     // 最後に本文の末尾を画面内へ送り、固定タブの上に余白が残ることを測る。
     // ホームの本文の高さは、最近の更新の面が自分の読み込みを終えてから決まる（骨組みが行に替わって、面が伸びる）。

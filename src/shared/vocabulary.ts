@@ -825,7 +825,7 @@ export const dictionary = defineDictionary({
   feedbackFailedClosed: '{reason}\n書いた文は残っています。フィードバックのボタンから開き直すと続けられます。',
 
   // メニューの項目と見出し。ワークスペースの外の画面は organization
-  pageToday: '今日やること',
+  pageToday: 'ホーム',
   pageNotifications: '通知',
   pageMe: 'マイプロフィール',
   pageOrgAdmin: '組織の管理',
@@ -1028,7 +1028,7 @@ export const dictionary = defineDictionary({
   workspaceNotFoundText: 'URL が違うか、入れない{workspace}です。',
   pageNotFoundTitle: '画面が見つかりません',
   pageNotFoundText: 'URL が違うか、開けない画面です。',
-  backToToday: '今日やることへ',
+  backToToday: 'ホームへ',
 
   // バックログ（ワークスペースの画面）。{backlog} {task} {create} {done} {points} は、辞書の言葉を画面が渡す
   backlogTasksLabel: '{backlog}の{task}',

@@ -38,7 +38,7 @@ for (const theme of A11Y_THEMES) {
     await page.goto('/aoba/wiki');
     const menu = page.locator('.nav-item', { hasText: `${name}の Wiki` });
     const label = menu.locator('.nav-item-label');
-    const ordinary = page.locator('#app-nav').getByRole('link', { name: '今日やること', exact: true });
+    const ordinary = page.locator('#app-nav').getByRole('link', { name: 'ホーム', exact: true });
     await expect(label).toBeVisible();
     await applyTheme(page, theme);
     for (const width of [1280, 1024, 390, 320]) {

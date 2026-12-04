@@ -16,7 +16,7 @@ test('組織を選んで入り、別の組織に切り替え、ログアウト�
     .getByRole('link', { name: /あおば開発/ })
     .click();
   await expect(page).toHaveURL('/aoba');
-  await expect(page.getByRole('heading', { level: 1, name: '今日やること' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'ホーム' })).toBeVisible();
 
   await page.getByRole('button', { name: '組織 あおば開発。組織を切り替える' }).click();
   await page.getByRole('list', { name: '入れる組織' }).getByRole('link', { name: 'ひばり工房' }).click();
