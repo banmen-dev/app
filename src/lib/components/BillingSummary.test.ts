@@ -24,6 +24,7 @@ const base: Summary = {
   member_limit: 15,
   attachment_quota_bytes: 30 * GIB,
   usage: { seats_used: 4, attachment_used_bytes: GIB },
+  checkout_enabled: false,
 };
 const onchange = () => {};
 const bodyOf = (summary: Summary, withChange = true) =>

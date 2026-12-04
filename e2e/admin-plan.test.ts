@@ -52,6 +52,7 @@ test('契約のある組織の管理者には、契約、追加容量の口数�
             member_limit: 30,
             attachment_quota_bytes: 150 * GIB,
             seats_used: 3,
+            checkout_enabled: false,
           },
   }));
   await page.goto('/aoba/admin');
@@ -90,6 +91,7 @@ for (const { plan, name, members, quota } of [
               member_limit: members,
               attachment_quota_bytes: quota * GIB,
               seats_used: 3,
+              checkout_enabled: false,
             },
     }));
     await page.goto('/aoba/admin');
@@ -120,6 +122,7 @@ test('個別の契約は管理者のプランの節に名前と人数、追加�
             member_limit: 80,
             attachment_quota_bytes: 250 * GIB,
             seats_used: 3,
+            checkout_enabled: false,
           },
   }));
   await page.goto('/aoba/admin');
@@ -162,6 +165,7 @@ test('お試し中に運用者が契約を付けた後、読み込み直さず�
               member_limit: 15,
               attachment_quota_bytes: 30 * GIB,
               seats_used: output.plan.seats_used,
+              checkout_enabled: false,
             }
           : output.plan,
   }));

@@ -6,6 +6,7 @@ import {
   billingAdminRemove,
   billingOrganizationSummary,
   billingPlanChange,
+  billingCheckoutStart,
   operatorBillingAdminInvite,
 } from '../../shared/operations/billing.ts';
 import { now } from '../../shared/clock.ts';
@@ -31,8 +32,13 @@ export const myBillingOrganizationsOperation = implement(
 export const billingAdminListOperation = implement(billingAdminList, async ({ db, accountId, input }) =>
   listBillingAdministrators(db, input.slug, accountId),
 );
-export const billingOrganizationSummaryOperation = implement(billingOrganizationSummary, async ({ account, input }) =>
-  account.billingOrganization(input.slug, now()),
+export const billingOrganizationSummaryOperation = implement(
+  billingOrganizationSummary,
+  async ({ account, input }) => ({
+    ...(await account.billingOrganization(input.slug, now())),
+    // 入れ物（Issue #1902）。実装の書き手が、請求のフラグとキーと Price の対応から決める
+    checkout_enabled: false,
+  }),
 );
 export const billingAdminInviteOperation = implement(billingAdminInvite, async ({ db, accountId, input }) =>
   inviteBillingAdministrator(db, input, accountId, now()),
@@ -93,6 +99,10 @@ export const billingPlanChangeOperation = implement(billingPlanChange, async ({ 
   }
   return { contract, member_limit, attachment_quota_bytes };
 });
+// 請求管理者の Checkout の作成（billing-checkout-start。Issue #1902）。入れ物
+export const billingCheckoutStartOperation = implement(billingCheckoutStart, async () => {
+  throw new Error('未実装');
+});
 export const operatorBillingAdminInviteOperation = implement(
   operatorBillingAdminInvite,
   async ({ db, accountId, input }) => inviteBillingAdministrator(db, input, accountId, now(), true),
@@ -105,5 +115,6 @@ export const billingOperations = [
   billingInvitationRespondOperation,
   billingAdminRemoveOperation,
   billingPlanChangeOperation,
+  billingCheckoutStartOperation,
   operatorBillingAdminInviteOperation,
 ];

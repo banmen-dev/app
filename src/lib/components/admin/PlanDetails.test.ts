@@ -26,6 +26,7 @@ test('契約のある組織は、契約、追加容量の口数、人数と添�
       member_limit: 15,
       attachment_quota_bytes: 100 * GIB,
       seats_used: 1,
+      checkout_enabled: false,
     },
   });
   expect(body).toContain('チーム・月払い');
@@ -51,6 +52,7 @@ test('追加容量の口数が無い契約は「なし」と出す', () => {
       member_limit: 30,
       attachment_quota_bytes: 100 * GIB,
       seats_used: 1,
+      checkout_enabled: false,
     },
   });
   expect(body).toContain('ビジネス・年払い');
@@ -60,7 +62,13 @@ test('追加容量の口数が無い契約は「なし」と出す', () => {
 test('未契約のチーム用の組織は「未契約」と今の上限を出し、追加容量は出さない', () => {
   const body = bodyOf({
     kind: 'team',
-    plan: { contract: null, member_limit: 20, attachment_quota_bytes: 40 * GIB, seats_used: 3 },
+    plan: {
+      contract: null,
+      member_limit: 20,
+      attachment_quota_bytes: 40 * GIB,
+      seats_used: 3,
+      checkout_enabled: false,
+    },
   });
   expect(body).toContain('<span class="chip">未契約</span>');
   expect(body).toContain('20 人');
@@ -73,7 +81,7 @@ test('未契約のチーム用の組織は「未契約」と今の上限を出�
 test('契約の無い自分用の組織は「パーソナル」と出し、「未契約」とは出さない', () => {
   const body = bodyOf({
     kind: 'personal',
-    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1 },
+    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1, checkout_enabled: false },
   });
   expect(body).toContain('パーソナル');
   expect(body).not.toContain('未契約');
@@ -100,6 +108,7 @@ test('追加容量のある自分用の組織はパーソナルの契約と口�
       member_limit: 1,
       attachment_quota_bytes: 11 * GIB,
       seats_used: 1,
+      checkout_enabled: false,
     },
   });
   expect(body).toContain('パーソナル・月払い');
@@ -123,6 +132,7 @@ test('個別の契約は人数と追加容量を含む上限を示す', () => {
       member_limit: 80,
       attachment_quota_bytes: 250 * GIB,
       seats_used: 1,
+      checkout_enabled: false,
     },
   });
   expect(body).toContain('個別・年払い');
@@ -136,7 +146,13 @@ const onchange = () => {};
 test('チーム用の組織は、変える道があればプランを変えるボタンとベータの間は無料であることを出す', () => {
   const body = bodyOf({
     kind: 'team',
-    plan: { contract: null, member_limit: 15, attachment_quota_bytes: 30 * GIB, seats_used: 3 },
+    plan: {
+      contract: null,
+      member_limit: 15,
+      attachment_quota_bytes: 30 * GIB,
+      seats_used: 3,
+      checkout_enabled: false,
+    },
     onchange,
   });
   expect(body).toContain('プランを変える</button>');
@@ -147,7 +163,13 @@ test('チーム用の組織は、変える道があればプランを変える�
 test('変える道を渡さなければボタンを出さない', () => {
   const body = bodyOf({
     kind: 'team',
-    plan: { contract: null, member_limit: 15, attachment_quota_bytes: 30 * GIB, seats_used: 3 },
+    plan: {
+      contract: null,
+      member_limit: 15,
+      attachment_quota_bytes: 30 * GIB,
+      seats_used: 3,
+      checkout_enabled: false,
+    },
   });
   expect(body).not.toContain('<button');
 });
@@ -167,6 +189,7 @@ test('個別の契約と自分用の組織は、変える道があってもボ�
       member_limit: 80,
       attachment_quota_bytes: 200 * GIB,
       seats_used: 3,
+      checkout_enabled: false,
     },
     onchange,
   });
@@ -176,7 +199,7 @@ test('個別の契約と自分用の組織は、変える道があってもボ�
   );
   const personal = bodyOf({
     kind: 'personal',
-    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1 },
+    plan: { contract: null, member_limit: 1, attachment_quota_bytes: GIB, seats_used: 1, checkout_enabled: false },
     onchange,
   });
   expect(personal).not.toContain('<button');

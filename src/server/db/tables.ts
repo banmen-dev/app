@@ -129,6 +129,8 @@ export const commonTableColumns = {
     stripe_subscription_id: textOrNull,
     created_at: text,
     updated_at: text,
+    // migrations/0060_add_stripe_subscription_event_at.sql で足した。最後に反映したサブスクリプションのイベントの created（ISO）
+    subscription_event_at: textOrNull,
   },
   // migrations/0059_add_stripe_tables.sql で足した。処理を終えた webhook のイベント（2回目を飛ばす）
   stripe_events: {

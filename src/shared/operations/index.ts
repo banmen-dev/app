@@ -7,6 +7,7 @@ import {
   billingAdminRemove,
   billingOrganizationSummary,
   billingPlanChange,
+  billingCheckoutStart,
 } from './billing.ts';
 import { favoriteList, favoriteSet } from './favorite.ts';
 import { notificationList, notificationRead, notificationUnreadCount } from './notification.ts';
@@ -36,6 +37,7 @@ export const operations: readonly AnyOperationDefinition[] = [
   billingAdminRemove,
   billingOrganizationSummary,
   billingPlanChange,
+  billingCheckoutStart,
   notificationList,
   notificationRead,
   notificationReadAll,

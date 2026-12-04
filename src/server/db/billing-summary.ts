@@ -65,7 +65,7 @@ export async function readBillingOrganizationSummary(
   slug: string,
   accountId: string,
   at: Date,
-): Promise<z.input<typeof billingOrganizationSummary.output>> {
+): Promise<Omit<z.input<typeof billingOrganizationSummary.output>, 'checkout_enabled'>> {
   const common = commonDb(env);
   const organization = await readOrganization(common, slug, accountId);
   if (organization === undefined) throw new ApiError(404, 'not_found');

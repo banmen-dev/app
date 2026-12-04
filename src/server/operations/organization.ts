@@ -102,6 +102,8 @@ export const organizationInfoOperation = implement(
             member_limit: planRow.member_limit,
             attachment_quota_bytes: planRow.attachment_quota_bytes,
             seats_used: seats.size,
+            // 入れ物（Issue #1902）。実装の書き手が、請求のフラグとキーと Price の対応から決める
+            checkout_enabled: false,
           };
 
     return {

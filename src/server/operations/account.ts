@@ -66,7 +66,10 @@ export type OutsideAccount = {
   // アカウントに結んだログインの手段と ID。登録の関数が、組織に入れるかの判定（enterOrganization）に渡す。引くのは1回だけ
   logins(): Promise<readonly LoginId[]>;
   // 承諾済みの担当組織の契約・上限・利用の状態と、人数と容量の使用量。担当外は存在しない組織と同じ 404
-  billingOrganization(slug: string, at: Date): Promise<z.input<typeof billingOrganizationSummary.output>>;
+  billingOrganization(
+    slug: string,
+    at: Date,
+  ): Promise<Omit<z.input<typeof billingOrganizationSummary.output>, 'checkout_enabled'>>;
   // 承諾済みの担当組織のプランを変えた操作を、その組織の変更の履歴に、このアカウントの請求管理者の操作として1行足す。
   // 組織の ID は、共通の表で担当を確かめて契約を書いた組織のもの
   logBillingPlanChange(

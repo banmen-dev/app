@@ -35,6 +35,7 @@ import { userAdminUpdate, userDisable, userEnable, userList } from './user.ts';
 import { recentActivity } from './recent-activity.ts';
 import { sourcePayloadSetting, sourcePayloadSettingUpdate } from './source-payload-setting.ts';
 import { organizationPlanChange } from './organization-plan-change.ts';
+import { organizationCheckoutStart } from './organization-checkout-start.ts';
 import { today } from './today.ts';
 
 export {
@@ -68,6 +69,7 @@ export {
   sourcePayloadSetting,
   sourcePayloadSettingUpdate,
   organizationPlanChange,
+  organizationCheckoutStart,
   organizationHolidayAdd,
   organizationHolidayDelete,
   organizationHolidayList,
@@ -110,6 +112,7 @@ export const organizationOperations: readonly AnyOperationDefinition[] = [
   sourcePayloadSetting,
   sourcePayloadSettingUpdate,
   organizationPlanChange,
+  organizationCheckoutStart,
   userList,
   userAdminUpdate,
   userDisable,

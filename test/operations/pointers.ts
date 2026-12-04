@@ -50,6 +50,14 @@ export const operatorGithub = createFakeGithub();
 export const patGithub = createFakePatGithub();
 export const registryFetcher: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
+  // Checkout を作る操作（Issue #1902）が呼ぶ Stripe。架空の Checkout の URL を返す
+  if (new URL(request.url).origin === 'https://api.stripe.com') {
+    return Response.json({
+      id: 'cs_test_FAKEregistry',
+      object: 'checkout.session',
+      url: 'https://checkout.stripe.com/c/pay/cs_test_FAKEregistry',
+    });
+  }
   const feedback = fakeFeedbackGithubResponse(request);
   if (feedback !== undefined) return feedback;
   return (request.headers.get('authorization') ?? '').startsWith('Bearer github_pat_')
@@ -214,6 +222,12 @@ export const pointers: Pointers = {
     plan: 'team',
     billing_interval: 'monthly',
     expected: null,
+  }),
+  // 請求のフラグをオンにした env で呼ぶ（chunks.ts の envFor）。未契約の担当組織に Checkout を作る
+  'billing-checkout-start': async (_target, caller) => ({
+    slug: (await billingFor(caller)).organization.slug,
+    plan: 'team',
+    billing_interval: 'monthly',
   }),
   'billing-admin-invite': async (_target, caller) => ({
     slug: (await billingFor(caller)).organization.slug,
@@ -454,6 +468,8 @@ export const pointers: Pointers = {
   'source-payload-setting-update': { noReference: { stores_source_payload: true } },
   // 組織の契約は URL の slug の組織で決まる。未契約の組織に定額プランを付ける
   'organization-plan-change': { noReference: { plan: 'team', billing_interval: 'monthly', expected: null } },
+  // 請求のフラグをオンにした env で呼ぶ（chunks.ts の envFor）。URL の slug の組織に Checkout を作る
+  'organization-checkout-start': { noReference: { plan: 'team', billing_interval: 'monthly' } },
   // 組織のユーザーの管理。呼ぶたびに対象の組織に別の人を作る（別の組織の対象を渡すと、その組織の人を指して 404）
   'user-list': { noReference: {} },
   'user-admin-update': async (target) => ({

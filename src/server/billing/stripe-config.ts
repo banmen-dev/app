@@ -37,3 +37,16 @@ export function stripeSecret(env: Env, name: 'STRIPE_SECRET_KEY' | 'STRIPE_WEBHO
   const trimmed = value.trim();
   return trimmed === '' ? undefined : trimmed;
 }
+
+// Price の ID から `<plan>:<interval>` を逆に引く（Issue #1902）。入れ物
+export function stripePlanOfPrice(env: Env, priceId: string): { plan: StripePlan; interval: StripeInterval } | null {
+  void env;
+  void priceId;
+  throw new Error('未実装');
+}
+
+// 画面がプランの変更を Stripe Checkout で行うか（Issue #1902）。入れ物
+export function stripeCheckoutEnabled(env: Env): boolean {
+  void env;
+  throw new Error('未実装');
+}
