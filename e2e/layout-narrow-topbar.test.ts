@@ -165,7 +165,11 @@ test('所属先が無い人にはバックログのタブとワークスペー�
   const tabs = page.getByRole('navigation', { name: 'よく使う画面' });
   await expect(tabs.getByRole('link', { name: 'バックログ', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'すべてのメニュー', exact: true }).click();
-  await expect(page.locator('#app-nav a[href*="/w/"]')).toHaveCount(0);
+  const menu = page.getByRole('dialog', { name: 'すべてのメニュー', exact: true });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('button', { name: 'ワークスペースの一覧を開閉' })).toHaveCount(0);
+  // お気に入りはワークスペースの一覧とは別に表示する。
+  await expect(menu.locator('#app-nav a[href*="/w/"]:not(.nav-favorites a)')).toHaveCount(0);
 });
 
 test('760pxまでタブを出し、761px以上では既存の枠・検索・表示名を出す', async ({ page }) => {

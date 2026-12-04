@@ -493,12 +493,12 @@ test('変更の履歴: 読めなければ「もう一度試す」で読み直し
     .getByRole('tabpanel', { name: '変更の履歴' });
   const renamedItems = renamedHistory.locator('.history > li');
   await expect(renamedItems).toHaveCount(1);
-  await expect(renamedItems.nth(0).locator('.history-changes li span').last()).toHaveText(
+  await expect(renamedItems.nth(0).locator('.history-changes li > span').last()).toHaveText(
     '履歴を読み直す → 履歴を読み直した',
   );
   await renamedHistory.getByRole('button', { name: 'さらに読む' }).click();
   await expect(renamedItems).toHaveCount(3);
-  await expect(renamedItems.nth(1).locator('.history-changes li span')).toHaveText(['ポイント', '未見積もり → 5']);
+  await expect(renamedItems.nth(1).locator('.history-changes li > span')).toHaveText(['ポイント', '未見積もり → 5']);
   await expect(renamedItems.nth(2)).toContainText('作成した');
   await expect(renamedHistory.getByRole('button', { name: 'さらに読む' })).toHaveCount(0);
   await expect(renamedHistory).toBeFocused();
@@ -552,13 +552,13 @@ test('変更の履歴を新しい順に、スクラムの言葉の列の名前�
   // 保存した後に読み直す。新しい順
   await expect(items).toHaveCount(3);
   await expect(items.nth(0).locator('> .props-note')).toHaveText(words.updated);
-  await expect(items.nth(0).locator('.history-changes li span')).toHaveText([
+  await expect(items.nth(0).locator('.history-changes li > span')).toHaveText([
     words.assignee,
     `${words.unassigned} → ミナト`,
   ]);
-  await expect(items.nth(1).locator('.history-changes li span')).toHaveText([words.points, '未見積もり → 5']);
+  await expect(items.nth(1).locator('.history-changes li > span')).toHaveText([words.points, '未見積もり → 5']);
   await expect(items.nth(2).locator('> .props-note')).toHaveText(words.created);
-  await expect(items.nth(2).locator('.history-changes li').first().locator('span')).toHaveText(['タイトル', title]);
+  await expect(items.nth(2).locator('.history-changes li').first().locator('> span')).toHaveText(['タイトル', title]);
   // 続きは無い
   await expect(history.getByRole('button', { name: 'さらに読む' })).toHaveCount(0);
   expect(await collect()).toEqual([]);
