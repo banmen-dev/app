@@ -53,6 +53,9 @@ async function wrangler(args: string[], capture = false): Promise<string> {
     spawnSync('wrangler', ['d1', ...args, ...local], {
       stdio: ['ignore', 'pipe', 'pipe'],
       encoding: 'utf8',
+      // migrations apply は当てたファイルごとに表を出し、61 本で 1MiB（spawnSync の既定の上限）を超えた。
+      // 超えると wrangler が SIGTERM で止められる（終了コード 143）ので、上限を広げる
+      maxBuffer: 64 * 1024 * 1024,
     }),
   );
   if (!capture && result.stdout) process.stdout.write(result.stdout);

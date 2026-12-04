@@ -68,7 +68,14 @@ const stop = () => {
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, stop);
 function command(bin: string, args: string[], cwd = dir): string {
   if (interrupted) throw new Error('計測を中断しました');
-  const result = spawnSync(bin, args, { cwd, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  // migrations apply の出力は 1MiB（spawnSync の既定の上限）を超える
+  const result = spawnSync(bin, args, {
+    cwd,
+    env,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 64 * 1024 * 1024,
+  });
   if (result.error || result.status !== 0)
     throw new Error(`${bin} ${args.slice(0, 2).join(' ')}: ${result.stderr || result.error}`);
   return result.stdout;

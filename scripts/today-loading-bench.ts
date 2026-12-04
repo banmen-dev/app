@@ -74,6 +74,8 @@ function command(args: string[]) {
     cwd: dir,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
+    // migrations apply の出力は 1MiB（spawnSync の既定の上限）を超える
+    maxBuffer: 64 * 1024 * 1024,
   });
   if (result.error || result.status !== 0)
     throw new Error(`wrangler ${args.slice(0, 2).join(' ')} が失敗しました: ${result.stderr}`);
