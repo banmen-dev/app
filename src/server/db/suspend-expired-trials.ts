@@ -1,5 +1,5 @@
 // お試しの期限（organizations.trial_ends_on、UTC の日付）を today より前に過ぎた、停止していない組織を、1文で一時的な停止にする。
-// 期限の当日は止めない（trial_ends_on < today）。suspended_at と updated_at を at にし、purge_on は変えない（一時的な停止は持たない）。
+// 期限の当日は止めない（trial_ends_on < today）。suspended_at と updated_at を at にし、suspension_cause を trial にし、purge_on は変えない（一時的な停止は持たない）。
 // 停止中の組織（運用者の停止も解約も）と、期限の無い組織（運用者が作った）は条件に外れて触らない。
 // UPDATE ... RETURNING の1文を共通の DB の batch() で送り、止めた組織の id と trial_ends_on（列は変えないので止める前と同じ）を返す。
 // 組織の中の表は触らない（change_logs は別の batch() で、定期処理が appendScheduledChangeLog で書く）
@@ -21,7 +21,8 @@ export async function suspendExpiredTrials(
     db.statement((q) =>
       q
         .updateTable('organizations')
-        .set({ suspended_at: stamp, updated_at: stamp })
+        // 理由は trial（買って支払いが反映されたら自動で再開できる停止。Issue #1907）
+        .set({ suspended_at: stamp, suspension_cause: 'trial', updated_at: stamp })
         .where('suspended_at', 'is', null)
         .where('trial_ends_on', 'is not', null)
         .where('trial_ends_on', '<', today)

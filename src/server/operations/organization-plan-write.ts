@@ -5,6 +5,7 @@
 // 変更の履歴（組織の DB の change_logs）は、呼び出し側が返した changes を、自分の操作として別の batch() で書く
 import { isPurgeDue, utcDateOf } from '../../shared/operations/operator/index.ts';
 import { contractLimits, type BillingInterval, type TeamPlan } from '../../shared/organization-plan.ts';
+import { autoResumableCauses, isAutoResumableSuspension } from '../../shared/suspension-cause.ts';
 import {
   previousStatementChanged,
   purgeDueInDatabase,
@@ -28,7 +29,8 @@ const activeBillingAdmin = (eb: ExpressionBuilder<CommonTables, 'organizations'>
   );
 
 // 契約を変える人。運用者（停止中も書ける）、組織の管理者、承諾済みの請求管理者（担当を読む文と書く文の両方で確かめる）、
-// Stripe の webhook（Issue #1902。支払いが済んだサブスクリプションを契約へ反映する。停止中は書かない）。
+// Stripe の webhook（Issue #1902。支払いが済んだサブスクリプションを契約へ反映する。停止中は書かないが、自動で再開できる停止
+// （suspension_cause が trial か billing で、purge_on が空）だけは、契約と一緒に再開する。Issue #1907）。
 // 省ける引数にすると、請求管理者の確認の渡し忘れが型で見つからないので、必ず渡させる。
 // stripe は、反映する Stripe のイベントの created（ISO）と、その組織に結んだ顧客とサブスクリプションの ID を持つ。書く batch() の先頭で
 // stripe_customers の行が同じ顧客と同じサブスクリプションで、subscription_event_at が空かこの値以下のときだけ更新し、
@@ -70,6 +72,7 @@ async function readOrganizationRow(
           'organizations.trial_ends_on',
           'organizations.suspended_at',
           'organizations.purge_on',
+          'organizations.suspension_cause',
           purgeDueInDatabase().as('due_in_database'),
           'organization_contracts.plan',
           'organization_contracts.billing_interval',
@@ -105,10 +108,13 @@ export type PlanWriteResult = {
   member_limit: number;
   attachment_quota_bytes: number;
   trial_ends_on: string | null;
-  // 書いたときの変わった列の前後の値。何も書かなかった（今と同じ契約で、上限も契約から決まる値と一致した）ときは null
+  // 書いたときの変わった列の前後の値。何も書かなかった（今と同じ契約で、上限も契約から決まる値と一致した）ときは null。
+  // 停止を解いて書いたとき（resumed）は、契約が今と同じなら空のオブジェクトになりうる
   changes: Record<string, readonly [unknown, unknown]> | null;
   // Stripe の反映で、記録より古いイベントのために書かなかった（Issue #1902）
   stale?: true;
+  // Stripe の反映で、停止を解いた（Issue #1907）。前の停止の日時と理由。履歴に再開の行を残すのは呼び出し側
+  resumed?: { suspended_at: string; suspension_cause: string };
 };
 
 // 順: 1. 解約で消す予定日を過ぎた組織（Worker の now() の UTC の日付か、D1 の date('now') のどちらかで purge_on が今日より前）は
@@ -124,7 +130,9 @@ export type PlanWriteResult = {
 //      上限だけが変わらないようにするため。添付ファイルの上限を上げたら、容量の通知の日時を空に戻す（80% の通知をやり直す）
 //    Stripe の webhook（Issue #1902）は、この batch() の先頭に stripe_customers の順序の記録の条件付きの UPDATE を足し、契約の文と
 //    organizations の文は、直前の文が当たったときだけ書く。当たらなければ（記録より古いイベント）何も書かず stale を返す。
-//    expected は見ず、停止中は書かない（停止中を許すのは運用者だけ）。契約が今と同じでも、順序の記録だけは進める
+//    expected は見ない。停止中は書かない（停止中を許すのは運用者だけ）が、Stripe だけは自動で再開できる停止（trial か billing の理由で、
+//    purge_on が空）なら、契約と一緒に organizations の suspended_at と suspension_cause を空にして再開する（契約が今と同じでも再開する。
+//    書く文の条件は、読んだ suspended_at のまま、理由が trial か billing、purge_on が空）。契約が今と同じで再開もしないときも、順序の記録だけは進める
 // 4. 契約が書けていなければ（読んだ後に別の人が先に変えた）409
 // 5. 履歴に残す変わった列の前後の値を返す（書くのは呼び出し側）
 export async function writeOrganizationPlan(
@@ -135,7 +143,7 @@ export async function writeOrganizationPlan(
   at: Date,
   // 誰が変えるか。運用者だけが停止中も切り替えられる（再開はしない）。組織の管理者と請求管理者は停止中は変えない。
   // 請求管理者は、書く文にも、そのアカウントが今も承諾済みの担当者であることを条件に置く。
-  // Stripe は expected を見ず（支払いが済んだ今の契約で上書きする）、停止中は書かない
+  // Stripe は expected を見ず（支払いが済んだ今の契約で上書きする）、停止中は書かない（自動で再開できる停止は再開して書く）
   writer: PlanWriter,
 ): Promise<PlanWriteResult> {
   const allowSuspended = writer.kind === 'operator';
@@ -166,6 +174,9 @@ export async function writeOrganizationPlan(
   const due =
     current.suspended_at !== null && (isPurgeDue(current.purge_on, at) || Number(current.due_in_database) === 1);
   if (due) throw new ApiError(409, 'purge_due');
+  // Stripe が停止中の組織に書くのは、自動で再開できる停止だけ（運用者の停止、理由の無い停止、消す予定日のある停止は書かない）
+  const resuming = stripeWriter !== undefined && current.suspended_at !== null;
+  if (resuming && !isAutoResumableSuspension(current)) throw new ApiError(403, 'organization_suspended');
   if (current.kind === 'personal') throw new ApiError(409, 'conflict', { reason: 'personal_organization' });
   const { contract } = current;
   const next = {
@@ -184,6 +195,7 @@ export async function writeOrganizationPlan(
     contract.custom_member_limit === next.custom_member_limit &&
     contract.custom_attachment_quota_bytes === next.custom_attachment_quota_bytes;
   if (
+    !resuming &&
     sameTerms &&
     current.member_limit === limits.member_limit &&
     current.attachment_quota_bytes === limits.attachment_quota_bytes
@@ -223,7 +235,14 @@ export async function writeOrganizationPlan(
       eb('organizations.attachment_quota_bytes', '=', current.attachment_quota_bytes),
       allowSuspended
         ? eb.or([eb('organizations.suspended_at', 'is', null), purgeNotDue(today)])
-        : eb('organizations.suspended_at', 'is', null),
+        : resuming
+          ? // 読んだ停止のまま（読んだ後に運用者が理由を変える、予定日を付ける、再開するといずれも書かない）
+            eb.and([
+              eb('organizations.suspended_at', '=', current.suspended_at!),
+              eb('organizations.suspension_cause', 'in', [...autoResumableCauses]),
+              eb('organizations.purge_on', 'is', null),
+            ])
+          : eb('organizations.suspended_at', 'is', null),
       ...(billingAccountId === undefined ? [] : [activeBillingAdmin(eb, billingAccountId)]),
     ]);
   // Stripe の書き込みは、直前の順序の文が当たったときだけ契約を書く（changes() は直前の文の件数）
@@ -290,6 +309,7 @@ export async function writeOrganizationPlan(
           member_limit: limits.member_limit,
           attachment_quota_bytes: limits.attachment_quota_bytes,
           trial_ends_on: null,
+          ...(resuming ? { suspended_at: null, suspension_cause: null } : {}),
           ...(raised ? { attachment_quota_warned_at: null, attachment_quota_warning_pending_at: null } : {}),
           updated_at: stamp,
         })
@@ -370,5 +390,9 @@ export async function writeOrganizationPlan(
     attachment_quota_bytes: limits.attachment_quota_bytes,
     trial_ends_on: null,
     changes,
+    // resuming は停止中を読んだときだけ真で、そのとき suspended_at と suspension_cause は空でない（上の確認と書く文の条件）
+    ...(resuming
+      ? { resumed: { suspended_at: current.suspended_at!, suspension_cause: current.suspension_cause! } }
+      : {}),
   };
 }

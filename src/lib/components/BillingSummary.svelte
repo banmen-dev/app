@@ -12,7 +12,9 @@
   // 契約の語は組織の管理のプランの節（PlanDetails.svelte）と同じ。個別契約は人数と標準容量も添える（planTermsText）。
   // チーム用の組織は、定額プランと支払いの周期を「プランを変える」で自分で変えられる（onchange。docs/requirements.md の「請求管理者」）。
   // 追加容量と個別の契約は運用者が変えるので、問い合わせの案内を出す（組織の管理のプランの節と同じ）。
-  // 請求を始めている間（checkout_enabled）は、ベータの間は無料である案内を出さない（変えるときは Stripe の支払いの画面へ移る）
+  // 請求を始めている間（checkout_enabled）は、ベータの間は無料である案内を出さない（変えるときは Stripe の支払いの画面へ移る）。
+  // 解約かお試しの期限切れで止まった組織（repurchase）は、停止中の案内の下に「プランを買い直す」を置き、同じ Checkout のダイアログを開く
+  // （支払いが済むと自動で再開する。運用者の停止と、消す予定日のある停止には出さない）
   type Summary = OutputOf<typeof billingOrganizationSummary>;
   let { summary, onchange }: { summary: Summary; onchange?: (trigger: HTMLElement) => void } = $props();
 
@@ -22,6 +24,7 @@
   const changeable = $derived(
     summary.kind === 'team' && !custom && summary.state === 'active' && onchange !== undefined,
   );
+  const repurchasable = $derived(summary.repurchase && summary.state === 'suspended' && onchange !== undefined);
   const extras = $derived(
     contract === null
       ? []
@@ -140,3 +143,11 @@
     )}
   </span>
 </div>
+{#if repurchasable}
+  <div class="form-actions">
+    <button class="btn" type="button" onclick={(event) => onchange?.(event.currentTarget)}>
+      {t('billingRepurchaseAction')}
+    </button>
+  </div>
+  <p class="props-note">{t('billingRepurchaseNote', { organization: t('organization') })}</p>
+{/if}

@@ -6,6 +6,7 @@ import { isPurgeDue } from '../../shared/operations/operator/organization-suspen
 import { billingOrganizationState, type billingOrganizationSummary } from '../../shared/operations/billing.ts';
 import type { OrganizationKind } from '../../shared/organization-kind.ts';
 import type { BillingInterval, OrganizationPlan } from '../../shared/organization-plan.ts';
+import { isAutoResumableSuspension } from '../../shared/suspension-cause.ts';
 import { stripeCheckoutEnabled } from '../billing/stripe-config.ts';
 import { ApiError } from '../errors.ts';
 import { commonDb, orgDb, type CommonDb } from './entries.ts';
@@ -32,6 +33,7 @@ async function readOrganization(common: CommonDb, slug: string, accountId: strin
           'organizations.kind',
           'organizations.suspended_at',
           'organizations.purge_on',
+          'organizations.suspension_cause',
           'organizations.trial_ends_on',
           'organizations.member_limit',
           'organizations.attachment_quota_bytes',
@@ -79,6 +81,7 @@ export async function readBillingOrganizationSummary(
   ]);
   if (!(await stillActive(common, organization.id, slug, accountId))) throw new ApiError(404, 'not_found');
   const suspended = organization.suspended_at !== null;
+  const checkoutEnabled = stripeCheckoutEnabled(env);
   return {
     // 列の CHECK が守る値
     kind: organization.kind as OrganizationKind,
@@ -103,6 +106,13 @@ export async function readBillingOrganizationSummary(
     attachment_quota_bytes: organization.attachment_quota_bytes,
     usage: { seats_used: seats.size, attachment_used_bytes: Number(storage?.bytes ?? 0) },
     // プランの変更を Stripe Checkout で行うか（請求のフラグがオンで、キーと Price の対応が揃っているとき。Issue #1902）
-    checkout_enabled: stripeCheckoutEnabled(env),
+    checkout_enabled: checkoutEnabled,
+    // 買い直して自動で再開できるか（Issue #1907）。解約かお試しの期限切れで止まり、消す予定日が無い、請求を始めている
+    // チーム用の組織（個別の契約でない）。真なら画面は「プランを買い直す」を出す
+    repurchase:
+      checkoutEnabled &&
+      organization.kind === 'team' &&
+      organization.plan !== 'custom' &&
+      isAutoResumableSuspension(organization),
   };
 }

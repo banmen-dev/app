@@ -1,6 +1,8 @@
 // Stripe の顧客と受けたイベントの共通の表（stripe_customers、stripe_events。Issue #1901）。
 // どちらも共通の表だけを触り、組織の中の表とは同じ batch() に混ぜない。組織の ID は、呼び出し側が確かめた値を渡す
+import { sql } from 'kysely';
 import { commonDb } from './entries.ts';
+import { previousStatementChanged } from './previous-statement.ts';
 
 export type StripeCustomerLink = { organizationId: string; customerId: string; at: Date };
 export type StripeCustomerLinkResult =
@@ -112,6 +114,8 @@ async function settledLink(env: Env, link: StripeCustomerLink): Promise<StripeCu
 
 // 組織に結んだ顧客の行に、サブスクリプションの ID を記録する（Checkout の完了とサブスクリプションのイベント。Issue #1902）。
 // 顧客が組織に結ばれていて、まだ ID が無いか同じ ID の行だけを更新する（別のサブスクリプションの ID で上書きしない）。
+// 記録が空の行には、順序の印（subscription_event_at）が空か、eventAt より古いときだけ書く（解約で記録を空にした後に、遅れて届いた
+// 終わったサブスクリプションのイベントで記録し直さない。Issue #1907）。同じ ID が既に記録されている行は、印に関わらず書いてよい。
 // 同じ ID が別の組織の行にあれば、一意の索引に当たらないよう何も書かない。書かなかったら false。
 // ID の形が sub_ でなければ RangeError（呼び出し側が先に形を確かめる）
 export async function recordStripeSubscription(
@@ -130,7 +134,13 @@ export async function recordStripeSubscription(
         .where('organization_id', '=', record.organizationId)
         .where('stripe_customer_id', '=', record.customerId)
         .where((eb) =>
-          eb.or([eb('stripe_subscription_id', 'is', null), eb('stripe_subscription_id', '=', record.subscriptionId)]),
+          eb.or([
+            eb.and([
+              eb('stripe_subscription_id', 'is', null),
+              eb.or([eb('subscription_event_at', 'is', null), eb('subscription_event_at', '<', record.eventAt)]),
+            ]),
+            eb('stripe_subscription_id', '=', record.subscriptionId),
+          ]),
         )
         .where((eb) =>
           eb.not(
@@ -170,6 +180,79 @@ export async function advanceStripeSubscriptionEventAt(
     ),
   ]);
   return result.changes > 0;
+}
+
+// Stripe でサブスクリプションが終わった（customer.subscription.deleted。Issue #1907）。共通の DB の1回の batch() で、
+// 1. stripe_customers の、組織、顧客、サブスクリプションの ID が合う行の記録を空にし、順序の印を「今の値とこのイベントの
+//    eventAt の新しい方」にする（印を戻さない。解約のイベントが印より古くても記録は空にする）
+// 2. 直前の文が当たったときだけ、organizations の、停止していないチーム用の組織を、at で一時的に止める（suspension_cause は billing、
+//    purge_on は空のまま）。個別の契約（organization_contracts.plan = 'custom'）の組織は止めない。契約の行は消さない
+// ended は記録を空にできたか（記録した ID が読んだ後に変わっていれば false で、止めない）、suspended は止めたか
+export async function endStripeSubscription(
+  env: Env,
+  end: { organizationId: string; customerId: string; subscriptionId: string; eventAt: string; at: Date },
+): Promise<{ ended: boolean; suspended: boolean }> {
+  const db = commonDb(env);
+  const stamp = end.at.toISOString();
+  const [ended, suspended] = await db.batch([
+    db.statement((q) =>
+      q
+        .updateTable('stripe_customers')
+        .set({
+          stripe_subscription_id: null,
+          // 印は新しい方を残す（ISO の日時は文字列の比べで順序が合う）
+          subscription_event_at: sql<string>`max(coalesce(subscription_event_at, ${end.eventAt}), ${end.eventAt})`,
+          updated_at: stamp,
+        })
+        .where('organization_id', '=', end.organizationId)
+        .where('stripe_customer_id', '=', end.customerId)
+        .where('stripe_subscription_id', '=', end.subscriptionId),
+    ),
+    db.statement((q) =>
+      q
+        .updateTable('organizations')
+        .where(previousStatementChanged)
+        .set({ suspended_at: stamp, suspension_cause: 'billing', updated_at: stamp })
+        .where('id', '=', end.organizationId)
+        .where('suspended_at', 'is', null)
+        .where('kind', '=', 'team')
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('organization_contracts')
+                .select('organization_contracts.organization_id')
+                .where('organization_contracts.organization_id', '=', end.organizationId)
+                .where('organization_contracts.plan', '=', 'custom'),
+            ),
+          ),
+        ),
+    ),
+  ]);
+  return { ended: ended.changes > 0, suspended: suspended.changes > 0 };
+}
+
+// 組織に結んだ顧客、記録したサブスクリプションの ID、順序の印（subscription_event_at）。結ばれていなければ null
+export async function stripeSubscriptionRecordOf(
+  env: Env,
+  organizationId: string,
+): Promise<{ customerId: string; subscriptionId: string | null; eventAt: string | null } | null> {
+  const db = commonDb(env);
+  const row = await db.first(
+    db.statement((q) =>
+      q
+        .selectFrom('stripe_customers')
+        .select(['stripe_customer_id', 'stripe_subscription_id', 'subscription_event_at'])
+        .where('organization_id', '=', organizationId),
+    ),
+  );
+  return row === undefined
+    ? null
+    : {
+        customerId: row.stripe_customer_id,
+        subscriptionId: row.stripe_subscription_id,
+        eventAt: row.subscription_event_at,
+      };
 }
 
 export async function organizationIdOfStripeCustomer(env: Env, customerId: string): Promise<string | null> {

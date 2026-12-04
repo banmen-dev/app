@@ -15,10 +15,14 @@ export type StripeChangeLog = {
   action?: 'update' | 'suspend' | 'resume';
 };
 
-// 組織そのものへの update（workspace_id は空）。
+// 組織そのものへの update、suspend、resume（workspace_id は空）。複数の行（契約の変更と再開）は、同じ batch() で書く。
 // 呼び出し側の確認に頼らず、この関数の中でも、共通の表で組織が Stripe の顧客に結ばれていることを確かめてから書く
 // （Stripe に結ばれていない組織へ、Stripe の履歴を書かせない）。結ばれていなければ書かずに投げる
-export async function appendStripeChangeLog(env: Env, organizationId: string, entry: StripeChangeLog): Promise<void> {
+export async function appendStripeChangeLog(
+  env: Env,
+  organizationId: string,
+  entries: StripeChangeLog | readonly StripeChangeLog[],
+): Promise<void> {
   const common = commonDb(env);
   const linked = await common.first(
     common.statement((q) =>
@@ -27,21 +31,23 @@ export async function appendStripeChangeLog(env: Env, organizationId: string, en
   );
   if (linked === undefined) throw new Error('Stripe の顧客に結ばれていない組織に、Stripe の履歴を書こうとした');
   const db = orgDb(env, issueVerifiedOrganization(organizationId));
-  await db.batch([
-    db.statement((q) =>
-      q.insertInto('change_logs').values({
-        id: uuidv7(entry.at.getTime()),
-        organization_id: db.organizationId,
-        workspace_id: null,
-        actor_user_id: null,
-        operator: null,
-        billing_account_id: null,
-        entity_type: 'organization',
-        entity_id: db.organizationId,
-        action: 'update',
-        changes_json: JSON.stringify(entry.changes),
-        created_at: entry.at.toISOString(),
-      }),
+  await db.batch(
+    (Array.isArray(entries) ? (entries as readonly StripeChangeLog[]) : [entries as StripeChangeLog]).map((entry) =>
+      db.statement((q) =>
+        q.insertInto('change_logs').values({
+          id: uuidv7(entry.at.getTime()),
+          organization_id: db.organizationId,
+          workspace_id: null,
+          actor_user_id: null,
+          operator: null,
+          billing_account_id: null,
+          entity_type: 'organization',
+          entity_id: db.organizationId,
+          action: entry.action ?? 'update',
+          changes_json: JSON.stringify(entry.changes),
+          created_at: entry.at.toISOString(),
+        }),
+      ),
     ),
-  ]);
+  );
 }

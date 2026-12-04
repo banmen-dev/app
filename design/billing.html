@@ -36,7 +36,7 @@ const ORGS = {
   fujino: { name: "藤野工房", plan: null, members: 15, quota: "30 GB", seats: 4, storage: "1.3 GB", state: "billingStateActive", trial: "2026-12-21 09:00" },
   kaede: { name: "楓工房", plan: "スモール", interval: "月払い", extras: null, members: 3, quota: "10 GB", seats: 3, storage: "6.8 GB", state: "billingStateCancelled", purge: "2026-11-20", purgeDue: true },
   sakura: { name: "桜商会", plan: "個別", interval: "年払い", custom: { members: "120", quota: "200" }, extras: "+50 GB × 1 口", members: 120, quota: "250 GB", seats: 98, storage: "201.4 GB", state: "billingStateSuspended" },
-  hinata: { name: "日向工房", plan: null, members: 15, quota: "30 GB", seats: 6, storage: "2.4 GB", state: "billingStateSuspended", trial: "2026-11-21 09:00", trialExpired: true },
+  hinata: { name: "日向工房", plan: null, members: 15, quota: "30 GB", seats: 6, storage: "2.4 GB", state: "billingStateSuspended", trial: "2026-11-21 09:00", trialExpired: true, repurchase: true },
   own: { name: t("personalOrganizationName"), slug: "minato-own", personal: true, plan: "パーソナル", interval: "月払い", extras: "+10 GB × 1 口", members: 1, quota: "11 GB", seats: 1, storage: "2.1 GB", state: "billingStateActive" },
 };
 const terms = (org) => t("planTerms").replace("{plan}", org.plan).replace("{interval}", org.interval);
@@ -44,6 +44,7 @@ const stateChip = (org) => chip(t(org.state), org.state === "billingStateActive"
 const planChip = (org) => org.plan === null ? chip(t("operatorPlanNone")) : chip(org.plan);
 // チーム用で個別でなく、利用中の組織だけ、組織の管理と同じ「プランを変える」を出す（停止中は変えられない）
 const changeable = (org) => !org.personal && !org.custom && org.state === "billingStateActive";
+// お試しの期限切れか解約で止まった組織（repurchase）は、停止中の案内の下に「プランを買い直す」を出す（支払いが済むと自動で再開する）
 const summary = (org) => `<section class="gate-sheet">
   ${title("billingSummary", org.name)}
   <dl class="props">
@@ -59,6 +60,8 @@ const summary = (org) => `<section class="gate-sheet">
   ${changeable(org) ? `<p class="props-note">${t("orgPlanBetaFree")}</p>
   <div class="form-actions"><button class="btn" type="button" data-dialog="adminChangePlan">${t("orgPlanChangeAction")}</button></div>` : ""}
   <div class="callout is-info">${icon("mail")}<span>${t(org.personal ? "orgPlanContactPersonal" : org.custom ? "orgPlanContactCustom" : org.state === "billingStateActive" ? "orgPlanContactExtra" : "orgPlanContact")}</span></div>
+  ${org.repurchase ? `<div class="form-actions"><button class="btn" type="button" data-dialog="adminChangePlan">${t("billingRepurchaseAction")}</button></div>
+  <p class="props-note">${t("billingRepurchaseNote")}</p>` : ""}
 </section>`;
 // 契約と使用量だけが読めなかったとき。担当者の紙はそのまま出す
 const summaryFailed = (org) => `<section class="gate-sheet">

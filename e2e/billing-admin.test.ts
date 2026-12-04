@@ -39,6 +39,7 @@ const summary = {
   attachment_quota_bytes: 50 * 1024 ** 3,
   usage: { seats_used: 12, attachment_used_bytes: Math.round(38.25 * 1024 ** 3) },
   checkout_enabled: false,
+  repurchase: false,
 };
 // 一覧の行の名前は、組織名にプランと利用の状態の印を続けたもの
 const organizationLink = new RegExp(`^${organization.name} `);

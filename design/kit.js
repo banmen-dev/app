@@ -239,6 +239,9 @@
     billingUsageStorage: '{used} / {quota}',
     billingUsageNote:
       '使用量は{organization}全体の合計です。人数は招待中の人を含み、容量は添付ファイルと Wiki（過去の版を含む）の合計です。',
+    // 解約かお試しの期限切れで止まった組織を、請求管理者がプランを買い直して自動で再開する（#1907）
+    billingRepurchaseAction: 'プランを買い直す',
+    billingRepurchaseNote: '支払いが済むと、{organization}は使えるようになります。',
     // 契約の表示（請求画面の見本が使う。組織の管理の画面の見本は文を直に書いている）
     orgTrialEndsOn: '{datetime} ごろに止まります',
     orgPlanTermsLabel: '契約',

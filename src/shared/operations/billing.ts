@@ -91,6 +91,9 @@ export const billingOrganizationSummary = defineOperation({
     usage: z.object({ seats_used: z.number().int(), attachment_used_bytes: z.number().int() }),
     // プランの変更を Stripe Checkout で行うか（Issue #1902）。false なら billing-plan-change で直接変える
     checkout_enabled: z.boolean(),
+    // 停止中の組織を、プランを買い直して自動で再開できるか（Issue #1907）。解約かお試しの期限切れで止まり、消す予定日が無く、
+    // checkout_enabled が真のチーム用の組織（個別の契約でない）で true。運用者の停止、消す予定日のある停止は false
+    repurchase: z.boolean(),
   }),
 });
 // 承諾済みの請求管理者が、担当組織の契約を定額プランと支払いの周期に変える。規則は組織の管理者の organization-plan-change と同じ
@@ -122,7 +125,7 @@ export const billingPlanChange = defineOperation({
 export const billingCheckoutStart = defineOperation({
   name: 'billing-checkout-start',
   description:
-    '承諾済みの請求管理者が、担当組織の定額プランと支払いの周期を選んで Stripe Checkout を作り、移る先の URL を返す。請求を始めていなければ 404。サブスクリプションを持つ組織、自分用、個別の契約の組織は 409',
+    '承諾済みの請求管理者が、担当組織の定額プランと支払いの周期を選んで Stripe Checkout を作り、移る先の URL を返す。請求を始めていなければ 404。サブスクリプションを持つ組織、自分用、個別の契約の組織は 409。停止中の組織は、解約かお試しの期限切れで止まり消す予定日が無い停止（買い直しで自動で再開する）のほかは 403',
   mode: 'write',
   rateLimit: { max: 10, windowSeconds: 600 },
   permission: 'login',
