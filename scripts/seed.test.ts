@@ -179,8 +179,10 @@ describe('pnpm db:seed', () => {
           cwd: root,
           env,
           encoding: 'utf8',
+          // wrangler の出力（マイグレーションの表と seed の結果）は 1MiB の既定を超える。超えると子を止めて status が null になる
+          maxBuffer: 64 * 1024 * 1024,
         });
-        assert.equal(result.status, 0, `${round}回目: ${result.stderr}`);
+        assert.equal(result.status, 0, `${round}回目: ${result.error?.message ?? ''} ${result.stderr}`);
       }
       const query = `SELECT
         (SELECT count(*) FROM organizations) AS organizations,
