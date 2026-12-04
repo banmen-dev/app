@@ -65,3 +65,10 @@ export function stripeCheckoutEnabled(env: Env): boolean {
     STRIPE_INTERVALS.every((interval) => stripePriceId(env, plan, interval) !== null),
   );
 }
+
+// 組織の管理者に開くカスタマーポータルの設定（プランの変更だけを有効にしたもの）の ID（Issue #1903）。
+// STRIPE_PORTAL_ADMIN_CONFIGURATION が /^bpc_[A-Za-z0-9]+$/ に合えば返し、ほかは null（組織の管理者の入口を出さない）
+export function stripePortalAdminConfiguration(env: Env): string | null {
+  void env;
+  throw new Error('未実装');
+}

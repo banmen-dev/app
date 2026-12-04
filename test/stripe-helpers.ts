@@ -14,16 +14,27 @@ export const FAKE_STRIPE_PRICES = JSON.stringify({
   'pro:yearly': 'price_FAKEproYearly',
 });
 
-const STRIPE_KEYS = ['STRIPE_BILLING_ENABLED', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'STRIPE_PRICES'] as const;
+// 組織の管理者に開くカスタマーポータルの設定（プランの変更だけ）の架空の ID（Issue #1903）
+export const FAKE_STRIPE_PORTAL_ADMIN_CONFIGURATION = 'bpc_FAKE1903admin';
+
+const STRIPE_KEYS = [
+  'STRIPE_BILLING_ENABLED',
+  'STRIPE_SECRET_KEY',
+  'STRIPE_WEBHOOK_SECRET',
+  'STRIPE_PRICES',
+  'STRIPE_PORTAL_ADMIN_CONFIGURATION',
+] as const;
 type StripeKey = (typeof STRIPE_KEYS)[number];
 
-// 請求をオンにし、架空のキーとシークレットを持つ env。上書きに undefined を渡すと、その値を env から外す（未設定）
+// 請求をオンにし、架空のキーとシークレットを持つ env。上書きに undefined を渡すと、その値を env から外す（未設定）。
+// 組織の管理者用のカスタマーポータルの設定（STRIPE_PORTAL_ADMIN_CONFIGURATION）は、既定では外す（渡したときだけ置く）
 export function stripeEnv(overrides: Partial<Record<StripeKey, string | undefined>> = {}): Env {
   const values: Record<StripeKey, string | undefined> = {
     STRIPE_BILLING_ENABLED: 'true',
     STRIPE_SECRET_KEY: FAKE_STRIPE_SECRET_KEY,
     STRIPE_WEBHOOK_SECRET: FAKE_STRIPE_WEBHOOK_SECRET,
     STRIPE_PRICES: FAKE_STRIPE_PRICES,
+    STRIPE_PORTAL_ADMIN_CONFIGURATION: undefined,
     ...overrides,
   };
   const env = Object.assign({}, testEnv) as unknown as Record<string, unknown>;

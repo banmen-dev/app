@@ -23,6 +23,7 @@ import { syncConnection, type SyncResult } from '../import/sync.ts';
 import { ApiError } from '../errors.ts';
 import { stripeBillingEnabled, stripeCheckoutEnabled } from '../billing/stripe-config.ts';
 import { startCheckout } from './checkout-start.ts';
+import { startPortal } from './portal-start.ts';
 import {
   readOrganizationWithContract,
   writeOrganizationPlan,
@@ -68,6 +69,8 @@ export type OrganizationTools = {
   // 管理者が自分の組織の Checkout を作り、移る先の URL を返す（Stripe の呼び出しは env のキーで行い、契約は書かない）。
   // 請求のフラグがオフなら 404。停止中は 403、自分用、個別の契約、サブスクリプションを持つ組織は 409 の conflict
   startCheckout(input: { plan: SelfServePlan; billing_interval: BillingInterval }, at: Date): Promise<{ url: string }>;
+  // 管理者が自分の組織の Stripe のカスタマーポータル（プランの変更だけ）を開き、移る先の URL を返す（Issue #1903）
+  startPortal(): Promise<{ url: string }>;
   // 組織の管理者が選ぶ、取り込み元の応答の保存設定
   readSourcePayloadSetting(): Promise<boolean>;
   updateSourcePayloadSetting(stores: boolean): Promise<void>;
@@ -162,6 +165,8 @@ export function organizationTools(
       admin(() =>
         startCheckout(env, importFetcher, { slug, ...input }, { kind: 'admin', organizationId: db.organizationId }, at),
       ),
+    startPortal: () =>
+      admin(() => startPortal(env, importFetcher, { slug }, { kind: 'admin', organizationId: db.organizationId })),
     readSourcePayloadSetting: () =>
       admin(async () => {
         const common = commonDb(env);

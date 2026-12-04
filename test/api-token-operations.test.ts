@@ -319,6 +319,7 @@ describe('Cookie セッション専用の操作', () => {
       'billing-invitation-respond',
       'billing-organization-summary',
       'billing-plan-change',
+      'billing-portal-start',
       'consent-record',
       'create-my-organization',
       'create-personal-organization',

@@ -137,6 +137,20 @@ export const billingCheckoutStart = defineOperation({
   }),
   output: z.object({ url: z.string() }),
 });
+// 承諾済みの請求管理者が、担当組織の Stripe のカスタマーポータル（支払い方法、請求書と領収書、解約、プランの変更）を開く（Issue #1903）。
+// 戻り先は請求の画面に固定する。請求を始めていなければ 404、担当外、承諾待ち、解除済み、無い組織は 404、
+// Stripe の顧客が結ばれていない組織は 409（no_customer）。停止中の組織でも開ける。Stripe の失敗は 503 の unavailable
+export const billingPortalStart = defineOperation({
+  name: 'billing-portal-start',
+  description:
+    '承諾済みの請求管理者が、担当組織の Stripe のカスタマーポータル（支払い方法、請求書と領収書、解約、プランの変更）のセッションを作り、移る先の URL を返す。請求を始めていなければ 404。Stripe の顧客が結ばれていない組織は 409',
+  mode: 'write',
+  rateLimit: { max: 10, windowSeconds: 600 },
+  permission: 'login',
+  cookieOnly: true,
+  input: z.object({ slug }),
+  output: z.object({ url: z.string() }),
+});
 export const billingAdminInvite = defineOperation({
   name: 'billing-admin-invite',
   description: '担当組織の請求管理者を指名する',

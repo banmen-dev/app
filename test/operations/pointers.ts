@@ -50,6 +50,14 @@ export const operatorGithub = createFakeGithub();
 export const patGithub = createFakePatGithub();
 export const registryFetcher: typeof fetch = async (input, init) => {
   const request = new Request(input, init);
+  // カスタマーポータルを開く操作（Issue #1903）が呼ぶ Stripe。架空のポータルの URL を返す
+  if (request.url === 'https://api.stripe.com/v1/billing_portal/sessions') {
+    return Response.json({
+      id: 'bps_FAKEregistry',
+      object: 'billing_portal.session',
+      url: 'https://billing.stripe.com/p/session/test_FAKEregistry',
+    });
+  }
   // Checkout を作る操作（Issue #1902）が呼ぶ Stripe。架空の Checkout の URL を返す
   if (new URL(request.url).origin === 'https://api.stripe.com') {
     return Response.json({
@@ -186,6 +194,26 @@ async function prepareDelegatees(target: Target): Promise<void> {
 }
 
 // 請求の組織外操作用に、呼ぶ本人へ独立した請求権限だけを用意する。
+// 組織に架空の Stripe の顧客（と、subscribed ならサブスクリプション）を結ぶ。同じ組織に2回呼んでも1行のまま（Issue #1903）
+async function linkStripeCustomer(organizationId: string, subscribed: boolean): Promise<void> {
+  const db = commonDb(env);
+  const suffix = organizationId.replaceAll('-', '');
+  await db.batch([
+    db.statement((q) =>
+      q
+        .insertInto('stripe_customers')
+        .values({
+          organization_id: organizationId,
+          stripe_customer_id: `cus_FAKEregistry${suffix}`,
+          stripe_subscription_id: subscribed ? `sub_FAKEregistry${suffix}` : null,
+          created_at: '2026-11-01T00:00:00.000Z',
+          updated_at: '2026-11-01T00:00:00.000Z',
+        })
+        .onConflict((conflict) => conflict.column('organization_id').doNothing()),
+    ),
+  ]);
+}
+
 async function billingFor(caller: Person, status: 'active' | 'pending' = 'active') {
   const organization = await createOrganization();
   const db = commonDb(env);
@@ -229,6 +257,12 @@ export const pointers: Pointers = {
     plan: 'team',
     billing_interval: 'monthly',
   }),
+  // 請求のフラグをオンにした env で呼ぶ（chunks.ts の envFor）。Stripe の顧客を結んだ担当組織のポータルを開く
+  'billing-portal-start': async (_target, caller) => {
+    const { organization } = await billingFor(caller);
+    await linkStripeCustomer(organization.id, false);
+    return { slug: organization.slug };
+  },
   'billing-admin-invite': async (_target, caller) => ({
     slug: (await billingFor(caller)).organization.slug,
     account_id: (await createAccount()).id,
@@ -470,6 +504,12 @@ export const pointers: Pointers = {
   'organization-plan-change': { noReference: { plan: 'team', billing_interval: 'monthly', expected: null } },
   // 請求のフラグをオンにした env で呼ぶ（chunks.ts の envFor）。URL の slug の組織に Checkout を作る
   'organization-checkout-start': { noReference: { plan: 'team', billing_interval: 'monthly' } },
+  // 請求のフラグと組織の管理者用のポータルの設定を置いた env で呼ぶ（chunks.ts の envFor）。URL の slug の組織に
+  // Stripe の顧客とサブスクリプションを結んでおき、その組織のポータルを開く
+  'organization-portal-start': {
+    noReference: {},
+    prepare: async (target) => linkStripeCustomer(target.organization.id, true),
+  },
   // 組織のユーザーの管理。呼ぶたびに対象の組織に別の人を作る（別の組織の対象を渡すと、その組織の人を指して 404）
   'user-list': { noReference: {} },
   'user-admin-update': async (target) => ({

@@ -44,6 +44,9 @@ describe('organization の契約と上限', () => {
       seats_used: 1,
       // 請求のフラグがオフ（testEnv の既定）なので、プランの変更は直接（Issue #1902）
       checkout_enabled: false,
+      // 請求のフラグがオフなので、ポータルの入口は出さない（Issue #1903）
+      portal: false,
+      subscribed: false,
     });
   });
 
@@ -65,6 +68,9 @@ describe('organization の契約と上限', () => {
       seats_used: 1,
       // 請求のフラグがオフ（testEnv の既定）なので、プランの変更は直接（Issue #1902）
       checkout_enabled: false,
+      // 請求のフラグがオフなので、ポータルの入口は出さない（Issue #1903）
+      portal: false,
+      subscribed: false,
     });
 
     await changePlan(
@@ -86,6 +92,9 @@ describe('organization の契約と上限', () => {
       seats_used: 1,
       // 請求のフラグがオフ（testEnv の既定）なので、プランの変更は直接（Issue #1902）
       checkout_enabled: false,
+      // 請求のフラグがオフなので、ポータルの入口は出さない（Issue #1903）
+      portal: false,
+      subscribed: false,
     });
     // 有料のプランにした時点でお試しは終わる
     expect(after.trial).toBeNull();
@@ -130,6 +139,9 @@ describe('organization の契約と上限', () => {
       seats_used: 1,
       // 請求のフラグがオフ（testEnv の既定）なので、プランの変更は直接（Issue #1902）
       checkout_enabled: false,
+      // 請求のフラグがオフなので、ポータルの入口は出さない（Issue #1903）
+      portal: false,
+      subscribed: false,
     });
   });
 

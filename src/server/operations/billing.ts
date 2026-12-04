@@ -7,6 +7,7 @@ import {
   billingOrganizationSummary,
   billingPlanChange,
   billingCheckoutStart,
+  billingPortalStart,
   operatorBillingAdminInvite,
 } from '../../shared/operations/billing.ts';
 import { now } from '../../shared/clock.ts';
@@ -103,6 +104,10 @@ export const billingPlanChangeOperation = implement(billingPlanChange, async ({ 
 export const billingCheckoutStartOperation = implement(billingCheckoutStart, async ({ account, input }) =>
   account.startBillingCheckout(input, now()),
 );
+// 請求管理者のカスタマーポータルの作成（billing-portal-start。Issue #1903）。規則と順は portal-start.ts
+export const billingPortalStartOperation = implement(billingPortalStart, async ({ account, input }) =>
+  account.startBillingPortal(input),
+);
 export const operatorBillingAdminInviteOperation = implement(
   operatorBillingAdminInvite,
   async ({ db, accountId, input }) => inviteBillingAdministrator(db, input, accountId, now(), true),
@@ -116,5 +121,6 @@ export const billingOperations = [
   billingAdminRemoveOperation,
   billingPlanChangeOperation,
   billingCheckoutStartOperation,
+  billingPortalStartOperation,
   operatorBillingAdminInviteOperation,
 ];
