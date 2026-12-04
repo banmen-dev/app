@@ -36,10 +36,9 @@ test.beforeEach(async ({ page }) => {
     } else await call.passThrough();
   });
 });
-function sample() {
+function sample(story = STORY) {
   const board = structuredClone(SAMPLE_BOARD);
-  board.columns[1]!.tasks[0]!.story = STORY;
-  board.columns[3]!.tasks[0]!.story = STORY;
+  for (const column of [0, 1, 3]) board.columns[column]!.tasks[0]!.story = { ...story };
   return board;
 }
 
@@ -49,9 +48,11 @@ test('親名のポインタとフォーカスで列をまたいで強調し、UR
   baseURL,
 }) => {
   await signIn(context, baseURL, 'admin');
-  await mockOperation(page, sprintBoard, { slug: 'aoba' }, sample());
+  const story = { ...STORY, issue_key: 'SCRUM-2' };
+  await mockOperation(page, sprintBoard, { slug: 'aoba' }, sample(story));
   await page.goto(PATH);
-  const parents = page.getByRole('button', { name: `課題で絞り込む: ${STORY.title}`, exact: true });
+  const parents = page.getByRole('button', { name: `課題で絞り込む: ${story.issue_key} ${story.title}`, exact: true });
+  await expect(parents.first()).toHaveAccessibleDescription('ストーリー');
   await parents.first().hover();
   await expect(page.locator('.card.is-story-highlighted')).toHaveCount(3);
   await expect(page.locator('.card.is-story-dimmed')).toHaveCount(1);

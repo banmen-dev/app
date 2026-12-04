@@ -123,15 +123,16 @@
   function place(): void {
     if (!button || !list) return;
     const margin = 8;
+    const gap = 4;
     const rect = button.getBoundingClientRect();
-    const width = list.offsetWidth;
-    const room = window.innerHeight - 2 * margin;
-    list.style.maxHeight = `${room}px`;
+    list.style.maxHeight = `${window.innerHeight - 2 * margin}px`;
     list.style.overflowY = 'auto';
-    const height = Math.min(list.scrollHeight, room);
-    const below = window.innerHeight - rect.bottom - margin;
-    const top = height <= below ? rect.bottom + 4 : Math.max(margin, rect.top - height - 4);
-    const left = Math.min(Math.max(margin, rect.right - width), window.innerWidth - width - margin);
+    const { width, height } = list.getBoundingClientRect();
+    const top =
+      rect.bottom + gap + height <= window.innerHeight - margin
+        ? rect.bottom + gap
+        : Math.max(margin, rect.top - gap - height);
+    const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin));
     list.style.top = `${top}px`;
     list.style.left = `${left}px`;
   }
