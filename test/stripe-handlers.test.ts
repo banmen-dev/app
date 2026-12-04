@@ -260,10 +260,11 @@ afterEach(() => {
 const loggedLines = () => logSpies.flatMap((spy) => spy.mock.calls.map((call) => call.map(String).join(' ')));
 
 describe('処理の一覧と既定の載せ方', () => {
-  test('stripeEventHandlers は Checkout の完了とサブスクリプションの作成・更新だけを持つ（削除は持たない）', () => {
+  test('stripeEventHandlers は Checkout の完了とサブスクリプションの作成・更新・削除（Issue #1907）だけを持つ', () => {
     expect(Object.keys(stripeEventHandlers()).sort()).toEqual([
       'checkout.session.completed',
       'customer.subscription.created',
+      'customer.subscription.deleted',
       'customer.subscription.updated',
     ]);
   });

@@ -11,6 +11,8 @@ export type StripeChangeLog = {
   // `{"列名": [前, 後]}`
   changes: Readonly<Record<string, readonly [unknown, unknown]>>;
   at: Date;
+  // 履歴の action。契約の反映は update、解約の停止は suspend、買い直しの再開は resume（Issue #1907）。省けば update
+  action?: 'update' | 'suspend' | 'resume';
 };
 
 // 組織そのものへの update（workspace_id は空）。

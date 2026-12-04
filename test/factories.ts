@@ -43,34 +43,36 @@ export type OrganizationFixture = Row<CommonTables, 'organizations'> & {
 
 export async function createOrganization(overrides: Partial<Row<CommonTables, 'organizations'>> = {}) {
   const id = overrides.id ?? uuidv7();
-  // 作った人のアカウントとお試しの期限は、渡さなければ列を省いて NULL にする（運用者が作った組織の形）
-  const row: Omit<Row<CommonTables, 'organizations'>, 'created_by_account_id' | 'trial_ends_on'> &
-    Partial<Pick<Row<CommonTables, 'organizations'>, 'created_by_account_id' | 'trial_ends_on'>> = {
-    id,
-    slug: `org-${id.slice(-8)}`,
-    name: '青葉工房',
-    kind: 'team',
-    suspended_at: null,
-    purge_on: null,
-    member_limit: 15,
-    attachment_quota_bytes: 32212254720,
-    attachment_quota_warned_at: null,
-    attachment_quota_warning_pending_at: null,
-    attachment_quota_check_pending_at: null,
-    attachment_quota_check_generation: 0,
-    stores_source_payload: 0,
-    source_payload_generation: 0,
-    source_payload_cleanup_due_at: null,
-    created_by_operator: 'github:9000000000000001',
-    created_at: AT,
-    updated_at: AT,
-    ...overrides,
-  };
+  // 作った人のアカウントとお試しの期限、停止の理由は、渡さなければ列を省いて NULL にする（運用者が作った組織の形）
+  const row: Omit<Row<CommonTables, 'organizations'>, 'created_by_account_id' | 'trial_ends_on' | 'suspension_cause'> &
+    Partial<Pick<Row<CommonTables, 'organizations'>, 'created_by_account_id' | 'trial_ends_on' | 'suspension_cause'>> =
+    {
+      id,
+      slug: `org-${id.slice(-8)}`,
+      name: '青葉工房',
+      kind: 'team',
+      suspended_at: null,
+      purge_on: null,
+      member_limit: 15,
+      attachment_quota_bytes: 32212254720,
+      attachment_quota_warned_at: null,
+      attachment_quota_warning_pending_at: null,
+      attachment_quota_check_pending_at: null,
+      attachment_quota_check_generation: 0,
+      stores_source_payload: 0,
+      source_payload_generation: 0,
+      source_payload_cleanup_due_at: null,
+      created_by_operator: 'github:9000000000000001',
+      created_at: AT,
+      updated_at: AT,
+      ...overrides,
+    };
   const db = commonDb(env);
   await db.run(db.statement((q) => q.insertInto('organizations').values(row)));
   return {
     created_by_account_id: null,
     trial_ends_on: null,
+    suspension_cause: null,
     ...row,
     verified: verifiedOrganizationForTest(row.id),
   } satisfies OrganizationFixture;

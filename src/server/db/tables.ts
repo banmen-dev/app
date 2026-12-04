@@ -94,6 +94,8 @@ export const commonTableColumns = {
     kind: textDefault,
     suspended_at: textOrNull,
     purge_on: textOrNull,
+    // migrations/0061_add_organization_suspension_cause.sql で足した。停止の理由（'operator'、'trial'、'billing'）。停止していなければ NULL
+    suspension_cause: textOrNull,
     member_limit: integerDefault,
     attachment_quota_bytes: integerDefault,
     attachment_quota_warned_at: textOrNull,

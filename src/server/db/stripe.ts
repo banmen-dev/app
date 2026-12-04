@@ -116,7 +116,8 @@ async function settledLink(env: Env, link: StripeCustomerLink): Promise<StripeCu
 // ID の形が sub_ でなければ RangeError（呼び出し側が先に形を確かめる）
 export async function recordStripeSubscription(
   env: Env,
-  record: { organizationId: string; customerId: string; subscriptionId: string; at: Date },
+  // eventAt は、記録させたイベントの created（ISO）。記録が空の行には、順序の印（subscription_event_at）より新しいときだけ書く（Issue #1907）
+  record: { organizationId: string; customerId: string; subscriptionId: string; eventAt: string; at: Date },
 ): Promise<boolean> {
   if (!STRIPE_SUBSCRIPTION_ID.test(record.subscriptionId))
     throw new RangeError('Stripe のサブスクリプションの ID の形が合わない');
