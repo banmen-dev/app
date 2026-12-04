@@ -6,8 +6,7 @@
 import { env } from 'cloudflare:workers';
 import { afterEach, beforeEach, describe, expect, test, vi, type MockInstance } from 'vitest';
 import { createApp } from '../src/server/app.ts';
-import { lastBillingAdministrations } from '../src/server/db/billing.ts';
-import { commonDb } from '../src/server/db/index.ts';
+import { commonDb, lastBillingAdministrations } from '../src/server/db/index.ts';
 import { implementedOperations } from '../src/server/operations/index.ts';
 import {
   billingAdminInvite,
@@ -159,13 +158,7 @@ describe('担当者の交代で Stripe の顧客と契約が組織に残る', ()
     // 交代は Stripe を呼ばない（通知先のメールは本人がポータルで変える）
     expect(sent).toEqual([]);
 
-    const summary = await ok(
-      app,
-      next.person,
-      billingOrganizationSummary,
-      { slug: organization.slug },
-      stripeEnv(),
-    );
+    const summary = await ok(app, next.person, billingOrganizationSummary, { slug: organization.slug }, stripeEnv());
     expect(summary).toEqual(expect.objectContaining({ portal: true, subscribed: true }));
     const opened = await ok(app, next.person, billingPortalStart, { slug: organization.slug }, stripeEnv());
     expect(opened.url).toBe(PORTAL_URL);

@@ -20,6 +20,12 @@ const writableOrganization = (organizationId: string | ReturnType<typeof sql.ref
   SELECT 1 FROM organizations WHERE id = ${organizationId} AND (suspended_at IS NULL OR ${purgeNotDue(at.toISOString().slice(0, 10))})
 )`;
 
+// 承諾済みの担当者を0人にできない組織: 契約の行があるか、Stripe の顧客が結ばれている（支払い方法、請求書、解約を扱う人を残す。#1904）
+const needsBillingAdministrator = (organizationId: string | ReturnType<typeof sql.ref>) => sql<boolean>`(
+  EXISTS (SELECT 1 FROM organization_contracts WHERE organization_id = ${organizationId})
+  OR EXISTS (SELECT 1 FROM stripe_customers WHERE organization_id = ${organizationId})
+)`;
+
 // 指名元が現在も権限を持つことを、読むときと書くときの両方で検査する。
 // 運用者の初回指名は、誰かが承諾した時点で残りも失効する。
 function validInvitation(table: 'b' | 'billing_administrators') {
@@ -364,7 +370,7 @@ export async function removeBillingAdministrator(
   if (!target) throw new ApiError(404, 'not_found');
   // 同じ UPDATE 内で数えるので、2人の同時の自己解除でも契約中の担当者は残る。
   const retainsAdministrator = sql<boolean>`(billing_administrators.status <> 'active'
-    OR NOT EXISTS (SELECT 1 FROM organization_contracts WHERE organization_id = ${organization.id})
+    OR NOT ${needsBillingAdministrator(organization.id)}
     OR (SELECT count(*) FROM billing_administrators AS remaining WHERE remaining.organization_id = ${organization.id} AND remaining.status = 'active') > 1)`;
   const [result] = await db.batch([
     db.statement((q) =>
@@ -393,4 +399,28 @@ export async function removeBillingAdministrator(
     ),
   ]);
   if (result.changes === 0) throw new ApiError(409, 'conflict');
+}
+
+// このアカウントが、承諾済みの担当者を0人にできない組織（契約か Stripe の顧客がある）の、ただ1人の承諾済みの担当者である組織。
+// 退会（#1790）は、これが空でないうちは断る（担当者の解除と同じ条件。交代は追加指名、承諾、解除で行う）。#1904
+export async function lastBillingAdministrations(db: CommonDb, accountId: string) {
+  return db.rows(
+    db.statement((q) =>
+      q
+        .selectFrom('billing_administrators as b')
+        .innerJoin('organizations as o', 'o.id', 'b.organization_id')
+        .select(['o.id', 'o.slug', 'o.name'])
+        .where('b.account_id', '=', accountId)
+        .where('b.status', '=', 'active')
+        .where(needsBillingAdministrator(sql.ref('b.organization_id')))
+        .where(
+          sql<boolean>`NOT EXISTS (
+            SELECT 1 FROM billing_administrators AS other
+            WHERE other.organization_id = b.organization_id AND other.account_id <> b.account_id AND other.status = 'active'
+          )`,
+        )
+        .orderBy('o.name')
+        .orderBy('o.id'),
+    ),
+  );
 }

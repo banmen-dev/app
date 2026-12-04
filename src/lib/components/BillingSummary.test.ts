@@ -121,6 +121,8 @@ const withPortal = (overrides: Partial<PortalSummary> = {}): PortalSummary => ({
 const PORTAL_ACTION = '支払いを管理する';
 const PORTAL_NOTE = '支払い方法、請求書と領収書、解約は Stripe の画面で行います。';
 const PORTAL_PLAN_NOTE = 'プランの変更も Stripe の画面で行います。';
+const PORTAL_EMAIL_NOTE =
+  '請求のメールの送り先も Stripe の画面で変えます。担当を引き継いだら、自分のメールアドレスに変えてください。';
 
 test('portal が真なら「支払いを管理する」ボタンと、Stripe の画面で行うことの案内を出す', () => {
   const body = portalBodyOf(withPortal());
@@ -162,4 +164,11 @@ test('停止中の組織でも portal が真なら「支払いを管理する」
     expect(body, state).toContain(PORTAL_ACTION);
     expect(body, state).not.toContain('プランを変える');
   }
+});
+
+// 担当者の交代（Issue #1904）。通知先のメールは新しい担当者がポータルで自分で変えるので、ポータルの入口に案内を添える
+test('portal が真なら、引き継いだら請求のメールの送り先を自分のものに変える案内を出し、偽なら出さない', () => {
+  expect(portalBodyOf(withPortal())).toContain(PORTAL_EMAIL_NOTE);
+  expect(portalBodyOf(withPortal({ portal: false }))).not.toContain(PORTAL_EMAIL_NOTE);
+  expect(portalBodyOf(withPortal(), { portal: false })).not.toContain(PORTAL_EMAIL_NOTE);
 });
