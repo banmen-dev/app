@@ -157,6 +157,8 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 | `FEEDBACK_GITHUB_APP_ID` | フィードバックを起票する GitHub App の App ID（下の「フィードバックの GitHub App」） |
 | `FEEDBACK_GITHUB_PRIVATE_KEY` | 同じ App の秘密鍵を PKCS#8 の PEM に直したもの（改行を含めた全体） |
 | `FEEDBACK_GITHUB_INSTALLATION_ID` | 同じ App を banmen-dev/app に入れたときのインストールの ID |
+| `STRIPE_SECRET_KEY` | Stripe の API のキー（下の「Stripe」）。請求を始めるまで入れない。テストモードのキー（`sk_test_`）だけを手元とプレビューに入れる |
+| `STRIPE_WEBHOOK_SECRET` | Stripe の webhook の署名のシークレット（`whsec_`。下の「Stripe」） |
 
 `GITHUB_CLIENT_ID` と `GITHUB_CLIENT_SECRET` の決まり。
 
@@ -323,6 +325,30 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 - 暗号文は、`connection-credential:` に接続の ID を続けた文字列を認証データにするので、接続の ID を決めてから暗号化する。別の接続の行へ写しても復号できない
 - JSON に同じ版を2回書くと、後ろの鍵が黙って採られ、前の鍵で書いた暗号文が復号できなくなる。鍵を足すときは、必ず新しい版（今の最大より大きい整数）で足し、同じ版を書き換えない
 - 鍵は git、ログ、Issue、PR に書かない。失った鍵の暗号文は復号できないので、各自が認証情報を登録し直す。鍵の入れ替えの手順は下の「鍵の入れ替え」
+
+### Stripe
+
+決済は Stripe にまかせ、購入は Stripe Checkout、支払い方法・請求書・解約は Stripe のカスタマーポータル、結果は webhook で契約へ反映する（人の決定、2026-12-03。#1901）。ベータの間は連携の土台（請求のフラグ、Stripe を呼ぶ client、webhook の受け口、顧客とイベントの共通の表）だけを入れ、**請求は止めたまま置く**。正式の開始で有効にする。
+
+- 請求のフラグは `wrangler.jsonc` の vars の `STRIPE_BILLING_ENABLED`（既定 `"false"`）。`"true"` のときだけオンで、空、`"TRUE"`、`"1"`、未設定はすべてオフ。オフの間は Stripe を一切呼ばず（fetch しない）、webhook の受け口 `POST /api/billing/stripe/webhook` は、シークレットも署名も見ずに 404 の `not_found` を返す。**本番はオフのまま置く。フラグを `"true"` に替える版は、正式の開始の Release でだけ出す**（この Issue の Release では替えない）。`wrangler secret put` で `STRIPE_*` を入れても、フラグがオフなら何も起きない
+- シークレットは2つ。`wrangler secret put STRIPE_SECRET_KEY` と `wrangler secret put STRIPE_WEBHOOK_SECRET`（か、ダッシュボードの Worker の Settings → Variables and Secrets で Type を `Secret`。`Variable` で入れると Workers Builds の次のデプロイで消える。上の「シークレット」）。値は git、ログ、Issue、PR に書かない。フラグがオンでもシークレットが空か未設定なら、webhook は 503 の `unavailable`、Stripe の client は作らない（呼ばない）。`/api/health` は Stripe を検査しない
+- API の版。client は `Stripe-Version` を送らず、Stripe のアカウントの既定の版に従う（`src/server/billing/stripe-client.ts`）。既定の版は、ダッシュボード（Developers → Overview の API version）で上げるまで変わらない。上げるときは、先にテストモードで上げ、Checkout とポータルの流れと webhook の処理を通して、応答とイベントの形が変わっていないかを確かめてから、本番（ライブモード）を上げる。webhook のイベントの形も、登録の Endpoint の API version で決まるので、同じ順で上げる
+- Price の対応は vars の `STRIPE_PRICES`（JSON の文字列）。キーは `team:monthly`、`team:yearly`、`business:monthly`、`business:yearly`、値は Stripe の Price の ID（`price_` で始まる）。Price の ID は秘密でないので vars に置く。形が合わないキーは対応なしとして扱い、例外にしない
+
+webhook の登録（Stripe のダッシュボード → Developers → Webhooks → Add endpoint。本番とテストモードは別に登録する）。
+
+1. Endpoint URL に `https://banmen.ucan-lab.workers.dev/api/billing/stripe/webhook`（独自ドメインへ移した後はそのドメイン。上の「ドメインへ移す」で直す）を入れる
+2. 受けるイベントは、契約へ反映する Issue が使うものだけを選ぶ（処理を持たない type は記録だけして（`is_handled = 0`）200 を返す。後から処理を足した type は、その ID の再送（Stripe の自動の再送か、ダッシュボードの Resend）で処理する。再送の期限の3日を過ぎた分は届かないので、処理を足す Issue で Stripe の API から読み直す手順を決める）
+3. 作ると表示される Signing secret（`whsec_`）を `STRIPE_WEBHOOK_SECRET` に入れる。本番のシークレットにはライブモードの登録の値、手元とプレビューにはテストモードの値だけを入れる。取り違えると、署名が合わず 400 になる
+4. Stripe のダッシュボードの「Send test webhook」で送り、200 が返ることを確かめる（フラグがオンの環境だけ。オフなら 404 で、受け口が無いのと同じ）
+
+受け口の決まり（`src/server/billing/stripe-webhook.ts`）。
+
+- 署名は `Stripe-Signature`（`t=<UNIX秒>,v1=<hex>`）。`HMAC-SHA256(シークレット, "<t>.<生の本文>")` が `v1` のどれかと一致し、`t` と今の差が300秒以内のときだけ通す。無い、形が崩れている、合わない、古い、未来すぎるときは 400 の `invalid_input`（`details` なし）。本文は256KiBまで（超えたら 413）。Origin とセッションは見ない
+- 同じイベントの ID の2回目は、処理を呼ばずに 200。処理が投げたら 500 にして記録せず、Stripe が再送する
+- ログは1行の JSON（`source: "stripe_webhook"`、`requestId`、`result`（`handled`、`ignored`、`duplicate`）、`eventId`、`type`、`organizationId`）だけで、本文、顧客のメール、署名、キーは出さない。Stripe のダッシュボードの Webhooks の配信の履歴で、各イベントの応答の status を見られる。400 が続くときは、シークレットの取り違え（本番とテストモード）と、Worker の時計のずれを疑う
+
+シークレットを入れ替えるときは、Stripe のダッシュボードの Webhooks で「Roll secret」し、猶予の間（Stripe は古いシークレットの署名も一時的に並べて送る。`v1` が複数並ぶ形も受ける）に新しいシークレットを入れる。Stripe のキーが漏れたと分かったら、Stripe のダッシュボードで直ちに roll してから入れ替える。
 
 ### ログインのレート制限が見る IP
 
@@ -689,6 +715,7 @@ WHERE tbl = 'tasks' AND idx = 'tasks_workspace_tray';
 - `scripts/deploy.ts` の `PRODUCTION_URL`（煙のテストが叩く URL）
 - `wrangler.jsonc` の `vars` の `PUBLIC_ORIGIN`（更新系の API の Origin の検査。新しい URL と一致しない呼び出しは 403 になる。https の URL だけを入れる。http の URL（手元のループバックのホスト以外）を入れると、`/api/health` を含むすべての API が 500 になり、煙のテストで見つかる）
 - GitHub OAuth App の Redirect URI（`<新しい URL>/api/auth/github/callback`）と、Google の OAuth クライアントの承認済みのリダイレクト URI（`<新しい URL>/api/auth/google/callback`）を、新しい URL に直す（上の「GitHub OAuth App」と「Google の OAuth クライアント」）。アプリが開始のときに渡す `redirect_uri` は `PUBLIC_ORIGIN` から作るので、登録の URL と完全に合わないと、Google の同意画面が `redirect_uri_mismatch` を出す
+- Stripe のダッシュボードの Webhooks の Endpoint URL（テストモードと本番の両方）を `<新しい URL>/api/billing/stripe/webhook` に直す（下の「Stripe」）。古い URL への POST は転送されても Stripe が追わないので、直さないとイベントが届かない
 - 運用者が作った招待の URL（`<公開 URL>/invite#<秘密>`）は、古いドメインを指したまま残る。移した後は、まだ結ばれていない指名（運用者の一覧で「指名済み、ログイン待ち」と「期限切れ」）を、新しいドメインで作り直す
 - ほかに直すもの（Cookie）は `docs/development.md` の「Cloudflare のアカウントとドメイン」
 
@@ -1050,7 +1077,7 @@ Wiki の削除したページの題・本文・過去版は、削除日時から
 
 ### 解約した組織のデータを消す
 
-解約で停止し、消す予定日を過ぎた組織の D1 の行を、すべて消す。消すのは、組織の中のすべての表の、その組織の行と、共通の表にある請求管理者の変更履歴（`billing_admin_events`）、請求管理者の指名（`billing_administrators`）、組織の契約（`organization_contracts`）の行と、最後に `organizations` の行。手順は人が手元（上の「手元の準備」）で実行する。Claude のセッションと自動のデプロイは `--remote` の `wrangler d1` を実行しない。
+解約で停止し、消す予定日を過ぎた組織の D1 の行を、すべて消す。消すのは、組織の中のすべての表の、その組織の行と、共通の表にある請求管理者の変更履歴（`billing_admin_events`）、請求管理者の指名（`billing_administrators`）、組織の契約（`organization_contracts`）、Stripe の顧客との対応（`stripe_customers`）の行と、最後に `organizations` の行。Stripe 側の顧客とサブスクリプションは消さないので、先に Stripe で解約を済ませておく。手順は人が手元（上の「手元の準備」）で実行する。Claude のセッションと自動のデプロイは `--remote` の `wrangler d1` を実行しない。
 
 消さないもの。
 
@@ -1059,7 +1086,7 @@ Wiki の削除したページの題・本文・過去版は、削除日時から
 
 消した行は戻せない。Time Travel（上の「DB を戻す」。直近30日まで）は DB の全体を戻し、その後に書かれたほかの組織のデータも失うので、この組織だけを戻す手段にはならない。一方で、消した後も最大30日は、Time Travel に消す前の状態が残る。この組織のデータが D1 から跡形もなく無くなるのは、消してから30日後。
 
-Wiki、お気に入り（`favorites`）、依頼先（`delegatees`）、タスクの前後関係（`task_dependencies`）、組織の契約（`organization_contracts`）、請求管理者の指名と変更履歴（`billing_administrators`、`billing_admin_events`）の表を足した版以降は、コードを戻した場合も削除に使うスクリプトは現行版を使う。これらの表を知らない古い版のスクリプトは外部キーで止まるため使わない。お気に入りは Wiki のページやタスクなどの対象より先に、タスクの前後関係はタスクより先に、依頼先はタスクを消した後、請求管理者の変更履歴・指名と契約は組織を消す前に消す。
+Wiki、お気に入り（`favorites`）、依頼先（`delegatees`）、タスクの前後関係（`task_dependencies`）、組織の契約（`organization_contracts`）、請求管理者の指名と変更履歴（`billing_administrators`、`billing_admin_events`）、Stripe の顧客との対応（`stripe_customers`）の表を足した版以降は、コードを戻した場合も削除に使うスクリプトは現行版を使う。これらの表を知らない古い版のスクリプトは外部キーで止まるため使わない。お気に入りは Wiki のページやタスクなどの対象より先に、タスクの前後関係はタスクより先に、依頼先はタスクを消した後、請求管理者の変更履歴・指名と契約と Stripe の顧客との対応は組織を消す前に消す。
 
 この手順を本番で初めて使う前に、#406（外部キーの子の列の索引）を済ませる。#406 が無いと、親の行を消す文が子の表を全組織の分まで読み、DB が大きいと1文が時間の上限に当たる。
 

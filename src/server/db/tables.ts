@@ -122,6 +122,21 @@ export const commonTableColumns = {
     created_at: text,
     updated_at: text,
   },
+  // migrations/0059_add_stripe_tables.sql で足した。組織と Stripe の顧客の1対1の対応
+  stripe_customers: {
+    organization_id: text,
+    stripe_customer_id: text,
+    stripe_subscription_id: textOrNull,
+    created_at: text,
+    updated_at: text,
+  },
+  // migrations/0059_add_stripe_tables.sql で足した。処理を終えた webhook のイベント（2回目を飛ばす）
+  stripe_events: {
+    id: text,
+    type: text,
+    is_handled: integerDefault,
+    received_at: text,
+  },
 } as const;
 
 export const organizationTableColumns = {

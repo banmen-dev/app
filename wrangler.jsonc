@@ -26,7 +26,13 @@
     "IMPORT_SYNC_CRON": "*/15 * * * *",
     // 公開する URL。更新系の API の Origin の検査に使う。scripts/dev.ts が pnpm dev と pnpm preview の画面の URL に上書きする。
     // Worker の名前か独自ドメインを変えるときに直す（docs/operations.md）
-    "PUBLIC_ORIGIN": "https://banmen.ucan-lab.workers.dev"
+    "PUBLIC_ORIGIN": "https://banmen.ucan-lab.workers.dev",
+    // Stripe の請求のフラグ。"true" のときだけオン（それ以外はオフ）。オフの間は Stripe を一切呼ばず、webhook の受け口は 404。
+    // 本番はオフのまま置き、正式の開始で有効にする（docs/operations.md の「Stripe」）
+    "STRIPE_BILLING_ENABLED": "false",
+    // プランと支払いの周期を Stripe の Price の ID に対応させる JSON の文字列。キーは team:monthly、team:yearly、
+    // business:monthly、business:yearly、値は price_ で始まる ID。Price の ID は秘密でないので vars に置く。空のままなら対応なし
+    "STRIPE_PRICES": ""
   },
   // database_id を替えるときは scripts/preview-config.ts の PRODUCTION_DATABASE_ID も同じ ID にする。替えた版を出した時点で本番は
   // その D1 に切り替わり、空の D1 なら全マイグレーションを当てた空の本番になる。データを写し終えてから出す

@@ -1,0 +1,138 @@
+// Stripe の顧客と受けたイベントの共通の表（stripe_customers、stripe_events。Issue #1901）。
+// どちらも共通の表だけを触り、組織の中の表とは同じ batch() に混ぜない。組織の ID は、呼び出し側が確かめた値を渡す
+import { commonDb } from './entries.ts';
+
+export type StripeCustomerLink = { organizationId: string; customerId: string; at: Date };
+export type StripeCustomerLinkResult =
+  'linked' | 'already_linked' | 'customer_taken' | 'organization_linked_elsewhere' | 'organization_not_found';
+
+const STRIPE_CUSTOMER_ID = /^cus_[A-Za-z0-9]+$/;
+
+// 受けたイベントの ID があるか。ID はそのままの値で比べる（=）
+export async function hasStripeEvent(env: Env, id: string): Promise<boolean> {
+  return (await stripeEventState(env, id)) !== 'none';
+}
+
+// 受けたイベントの状態。none は未記録、handled は処理を呼んだ、ignored は処理を持たない type で記録だけした
+export async function stripeEventState(env: Env, id: string): Promise<'none' | 'handled' | 'ignored'> {
+  const db = commonDb(env);
+  const row = await db.first(
+    db.statement((q) => q.selectFrom('stripe_events').select('is_handled').where('id', '=', id)),
+  );
+  if (row === undefined) return 'none';
+  return row.is_handled === 1 ? 'handled' : 'ignored';
+}
+
+// 初めての ID だけ記録する。同じ ID の2回目は行を変えず duplicate。handled を省くと処理を呼んだ記録（1）にする
+export async function recordStripeEvent(
+  env: Env,
+  event: { id: string; type: string; at: Date; handled?: boolean },
+): Promise<'recorded' | 'duplicate'> {
+  const db = commonDb(env);
+  const [result] = await db.batch([
+    db.statement((q) =>
+      q
+        .insertInto('stripe_events')
+        .values({
+          id: event.id,
+          type: event.type,
+          is_handled: event.handled === false ? 0 : 1,
+          received_at: event.at.toISOString(),
+        })
+        .onConflict((oc) => oc.doNothing()),
+    ),
+  ]);
+  return result.changes === 0 ? 'duplicate' : 'recorded';
+}
+
+// 記録だけした行（処理を持たない type だったもの）を、後から足した処理を呼んだ後に処理済みにする
+export async function markStripeEventHandled(env: Env, id: string): Promise<void> {
+  const db = commonDb(env);
+  await db.batch([db.statement((q) => q.updateTable('stripe_events').set({ is_handled: 1 }).where('id', '=', id))]);
+}
+
+// 組織と Stripe の顧客を1対1で結ぶ。結果は内部の分岐に使う値で、利用者への応答にそのまま出さない
+// （customer_taken は別の組織の顧客があることを伝えてしまう。別の組織の ID は無いときと同じ 404 にする決まり）。同じ組で2回目は already_linked、顧客が別の組織に結ばれていれば customer_taken、
+// 組織が別の顧客に結ばれていれば organization_linked_elsewhere（どちらも何も変えない）。
+// 読んでから書く間に別のリクエストが先に結んだときは、一意の制約で書かれず（changes が 0）、読み直して結果を決める
+// 組織が無ければ（消された組織の古い ID など）organization_not_found。顧客の ID が cus_ の形でなければ RangeError を投げる
+// （呼び出し側の誤りで、Stripe から届いた値は先に形を確かめる）。組織と顧客の両方が別に結ばれているときは organization_linked_elsewhere
+export async function linkStripeCustomer(env: Env, link: StripeCustomerLink): Promise<StripeCustomerLinkResult> {
+  if (!STRIPE_CUSTOMER_ID.test(link.customerId)) throw new RangeError('Stripe の顧客の ID の形が合わない');
+  const settled = await settledLink(env, link);
+  if (settled !== undefined) return settled;
+  // 無い組織に INSERT すると外部キーの例外になるので、先に確かめる（消す手順は停止から日を置いてから流すので、確かめてから書く間に消えることは考えない）
+  if (!(await organizationExists(env, link.organizationId))) return 'organization_not_found';
+  const db = commonDb(env);
+  const at = link.at.toISOString();
+  const [result] = await db.batch([
+    db.statement((q) =>
+      q
+        .insertInto('stripe_customers')
+        .values({
+          organization_id: link.organizationId,
+          stripe_customer_id: link.customerId,
+          stripe_subscription_id: null,
+          created_at: at,
+          updated_at: at,
+        })
+        .onConflict((oc) => oc.doNothing()),
+    ),
+  ]);
+  if (result.changes > 0) return 'linked';
+  // 先に結ばれていた。読み直すと必ず何かが見つかる
+  return (await settledLink(env, link)) ?? 'customer_taken';
+}
+
+// すでに結ばれている行から、結果を決める。どちらにも結ばれていなければ undefined（結べる）
+async function settledLink(env: Env, link: StripeCustomerLink): Promise<StripeCustomerLinkResult | undefined> {
+  const db = commonDb(env);
+  const byOrganization = await db.first(
+    db.statement((q) =>
+      q.selectFrom('stripe_customers').select('stripe_customer_id').where('organization_id', '=', link.organizationId),
+    ),
+  );
+  if (byOrganization !== undefined) {
+    return byOrganization.stripe_customer_id === link.customerId ? 'already_linked' : 'organization_linked_elsewhere';
+  }
+  const byCustomer = await db.first(
+    db.statement((q) =>
+      q.selectFrom('stripe_customers').select('organization_id').where('stripe_customer_id', '=', link.customerId),
+    ),
+  );
+  return byCustomer === undefined ? undefined : 'customer_taken';
+}
+
+export async function organizationIdOfStripeCustomer(env: Env, customerId: string): Promise<string | null> {
+  const db = commonDb(env);
+  const row = await db.first(
+    db.statement((q) =>
+      q.selectFrom('stripe_customers').select('organization_id').where('stripe_customer_id', '=', customerId),
+    ),
+  );
+  return row?.organization_id ?? null;
+}
+
+export async function stripeCustomerOf(
+  env: Env,
+  organizationId: string,
+): Promise<{ customerId: string; subscriptionId: string | null } | null> {
+  const db = commonDb(env);
+  const row = await db.first(
+    db.statement((q) =>
+      q
+        .selectFrom('stripe_customers')
+        .select(['stripe_customer_id', 'stripe_subscription_id'])
+        .where('organization_id', '=', organizationId),
+    ),
+  );
+  return row === undefined ? null : { customerId: row.stripe_customer_id, subscriptionId: row.stripe_subscription_id };
+}
+
+async function organizationExists(env: Env, organizationId: string): Promise<boolean> {
+  const db = commonDb(env);
+  const row = await db.first(
+    db.statement((q) => q.selectFrom('organizations').select('id').where('id', '=', organizationId)),
+  );
+  return row !== undefined;
+}

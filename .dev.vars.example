@@ -32,3 +32,11 @@ CONNECTION_CREDENTIAL_KEYS={"1":"Gkhpc3JTuUF2uZL5G4LpB7UChXFkJmgpQjpC7qzkpvw="}
 # API のすべてのリクエストが 500 になる（画面の資産は Worker を通らないので止まらない。デプロイの煙のテスト
 # /api/health が見つけて、前の版へ戻す）。pnpm dev と pnpm preview を開き直すと反映される
 # DEV_NOW=2026-10-26T10:00:00+09:00
+
+# Stripe のテストモードのキーと webhook のシークレット（請求のフラグ STRIPE_BILLING_ENABLED が "true" のときだけ使う。手元の既定はオフ）。
+# 入れるのはテストモードの値だけ（sk_test_ で始まるキー、`stripe listen` か Stripe のダッシュボード（テストモード）の whsec_）。
+# 本物のキー（sk_live_）は手元にもプレビューにも入れない。値は書かない。使い方は docs/operations.md の「Stripe」
+# 手元で請求をオンにするときだけ、次の行の # を外す（vars の既定 "false" を上書きする）
+# STRIPE_BILLING_ENABLED=true
+STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=

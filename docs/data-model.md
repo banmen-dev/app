@@ -1,6 +1,6 @@
 # Banmen データモデル
 
-状態: 確定。要件定義（`requirements.md`）を D1（SQLite）のテーブルに落としたもの。最初のマイグレーション（`migrations/0001_create_initial_tables.sql`）で、共通の6表と、一本道に要る組織の中の16表を作った。`organization_holidays` は `migrations/0004_add_organization_holidays.sql` で、`comments` は `migrations/0006_add_comments.sql` で、`sprint_entries` と `completions.previous_column_id` は `migrations/0008_add_sprint_entries.sql` で、`epic_party_members` と `thanks`（どちらも `migrations/0048_drop_game_tables.sql` で消した）は `migrations/0009_add_epic_party_members_and_thanks.sql` で、共通の表の `password_credentials` は `migrations/0010_add_password_credentials.sql`、`api_tokens` は `migrations/0012_add_api_tokens.sql`、`account_consents` は `migrations/0013_add_account_consents.sql` で足した（ここまでで共通の表は9表になった）。`account_profiles` は `migrations/0023_add_account_profiles.sql` で足した（共通の表は10表）。`organization_contracts` は `migrations/0028_add_organization_contracts.sql` で足した（共通の表は11表）。請求管理者と監査の `billing_administrators`・`billing_admin_events` を #1240 で足した（共通の表は13表）。組織の中の表の `user_avatars`（プロフィール画像）は `migrations/0034_add_user_avatars.sql` で足した（#1265）。残りの表は、使う機能の Issue でマイグレーションを足して作る
+状態: 確定。要件定義（`requirements.md`）を D1（SQLite）のテーブルに落としたもの。最初のマイグレーション（`migrations/0001_create_initial_tables.sql`）で、共通の6表と、一本道に要る組織の中の16表を作った。`organization_holidays` は `migrations/0004_add_organization_holidays.sql` で、`comments` は `migrations/0006_add_comments.sql` で、`sprint_entries` と `completions.previous_column_id` は `migrations/0008_add_sprint_entries.sql` で、`epic_party_members` と `thanks`（どちらも `migrations/0048_drop_game_tables.sql` で消した）は `migrations/0009_add_epic_party_members_and_thanks.sql` で、共通の表の `password_credentials` は `migrations/0010_add_password_credentials.sql`、`api_tokens` は `migrations/0012_add_api_tokens.sql`、`account_consents` は `migrations/0013_add_account_consents.sql` で足した（ここまでで共通の表は9表になった）。`account_profiles` は `migrations/0023_add_account_profiles.sql` で足した（共通の表は10表）。`organization_contracts` は `migrations/0028_add_organization_contracts.sql` で足した（共通の表は11表）。請求管理者と監査の `billing_administrators`・`billing_admin_events` を #1240 で足した（共通の表は13表）。Stripe の `stripe_customers`・`stripe_events` を `migrations/0059_add_stripe_tables.sql` で足した（#1901。共通の表は15表）。組織の中の表の `user_avatars`（プロフィール画像）は `migrations/0034_add_user_avatars.sql` で足した（#1265）。残りの表は、使う機能の Issue でマイグレーションを足して作る
 
 ## 決まりごと
 
@@ -64,7 +64,7 @@
 
 | 区分 | テーブル | 置き場所 |
 | --- | --- | --- |
-| 共通 | `accounts`、`account_profiles`、`account_logins`、`password_credentials`、`sessions`、`api_tokens`、`account_consents`、`oauth_states`、`rate_limits`、`organizations`、`organization_contracts`、`billing_administrators`、`billing_admin_events` | 共通の DB に1つだけ |
+| 共通 | `accounts`、`account_profiles`、`account_logins`、`password_credentials`、`sessions`、`api_tokens`、`account_consents`、`oauth_states`、`rate_limits`、`organizations`、`organization_contracts`、`billing_administrators`、`billing_admin_events`、`stripe_customers`、`stripe_events` | 共通の DB に1つだけ |
 | 組織の中 | それ以外のすべて | 組織が置かれた DB |
 
 添付ファイルの中身は D1 ではなく R2 に置く。`wrangler.jsonc` の binding は `ATTACHMENTS`、本番のバケット名は `banmen-attachments`。組織のデータ（添付ファイルとプロフィール画像）のキーの先頭は組織の ID なので、D1 を分けても R2 は分けずに済む。組織の ID で始まらないキーは、定期処理の進捗と成功時刻の `system/`、下のフィードバックの `feedback/`。プロフィール画像の中身も同じバケットに、`<組織の ID>/avatars/<users.id>/<画像の ID>` で置く（`user_avatars`）。組織の接頭辞の下に置くので、組織のデータを消す手順（`docs/operations.md`）で接頭辞ごと消える。
@@ -366,6 +366,38 @@
 - 契約のある組織の上限は、運用者が値で変えられない（`organization-quota-update` は 409 の `conflict`、`details` は `{ reason: 'plan_managed' }`）。契約と上限がずれないようにするため。
 - 契約を外して未契約に戻す操作は無い。解約は組織の停止（解約）で表し、契約の行は、解約した組織のデータを消す手順で `organizations` の行の直前に消す（`scripts/purge-organization-sql.ts`）。
 - `list-organizations`（運用者。各行）は `contract: { plan, billing_interval, extra_10gb_units, extra_50gb_units, custom_member_limit, custom_attachment_quota_bytes } | null` を返す。`organizations` と契約の表は、どちらも共通の表なので1つの文で左結合して読む（共通の表と組織の中の表は結合しない）。
+
+
+### stripe_customers・stripe_events（#1901）
+
+決済サービス Stripe とつなぐ土台の2表。どちらも共通の表で、組織の中の表と結合せず、同じ `batch()` にも混ぜない。ベータの間は請求のフラグ（`STRIPE_BILLING_ENABLED`、既定 `"false"`）がオフで、Stripe は呼ばず、行は作られない（`docs/operations.md` の「Stripe」）。購入は Stripe Checkout、支払い方法・請求書・解約は Stripe のカスタマーポータル、結果は webhook で契約へ反映する（人の決定、2026-12-03）。契約への反映は後の Issue で足し、この版は対応と受けたイベントの記録だけを持つ（マイグレーション `0059_add_stripe_tables.sql`）。
+
+`stripe_customers` は組織と Stripe の顧客の1対1の対応。行が無い組織は Stripe とつながっていない。
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| organization_id | TEXT | PK、FK organizations | |
+| stripe_customer_id | TEXT | NOT NULL、UNIQUE、`CHECK (stripe_customer_id GLOB 'cus_*' AND length(stripe_customer_id) > 4)` | Stripe の顧客の ID。1つの顧客は1つの組織だけに結ぶ |
+| stripe_subscription_id | TEXT | NULL 可、`CHECK` で `NULL` か `sub_` で始まる値（接頭辞だけは不可）。空でない値は部分一意索引（`stripe_customers_subscription`、`WHERE stripe_subscription_id IS NOT NULL`）で一意 | Stripe のサブスクリプションの ID。結ぶ前は NULL。NULL の行は何行でも置ける |
+| created_at、updated_at | TEXT | NOT NULL、`CHECK (length(x) = 24 AND x GLOB '????-??-??T??:??:??.???Z')` | ISO のミリ秒つきの UTC（`organization_contracts` と同じ形） |
+
+- 結ぶのは `linkStripeCustomer`（`src/server/db/stripe.ts`）。戻り値は `linked`、`already_linked`（同じ組織と同じ顧客の2回目。行を変えない）、`customer_taken`（顧客が別の組織に結ばれている）、`organization_linked_elsewhere`（組織が別の顧客に結ばれている。顧客も別の組織に結ばれているときもこちら）、`organization_not_found`（組織の行が無い）。後ろの3つは何も変えない。顧客の ID が `cus_` と英数字の形でなければ `RangeError` を投げる。戻り値は内部の分岐に使い、利用者への応答にそのまま出さない（別の組織の顧客があることを伝えないため）。読んでから書く間に別のリクエストが先に結んだときは、`ON CONFLICT DO NOTHING` で書かれず、読み直して結果を決める。顧客から組織は `organizationIdOfStripeCustomer`、組織から顧客と契約の ID は `stripeCustomerOf` で引く。
+- 組織の ID は呼び出し側が確かめた値を渡す（Checkout を始める操作は組織の管理者の権限を確かめてから結ぶ。webhook は署名を確かめてから、Stripe の顧客に持たせた組織の ID を使う）。
+- 組織を消す手順（`scripts/purge-organization-sql.ts`）は、`organizations` を指す外部キーがあるので、この表の行を `organizations` の行より前に消す必要がある。消す文は `organization_contracts` の後、`organizations` の前に置く（`stripe_events` は組織に結ばないので消さない）。Stripe 側の顧客とサブスクリプションは消さない。
+
+`stripe_events` は受けた webhook のイベントの記録。主キーは UUIDv7 でなく、Stripe が採番したイベントの ID をそのまま使う（外のサービスの ID で重複を見分ける表なので、上の「決まりごと」の例外）。イベントの ID を1回だけ残し、同じイベントの2回目を飛ばすために使う。本文、顧客のメール、署名は持たない。
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| id | TEXT | PK、`CHECK (id GLOB 'evt_*' AND length(id) > 4 AND length(id) <= 255)` | Stripe のイベントの ID |
+| type | TEXT | NOT NULL、`CHECK (type <> '' AND length(type) <= 255)` | イベントの種類（`invoice.paid` など）。処理を持たない type も記録する |
+| is_handled | INTEGER | NOT NULL、既定 1、`CHECK (is_handled IN (0, 1))` | 処理を呼んだか。0 は処理を持たない type で記録だけした行 |
+| received_at | TEXT | NOT NULL、ISO のミリ秒つきの UTC の `CHECK`（上と同じ形） | 記録した日時 |
+
+- 書くのは webhook の受け口（`POST /api/billing/stripe/webhook`）。順は、処理済み（`is_handled = 1`）の ID か、記録だけした ID で今も処理が無ければ処理せず 200、処理を呼ぶ（処理を持たない type は呼ばない）、成功したら `recordStripeEvent`（`ON CONFLICT DO NOTHING`。処理を持たない type は `is_handled = 0`）で記録し、記録だけした ID を後から足した処理で拾ったときは `markStripeEventHandled` で 1 にして 200。ID と type は 255 字までで、超えたら受け口が 400 にする。処理が投げたときは記録せず 500 にし、Stripe の再送で処理し直す。記録済みかの確かめと記録は別の文なので、同じ ID を同時に2回受けると処理が2回走りうる（処理が成功した後の記録の失敗でも、再送で処理し直す）。処理は何度走っても結果が同じになるように書く。契約を書き換える処理は、イベントの `created` と契約の `updated_at` を比べる条件付きの UPDATE にして、古いイベントや遅れて届いたイベントで新しい契約を上書きしない。組織の中の表（`change_logs`）に残すときは、イベントの ID で重複を見分ける。
+- 古い行を消す定期処理は、この版には無い。1行は ID と type と日時だけなので、増える速さは Stripe のイベントの数に比例する。消す必要が出たら `received_at` で消す（Stripe の再送は3日までなので、それより古い行は照合に要らない）。
+
+Price の対応（プランと支払いの周期から Stripe の Price の ID）は表に持たず、`wrangler.jsonc` の vars の `STRIPE_PRICES`（JSON の文字列）に置く。キーは `team:monthly`、`team:yearly`、`business:monthly`、`business:yearly`、値は `price_` で始まる ID。形が合わなければ対応なしとして扱う（例外にしない。`src/server/billing/stripe-config.ts`）。
 
 ### users
 

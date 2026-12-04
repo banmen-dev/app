@@ -2607,3 +2607,105 @@ describe('kind_conversions', () => {
     await expect(conversion({ workspaceId, userId, fromId, fromKind: 'story', toKind: 'epic' })).resolves.toBeDefined();
   });
 });
+
+describe('Stripe の共通の表のスキーマ（migrations/0059、Issue #1901）', () => {
+  const customer = (
+    organizationId: string,
+    values: { customerId?: string; subscriptionId?: string | null; createdAt?: string; updatedAt?: string } = {},
+  ) =>
+    run(
+      'INSERT INTO stripe_customers (organization_id, stripe_customer_id, stripe_subscription_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      organizationId,
+      values.customerId ?? `cus_FAKE${id().replaceAll('-', '').slice(0, 14)}`,
+      values.subscriptionId === undefined ? null : values.subscriptionId,
+      values.createdAt ?? AT,
+      values.updatedAt ?? AT,
+    );
+  const event = (values: { id?: string; type?: string | null; receivedAt?: string } = {}) =>
+    run(
+      'INSERT INTO stripe_events (id, type, received_at) VALUES (?, ?, ?)',
+      values.id ?? `evt_FAKE${id().replaceAll('-', '')}`,
+      values.type === undefined ? 'invoice.paid' : values.type,
+      values.receivedAt ?? AT,
+    );
+
+  test('顧客の行は cus_ の顧客と、空か sub_ の契約を受け付ける', async () => {
+    await expect(customer(await organization())).resolves.toBeDefined();
+    await expect(customer(await organization(), { subscriptionId: 'sub_FAKE1901a' })).resolves.toBeDefined();
+  });
+
+  test.each([
+    ['接頭辞が無い', 'FAKE1901'],
+    ['大文字の CUS_', 'CUS_FAKE1901'],
+    ['_ の代わりに別の文字', 'cusxFAKE1901'],
+    ['別の種類の ID', 'sub_FAKE1901'],
+    ['空', ''],
+  ])('顧客の ID が %s なら断る', async (_, customerId) => {
+    await expect(customer(await organization(), { customerId })).rejects.toThrow(/CHECK/);
+  });
+
+  test.each([
+    ['大文字の SUB_', 'SUB_FAKE1901'],
+    ['_ の代わりに別の文字', 'subxFAKE1901'],
+    ['別の種類の ID', 'cus_FAKE1901'],
+    ['空', ''],
+  ])('契約の ID が %s なら断る', async (_, subscriptionId) => {
+    await expect(customer(await organization(), { subscriptionId })).rejects.toThrow(/CHECK/);
+  });
+
+  test('組織は1つの顧客、顧客は1つの組織だけ', async () => {
+    const first = await organization();
+    const customerId = `cus_FAKE${id().replaceAll('-', '').slice(0, 14)}`;
+    await customer(first, { customerId });
+    await expect(customer(first)).rejects.toThrow(/UNIQUE/);
+    await expect(customer(await organization(), { customerId })).rejects.toThrow(/UNIQUE/);
+  });
+
+  test('空でない契約の ID は一意。空の契約は何行でも', async () => {
+    const subscriptionId = `sub_FAKE${id().replaceAll('-', '').slice(0, 14)}`;
+    await customer(await organization(), { subscriptionId });
+    await expect(customer(await organization(), { subscriptionId })).rejects.toThrow(/UNIQUE/);
+    await customer(await organization(), { subscriptionId: null });
+    await expect(customer(await organization(), { subscriptionId: null })).resolves.toBeDefined();
+  });
+
+  test('無い組織には結べない', async () => {
+    await expect(customer(id())).rejects.toThrow(/FOREIGN KEY/);
+  });
+
+  test.each([
+    ['日付だけ', '2026-12-03'],
+    ['ミリ秒が無い', '2026-12-03T00:00:00Z'],
+    ['時差の表記', '2026-12-03T09:00:00.000+09:00'],
+  ])('作った日時と変えた日時は ISO の形だけ: %s', async (_, value) => {
+    await expect(customer(await organization(), { createdAt: value })).rejects.toThrow(/CHECK/);
+    await expect(customer(await organization(), { updatedAt: value })).rejects.toThrow(/CHECK/);
+  });
+
+  test('イベントの行は evt_ の ID を1回だけ受け付ける', async () => {
+    const eventId = `evt_FAKE${id().replaceAll('-', '')}`;
+    await expect(event({ id: eventId })).resolves.toBeDefined();
+    await expect(event({ id: eventId, type: 'customer.updated' })).rejects.toThrow(/UNIQUE/);
+  });
+
+  test.each([
+    ['接頭辞が無い', 'FAKE1901'],
+    ['大文字の EVT_', 'EVT_FAKE1901'],
+    ['_ の代わりに別の文字', 'evtxFAKE1901'],
+    ['別の種類の ID', 'cus_FAKE1901'],
+    ['空', ''],
+  ])('イベントの ID が %s なら断る', async (_, eventId) => {
+    await expect(event({ id: eventId })).rejects.toThrow(/CHECK/);
+  });
+
+  test('イベントの種類は空にできない', async () => {
+    await expect(event({ type: null })).rejects.toThrow(/NOT NULL/);
+  });
+
+  test.each([
+    ['日付だけ', '2026-12-03'],
+    ['ミリ秒が無い', '2026-12-03T00:00:00Z'],
+  ])('受けた日時は ISO の形だけ: %s', async (_, receivedAt) => {
+    await expect(event({ receivedAt })).rejects.toThrow(/CHECK/);
+  });
+});
