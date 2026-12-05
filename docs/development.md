@@ -550,9 +550,35 @@ Stripe とつなぐ土台（#1901）は、請求のフラグ `STRIPE_BILLING_ENA
 - Checkout の作成と契約への反映（#1902）も同じ。`test/stripe-checkout.test.ts` は `createApp` の `fetcher` で Stripe の応答を差し替え、`test/stripe-handlers.test.ts` は署名つきのイベントを受け口に送って共通の表と履歴を読む。`createApp` は `stripeHandlers` を省くと `stripeEventHandlers()` を載せる（本番の `src/server/index.ts` も同じ）。Checkout の操作を回すテストは `stripeEnv()`（請求のフラグをオンにした env）を渡す
 - カスタマーポータルを開く操作（#1903）も同じ。`test/stripe-portal.test.ts` は `fetcher` で `POST /v1/billing_portal/sessions` の form（`customer`、`return_url`、`configuration`）を読む。組織の管理者用の設定の ID は `stripeEnv({ STRIPE_PORTAL_ADMIN_CONFIGURATION })` で渡す（既定は外す）。手元でテストモードのポータルを確かめるときは、同じ `.dev.vars` に `STRIPE_PORTAL_ADMIN_CONFIGURATION=<テストモードの設定の ID>` を足す（設定の作り方は `docs/operations.md` の「Stripe」）
 - 自動テスト（`test/stripe-*.test.ts`）は、架空のキーとシークレット（`test/stripe-helpers.ts`）を env に足し、`fetch` を差し替えて確かめる。本物の Stripe を呼ばない（呼ぶと落ちる）。署名は Web Crypto で同じ形を作って確かめる
-- 手元で Stripe のテストモードとつなぐときは、本体の作業コピーの `.dev.vars` に `STRIPE_SECRET_KEY`（`sk_test_`）と `STRIPE_WEBHOOK_SECRET`（`whsec_`）を入れ、同じ `.dev.vars` に `STRIPE_BILLING_ENABLED=true` を足してから `pnpm dev` で立てる（`pnpm dev` は `--var` を wrangler に渡さない）。入れるのは**テストモードの値だけ**（`sk_live_` は手元にもプレビューにも入れない）。webhook は Stripe CLI の `stripe listen --forward-to http://localhost:<wrangler のポート>/api/billing/stripe/webhook` が出す `whsec_` を `STRIPE_WEBHOOK_SECRET` に入れて受ける。Stripe CLI は人が自分の端末で動かし、セッションは動かさない
+- 手元で Stripe のテストモードとつなぐときは、本体の作業コピーの `.dev.vars` に `STRIPE_SECRET_KEY`（`sk_test_`）と `STRIPE_WEBHOOK_SECRET`（`whsec_`）を入れ、同じ `.dev.vars` に `STRIPE_BILLING_ENABLED=true` を足してから `pnpm dev` で立てる（`pnpm dev` は `--var` を wrangler に渡さない）。入れるのは**テストモードの値だけ**（`sk_live_` は手元にもプレビューにも入れない）。webhook は Stripe CLI の `stripe listen`（下の「手元のテストモードで流れを通す」の手順 2）が出す `whsec_` を `STRIPE_WEBHOOK_SECRET` に入れて受ける。Stripe CLI は人が自分の端末で動かし、セッションは動かさない
 - PR のプレビュー（Worker `banmen-preview`）は、`scripts/preview-config.ts` の vars に `STRIPE_BILLING_ENABLED` を入れないので、既定のオフ。テストモードで確かめるときは、人が専用アカウントの Worker に `STRIPE_*` のシークレットと vars を入れ、Stripe のダッシュボード（テストモード）にプレビューの URL の webhook を登録する。PR ごとに URL が変わるので、常時は有効にしない。本番のキーと本番の webhook は、どのプレビューにも入れない
 - セッションと CI は、Stripe のダッシュボードにも `stripe` の CLI にもつながない。Stripe を呼ぶ確かめはテストの `fetch` の差し替えだけで行う
+
+#### 手元のテストモードで流れを通す
+
+偽の Stripe（テストの `fetch` の差し替え）はどんな引数名でも受け付けるので、Stripe が版で断るようになった引数（#1920 の `payment_method_types`）は自動テストでは捕まらない。次のときは、人が手元の `pnpm dev` を Stripe のテストモードにつなぎ、下の流れを通す。
+
+- Stripe に送る引数を変える PR（`src/server/billing/stripe-checkout.ts`、`stripe-portal.ts`、`stripe-client.ts`）がマージされた後
+- アカウントの既定の API の版を上げる前と、Stripe のアカウントを新しく作った後（`docs/operations.md` の「Stripe」の「API の版」）
+
+1. `.dev.vars` に上のテストモードの値と `STRIPE_BILLING_ENABLED=true`、組織の管理者のポータルを通すなら `STRIPE_PORTAL_ADMIN_CONFIGURATION` を入れ、`pnpm db:seed` で入れ直してから `pnpm dev` で立てる
+2. 別の端末で、`.dev.vars` のキーを渡して `stripe listen` を立てる。出た `whsec_` が `.dev.vars` の `STRIPE_WEBHOOK_SECRET` と違えば入れ替え、`pnpm dev` を立て直す
+
+   ```bash
+   stripe listen \
+     --api-key "$(grep '^STRIPE_SECRET_KEY=' .dev.vars | cut -d= -f2-)" \
+     --events checkout.session.completed,customer.subscription.created,customer.subscription.updated,customer.subscription.deleted \
+     --forward-to http://localhost:<wrangler のポート>/api/billing/stripe/webhook
+   ```
+
+   今の Stripe CLI は、`--events`（か `--all-snapshot`、`--all-thin`）が無いと「must specify events to forward」で止まる。選ぶのは受け口が処理する4つ（`docs/operations.md` の「Stripe」の webhook の登録）。`--api-key` を渡すのは、`stripe login` で同じ名前のサンドボックスを2つ許可すると、`stripe listen` が別のサンドボックスで認証して 403 になるため。`.dev.vars` のキーを渡せば、アプリと同じアカウントにつながる
+3. 請求管理者（seed の `billingAdmin`）で `/auth/billing?organization=kaze` を開き（`pnpm dev:open billingAdmin '/auth/billing?organization=kaze'`）、Checkout へ進む。テスト用のカード `4242 4242 4242 4242`（期限は先の月日、CVC は任意の3桁）で払う
+4. 請求の画面に戻り、`stripe listen` に4つのイベントの受け渡しが 200 で出て、かぜラボの契約が選んだプランに変わっていることを確かめる
+5. 同じ画面の「支払いを管理する」で、請求管理者のポータル（アカウントの既定の設定）が開くことを確かめる
+6. 組織の管理者（seed の `trialAdmin`）で `/kaze/admin` を開き（`pnpm dev:open trialAdmin /kaze/admin`）、プランの節の「プランを変える」で組織の管理者用の設定のポータルが開くことを確かめる。ポータルでプランを変え、戻った画面で契約が変わっていることを確かめる（`customer.subscription.updated`）
+7. Stripe のダッシュボード（テストモード）で、そのサブスクリプションを即時に解約し、かぜラボが止まることを確かめる（`customer.subscription.deleted`）
+
+どこかで Stripe が 4xx を返したら、`pnpm dev` のログに出る断られた引数名（`param`）を手がかりに直す。流れを通した後は `pnpm db:seed` で手元の D1 を戻す。
 
 ### 依存を入れたばかりの作業コピー
 
