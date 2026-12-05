@@ -867,11 +867,11 @@ describe('文の数', () => {
   }
 
   // 配下ごと消すストーリーと keep のストーリーは、スプリントから外す2文（行を閉じる、スプリントを空にする）を持ち、
-  // keep のストーリーは、親のないタスクになって残る配下の行を足す1文も持つ（#1932）
+  // keep のストーリーは、始まっていないスプリントの完了した配下を外す1文と、親のないタスクになって残る配下の行を足す1文も持つ（#1932）
   test.each([
     ['epic', 'keep', 4],
     ['epic', 'delete', 11],
-    ['story', 'keep', 7],
+    ['story', 'keep', 8],
     ['story', 'delete', 9],
   ] as const)('%s を %s で削除する文は %i 個で、子が 1 件でも 30 件でも同じ', async (kind, mode, expected) => {
     expect(await statementCount(1, kind, mode)).toBe(expected);

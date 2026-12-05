@@ -1415,7 +1415,11 @@ function completeStatements(db: OrganizationDb, context: CompleteContext) {
               'tasks.completed_by as completed_by',
               'tasks.points as points',
               'tasks.assignee_user_id as assignee_user_id',
-              'tasks.sprint_id as sprint_id',
+              // 始まっていないスプリントの中の配下はスプリントに残るが、完了の記録はスプリントの外の完了にする
+              // （後でそのスプリントが終わっても、始まる前の完了がベロシティに入らないように。#1932）
+              placement.kind === 'active' && placement.sprintStatus === 'planned'
+                ? eb.val<string | null>(null).as('sprint_id')
+                : eb.ref('tasks.sprint_id').as('sprint_id'),
               eb.fn.coalesce('ec.id', 'sc.id', 'tc.id').as('category_id'),
               // 引き継いだ区分が月ごとに計上するときだけ入る。既定は完了した月（ワークスペースのタイムゾーン）
               eb
@@ -1620,16 +1624,32 @@ async function planTaskMove(
 async function readMoveParent(db: OrganizationDb, workspaceId: string, storyId: string, changing: boolean) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId).select([
-        'stories.id',
-        'stories.title',
-        'stories.completed_at',
-        'stories.sprint_id',
-      ]),
+      storyRow(q, workspaceId, storyId)
+        // 親が入っているスプリント。終了したか削除したスプリントの下へは移さない
+        .leftJoin('sprints', (join) =>
+          join.onRef('sprints.id', '=', 'stories.sprint_id').on('sprints.workspace_id', '=', workspaceId),
+        )
+        .select([
+          'stories.id',
+          'stories.title',
+          'stories.completed_at',
+          'stories.sprint_id',
+          'sprints.status as sprint_status',
+          'sprints.deleted_at as sprint_deleted_at',
+        ]),
     ),
   );
   if (story === undefined) return rejectInvalidParent(db, workspaceId, storyId);
   if (changing && story.completed_at !== null) throw moveConflict('parent_completed');
+  // 完了を取り消したストーリーが終了したスプリントに残っていると、その下へ移したタスクは二度と動かせなくなる。
+  // 配下は親のスプリントに従うので、終了したか削除したスプリントに入っている親の下へは移さない（#1932）
+  if (
+    changing &&
+    story.sprint_id !== null &&
+    (story.sprint_status === 'closed' || story.sprint_status === null || story.sprint_deleted_at !== null)
+  ) {
+    throw moveConflict('sprint_closed');
+  }
   return { id: story.id, title: story.title, sprintId: story.sprint_id };
 }
 
@@ -1802,7 +1822,11 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
                   sb
                     .where('stories.completed_at', 'is', null)
                     // 読んだ親のスプリントのまま（読んでから書くまでに親が移ったら、配下を親と食い違わせない）
-                    .where('stories.sprint_id', parent!.sprintId === null ? 'is' : '=', parent!.sprintId),
+                    .where('stories.sprint_id', parent!.sprintId === null ? 'is' : '=', parent!.sprintId)
+                    // 親のスプリントは、削除していない始まっていないか進行中のもの
+                    .$if(parent!.sprintId !== null, (pb) =>
+                      pb.where((eb) => eb.exists(openSprint(q, workspaceId, parent!.sprintId!))),
+                    ),
                 ),
             ),
           ),

@@ -9,7 +9,14 @@ import { defineOperation } from '../define.ts';
 // changed は読んでから書くまでに別の要求がタスクを変えた（消し直した、親が変わったなど）、
 // converted は種類を変えたタスク（task-convert。先の項目があるので、戻すと元と先で二重になる）。
 // 親のストーリーが削除されているときは断らず、親なしで戻す（ストーリーを戻す操作は無く、断ると二度と戻せないため）
-export const taskRestoreConflictReasons = ['not_deleted', 'parent_completed', 'changed', 'converted'] as const;
+// sprint_closed は、未完了のタスクの親のストーリーが終了したか削除したスプリントに入っている（#1932）
+export const taskRestoreConflictReasons = [
+  'not_deleted',
+  'parent_completed',
+  'changed',
+  'converted',
+  'sprint_closed',
+] as const;
 export type TaskRestoreConflictReason = (typeof taskRestoreConflictReasons)[number];
 
 // 戻すときに外した参照（親、担当、区分、リポジトリ）。画面が、元のとおりには戻らなかったことを知らせるのに使う

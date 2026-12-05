@@ -16,6 +16,8 @@ export function moveFailureMessage(
       return kind === 'task'
         ? t('moveParentDone', { done: t('done'), story: t('issue') })
         : t('moveEpicDone', { done: t('done'), epic: t('epic'), story: t('story') });
+    case 'sprint_closed':
+      return t('moveParentSprintClosed', { sprint: t('sprint'), story: t('issue') });
     case 'subtask_cannot_have_children':
       return t('subtaskCannotHaveChildren', { task: t('task') });
     case 'task_completed':

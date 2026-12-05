@@ -123,7 +123,9 @@ export async function restoreRemoved(target: RestoreTarget, focused = false): Pr
     showToast(
       reason === 'parent_completed'
         ? t('taskRestoreParentCompleted', { story: t('issue'), done: t('done') })
-        : t('taskRestoreGone'),
+        : reason === 'sprint_closed'
+          ? t('taskRestoreSprintClosed', { story: t('issue'), sprint: t('sprint') })
+          : t('taskRestoreGone'),
       'alert',
     );
     target.onchanged();
