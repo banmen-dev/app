@@ -3265,26 +3265,34 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 /* 見出しの文字は枠の内側の余白の端で切り、隣の枠の文字との間を空ける（「2026年11」と「2026年12月」が詰まらないように） */
 .gantt.is-weekly .gantt-cell { overflow: clip; overflow-clip-margin: content-box; }
 /* 見出しの月、帯、目盛りの文字は、送っても見えている左端に留めて頭から出す。負の余白は sticky の動く余地で、
-   文字が枠の残りより長くても枠の右端へ寄せず（寄せると「…11月」の尻だけが残る）、はみ出た尻を枠の clip で切る */
-.gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); margin-inline-end: calc(-3 * var(--space-10)); }
-/* 月と目盛りの見出しは、見えている幅が文字（--gantt-label。左の寄せと右の余白を含む）より短いと隠す。
+   どれだけ長い帯の名前より大きく取る。文字が枠の残りより長くても枠の右端へ寄せず（寄せると「…11月」の尻だけが残る）、
+   はみ出た尻を枠の clip で切る */
+.gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); margin-inline-end: calc(-100 * var(--space-10)); }
+/* 週と月の目盛りの、月と日付の見出しは、見えている幅が文字より短いと隠す。
    頭だけ残すと「2026年11月」が「2026年1」、「11/30」が「11/3」と別の日付に読めるため。
-   枠そのものが狭い（範囲の端の数日だけの月）ときは container query で、送りで出入りする途中は view timeline で隠す。
-   view timeline の無いブラウザは送りの途中の切れ端が残る。
+   しきい値は見出しの文字の大きさに比例させ（em。文字を拡大しても隠しすぎない）、文字の幅に1文字ほどの余裕を足す。
+   枠そのものが狭い（範囲の端の数日だけの月）ときは container query（枠の内側の幅で測る: --gantt-label-fit）で、
+   送りで出入りする途中は view timeline（枠全体で測るので、左の寄せと右の余白を足す: --gantt-label）で隠す。
+   container query の条件には var() を書けないので、同じ値を @container にも書く。
+   view timeline と overflow-clip-margin の無いブラウザは、送りの途中の切れ端が残る。
    隠すのは動きでないので、動きを減らす設定の `animation: none !important`（* に当てる）より強く当てる */
-.gantt.is-weekly .gantt-axis-row:is(:first-child, :last-child) .gantt-cell { --gantt-label: 2.5rem; container-type: inline-size; view-timeline: --gantt-cell inline; }
-.gantt.is-weekly .gantt-axis-row:first-child .gantt-cell { --gantt-label: 4.5rem; }
-.gantt.is-weekly .gantt-axis-row:is(:first-child, :last-child) .gantt-cell > span {
+.gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:is(:first-child, :last-child) .gantt-cell { --gantt-label: 3.5em; container-type: inline-size; view-timeline: --gantt-cell inline; }
+.gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:first-child .gantt-cell { --gantt-label: 6.25em; }
+.gantt.is-weekly[data-scale="month"] .gantt-axis-row:last-child .gantt-cell { --gantt-label: 2.25em; }
+.gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:is(:first-child, :last-child) .gantt-cell > span {
   animation: gantt-label-hide linear, gantt-label-hide linear !important;
   animation-timeline: --gantt-cell, --gantt-cell !important;
   animation-range: entry 0% entry var(--gantt-label), exit calc(100% - var(--gantt-label)) exit 100% !important;
 }
 @keyframes gantt-label-hide { from, to { visibility: hidden; } }
-@container (width < 4.5rem) { .gantt.is-weekly .gantt-axis-row:first-child .gantt-cell > span { visibility: hidden; } }
-@container (width < 2.5rem) { .gantt.is-weekly .gantt-axis-row:last-child .gantt-cell > span { visibility: hidden; } }
-/* 休日のひし形は、目盛りの文字の段でなく、その下の「今日」の札の段の中ほどに置く（週と月の見出しの日付に重なるため）。
-   その段は見出しの ::after が地の色で塗るので、印をその上に出す */
-.gantt.has-calendar:not(.is-personal) .gantt-col .gantt-holiday-mark { position: relative; z-index: 1; translate: 0 calc(var(--gantt-axis) + (var(--gantt-axis) - var(--space-1)) / 2); }
+@container (width < 5.5em) { .gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:first-child .gantt-cell > span { visibility: hidden; } }
+@container (width < 2.75em) { .gantt.is-weekly[data-scale="week"] .gantt-axis-row:last-child .gantt-cell > span { visibility: hidden; } }
+@container (width < 1.5em) { .gantt.is-weekly[data-scale="month"] .gantt-axis-row:last-child .gantt-cell > span { visibility: hidden; } }
+/* 休日のひし形は、目盛りの文字の段でなく、その下の段（ワークスペースのガントは「今日」の札の段、自分のガントは
+   ワークスペースの見出しの行）の中ほどに置く（週と月の見出しの日付に重なるため）。
+   ワークスペースのガントのその段は見出しの ::after が地の色で塗るので、印をその上に出す。
+   今日が休日の日は、ひし形が「今日」の札に隠れ、休日は地の色と上端の線で示す */
+.gantt.has-calendar:is(:not(.is-personal), .is-personal:has(.gantt-group)) .gantt-col .gantt-holiday-mark { position: relative; z-index: 1; translate: 0 calc(var(--gantt-axis) + (var(--gantt-axis) - var(--space-1)) / 2); }
 /* バーの外の日付と、片方だけの日付の印の文字は、今日の線と依存の線より前に出し、地の色の縁取りで線の上でも読めるようにする。
    四角い地は敷かない（線が札の所で途切れて見えるため） */
 .gantt-short-label, .gantt-mark { paint-order: stroke fill; -webkit-text-stroke: 4px var(--color-surface); }
@@ -3420,8 +3428,9 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.has-edit .gantt-compact-meta {
     display: grid;
     /* 担当と状態を題の下の1段に並べ、行を低く保つ（「⋯」は題の段の右端）。押す所の高さは 44px のまま。
-       状態（期日切れの札）は縮めずに全部を見せ、足りない幅は担当のチップが名前を省いて受け持つ（アバターの 44px より縮めない） */
-    grid-template: var(--gantt-actions-height) / minmax(44px, max-content) max-content;
+       状態（期日切れの札）は縮めずに全部を見せ、足りない幅は担当のチップが名前を省いて受け持つ
+       （アバター（--space-4）と間とチップの 44px より縮めない） */
+    grid-template: var(--gantt-actions-height) / minmax(calc(44px + var(--space-4) + var(--space-1)), max-content) max-content;
     grid-template-areas: "assignee state";
     justify-content: start;
     align-items: center;
@@ -3433,6 +3442,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-compact-state { grid-area: state; white-space: nowrap; }
   .gantt.has-edit .gantt-compact-meta :is(.chip-btn, .row-menu-btn) { min-width: 44px; min-height: 44px; }
   .gantt.has-edit .gantt-compact-meta .chip-btn::after { content: none; }
+  .gantt.has-edit .gantt-compact-meta .avatar { width: var(--space-4); height: var(--space-4); }
 }
 @media (max-width: 760px) {
   .gantt.has-edit { grid-template-columns: minmax(0, min(60%, calc(6 * var(--space-8) + var(--space-2)))) minmax(0, 1fr); }

@@ -151,12 +151,15 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     .click();
   await expect(link(second)).toBeVisible();
 
+  // 担当のチップの左のアバターは、担当が決まっている行にだけ出す
+  await expect(row(first).locator('.attr-chip .avatar')).toHaveCount(0);
   await row(first).getByRole('button', { name: '担当: 未設定' }).click();
   const assigned = waitForResponses(page, '/task-assign');
   await page.getByRole('menu', { name: '担当を選ぶ' }).getByRole('menuitemradio', { name: 'ミナト' }).click();
   expect((await assigned).ok()).toBe(true);
   await page.reload();
   await expect(row(first).getByRole('button', { name: '担当: ミナト' })).toBeVisible();
+  await expect(row(first).locator('.attr-chip .avatar')).toHaveAttribute('title', 'ミナト');
 
   const tasks = table.locator('[data-task-id]');
   await expect(tasks).toHaveText([second, first]);
