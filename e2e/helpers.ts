@@ -531,9 +531,15 @@ export async function applyTheme(page: Page, theme: string): Promise<void> {
   await page.evaluate(async (value) => {
     document.documentElement.dataset.theme = value;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // 送りに連動するアニメーション（view timeline。ガントの見出しを隠す）は時間で終わらず finished が返らないので、
+    // 時間で進むものだけを待つ
     const finite = document
       .getAnimations()
-      .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+      .filter(
+        (animation) =>
+          animation.timeline instanceof DocumentTimeline &&
+          animation.effect?.getComputedTiming().iterations !== Infinity,
+      );
     await Promise.all(finite.map((animation) => animation.finished.catch(() => undefined)));
     await document.fonts.ready;
   }, theme);
