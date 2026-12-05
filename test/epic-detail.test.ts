@@ -134,22 +134,26 @@ describe('epic-detail', () => {
     expect((await read(target, other.id)).requester.left).toBe(true);
   });
 
-  test('配下のストーリーを並びの順に返し、完了と、削除していないタスクのポイントの合計を数える', async () => {
+  test('配下のストーリーを並びの順に返し、完了と、ストーリーのポイントを数える', async () => {
     const target = await createTarget();
     const adminId = target.admin.userId!;
     const epic = await createEpic(target.organization, target.workspace.id, adminId);
+    // ポイントはストーリーそのものに付ける（#1933）。完了したストーリーのポイントが済みの分
     const first = await createStory(target.organization, target.workspace.id, adminId, {
       epic_id: epic.id,
       title: '先のストーリー',
       position: 'a0',
+      points: 8,
     });
     const second = await createStory(target.organization, target.workspace.id, adminId, {
       epic_id: epic.id,
       title: '次のストーリー',
       position: 'a1',
+      points: 3,
       completed_at: '2026-10-22T00:00:00.000Z',
       completed_by: adminId,
     });
+    // 未見積もりは 0
     const empty = await createStory(target.organization, target.workspace.id, adminId, {
       epic_id: epic.id,
       title: 'タスクの無いストーリー',
@@ -160,30 +164,17 @@ describe('epic-detail', () => {
     await createStory(target.organization, target.workspace.id, adminId, {
       epic_id: epic.id,
       position: 'a3',
+      points: 13,
       deleted_at: '2026-10-21T00:00:00.000Z',
     });
     const otherEpic = await createEpic(target.organization, target.workspace.id, adminId);
-    await createStory(target.organization, target.workspace.id, adminId, { epic_id: otherEpic.id });
-    await createStory(target.organization, target.workspace.id, adminId);
-
-    const task = (storyId: string, overrides: Parameters<typeof createTask>[3]) =>
-      createTask(target.organization, target.workspace.id, adminId, { story_id: storyId, ...overrides });
-    await task(first.id, { points: 3 });
-    await task(first.id, { points: 5, completed_at: '2026-10-22T00:00:00.000Z', completed_by: adminId });
-    // 未見積もりは 0
-    await task(first.id, { points: null });
-    // 削除したタスクは数えない
-    await task(first.id, { points: 8, deleted_at: '2026-10-22T00:00:00.000Z' });
-    // アーカイブへ移したタスク（取り込んだタスクだけが移る）も数えない。アーカイブのタスクは tasks の CHECK で story_id を持てないので、
-    // ストーリーを指す形は作れず、ここでは親なしのアーカイブのタスクが紛れ込まないことだけを確かめる
-    await task(first.id, { points: 13, tray: 'archive', is_imported: 1, created_by: null, story_id: null });
-    await task(second.id, { points: 2, completed_at: '2026-10-22T00:00:00.000Z', completed_by: adminId });
-    await task(second.id, { points: 1, completed_at: '2026-10-22T00:00:00.000Z', completed_by: adminId });
+    await createStory(target.organization, target.workspace.id, adminId, { epic_id: otherEpic.id, points: 5 });
+    await createStory(target.organization, target.workspace.id, adminId, { points: 5 });
 
     const body = await read(target, epic.id);
 
     expect(body.stories).toEqual([
-      { id: first.id, title: '先のストーリー', issue_type: 'story', completed_at: null, points_done: 5, points_all: 8 },
+      { id: first.id, title: '先のストーリー', issue_type: 'story', completed_at: null, points_done: 0, points_all: 8 },
       {
         id: second.id,
         title: '次のストーリー',
@@ -203,14 +194,13 @@ describe('epic-detail', () => {
     ]);
   });
 
-  test('別のワークスペースのタスクは、同じ ID のストーリーを指していても数えない', async () => {
+  test('配下のサブタスクに残ったポイントは数えない', async () => {
     const target = await createTarget();
     const adminId = target.admin.userId!;
     const epic = await createEpic(target.organization, target.workspace.id, adminId);
-    const story = await createStory(target.organization, target.workspace.id, adminId, { epic_id: epic.id });
-    await createTask(target.organization, target.workspace.id, adminId, { story_id: story.id, points: 3 });
-    // 行が壊れて別のワークスペースのタスクがストーリーを指していても、そのワークスペースの数に混ぜない
-    await createTask(target.organization, target.otherWorkspace.id, adminId, { story_id: story.id, points: 8 });
+    const story = await createStory(target.organization, target.workspace.id, adminId, { epic_id: epic.id, points: 3 });
+    // #1933 の前に配下のサブタスクへ付けたポイントは、ストーリーの数に混ぜない
+    await createTask(target.organization, target.workspace.id, adminId, { story_id: story.id, points: 8 });
 
     const body = await read(target, epic.id);
     expect(body.stories[0]!.points_all).toBe(3);

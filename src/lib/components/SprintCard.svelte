@@ -515,16 +515,19 @@
     {/if}
     <span class="card-end">
       {#if attrs !== undefined}
-        <AttrChip
-          attr={t('points')}
-          text={pointsShown === null ? t('points') : t('pointsValue', { value: pointsShown })}
-          unset={pointsShown === null}
-          options={pointOptions}
-          current={pointsShown === null ? '' : String(pointsShown)}
-          onselect={(value) => editor?.points.choose(value === '' ? null : (Number(value) as PointsChoice), true)}
-          locked={pointsLockedReason}
-          points
-        />
+        <!-- ポイントは親のないサブタスクにだけ付ける（#1933）。ストーリーの配下のカードにはチップを出さない -->
+        {#if task.story === null}
+          <AttrChip
+            attr={t('points')}
+            text={pointsShown === null ? t('points') : t('pointsValue', { value: pointsShown })}
+            unset={pointsShown === null}
+            options={pointOptions}
+            current={pointsShown === null ? '' : String(pointsShown)}
+            onselect={(value) => editor?.points.choose(value === '' ? null : (Number(value) as PointsChoice), true)}
+            locked={pointsLockedReason}
+            points
+          />
+        {/if}
         <AttrChip
           attr={t('assignee')}
           text={assigneeText}

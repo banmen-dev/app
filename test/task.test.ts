@@ -617,6 +617,8 @@ describe('backlog-tree', () => {
       body_md: '本文',
       due_on: '2026-10-30',
       link_url: 'https://example.com/a',
+      // ポイントはストーリーそのものに付ける（#1933）。配下のサブタスクに残ったポイントは数えない
+      points: 8,
     });
     const b = await createTask(organization, workspaceId, adminId, {
       story_id: first.id,
@@ -672,14 +674,21 @@ describe('backlog-tree', () => {
       due_on: '2026-10-30',
       link_url: 'https://example.com/a',
       completed_task_count: 2,
-      points_done: 5,
-      points_all: 10,
+      points: 8,
+      points_done: 0,
+      points_all: 8,
     });
     expect(body.stories[0]!.tasks.map((task) => task.id)).toEqual([a.id, b.id]);
     expect(body.stories[0]!.tasks[1]).toMatchObject({ points: 3, due_on: '2026-10-28' });
     expect(body.stories[0]!.tasks[1]).toHaveProperty('assignee.id', target.leader.userId);
     // 配下の無いストーリーは 0
-    expect(body.stories[1]).toMatchObject({ tasks: [], completed_task_count: 0, points_done: 0, points_all: 0 });
+    expect(body.stories[1]).toMatchObject({
+      tasks: [],
+      completed_task_count: 0,
+      points: null,
+      points_done: 0,
+      points_all: 0,
+    });
     // ストーリーの下のタスクは、親のないタスクの段にも件数にも入らない
     expect(body.tasks).toEqual([]);
     expect(body.completed_count).toBe(0);
@@ -706,15 +715,22 @@ describe('backlog-tree', () => {
     await createStory(organization, workspaceId, adminId, { epic_id: deleted.id });
     await createEpic(organization, target.otherWorkspace.id, adminId);
 
-    const second = await createStory(organization, workspaceId, adminId, { epic_id: earlier.id, position: 'a1' });
+    // エピックの合計は配下のストーリーのポイント（#1933）。完了したストーリーの分が済み。削除したストーリーは数えない
+    const second = await createStory(organization, workspaceId, adminId, {
+      epic_id: earlier.id,
+      position: 'a1',
+      points: 3,
+    });
     const first = await createStory(organization, workspaceId, adminId, {
       epic_id: earlier.id,
       position: 'a0',
+      points: 5,
       completed_at: '2026-10-22T00:00:00.000Z',
       completed_by: adminId,
     });
     await createStory(organization, workspaceId, adminId, {
       epic_id: earlier.id,
+      points: 13,
       deleted_at: '2026-10-21T00:00:00.000Z',
     });
     const open = await createTask(organization, workspaceId, adminId, { story_id: second.id, points: 3 });
@@ -1117,13 +1133,14 @@ describe('task-complete', () => {
       const records = await recordsOf(target, task.id);
       expect(records.task!.completed_by).toBe(target.member.userId);
       expect(records.completions).toHaveLength(1);
-      expect(records.completions[0]).toMatchObject({ points: 3, category_id: null, billing_month: null });
+      // 配下のサブタスクの完了の記録はポイントを持たない（ポイントはストーリーの完了の記録が持つ。#1933）
+      expect(records.completions[0]).toMatchObject({ points: null, category_id: null, billing_month: null });
       expect(records.logs).toHaveLength(1);
 
       const again = await complete(target, target.leader, task.id);
       expect(again.status).toBe(409);
       expect(await errorCodeOf(again)).toBe('conflict');
-      // 完了の合計は、読み直すと変わる
+      // 完了の件数は、読み直すと変わる。ポイントはストーリーのもの（未見積もりなので 0）
       const tree = await post(app, backlogTree, {
         slug: target.slug,
         token: target.member.token,
@@ -1132,7 +1149,7 @@ describe('task-complete', () => {
       const body = (await tree.json()) as {
         stories: { tasks: unknown[]; completed_task_count: number; points_done: number; points_all: number }[];
       };
-      expect(body.stories[0]).toMatchObject({ tasks: [], completed_task_count: 1, points_done: 3, points_all: 3 });
+      expect(body.stories[0]).toMatchObject({ tasks: [], completed_task_count: 1, points_done: 0, points_all: 0 });
     });
 
     describe('区分の引き継ぎ（エピック、ストーリー、タスクの順に最初に入っているもの）', () => {

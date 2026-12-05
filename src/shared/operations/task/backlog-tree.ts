@@ -55,7 +55,7 @@ export const backlogStorySchema = storyDetailSchema
     completed_task_count: z.number().int(),
     // 配下の未完了のタスクの件数。絞っても全体の値（絞って出していない行も数える。完了にできるかの判定に使う）
     open_task_count: z.number().int(),
-    // 配下の削除していないタスクのポイントの合計。未見積もりは 0
+    // ストーリーのポイント（points）を、完了していれば済み（points_done）と全体（points_all）に入れたもの。未見積もりは 0（#1933）
     points_done: z.number().int(),
     points_all: z.number().int(),
   });
@@ -76,7 +76,7 @@ export const backlogEpicSchema = z.object({
   category: definitionRefSchema.nullable(),
   // 配下の削除していないストーリー（position の順。完了したものも含む）
   stories: z.array(backlogStorySchema),
-  // 配下のストーリーのタスクのポイントの合計。未見積もりは 0
+  // 配下のストーリーのポイントの合計。points_done は完了したストーリーの分。未見積もりは 0（#1933）
   points_done: z.number().int(),
   points_all: z.number().int(),
 });
@@ -169,7 +169,7 @@ export const backlogTree = defineOperation({
     completed_count: z.number().int().nullable(),
     // 組織・ワークスペース内の、削除していない未完了のバックログのタスク全体。絞り込みに左右されない
     open_count: z.number().int(),
-    // points が null のもの（0 ポイントは見積もり済み）
+    // ポイントを持つ単位（未完了の親のないタスクとストーリー）のうち、points が null のもの（0 ポイントは見積もり済み。#1933）
     unestimated_count: z.number().int(),
     // 同じワークスペースの削除していないスプリントに入っていないもの
     unscheduled_count: z.number().int(),

@@ -10,6 +10,7 @@ import {
   sprintUpdate,
   type SprintConflictReason,
   type SprintSummary,
+  type SprintStory,
   type SprintTask,
   type SprintTaskConflictReason,
 } from '../../shared/operations/sprint/index.ts';
@@ -119,7 +120,7 @@ async function readSprint(db: OrganizationDb, workspaceId: string, sprintId: str
 export const sprintListOperation = implement(sprintList, async ({ db, workspace }) => {
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
-  const [workspaceResult, sprintsResult, previousResult, tasksResult] = await db.batch([
+  const [workspaceResult, sprintsResult, previousResult, tasksResult, storiesResult] = await db.batch([
     db.statement((q) =>
       q
         .selectFrom('workspaces')
@@ -197,10 +198,37 @@ export const sprintListOperation = implement(sprintList, async ({ db, workspace 
         .orderBy('tasks.column_position')
         .orderBy('tasks.id'),
     ),
+    // 一覧のスプリントに入っている、削除していないストーリー（配下が0件のものも含む。#1933）。ポイントの持ち先で、
+    // 終了のダイアログが「配下はすべて完了したのにストーリーが未完了」の件数を出すのに使う
+    db.statement((q) =>
+      q
+        .selectFrom('sprints')
+        .crossJoin('stories')
+        .select(['stories.sprint_id', 'stories.id', 'stories.title', 'stories.points', 'stories.completed_at'])
+        .whereRef('stories.sprint_id', '=', 'sprints.id')
+        .where('sprints.workspace_id', '=', workspaceId)
+        .where('sprints.deleted_at', 'is', null)
+        .where('sprints.status', 'in', ['planned', 'active'])
+        .where('stories.workspace_id', '=', workspaceId)
+        .where('stories.deleted_at', 'is', null)
+        .orderBy('stories.position')
+        .orderBy('stories.id'),
+    ),
   ] as const);
   const settings = workspaceResult.rows[0];
   if (settings === undefined) throw new ApiError(404, 'not_found');
   const today = todayIn(settings.timezone);
+  const storiesBySprint = new Map<string, SprintStory[]>();
+  for (const row of storiesResult.rows) {
+    const list = storiesBySprint.get(row.sprint_id!) ?? [];
+    list.push({
+      id: row.id,
+      title: row.title,
+      points: row.points as SprintStory['points'],
+      completed_at: row.completed_at,
+    });
+    storiesBySprint.set(row.sprint_id!, list);
+  }
   const tasksBySprint = new Map<string, SprintTask[]>();
   for (const row of tasksResult.rows) {
     const list = tasksBySprint.get(row.sprint_id!) ?? [];
@@ -215,7 +243,11 @@ export const sprintListOperation = implement(sprintList, async ({ db, workspace 
     tasksBySprint.set(row.sprint_id!, list);
   }
   return {
-    sprints: sprintsResult.rows.map((row) => ({ ...summaryOf(row), tasks: tasksBySprint.get(row.id) ?? [] })),
+    sprints: sprintsResult.rows.map((row) => ({
+      ...summaryOf(row),
+      tasks: tasksBySprint.get(row.id) ?? [],
+      stories: storiesBySprint.get(row.id) ?? [],
+    })),
     defaults: {
       ...sprintDefaults(previousResult.rows[0] ?? null, today, settings.week_start),
       sprint_name_template: settings.sprint_name_template,

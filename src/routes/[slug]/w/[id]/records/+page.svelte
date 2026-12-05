@@ -166,7 +166,7 @@
           <thead>
             <tr>
               <th scope="col">{t('recordsCompletedAt')}</th>
-              <th scope="col">{t('task')}</th>
+              <th scope="col">{t('recordsItem', { story: t('story'), task: t('task') })}</th>
               <th scope="col">{t('recordsCompletedBy')}</th>
               <th scope="col">{t('assignee')}</th>
               <th scope="col" class="is-num">{t('points')}</th>
@@ -181,7 +181,11 @@
                 <td class="mono" data-label={t('recordsCompletedAt')}>
                   <time datetime={record.completed_at}>{formatLocalDateTime(record.completed_at)}</time>
                 </td>
-                <td class="is-wrap">{record.task_title}</td>
+                <td class="is-wrap">
+                  <!-- ストーリーの完了の記録（#1933）は印を添えて、サブタスクの記録と見分ける -->
+                  {#if record.kind === 'story'}<span class="tag">{t('story')}</span>{/if}
+                  {record.task_title}
+                </td>
                 <td class="is-name wrap-anywhere" data-label={t('recordsCompletedBy')}>
                   {record.completed_by_name ?? noValue}{record.completed_by_left ? t('leftMember') : ''}
                 </td>

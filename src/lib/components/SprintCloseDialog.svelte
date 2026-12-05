@@ -160,6 +160,15 @@
   }
 
   const openCount = $derived((current?.tasks ?? []).filter((task) => task.completed_at === null).length);
+  // 配下のサブタスクがすべて完了したのに、まだ完了にしていないストーリーの件数（#1933）。ポイントはストーリーの完了で数えるので、
+  // 完了にしないまま終えると持ち越しになり、ベロシティに入らない。配下が0件のストーリーは数えない
+  const awaitingStoryCount = $derived(
+    (current?.stories ?? []).filter((story) => {
+      if (story.completed_at !== null) return false;
+      const children = (current?.tasks ?? []).filter((task) => task.story?.id === story.id);
+      return children.length > 0 && children.every((task) => task.completed_at !== null);
+    }).length,
+  );
   const hasGoal = $derived(current !== null && current.goal !== null);
   const status = $derived(submitting ? t('sprintClosing') : '');
 
@@ -279,6 +288,19 @@
         <p class="props-note" role="status">{t('loading')}</p>
       {:else}
         <fieldset class="form-fields" disabled={submitting}>
+          {#if awaitingStoryCount > 0}
+            <div class="callout is-warn">
+              <Icon name="alert" /><span>
+                {t('sprintCloseStoriesAwaiting', {
+                  story: t('story'),
+                  task: t('task'),
+                  done: t('done'),
+                  velocity: t('velocity'),
+                  count: awaitingStoryCount,
+                })}
+              </span>
+            </div>
+          {/if}
           {#if openCount > 0}
             <div class="field">
               <span class="field-label" id={carryLegendId}>

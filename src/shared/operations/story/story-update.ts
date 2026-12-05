@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { idSchema } from '../../id.ts';
 import { dueOnSchema, linkUrlSchema, longTextSchema, startOnSchema, storyTitleSchema } from '../../story.ts';
+import { taskPointsSchema } from '../../task.ts';
 import { defineOperation } from '../define.ts';
 import { storyDetailSchema } from './story.ts';
 
@@ -14,13 +15,14 @@ import { storyDetailSchema } from './story.ts';
 // 書く文は「読んだ値のままなら」という条件つきで、別の要求が先に同じ欄を変えていたら、読み直してやり直す（3 回まで。超えたら 409 の conflict）。
 // ガントが expected.completed_at: null を渡した場合は、書く欄が同じ値でも元の日付を照合する。完了済みは reason: completed、日付が変わっていれば stale。
 // 開始日（start_on）は期日（due_on）以前。変更の後の開始日が期日より後になるときは、何も書かず 400 の invalid_input（details の path は start_on）で断る（#1741）。
+// ポイント（points）は 0 とフィボナッチか null（未見積もり）。完了したストーリーのポイントは 409 の conflict で断る（完了の記録の値をベロシティが使うため。#1933）。
 // 区分（category_id）は親のないストーリーだけが持つ。エピックの下のストーリーへ送ると 409 の conflict（has_parent）、
 // 同じワークスペースの削除していない区分でなければ 404。
 // 返すのは、書いた後に読み直した値
 export const storyUpdate = defineOperation({
   name: 'story-update',
   description:
-    'ストーリーのタイトル、受け入れ条件、本文、期日、開始日（期日以前）、リンク、区分（親のないものだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
+    'ストーリーのタイトル、受け入れ条件、本文、期日、開始日（期日以前）、リンク、ポイント（未設定か 0、1、2、3、5、8、13。完了したものは不可）、区分（親のないものだけ）のうち、送った欄だけを変える。変わる欄が無ければ何も書かない',
   mode: 'write',
   permission: 'member',
   workspace: true,
@@ -36,6 +38,7 @@ export const storyUpdate = defineOperation({
         start_on: startOnSchema.optional(),
         completed_at: z.null().optional().describe('未完了で、指定した日付の元の値が一致するときだけ書く'),
         link_url: linkUrlSchema.optional(),
+        points: taskPointsSchema.nullable().optional(),
       })
       .optional(),
     title: storyTitleSchema.optional(),
@@ -44,6 +47,7 @@ export const storyUpdate = defineOperation({
     due_on: dueOnSchema.optional(),
     start_on: startOnSchema.optional(),
     link_url: linkUrlSchema.optional(),
+    points: taskPointsSchema.nullable().optional(),
     category_id: idSchema.nullable().optional(),
   }),
   output: z.object({ story: storyDetailSchema }),

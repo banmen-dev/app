@@ -710,16 +710,19 @@
             onselect={(value) => chooseField('category_id', value === '' ? null : value)}
             locked={categoryLocked}
           />
-          <AttrChip
-            attr={t('points')}
-            text={pointsShown === null ? t('points') : t('pointsValue', { value: pointsShown })}
-            unset={pointsShown === null}
-            options={pointOptions}
-            current={pointsShown === null ? '' : String(pointsShown)}
-            onselect={choosePoints}
-            locked={pointsLockedReason}
-            points
-          />
+          <!-- ポイントは親のないサブタスクにだけ付ける（#1933）。ストーリーの配下の行にはチップを出さない -->
+          {#if showCategory}
+            <AttrChip
+              attr={t('points')}
+              text={pointsShown === null ? t('points') : t('pointsValue', { value: pointsShown })}
+              unset={pointsShown === null}
+              options={pointOptions}
+              current={pointsShown === null ? '' : String(pointsShown)}
+              onselect={choosePoints}
+              locked={pointsLockedReason}
+              points
+            />
+          {/if}
           <AttrChip
             attr={t('assignee')}
             text={assigneeText}

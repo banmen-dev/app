@@ -50,6 +50,7 @@
   import { taskTitleMessage } from '../task-title.ts';
   import { showToast } from '../toast.svelte.ts';
   import { t } from '../vocabulary.svelte.ts';
+  import { TASK_POINT_VALUES } from '../../shared/task.ts';
   import AutoSaveEdit from './AutoSaveEdit.svelte';
   import CompletedTasks from './CompletedTasks.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
@@ -153,6 +154,9 @@
   const titleLabelId = `${ids}-title`;
   const dueId = `${ids}-due`;
   const dueErrorId = `${ids}-due-error`;
+  const pointsLabelId = `${ids}-points`;
+  const pointsReasonId = `${ids}-points-reason`;
+  const pointsErrorId = `${ids}-points-error`;
   const startId = `${ids}-start`;
   const startErrorId = `${ids}-start-error`;
   const categoryId = `${ids}-category`;
@@ -291,6 +295,14 @@
     if (select != null && select.value !== value) select.value = value;
   });
   const categoryEditable = $derived(canWrite && story !== null && story.epic_id === null);
+  // ポイント（#1933）。完了したストーリーのポイントは直せない（完了の記録の値をベロシティが使うため。サーバーも 409 で断る）
+  type PointsChoice = (typeof TASK_POINT_VALUES)[number] | null;
+  const pointChoices: readonly PointsChoice[] = [null, ...TASK_POINT_VALUES];
+  const pointsEditable = $derived(canWrite && story !== null && !done);
+  let pointsSaving = $state(false);
+  let pointsError = $state<string | null>(null);
+  // 断られたときに選んだ印を保存した値へ戻すため、選択肢を描き直す
+  let pointsVersion = $state(0);
 
   async function loadDefinitions(): Promise<void> {
     const mine = ++definitionsVersion;
@@ -655,7 +667,10 @@
 
   // ---- 保存 ----
   type Fields = Partial<
-    Pick<StoryDetail, 'title' | 'acceptance_criteria_md' | 'body_md' | 'start_on' | 'due_on' | 'link_url'> & {
+    Pick<
+      StoryDetail,
+      'title' | 'acceptance_criteria_md' | 'body_md' | 'start_on' | 'due_on' | 'link_url' | 'points'
+    > & {
       category_id: string | null;
     }
   >;
@@ -801,6 +816,19 @@
     if (problem === 'too_long') return t('storyTitleTooLong', { max: STORY_TITLE_MAX_LENGTH });
     if (problem === 'invalid_character') return t('storyTitleInvalidCharacter');
     return null;
+  }
+
+  // ポイントを選んだら、その場で書く。保存の間は選び直せない。失敗したら欄の下に理由を出し、保存した値に戻す
+  async function choosePoints(choice: PointsChoice): Promise<void> {
+    if (story === null || pointsSaving || choice === story.points) return;
+    pointsSaving = true;
+    pointsError = null;
+    try {
+      pointsError = await saveFields({ points: choice }, undefined, false);
+    } finally {
+      pointsSaving = false;
+      if (pointsError !== null) pointsVersion++;
+    }
   }
 
   function saveTitle(raw: string): Promise<string | null> {
@@ -1551,6 +1579,45 @@
           {/if}
           {#if dueError !== null}
             <span class="field-error" id={dueErrorId} role="alert"><Icon name="alert" />{dueError}</span>
+          {/if}
+        </dd>
+      </div>
+      <div>
+        <dt id={pointsLabelId}>{t('points')}</dt>
+        <dd>
+          <div
+            class="segmented"
+            class:is-readonly={!pointsEditable}
+            role="radiogroup"
+            aria-labelledby={pointsLabelId}
+            aria-describedby={[done ? pointsReasonId : null, pointsError !== null ? pointsErrorId : null]
+              .filter((id) => id !== null)
+              .join(' ') || undefined}
+          >
+            {#key pointsVersion}
+              {#each pointChoices as choice (choice)}
+                <label>
+                  <input
+                    type="radio"
+                    name="{ids}-points"
+                    value={choice}
+                    checked={story.points === choice}
+                    disabled={!pointsEditable || pointsSaving}
+                    onchange={() => void choosePoints(choice)}
+                    aria-label={choice === null ? t('pointsUnsetTitle') : undefined}
+                  />
+                  <span>{choice === null ? t('pointsUnsetMark') : choice}</span>
+                </label>
+              {/each}
+            {/key}
+          </div>
+          {#if done}
+            <span class="props-note" id={pointsReasonId}>
+              <Icon name="lock" />{t('taskPointsLocked', { task: issueLabel, done: t('done'), points: t('points') })}
+            </span>
+          {/if}
+          {#if pointsError !== null}
+            <span class="field-error" id={pointsErrorId} role="alert"><Icon name="alert" />{pointsError}</span>
           {/if}
         </dd>
       </div>

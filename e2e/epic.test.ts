@@ -113,13 +113,22 @@ test('作ったワークスペース: エピックを作り、ストーリーを
   const story = rowGroup(page, '残高が見える');
   await addTaskRow(page, '残高の API を作る', '残高が見える');
   const task = story.locator('.entry', { hasText: '残高の API を作る' });
-  await task.getByRole('button', { name: 'ポイント: 未設定' }).click();
-  await page.getByRole('menuitemradio', { name: '3 pt', exact: true }).click();
-  await expect(task.getByRole('button', { name: 'ポイント: 3 pt' })).toBeVisible();
+  await expect(task).toHaveCount(1);
   const completeStory = rowMenuItem(story, '残高が見える', '完了にする');
   await expect(completeStory).toHaveAttribute('aria-disabled', 'true');
   await expect(story.locator('.tree-note')).toHaveText('残り 1 件のサブタスク');
   await expect(completeStory).toHaveAccessibleDescription('残り 1 件のサブタスク');
+  // ポイントはストーリーが持つ（配下のサブタスクは持たない）。引き出しで選ぶと、エピックの「全体」に足される
+  const storyDrawer = page.getByRole('dialog', { name: '残高が見える', exact: true });
+  await story.getByRole('link', { name: '残高が見える', exact: true }).click();
+  const pointsSaved = waitForResponses(page, '/story-update');
+  await storyDrawer
+    .getByRole('radiogroup', { name: 'ポイント' })
+    .getByRole('radio', { name: '3', exact: true })
+    .check();
+  await pointsSaved;
+  await page.keyboard.press('Escape');
+  await expect(storyDrawer).toBeHidden();
   await expect(epic.locator('.tree-row.is-epic .tree-ratio')).toHaveText('完了 0 / 3 pt');
   // 押しても何も送らない
   let sent = 0;
@@ -135,17 +144,18 @@ test('作ったワークスペース: エピックを作り、ストーリーを
   await rowMenuToggle(story, '残高が見える').press('Escape');
   await expect(completeStory).toBeHidden();
 
-  // タスクを完了にすると、読み直さずに押せるようになり、エピックの「完了」にも足される
+  // タスクを完了にすると、読み直さずに押せるようになる。エピックの「完了」は、ストーリーを完了にするまで増えない
   await story.getByRole('button', { name: '完了にする: 残高の API を作る' }).click();
   await expect(story.getByRole('img', { name: '残高の API を作る: 完了' })).toBeVisible();
   await expect(completeStory).toHaveAttribute('aria-disabled', 'false');
   await expect(story.locator('.tree-note')).toHaveCount(0);
-  await expect(epic.locator('.tree-row.is-epic .tree-ratio')).toHaveText('完了 3 / 3 pt');
+  await expect(epic.locator('.tree-row.is-epic .tree-ratio')).toHaveText('完了 0 / 3 pt');
 
   // ストーリーを完了にする。完了の印と「取り消す」が出て、フォーカスは「取り消す」へ移る
   await chooseRowAction(story, '残高が見える', '完了にする');
   await expect(page.getByRole('status').filter({ hasText: 'ストーリーを完了にしました' })).toBeVisible();
   await expect(story.getByRole('img', { name: '残高が見える: 完了' })).toBeVisible();
+  await expect(epic.locator('.tree-row.is-epic .tree-ratio')).toHaveText('完了 3 / 3 pt');
   const reopen = story.getByRole('button', { name: '完了を取り消す: 残高が見える' });
   await expect(reopen).toBeFocused();
   // 完了したストーリーには、タスクの空の行が出ない

@@ -124,11 +124,14 @@ async function world() {
     title: '会員画面を作る',
     epic_id: points.id,
     position: 'a0',
+    // ポイントはストーリーに付ける（#1933）
+    points: 8,
   });
   const emptyUnderPoints = await createStory(organization, workspaceId, adminId, {
     title: '告知の段取り',
     epic_id: points.id,
     position: 'a1',
+    points: 2,
   });
   const refund = await createStory(organization, workspaceId, adminId, {
     title: '返金の流れを直す',
@@ -260,15 +263,15 @@ describe('backlog-tree の絞り込み', () => {
     });
     // 絞っているときは、親のない完了の件数を返さない
     expect(body.completed_count).toBeNull();
-    // ストーリーとエピックの集計は、出していないタスク（画面の文言 2 pt）と完了（5 pt）も含む全体の値
-    // 未完了の件数も、出していない行を含む（完了にできるかの判定に使う）
+    // 件数は、出していないタスクと完了も含む全体の値（完了にできるかの判定に使う）。ポイントはストーリーのもの（#1933）で、
+    // エピックの集計は絞って出していないストーリー（告知の段取り 2 pt）も含む全体の値
     expect(body.epics[0]!.stories[0]).toMatchObject({
       completed_task_count: 1,
       open_task_count: 2,
-      points_done: 5,
-      points_all: 10,
+      points_done: 0,
+      points_all: 8,
     });
-    expect(body.epics[0]).toMatchObject({ points_done: 5, points_all: 10 });
+    expect(body.epics[0]).toMatchObject({ points_done: 0, points_all: 10 });
     // エピックの選択肢は、絞って木から消えたエピックも含めて全部返す
     expect(body.choices.epics).toEqual([
       { id: w.points.id, title: '会員ポイント制度を公開する', finished: false },
@@ -627,7 +630,7 @@ describe('backlog-tree の絞り込み', () => {
     });
     expect(byAoi.completed_count).toBeNull();
     // 集計は全体の値のまま
-    expect(byAoi.epics[0]!.stories[0]).toMatchObject({ open_task_count: 2, points_all: 10 });
+    expect(byAoi.epics[0]!.stories[0]).toMatchObject({ open_task_count: 2, points_all: 8 });
 
     const nobody = await treeBody(w.target, { delegatee_id: null });
     expect(shape(nobody)).toEqual({

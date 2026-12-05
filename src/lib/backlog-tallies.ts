@@ -38,12 +38,14 @@ export type BacklogCounts = {
 };
 
 // サーバーの全体の値に、読み直すまでの変更だけを足す。表示された木を全件と見なさない。
+// children はストーリーの配下のサブタスクの ID。ポイントを持たないので、未見積もりに数えない（#1933）
 export function backlogTallies(
   counts: BacklogCounts,
   loaded: readonly BacklogTask[],
   added: readonly BacklogTask[],
   completed: readonly string[],
   points: Readonly<Record<string, { value: BacklogTask['points'] }>>,
+  children: ReadonlySet<string> = new Set(),
 ): BacklogCounts {
   const result = { ...counts };
   const loadedIds = new Set(loaded.map((row) => row.id));
@@ -57,7 +59,9 @@ export function backlogTallies(
     const change = points[row.id];
     const estimated = change === undefined ? row.points : change.value;
     result.open_count += after - before;
-    result.unestimated_count += Number(estimated === null) * after - Number(row.points === null) * before;
+    if (!children.has(row.id)) {
+      result.unestimated_count += Number(estimated === null) * after - Number(row.points === null) * before;
+    }
     result.unscheduled_count += Number(row.sprint === null) * (after - before);
   }
   return result;

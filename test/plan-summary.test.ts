@@ -211,6 +211,43 @@ describe('plan-summary のベロシティの選び方', () => {
   });
 });
 
+describe('plan-summary のベロシティ（ストーリーの完了）', () => {
+  test('ストーリーの完了の記録のポイントを、親のないサブタスクの記録と一緒に足す。配下のサブタスクの記録はポイントを持たない', async () => {
+    const target = await createTarget();
+    const sprint = await createSprint(target.organization, target.workspace.id, { status: 'closed', ...period() });
+    const story = await createStory(target.organization, target.workspace.id, target.member.userId!, {
+      sprint_id: sprint.id,
+      points: 5,
+      completed_at: '2026-10-20T00:00:00.000Z',
+      completed_by: target.member.userId,
+    });
+    await createCompletion(target.organization, target.workspace.id, null, target.member.userId!, {
+      story_id: story.id,
+      sprint_id: sprint.id,
+      points: 5,
+    });
+    const child = await createTask(target.organization, target.workspace.id, target.member.userId!, {
+      story_id: story.id,
+      completed_at: '2026-10-20T00:00:00.000Z',
+      completed_by: target.member.userId,
+    });
+    await createCompletion(target.organization, target.workspace.id, child.id, target.member.userId!, {
+      sprint_id: sprint.id,
+      points: null,
+    });
+    const root = await createTask(target.organization, target.workspace.id, target.member.userId!, {
+      completed_at: '2026-10-20T00:00:00.000Z',
+      completed_by: target.member.userId,
+    });
+    await createCompletion(target.organization, target.workspace.id, root.id, target.member.userId!, {
+      sprint_id: sprint.id,
+      points: 3,
+    });
+    const body = await read(target);
+    expect(body.velocity.average).toBe(8);
+  });
+});
+
 describe('plan-summary の先のスプリントの集計', () => {
   test('入れたポイント、件数、未見積もりの件数を開始日の順に返す。タスクの無いスプリントは 0', async () => {
     const target = await createTarget();
@@ -240,6 +277,44 @@ describe('plan-summary の先のスプリントの集計', () => {
       { sprint_id: active.id, points: 2, task_count: 4, unestimated_count: 2 },
       { sprint_id: empty.id, points: 0, task_count: 0, unestimated_count: 0 },
     ]);
+  });
+
+  test('ストーリーはそのもののポイントで1件に数え、配下のサブタスクは数えない（#1933）', async () => {
+    const target = await createTarget();
+    const planned = await createSprint(target.organization, target.workspace.id, { status: 'planned', ...period() });
+    const column = await createBoardColumn(target.organization, target.workspace.id);
+    const story = (overrides: Parameters<typeof createStory>[3]) =>
+      createStory(target.organization, target.workspace.id, target.member.userId!, {
+        sprint_id: planned.id,
+        ...overrides,
+      });
+    const estimated = await story({ points: 5 });
+    await story({ points: null });
+    // 完了した未見積もりのストーリーは、未見積もりに数えない。削除したストーリーは数えない
+    await story({ points: null, completed_at: '2026-10-21T00:00:00.000Z' });
+    await story({ points: 13, deleted_at: '2026-10-21T00:00:00.000Z' });
+    // 配下のサブタスク（スプリントは親の写し）は、ポイントが残っていても数えない
+    await createTask(target.organization, target.workspace.id, target.member.userId!, {
+      story_id: estimated.id,
+      sprint_id: planned.id,
+      column_id: column.id,
+      column_position: 'a0',
+      points: 8,
+    });
+    // 親のないタスクは、これまでどおり数える
+    await createTask(target.organization, target.workspace.id, target.member.userId!, {
+      sprint_id: planned.id,
+      column_id: column.id,
+      column_position: 'a1',
+      points: 2,
+    });
+    // ほかのワークスペースのストーリーは数えない
+    await createStory(target.organization, target.otherWorkspace.id, target.member.userId!, {
+      sprint_id: planned.id,
+      points: 3,
+    });
+    const body = await read(target);
+    expect(body.lanes).toEqual([{ sprint_id: planned.id, points: 7, task_count: 4, unestimated_count: 1 }]);
   });
 
   test('終了したスプリントと削除したスプリント、ほかのワークスペースのスプリントは出さない', async () => {
@@ -272,19 +347,17 @@ describe('plan-summary のエピックごとの残り', () => {
     });
   }
 
-  test('配下のストーリーのタスクのポイントを、完了した分と全体で返す。未見積もりは 0 で、期日を添える', async () => {
+  test('配下のストーリーのポイントを、完了した分と全体で返す。未見積もりは 0 で、期日を添える', async () => {
     const target = await createTarget();
     const epic = await epicWith(target, { title: '交換先を増やす', due_on: '2026-11-27', position: 'a0' });
-    const first = await storyIn(target, epic.id, { position: 'a0' });
-    const second = await storyIn(target, epic.id, { position: 'a1' });
-    await taskIn(target, first.id, { points: 5, completed_at: '2026-10-21T00:00:00.000Z' });
-    await taskIn(target, first.id, { points: 3 });
-    await taskIn(target, second.id, { points: null });
-    await taskIn(target, second.id, { points: 2 });
-    // 削除したタスクと、削除したストーリーの下のタスクは数えない
-    await taskIn(target, second.id, { points: 13, deleted_at: '2026-10-21T00:00:00.000Z' });
-    const gone = await storyIn(target, epic.id, { deleted_at: '2026-10-21T00:00:00.000Z' });
-    await taskIn(target, gone.id, { points: 8 });
+    // ポイントはストーリーに付ける（#1933）。完了したストーリーの分が済み
+    await storyIn(target, epic.id, { position: 'a0', points: 5, completed_at: '2026-10-21T00:00:00.000Z' });
+    const open = await storyIn(target, epic.id, { position: 'a1', points: 3 });
+    await storyIn(target, epic.id, { position: 'a2', points: null });
+    await storyIn(target, epic.id, { position: 'a3', points: 2 });
+    // 削除したストーリーと、配下のサブタスクに残ったポイントは数えない
+    await storyIn(target, epic.id, { points: 13, deleted_at: '2026-10-21T00:00:00.000Z' });
+    await taskIn(target, open.id, { points: 8 });
     // ストーリーを持たないエピックは 0 / 0
     const empty = await epicWith(target, { title: '空のエピック', position: 'a1' });
     const body = await read(target);
@@ -300,8 +373,8 @@ describe('plan-summary のエピックごとの残り', () => {
     const completed = await epicWith(target, { position: 'a1', completed_at: '2026-10-21T00:00:00.000Z' });
     await epicWith(target, { position: 'a3', deleted_at: '2026-10-21T00:00:00.000Z' });
     await createEpic(target.organization, target.otherWorkspace.id, target.admin.userId!, { position: 'a4' });
-    await taskIn(target, (await storyIn(target, completed.id)).id, { points: 5 });
-    await taskIn(target, (await storyIn(target, open.id)).id, { points: 3 });
+    await storyIn(target, completed.id, { points: 5 });
+    await storyIn(target, open.id, { points: 3 });
     const body = await read(target);
     expect(body.epics.map((epic) => epic.id)).toEqual([open.id]);
     expect(body.epics[0]).toMatchObject({ points_done: 0, points_all: 3 });
@@ -310,10 +383,9 @@ describe('plan-summary のエピックごとの残り', () => {
   test('エピックの残りは、バックログの木のエピックの points_done と points_all から引いた値と同じ', async () => {
     const target = await createTarget();
     const epic = await epicWith(target);
-    const story = await storyIn(target, epic.id);
-    await taskIn(target, story.id, { points: 3, completed_at: '2026-10-21T00:00:00.000Z' });
-    await taskIn(target, story.id, { points: 5 });
-    await taskIn(target, story.id, { points: 1 });
+    await storyIn(target, epic.id, { points: 3, completed_at: '2026-10-21T00:00:00.000Z' });
+    await storyIn(target, epic.id, { points: 5 });
+    await storyIn(target, epic.id, { points: 1 });
     const { backlogTree } = await import('../src/shared/operations/task/index.ts');
     const tree = await post(app, backlogTree, {
       slug: target.slug,

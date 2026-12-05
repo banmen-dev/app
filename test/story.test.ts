@@ -1096,6 +1096,7 @@ describe('story-get', () => {
       due_on: '2026-10-30',
       start_on: null,
       link_url: 'https://example.com/a',
+      points: null,
       epic_id: null,
       category: null,
     });

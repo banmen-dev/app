@@ -515,6 +515,14 @@
     return tasks.reduce((total, task) => total + (task.points ?? 0), 0);
   }
 
+  // 見出しの進みは、親のないタスクのポイントに、入っているストーリーのポイントを足す（配下のサブタスクはポイントを持たない。#1933）
+  const storyPointsAll = $derived((board?.stories ?? []).reduce((total, story) => total + (story.points ?? 0), 0));
+  const storyPointsDone = $derived(
+    (board?.stories ?? [])
+      .filter((story) => story.completed_at !== null)
+      .reduce((total, story) => total + (story.points ?? 0), 0),
+  );
+
   const allTasks = $derived(columns.flatMap((column) => column.tasks));
   const progress = $derived(sprint !== null && board !== null ? sprintProgress(sprint, board.today) : null);
   const doneColumnTasks = $derived(columns.filter((column) => column.is_done).flatMap((column) => column.tasks));
@@ -1439,8 +1447,8 @@
                 </div>
                 <div class="progress-summary">
                   <Progress
-                    done={pointsOf(doneColumnTasks)}
-                    all={pointsOf(allTasks)}
+                    done={pointsOf(doneColumnTasks) + storyPointsDone}
+                    all={pointsOf(allTasks) + storyPointsAll}
                     markerPercent={(progress.day / progress.length) * 100}
                     markerLabel={t('progressElapsed', {
                       day: progress.day,

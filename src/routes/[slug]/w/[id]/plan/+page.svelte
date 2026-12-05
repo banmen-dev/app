@@ -154,8 +154,10 @@
     return sprintPeriod(sprint, t);
   }
 
+  // ポイントは親のないタスクとストーリーが持つ（配下のサブタスクは持たない。#1933）
   function pointsOf(sprint: SprintPlan): number {
-    return sprint.tasks.reduce((total, task) => total + (task.points ?? 0), 0);
+    const tasks = sprint.tasks.reduce((total, task) => total + (task.story === null ? (task.points ?? 0) : 0), 0);
+    return tasks + sprint.stories.reduce((total, story) => total + (story.points ?? 0), 0);
   }
 
   async function reload(): Promise<void> {

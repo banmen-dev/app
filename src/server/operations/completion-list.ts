@@ -45,9 +45,14 @@ export const completionListOperation = implement(completionList, async ({ db, wo
     let matching = q
       .selectFrom('completions as c')
       .innerJoin('workspaces as w', 'w.id', 'c.workspace_id')
-      .innerJoin('tasks as task', (join) =>
+      // 記録はタスクかストーリーのどちらか一方を指す（#1933）。題はどちらかから取る
+      .leftJoin('tasks as task', (join) =>
         join.onRef('task.id', '=', 'c.task_id').onRef('task.workspace_id', '=', 'c.workspace_id'),
       )
+      .leftJoin('stories as story', (join) =>
+        join.onRef('story.id', '=', 'c.story_id').onRef('story.workspace_id', '=', 'c.workspace_id'),
+      )
+      .where((eb) => eb.or([eb('task.id', 'is not', null), eb('story.id', 'is not', null)]))
       .leftJoin('categories as cat', (join) =>
         join.onRef('cat.id', '=', 'c.category_id').onRef('cat.workspace_id', '=', 'c.workspace_id'),
       )
@@ -85,9 +90,10 @@ export const completionListOperation = implement(completionList, async ({ db, wo
       .leftJoin('sprints as sprint', (join) =>
         join.onRef('sprint.id', '=', 'c.sprint_id').onRef('sprint.workspace_id', '=', 'c.workspace_id'),
       )
-      .select([
+      .select((eb) => [
         'c.id',
-        'task.title as task_title',
+        eb.fn.coalesce('task.title', 'story.title').as('task_title'),
+        eb.case().when('c.story_id', 'is not', null).then('story').else('task').end().as('kind'),
         'c.completed_at',
         'actor.name as completed_by_name',
         'assignee.name as assignee_name',
@@ -139,6 +145,8 @@ export const completionListOperation = implement(completionList, async ({ db, wo
 
   const records = rowsResult.rows.map(({ sprint_name, start_on, end_on, ...record }) => ({
     ...record,
+    task_title: record.task_title ?? '',
+    kind: record.kind === 'story' ? ('story' as const) : ('task' as const),
     completed_by_left: Boolean(record.completed_by_left),
     assignee_left: Boolean(record.assignee_left),
     sprint: start_on === null || end_on === null ? null : { name: sprint_name, start_on, end_on },

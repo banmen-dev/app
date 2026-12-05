@@ -408,7 +408,11 @@ describe('story-reopen', () => {
     let done = false;
     const raced = envWithD1Hooks(testEnv, {
       afterQuery: async (sql) => {
-        if (done || !sql.startsWith('select "stories"."id", "stories"."epic_id", "stories"."completed_at"')) return;
+        if (
+          done ||
+          !sql.startsWith('select "stories"."id", "stories"."epic_id", "stories"."sprint_id", "stories"."completed_at"')
+        )
+          return;
         done = true;
         second = await reopen(target, story.id, target.leader);
       },

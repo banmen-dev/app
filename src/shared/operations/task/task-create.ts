@@ -9,7 +9,14 @@ import { backlogTaskSchema } from './backlog-tree.ts';
 // 入れ先を付けた作成を 409 の conflict で断った理由（details.reason）。closed は終了したスプリントへ入れようとした、
 // done_column は完了の列へ入れようとした、in_story は親のストーリーと違うスプリント（親がスプリントの外なら、どのスプリントでも）へ
 // 入れようとした（配下のサブタスクのスプリントは親のストーリーに従う。#1932）。親のストーリーが完了していたときの conflict は理由を持たない
-export const taskCreateConflictReasons = ['closed', 'done_column', 'subtask_cannot_have_children', 'in_story'] as const;
+// points_in_story は親のストーリーと一緒に空でないポイントを送った（配下のサブタスクはポイントを持たない。#1933）
+export const taskCreateConflictReasons = [
+  'closed',
+  'done_column',
+  'subtask_cannot_have_children',
+  'in_story',
+  'points_in_story',
+] as const;
 export type TaskCreateConflictReason = (typeof taskCreateConflictReasons)[number];
 
 export function taskCreateConflictReasonOf(details: unknown): TaskCreateConflictReason | undefined {

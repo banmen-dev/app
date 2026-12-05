@@ -28,12 +28,14 @@ test('親なしと配下の完了をキーボードで開閉し、詳細を開�
   for (const child of [false, true]) {
     const title = `${child ? '配下' : '親なし'}の完了-${suffix}`;
     await addTaskRow(page, title, child ? `目標-${suffix}` : undefined);
-    // ポイントと担当は、作った後に行のチップで選ぶ
+    // ポイントと担当は、作った後に行のチップで選ぶ。ポイントは親のないサブタスクにだけ付ける（#1933）
     const row = page.locator('.entry', { hasText: title });
-    const pointed = waitForResponses(page, '/task-update');
-    await row.getByRole('button', { name: 'ポイント: 未設定' }).click();
-    await page.getByRole('menuitemradio', { name: '3 pt', exact: true }).click();
-    await pointed;
+    if (!child) {
+      const pointed = waitForResponses(page, '/task-update');
+      await row.getByRole('button', { name: 'ポイント: 未設定' }).click();
+      await page.getByRole('menuitemradio', { name: '3 pt', exact: true }).click();
+      await pointed;
+    }
     const assigned = waitForResponses(page, '/task-assign');
     await row.getByRole('button', { name: '担当: 未設定' }).click();
     await page.getByRole('menu', { name: '担当を選ぶ' }).getByRole('menuitemradio', { name: 'ミナト' }).click();

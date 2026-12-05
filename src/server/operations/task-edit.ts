@@ -400,6 +400,10 @@ function assertEditable(current: TaskRow, values: UpdatedFields): void {
     throw new ApiError(409, 'conflict');
   }
   if (values.category_id !== undefined && current.story_id !== null) throw categoryConflict('has_parent');
+  // ポイントはストーリーと親のないサブタスクにだけ付ける（#1933）。配下のサブタスクに残った値を空にするのは通す
+  if (values.points != null && current.story_id !== null) {
+    throw new ApiError(409, 'conflict', { reason: 'points_in_story' });
+  }
 }
 
 // 照合とまとめの欄。expected の照合と履歴のまとめは change-log-merge.ts が受け持つ（story-update、epic-update と共通）。
@@ -490,7 +494,12 @@ export const taskUpdateOperation = implement(taskUpdate, async ({ db, actor, wor
               ...(values.title === undefined ? [] : [eb('title', 'is', current.title)]),
               ...(values.points === undefined
                 ? []
-                : [eb('points', 'is', current.points), eb('completed_at', 'is', null)]),
+                : [
+                    eb('points', 'is', current.points),
+                    eb('completed_at', 'is', null),
+                    // 空でないポイントは親のないタスクにだけ書く（読んでから書くまでにストーリーの下へ移されたら、次の周の読み直しで 409）
+                    ...(values.points === null ? [] : [eb('story_id', 'is', null)]),
+                  ]),
               // 開始日と期日は、どちらかを書くなら両方が読んだときの値のまま（開始日が期日以前であることを、書く文の条件にも入れる）
               ...(!expectedDates && values.due_on === undefined && values.start_on === undefined
                 ? []
