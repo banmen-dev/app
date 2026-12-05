@@ -250,7 +250,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await kindSelect.selectOption('task');
   const compactAssignee = row(first).getByRole('button', { name: '担当: ミナト' });
   await expect(row(first).locator('.gantt-compact-state').getByText('期日切れ')).toBeVisible();
-  // 期日切れの札は担当のチップに押されて切れない（toBeVisible は overflow で切れた分を見ないので、左表の右端と比べる）
+  // 期日切れの札は担当のアイコンの隣で切れない（toBeVisible は overflow で切れた分を見ないので、左表の右端と比べる）
   await expect
     .poll(() =>
       row(first)
@@ -268,6 +268,7 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
     .toBe(true);
   await expect(compactAssignee).toBeVisible();
   await expect.poll(async () => (await compactAssignee.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
+  await expect.poll(async () => (await compactAssignee.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   await compactAssignee.click();
   await expect(page.getByRole('menu', { name: '担当を選ぶ' })).toBeVisible();
   await page.keyboard.press('Escape');

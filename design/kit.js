@@ -325,6 +325,7 @@
     attrSearchLabel: "{attr}を探す",
     attrSearchEmpty: "当たる候補はありません",
     assignToMe: "自分に割り当てる",
+    assigneeMe: "{name}（自分）",
     cardTitleEditLabel: "タイトルを直す: {title}",
     cardTitleDone: "この{task}は{done}になっているため、タイトルは直せません。",
     cardTitleImported: "取り込んだ{task}のタイトルは直せません。",
@@ -783,12 +784,14 @@
   function avatar(name, hue, opts = {}) {
     const label = name ? `${esc(name)}${opts.left ? "（離脱済み）" : ""}` : "担当なし";
     const accessibility = opts.labelled ? ` role="img" aria-label="${label}"` : "";
-    if (!name) return `<span class="avatar is-none ${opts.lg ? "is-lg" : ""}" title="${label}"${accessibility}>?</span>`;
+    // untitled は title を外す（アバターだけを中身にしたボタンで、ボタンの title を隠さないため。本番の Avatar の untitled）
+    const title = opts.untitled ? "" : ` title="${label}"`;
+    if (!name) return `<span class="avatar is-none ${opts.lg ? "is-lg" : ""}"${title}${accessibility}>?</span>`;
     const initial = esc([...name][0]);
     const inner = opts.image
       ? `<img src="${esc(opts.image)}" alt="" referrerpolicy="no-referrer" data-initial="${initial}" onerror="this.replaceWith(document.createTextNode(this.dataset.initial))">`
       : initial;
-    return `<span class="avatar ${opts.lg ? "is-lg" : ""} ${opts.left ? "is-left" : ""}" style="--h:${hue}" title="${label}"${accessibility}>${inner}</span>`;
+    return `<span class="avatar ${opts.lg ? "is-lg" : ""} ${opts.left ? "is-left" : ""}" style="--h:${hue}"${title}${accessibility}>${inner}</span>`;
   }
   // 見本のアバターの画像（架空の人の絵。data URI なので外へ通信しない）と、読み込めない画像（頭文字に戻る例）
   const SAMPLE_PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" fill="#c9a24b"/><circle cx="18" cy="14" r="6" fill="#fffaf0"/><path d="M6 33c1-8 6-11 12-11s11 3 12 11z" fill="#fffaf0"/></svg>')}`;
@@ -956,11 +959,11 @@
     const iconOnly = Boolean(opts.icon && isWho);
     if (iconOnly) {
       const me = options.findIndex(([value]) => value === D.me);
-      if (me > 0) options.splice(1, 0, [D.me, `${options.splice(me, 1)[0][1]}（自分）`]);
+      if (me > 0) options.splice(1, 0, [D.me, t("assigneeMe").replace("{name}", options.splice(me, 1)[0][1])]);
     }
     const search = Boolean((opts.search || iconOnly) && isWho);
     const items = (search && !iconOnly ? `<li role="none" data-chip-action><button class="menu-item" type="button" role="menuitem" data-chip-set="${x.id}:${name}:${D.me}"><span>${t("assignToMe")}</span></button></li>` : "") +
-      options.map(([value, text]) => `<li role="none"><button class="menu-item" type="button" role="menuitemradio" aria-checked="${value === current}" data-chip-set="${x.id}:${name}:${value}">${iconOnly ? `${avatarOf(value)}<span>${esc(text)}</span>${value === current ? `<span class="menu-item-end">${icon("check")}</span>` : ""}` : `${value === current ? icon("check") : ""}<span>${esc(text)}</span>`}</button></li>`).join("");
+      options.map(([value, text]) => `<li role="none"><button class="menu-item" type="button" role="menuitemradio" aria-checked="${value === current}" data-chip-set="${x.id}:${name}:${value}">${iconOnly ? `${avatarOf(value, { untitled: true })}<span>${esc(text)}</span>${value === current ? `<span class="menu-item-end">${icon("check")}</span>` : ""}` : `${value === current ? icon("check") : ""}<span>${esc(text)}</span>`}</button></li>`).join("");
     const state = opts.state || "ready";
     const pending = state === "loading" ? `<li role="none"><button class="menu-item" type="button" role="menuitem" aria-disabled="true">${t("loading")}</button></li>` : `<li role="none"><button class="menu-item" type="button" role="menuitem" data-chip-retry>${t("assigneeCandidatesFailed").replace("{assignee}", t("assignee"))}。${t("retry")}</button></li>`;
     const reasonId = `chip-reason-${x.id}-${name}-${++attrChipSequence}`;
@@ -970,7 +973,7 @@
       : menu;
     const iconShown = set ? shown : `${t("assignee")}なし`;
     const button = iconOnly
-      ? `<button class="attr-icon-btn" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="dialog" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${iconShown} — ${locked}` : iconShown)}">${avatarOf(set ? x.who : null)}</button>`
+      ? `<button class="attr-icon-btn" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="dialog" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${iconShown} — ${locked}` : iconShown)}">${avatarOf(set ? x.who : null, { untitled: true })}</button>`
       : `${isWho && set ? avatarOf(x.who) : ""}<button class="chip chip-btn${set ? "" : " is-unset"}" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="${search ? "dialog" : "menu"}" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${shown} — ${locked}` : shown)}"><span class="chip-text">${esc(shown)}</span>${locked ? "" : icon("chevron")}</button>`;
     return `<span class="row-menu attr-chip${isPts ? " is-points" : ""}">${button}` +
       (locked ? `<span class="visually-hidden" id="${reasonId}">${locked}</span>` : popup) + `</span>`;
@@ -985,7 +988,10 @@
        ["loading", "候補の読み込み中", example, { state: "loading" }],
        ["failed", "候補の読み込み失敗（もう一度試すで復帰）", example, { state: "failed" }],
        ["left", "離脱済みの担当", example, {}],
-       ["long", "長い名前・320px・文字150%", example, { text: "長い担当名を持つメンバーの名前を省略して表示する見本" }]]
+       ["long", "長い名前・320px・文字150%", example, { text: "長い担当名を持つメンバーの名前を省略して表示する見本" }],
+       ["icon", "ガントの担当（アイコンだけ。押すと担当なし、自分、ほかの人の一覧）", { ...example, who: D.me }, { icon: true }],
+       ["icon-unset", "ガントの担当（担当なし）", { ...example, who: null }, { icon: true }],
+       ["icon-locked", "ガントの担当（完了した行。押せない）", { ...example, who: D.me, doneAt: "2026-11-01" }, { icon: true }]]
       .map(([key, title, x, opts]) => `<div class="entry" data-chip-example="${key}"><span>${title}</span><div class="entry-end">${attrChip({ ...x, id: `preview-${key}` }, "pts")}${attrChip({ ...x, id: `preview-${key}` }, "who", opts)}</div></div>`).join("") + `</div></details>`;
   }
 

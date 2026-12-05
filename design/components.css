@@ -2440,7 +2440,7 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 /* アイコンだけの属性のボタン（ガントの担当。AttrChip の iconOnly）。アバターだけを見せ、名前は title と読み上げの名前で伝える。
    押せることは、指を置いたときとフォーカスの輪で示す。押せる範囲は 44px（狭い幅と指の画面） */
 .attr-icon-btn { position: relative; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
-.attr-icon-btn:hover:not([aria-disabled="true"]) .avatar, .attr-icon-btn[aria-expanded="true"] .avatar { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-control-edge); }
+.attr-icon-btn:hover:not([aria-disabled="true"]) .avatar, .attr-icon-btn[aria-expanded="true"] .avatar { box-shadow: 0 0 0 2px var(--color-control-edge); }
 .attr-icon-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .attr-icon-btn[aria-disabled="true"] { cursor: default; }
 .attr-icon-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
@@ -3344,7 +3344,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
    表の列の幅は % を min() に入れると効かないので、ガントの幅を container で測って切り替える */
 .gantt.has-edit {
   --gantt-w-title: auto;
-  --gantt-w-who: calc(var(--space-10) + var(--space-4));
+  /* 担当は見出しの「担当」（2字の --text-xs と左右の余白）が入る幅。文字を大きくしたときは見出しに合わせて広げる */
+  --gantt-w-who: max(calc(var(--space-10) + var(--space-4)), calc(2 * var(--text-xs) + var(--space-4) + var(--space-2)));
   --gantt-w-state: 20%;
   grid-template-columns: minmax(0, min(60%, calc(18 * var(--space-8)))) minmax(0, 1fr);
   container: gantt / inline-size;
@@ -3418,7 +3419,9 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-gap:is(:hover, :focus-visible)::after,
   .gantt-gap:is(:hover, :focus-visible) > span { visibility: visible; }
 }
-.gantt-table :is(.chip-btn, .row-menu-btn):focus-visible { outline-offset: calc(-1 * var(--space-half)); }
+.gantt-table :is(.chip-btn, .row-menu-btn, .attr-icon-btn):focus-visible { outline-offset: calc(-1 * var(--space-half)); }
+/* 左表の担当のアイコンは、輪がセルの overflow: hidden に切られないよう、ボタンをアバターより一回り大きくして輪を内側に描く */
+.gantt-table .attr-icon-btn { padding: var(--space-half); }
 @media (max-width: 1000px) {
   .gantt.has-edit {
     --gantt-w-title: 100%;

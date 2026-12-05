@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { GanttRow } from '../gantt-display.ts';
   import type { GanttEditing } from '../gantt-edit.ts';
+  import { assigneeOptions, assigneePeople } from '../gantt-assignee.ts';
   import { taskAttributes } from '../task-attributes.svelte.ts';
   import { t } from '../vocabulary.svelte.ts';
   import AttrChip from './AttrChip.svelte';
@@ -29,28 +30,17 @@
   });
 
   const selected = $derived(session.assignee.shown ?? row.assignee?.id ?? '');
-  // 一覧の人。名前は表示の名前（自分の「（自分）」を付ける前）、left は抜けた人（候補を読んだうえで候補に居ない今の担当）
-  const people = $derived.by(() => {
-    const entries = (session.candidates ?? []).map(({ id, name }) => ({ id, name, left: false }));
-    const current = row.assignee;
-    if (current && !entries.some(({ id }) => id === current.id)) {
-      entries.push({ id: current.id, name: current.name, left: session.candidates !== null });
-    }
-    return entries;
-  });
+  const people = $derived(assigneePeople(session.candidates, row.assignee));
   const person = (id: string) => people.find((entry) => entry.id === id);
-  // 担当なし、自分、ほかの人（候補の順）の順に並べる（Jira の担当の一覧と同じ並び）
-  const options = $derived.by(() => {
-    const entries = [{ value: '', text: t('unassigned') }];
-    const me = edit.meId === null ? undefined : person(edit.meId);
-    if (me !== undefined) entries.push({ value: me.id, text: t('assigneeMe', { name: me.name }) });
-    for (const { id, name, left } of people) {
-      if (id === edit.meId) continue;
-      entries.push({ value: id, text: left ? `${name}${t('leftMember')}` : name });
-    }
-    return entries;
-  });
-  // 名前が分からない担当（保存中に候補を読み直せなかった）は、頭文字のアバターを作れないので空のアバターにし、名前を「担当」で伝える
+  const options = $derived(
+    assigneeOptions(people, edit.meId, {
+      unassigned: t('unassigned'),
+      me: (name) => t('assigneeMe', { name }),
+      left: (name) => `${name}${t('leftMember')}`,
+    }),
+  );
+  // 名前が分からない担当（保存中に候補を読み直せなかった）は、頭文字のアバターを作れないので空のアバターにし、名前を「担当」で伝える。
+  // アバターは title を持たせない（untitled）。ボタンの title（名前か押せない理由）をアバターの title が隠すため
   const chosen = $derived(selected === '' ? undefined : person(selected));
   const text = $derived(
     selected === ''
@@ -91,18 +81,18 @@
 >
   {#snippet lead()}
     {#if chosen}
-      <Avatar userId={selected} name={chosen.name} left={chosen.left} decorative />
+      <Avatar userId={selected} name={chosen.name} left={chosen.left} decorative untitled />
     {:else}
       <!-- 担当なしと、名前が分からない担当は、空のアバター（.avatar.is-none）にする -->
-      <Avatar userId={null} decorative />
+      <Avatar userId={null} decorative untitled />
     {/if}
   {/snippet}
   {#snippet optionLead(value: string)}
     {@const entry = value === '' ? undefined : person(value)}
     {#if entry}
-      <Avatar userId={value} name={entry.name} left={entry.left} decorative />
+      <Avatar userId={value} name={entry.name} left={entry.left} decorative untitled />
     {:else}
-      <Avatar userId={null} decorative />
+      <Avatar userId={null} decorative untitled />
     {/if}
   {/snippet}
 </AttrChip>
