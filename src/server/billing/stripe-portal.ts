@@ -34,7 +34,7 @@ export async function createPortalSessionUrl(
     // ポータルのセッションは契約も支払いも書かず、押し直しで2つ作っても害が無いので、Idempotency-Key は付けない
     session = await client.request<unknown>('POST', '/billing_portal/sessions', params);
   } catch (error) {
-    // ログは組織の ID と status、type、code だけ（Stripe が返した文言と本文は出さない）
+    // ログは組織の ID、status、type、code、断られた引数名（param）だけ（Stripe が返した文言と本文は出さない）
     const failure = error instanceof StripeApiError ? error : null;
     console.error(
       JSON.stringify({
@@ -45,6 +45,7 @@ export async function createPortalSessionUrl(
         status: failure?.status ?? null,
         type: failure?.type ?? null,
         code: failure?.code ?? null,
+        param: failure?.param ?? null,
       }),
     );
     throw new ApiError(503, 'unavailable');

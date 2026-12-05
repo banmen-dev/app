@@ -234,6 +234,39 @@ describe('断る場合: 2xx 以外は StripeApiError', () => {
     expect([err2.status, err2.type, err2.code]).toEqual([400, null, null]);
   });
 
+  test.each(['payment_method_types', 'line_items[0][price]', 'subscription_data.metadata', 'a'.repeat(100)])(
+    '断られた引数名（param）を持つ: %s',
+    async (param) => {
+      const { fetcher } = recordingFetcher(() =>
+        json({ error: { type: 'invalid_request_error', param, message: `Received unknown parameter: ${param}` } }, 400),
+      );
+      const err = await rejection(clientOf(fetcher).request('POST', '/checkout/sessions', { mode: 'subscription' }));
+      expect([err.status, err.type, err.code, err.param]).toEqual([400, 'invalid_request_error', null, param]);
+      expect(err.message).not.toContain('Received unknown parameter');
+    },
+  );
+
+  test.each([
+    ['空白', 'payment method'],
+    ['引用符', 'customer"}'],
+    ['改行', 'customer\nlevel=info'],
+    ['空', ''],
+    ['101 文字', 'a'.repeat(101)],
+    ['値の混ざったもの', 'email=aoba@example.test'],
+    ['文字列でない', ['customer']],
+  ])('形の合わない param は null（%s）', async (_label, param) => {
+    const { fetcher } = recordingFetcher(() => json({ error: { type: 'invalid_request_error', param } }, 400));
+    const err = await rejection(clientOf(fetcher).request('POST', '/checkout/sessions', { mode: 'subscription' }));
+    expect([err.status, err.type, err.param]).toEqual([400, 'invalid_request_error', null]);
+  });
+
+  test('param が無いか、本文が読めなければ param は null', async () => {
+    const { fetcher } = recordingFetcher(() => json({ error: { type: 'api_error' } }, 500));
+    expect((await rejection(clientOf(fetcher).request('GET', '/customers/cus_FAKE1'))).param).toBeNull();
+    const { fetcher: second } = recordingFetcher(() => new Response('<html>Bad Gateway</html>', { status: 502 }));
+    expect((await rejection(clientOf(second).request('GET', '/customers/cus_FAKE1'))).param).toBeNull();
+  });
+
   test('3xx は追わずに StripeApiError（redirect: manual の応答を成功にしない）', async () => {
     const { fetcher, requests } = recordingFetcher(
       () => new Response(null, { status: 302, headers: { Location: 'https://evil.example/steal' } }),

@@ -569,6 +569,45 @@ describe('Stripe の失敗', () => {
     expect(logged).not.toContain('No such customer');
   });
 
+  test.each([
+    ['configuration', 'configuration'],
+    ['customer"} level=info', null],
+    ['a'.repeat(101), null],
+  ])(
+    'Stripe が断った引数名（%s）をログの param に出す。形が合わなければ null。応答は 503 の unavailable のまま',
+    async (param, logged) => {
+      const organization = await createOrganization();
+      await linkCustomer(organization, `cus_FAKE1923param${param.length}`);
+      const billing = await billingAdmin(organization);
+      const stripe = fakeStripe(() =>
+        Response.json(
+          {
+            error: {
+              type: 'invalid_request_error',
+              param,
+              message: `Invalid ${param} for ${CUSTOMER_EMAIL}`,
+            },
+          },
+          { status: 400 },
+        ),
+      );
+      await expectError(await billingPortal(stripe.app, organization.slug, billing), 503, 'unavailable');
+      const failures = logLines().filter((line) => line.includes('stripe_failed'));
+      expect(failures).toHaveLength(1);
+      expect(JSON.parse(failures[0]!)).toEqual({
+        level: 'error',
+        source: 'stripe_portal',
+        organizationId: organization.id,
+        result: 'stripe_failed',
+        status: 400,
+        type: 'invalid_request_error',
+        code: null,
+        param: logged,
+      });
+      for (const line of logLines()) expect(line).not.toContain('Invalid ');
+    },
+  );
+
   test('Stripe への通信が失敗しても、5xx でも、503 の unavailable（どちらの操作も）', async () => {
     const { organization, admin } = await subscribedTeam('network');
     const billing = await billingAdmin(organization);

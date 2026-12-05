@@ -682,6 +682,44 @@ describe('Stripe の失敗', () => {
     expect(await contractRow(organization.id)).toBeUndefined();
   });
 
+  test.each([
+    ['payment_method_types', 'payment_method_types'],
+    ['customer"} level=info', null],
+    ['a'.repeat(101), null],
+  ])(
+    'Stripe が断った引数名（%s）をログの param に出す。形が合わなければ null。応答は 503 の unavailable のまま',
+    async (param, logged) => {
+      const { organization, admin } = await teamWithAdmin();
+      const stripe = fakeStripe(() =>
+        Response.json(
+          {
+            error: {
+              type: 'invalid_request_error',
+              param,
+              message: `The parameter ${param} cannot be passed for ${CUSTOMER_EMAIL}`,
+            },
+          },
+          { status: 400 },
+        ),
+      );
+      await expectError(await orgCheckout(stripe.app, organization, admin), 503, 'unavailable');
+      const lines = logSpies.flatMap((spy) => spy.mock.calls.map((call) => call.map(String).join(' ')));
+      const failures = lines.filter((line) => line.includes('stripe_failed'));
+      expect(failures).toHaveLength(1);
+      expect(JSON.parse(failures[0]!)).toEqual({
+        level: 'error',
+        source: 'stripe_checkout',
+        organizationId: organization.id,
+        result: 'stripe_failed',
+        status: 400,
+        type: 'invalid_request_error',
+        code: null,
+        param: logged,
+      });
+      for (const line of lines) expect(line).not.toContain('cannot be passed');
+    },
+  );
+
   test('Stripe への通信が失敗しても、5xx でも、503 の unavailable（請求管理者の操作も）', async () => {
     const organization = await createOrganization();
     const billing = await billingAdmin(organization);
