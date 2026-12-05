@@ -31,6 +31,8 @@ const TABLES: readonly (readonly [table: string, scope: Scope])[] = [
   ['comments', 'workspace'],
   ['review_request_cycles', 'task'],
   ['completions', 'workspace'],
+  // 作業ログ（#1931）。stories、tasks、users を指すので、それらより前に消す
+  ['work_logs', 'workspace'],
   ['change_logs', 'organization'],
   ['organization_holidays', 'organization'],
   ['sprint_entries', 'workspace'],

@@ -139,39 +139,8 @@ describe('容量通知のスキーマ', () => {
   });
 });
 
-describe('0039_expand_organization_contract_plans', () => {
-  test('適用済みの表に0039を再適用しても全列・索引・トリガーを保ち、外部キー違反を残さない', async () => {
-    for (const [index, plan] of ['personal', 'team', 'business', 'custom'].entries()) {
-      const org = await createOrganization();
-      await run(
-        'INSERT INTO organization_contracts (organization_id, plan, billing_interval, extra_10gb_units, extra_50gb_units, custom_member_limit, custom_attachment_quota_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        org.id,
-        plan,
-        index % 2 ? 'yearly' : 'monthly',
-        index,
-        index + 1,
-        plan === 'custom' ? 80 : null,
-        plan === 'custom' ? 200 * 1024 ** 3 : null,
-        AT,
-        CLAIM_EXPIRES_AT,
-      );
-    }
-    const rows = () => env.DB.prepare('SELECT * FROM organization_contracts ORDER BY organization_id').all();
-    const objects = () =>
-      env.DB.prepare(
-        "SELECT type, name, sql FROM sqlite_master WHERE type IN ('index', 'trigger') ORDER BY name",
-      ).all();
-    const beforeRows = (await rows()).results;
-    const beforeObjects = (await objects()).results;
-    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0039_'));
-    expect(migration).toBeDefined();
-    await env.DB.batch(migration!.queries.map((query) => env.DB.prepare(query)));
-    expect((await rows()).results).toEqual(beforeRows);
-    expect((await objects()).results).toEqual(beforeObjects);
-    expect((await env.DB.prepare('PRAGMA foreign_key_check').all()).results).toEqual([]);
-  });
-
-  test('作り直した表でも外部キー・主キーとプラン・周期のCHECKを守る', async () => {
+describe('organization_contracts のプランと周期', () => {
+  test('外部キー・主キーとプラン・周期のCHECKを守る', async () => {
     const org = await createOrganization();
     const insert = (orgId: string, plan: string, interval: string) =>
       run(
@@ -226,7 +195,7 @@ describe('0039_expand_organization_contract_plans', () => {
   });
 });
 
-describe('0032_add_custom_contract_limits', () => {
+describe('organization_contracts の個別の標準値', () => {
   async function contract() {
     const org = await createOrganization();
     await run(
@@ -292,7 +261,7 @@ describe('0032_add_custom_contract_limits', () => {
   );
 });
 
-describe('0031_drop_vocabulary', () => {
+describe('消した vocabulary の列', () => {
   test('組織とワークスペースに vocabulary 列を持たない', async () => {
     for (const table of ['organizations', 'workspaces']) {
       const columns = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
@@ -301,66 +270,13 @@ describe('0031_drop_vocabulary', () => {
   });
 });
 
-describe('0029_drop_organization_theme', () => {
+describe('消した組織のテーマの列', () => {
   test('組織のテーマの列を持たず、ユーザーのテーマの列は残す', async () => {
     const organizationColumns = await env.DB.prepare('PRAGMA table_info(organizations)').all<{ name: string }>();
     const userColumns = await env.DB.prepare('PRAGMA table_info(users)').all<{ name: string }>();
 
     expect(organizationColumns.results.map((column) => column.name)).not.toContain('theme');
     expect(userColumns.results.map((column) => column.name)).toContain('theme');
-  });
-});
-
-describe('0027_remove_medieval_theme', () => {
-  // 前の版で書かれた行を作ってから、0027 の SQL を当て直す（テストの D1 には全マイグレーションが当て済み）
-  test('中世風（medieval）を選んでいた行だけを NULL に戻し、ほかのテーマと NULL の行は変えない', async () => {
-    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0027_'));
-    expect(migration).toBeDefined();
-    const organization = await createOrganization();
-    const other = await createOrganization();
-    const medieval = [
-      await createUser(organization, { theme: 'medieval' }),
-      await createUser(other, { theme: 'medieval' }),
-    ];
-    const kept = await Promise.all(
-      (['simple', 'simple_light', 'simple_dark', 'modern', null] as const).map(async (theme) => ({
-        theme,
-        user: await createUser(organization, { theme }),
-      })),
-    );
-    const themeOf = async (userId: string) =>
-      (await env.DB.prepare('SELECT theme FROM users WHERE id = ?').bind(userId).first<{ theme: string | null }>())!
-        .theme;
-
-    await env.DB.batch(migration!.queries.map((query) => env.DB.prepare(query)));
-
-    for (const user of medieval) expect(await themeOf(user.id)).toBeNull();
-    for (const { theme, user } of kept) expect(await themeOf(user.id)).toBe(theme);
-  });
-});
-
-describe('0041_reset_neon_theme', () => {
-  // 前の版で書かれた行を作ってから、0041 の SQL を当て直す（テストの D1 には全マイグレーションが当て済み）
-  test('ネオン（modern）を選んでいた行だけを NULL に戻し、ほかのテーマと NULL の行は変えない', async () => {
-    const migration = env.TEST_MIGRATIONS.find((m) => m.name.startsWith('0041_'));
-    expect(migration).toBeDefined();
-    const organization = await createOrganization();
-    const other = await createOrganization();
-    const neon = [await createUser(organization, { theme: 'modern' }), await createUser(other, { theme: 'modern' })];
-    const kept = await Promise.all(
-      (['simple', 'simple_light', 'simple_dark', null] as const).map(async (theme) => ({
-        theme,
-        user: await createUser(organization, { theme }),
-      })),
-    );
-    const themeOf = async (userId: string) =>
-      (await env.DB.prepare('SELECT theme FROM users WHERE id = ?').bind(userId).first<{ theme: string | null }>())!
-        .theme;
-
-    await env.DB.batch(migration!.queries.map((query) => env.DB.prepare(query)));
-
-    for (const user of neon) expect(await themeOf(user.id)).toBeNull();
-    for (const { theme, user } of kept) expect(await themeOf(user.id)).toBe(theme);
   });
 });
 
@@ -446,7 +362,7 @@ function googlePending() {
   };
 }
 
-describe('0048_drop_game_tables', () => {
+describe('消したゲームの表', () => {
   test('経験値、感謝、討伐隊の表と、tasks_created_by_open は無い', async () => {
     const { results } = await env.DB.prepare(
       `SELECT name FROM sqlite_master WHERE name IN ('xp_grants', 'thanks', 'epic_party_members', 'tasks_created_by_open')
@@ -456,9 +372,8 @@ describe('0048_drop_game_tables', () => {
   });
 });
 
-// 0042（中止の列を NULL に戻す）と 0049（reward_tier を NULL 可にする）のテストは、両方が触る列を 0053 が消したので外した。
-// どちらも本番に当て済みで、ファイルは書き換えない
-describe('0053_drop_epics_unused_columns', () => {
+// エピックの使わなくなった列（#1776 で消した）が、まとめ直したスキーマ（#1931）にも戻っていないこと
+describe('epics の消した列', () => {
   test('現在の epics に reward_tier、canceled_at、canceled_by と、索引 epics_canceled_by、中止の CHECK が無い', async () => {
     const { results: columns } = await env.DB.prepare(`SELECT name FROM pragma_table_info('epics') ORDER BY cid`).all<{
       name: string;
@@ -482,7 +397,7 @@ describe('0053_drop_epics_unused_columns', () => {
       'updated_at',
       'issue_number',
     ]);
-    // 作り直しで残した索引と、0055 で追加した課題番号の索引の定義を確かめる。
+    // 索引の定義を確かめる。
     const { results: indexes } = await env.DB.prepare(
       `SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'epics' AND name NOT LIKE 'sqlite_%' ORDER BY name`,
     ).all<{ name: string; sql: string }>();
@@ -1652,6 +1567,144 @@ describe('sprint_entries', () => {
     await expect(entry(AT, 'deleted')).rejects.toThrow(/CHECK/);
     await expect(entry(AT, 'completed')).resolves.toBeTruthy();
     await expect(entry(AT, 'carried_over')).resolves.toBeTruthy();
+  });
+});
+
+// ストーリーをスプリントに入れる形（#1931、親 #1930）。スプリントの出入りと完了の記録は、ストーリーか親のないサブタスクの
+// どちらか一方を指す。作業ログ（work_logs）も課題のどちらか一方を指す
+describe('ストーリーと親のないサブタスクを指す行', () => {
+  async function fixture() {
+    const { userId, workspaceId } = await workspace();
+    const taskId = id();
+    const storyId = id();
+    const sprintId = id();
+    await run(
+      `INSERT INTO stories (id, workspace_id, title, created_by, position, created_at, updated_at) VALUES (?, ?, 'ストーリー', ?, 'a0', ?, ?)`,
+      storyId,
+      workspaceId,
+      userId,
+      AT,
+      AT,
+    );
+    await run(
+      `INSERT INTO tasks (id, workspace_id, is_imported, tray, title, position, created_by, created_at, updated_at) VALUES (?, ?, 0, 'backlog', 'タスク', 'a0', ?, ?, ?)`,
+      taskId,
+      workspaceId,
+      userId,
+      AT,
+      AT,
+    );
+    await run(
+      `INSERT INTO sprints (id, workspace_id, start_on, end_on, status, created_at, updated_at) VALUES (?, ?, '2026-11-02', '2026-11-15', 'planned', ?, ?)`,
+      sprintId,
+      workspaceId,
+      AT,
+      AT,
+    );
+    const entry = (target: { taskId?: string; storyId?: string }, endedAt: string | null = null) =>
+      run(
+        `INSERT INTO sprint_entries (id, workspace_id, sprint_id, task_id, story_id, added_at, added_by, ended_at, outcome) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id(),
+        workspaceId,
+        sprintId,
+        target.taskId ?? null,
+        target.storyId ?? null,
+        AT,
+        userId,
+        endedAt,
+        endedAt === null ? null : 'removed',
+      );
+    const completion = (target: { taskId?: string; storyId?: string }) =>
+      run(
+        `INSERT INTO completions (id, workspace_id, task_id, story_id, completed_at, completed_by, points, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 3, ?, ?)`,
+        id(),
+        workspaceId,
+        target.taskId ?? null,
+        target.storyId ?? null,
+        AT,
+        userId,
+        AT,
+        AT,
+      );
+    const workLog = (
+      target: { taskId?: string; storyId?: string },
+      values: { workedOn?: string; minutes?: number } = {},
+    ) =>
+      run(
+        `INSERT INTO work_logs (id, workspace_id, story_id, task_id, user_id, worked_on, minutes, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'メモ', ?, ?)`,
+        id(),
+        workspaceId,
+        target.storyId ?? null,
+        target.taskId ?? null,
+        userId,
+        values.workedOn ?? '2026-11-03',
+        values.minutes ?? 30,
+        AT,
+        AT,
+      );
+    return { taskId, storyId, sprintId, entry, completion, workLog };
+  }
+
+  test('スプリントの出入りの行は、タスクかストーリーのどちらか一方だけを指す', async () => {
+    const { taskId, storyId, entry } = await fixture();
+    await expect(entry({})).rejects.toThrow(/CHECK/);
+    await expect(entry({ taskId, storyId })).rejects.toThrow(/CHECK/);
+    await expect(entry({ taskId })).resolves.toBeTruthy();
+    await expect(entry({ storyId })).resolves.toBeTruthy();
+  });
+
+  test('1つのストーリーが入っている行（ended_at が空）は1つ。出た行はいくつでも持てる', async () => {
+    const { storyId, entry } = await fixture();
+    await expect(entry({ storyId }, AT)).resolves.toBeTruthy();
+    await expect(entry({ storyId }, AT)).resolves.toBeTruthy();
+    await expect(entry({ storyId })).resolves.toBeTruthy();
+    await expect(entry({ storyId })).rejects.toThrow(/UNIQUE/);
+  });
+
+  test('完了の記録は、タスクかストーリーのどちらか一方だけを指す', async () => {
+    const { taskId, storyId, completion } = await fixture();
+    await expect(completion({})).rejects.toThrow(/CHECK/);
+    await expect(completion({ taskId, storyId })).rejects.toThrow(/CHECK/);
+    await expect(completion({ taskId })).resolves.toBeTruthy();
+    await expect(completion({ storyId })).resolves.toBeTruthy();
+    await expect(completion({ storyId: id() })).rejects.toThrow(/FOREIGN KEY/);
+  });
+
+  test('ストーリーのスプリント、ポイント、見積もり時間、塊の中の並び', async () => {
+    const { storyId, sprintId } = await fixture();
+    const update = (column: string, value: unknown) =>
+      run(`UPDATE stories SET ${column} = ? WHERE id = ?`, value, storyId);
+    await expect(update('sprint_id', sprintId)).resolves.toBeTruthy();
+    await expect(update('sprint_id', id())).rejects.toThrow(/FOREIGN KEY/);
+    for (const points of [0, 1, 2, 3, 5, 8, 13, null]) await expect(update('points', points)).resolves.toBeTruthy();
+    for (const points of [4, -1, 21]) await expect(update('points', points)).rejects.toThrow(/CHECK/);
+    for (const minutes of [0, 100000, null]) await expect(update('estimate_minutes', minutes)).resolves.toBeTruthy();
+    for (const minutes of [-1, 100001, 1.5, 'abc']) {
+      await expect(update('estimate_minutes', minutes)).rejects.toThrow(/CHECK/);
+    }
+    await expect(update('plan_position', 'a0')).resolves.toBeTruthy();
+  });
+
+  test('サブタスクの見積もり時間は 0〜100000 の整数', async () => {
+    const { taskId } = await fixture();
+    const update = (value: unknown) => run(`UPDATE tasks SET estimate_minutes = ? WHERE id = ?`, value, taskId);
+    await expect(update(90)).resolves.toBeTruthy();
+    await expect(update(null)).resolves.toBeTruthy();
+    for (const value of [-1, 100001, 1.5, 'abc']) await expect(update(value)).rejects.toThrow(/CHECK/);
+  });
+
+  test('作業ログは課題のどちらか一方を指し、日付と 1〜1440 分の時間を持つ', async () => {
+    const { taskId, storyId, workLog } = await fixture();
+    await expect(workLog({})).rejects.toThrow(/CHECK/);
+    await expect(workLog({ taskId, storyId })).rejects.toThrow(/CHECK/);
+    await expect(workLog({ taskId })).resolves.toBeTruthy();
+    await expect(workLog({ storyId })).resolves.toBeTruthy();
+    await expect(workLog({ taskId }, { workedOn: '2026-02-30' })).rejects.toThrow(/CHECK/);
+    await expect(workLog({ taskId }, { minutes: 0 })).rejects.toThrow(/CHECK/);
+    await expect(workLog({ taskId }, { minutes: 1440 })).resolves.toBeTruthy();
+    await expect(workLog({ taskId }, { minutes: 1441 })).rejects.toThrow(/CHECK/);
+    await expect(workLog({ taskId }, { minutes: 1.5 })).rejects.toThrow(/CHECK/);
+    await expect(workLog({ taskId: id() })).rejects.toThrow(/FOREIGN KEY/);
   });
 });
 

@@ -893,7 +893,7 @@ describe('ランタイム: 失敗と再送', () => {
   });
 });
 
-describe('subscription_event_at の列（migrations/0060）', () => {
+describe('subscription_event_at の列', () => {
   test('空と ISO の日時を受け、形の違う値は断る', async () => {
     const db = commonDb(workerEnv);
     const write = async (value: string | null) => {
