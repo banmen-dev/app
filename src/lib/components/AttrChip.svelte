@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import { t } from '../vocabulary.svelte.ts';
-  import { attrEnterChoice, filterAttrOptions } from '../attr-chip-search.ts';
+  import { attrEnterChoice, attrSearchNeedle, filterAttrOptions } from '../attr-chip-search.ts';
   import Icon from './Icon.svelte';
 
   // kit.js の attrChip。行の属性（ポイント、担当）のチップで、押すと値の一覧（行の「⋯」と同じメニューの形。role="menuitemradio"）が開き、
@@ -84,7 +84,7 @@
   let searchInput = $state<HTMLInputElement>();
   // 窓の形（Tab で中を移れ、外へ出たら閉じる）
   const dialog = $derived(panel !== undefined || searchable);
-  const needle = $derived(query.trim().toLocaleLowerCase());
+  const needle = $derived(attrSearchNeedle(query));
   const shownOptions = $derived(filterAttrOptions(options, needle));
   const shownActions = $derived(needle === '' ? actions : []);
   // 読み込み中と失敗の間は、候補が無いとは言えないので出さない
@@ -202,7 +202,7 @@
     }
     // 窓は中の欄とボタンの間を Tab で移れる。外へ出たときは onFocusOut が閉じる
     if (dialog && event.key === 'Tab') return;
-    // 絞り込みの欄では Enter は先頭の候補を選ぶ
+    // 絞り込みの欄のキー。Enter で選ぶ候補は下の attrEnterChoice が決める
     if (event.target === searchInput) {
       // Home と End は文字の位置を動かす。↑ は欄の上に候補が無いので何もしない
       if (event.key === 'Home' || event.key === 'End') return;

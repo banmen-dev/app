@@ -5445,15 +5445,21 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const field = ev.target.closest && ev.target.closest("[data-chip-search]");
     if (!field) return;
     const panel = field.closest(".attr-search"), needle = field.value.trim().toLowerCase();
-    let shown = 0;
+    let shown = 0, pending = false;
     panel.querySelectorAll("li").forEach((li) => {
       const action = li.hasAttribute("data-chip-action");
+      // 読み込み中と「もう一度試す」の行（値を持たない）は、打った文字にかかわらず出す（本番の busy と retry の行と同じ）
+      if (!action && !li.querySelector("[data-chip-value]")) {
+        li.hidden = false;
+        pending = true;
+        return;
+      }
       // 候補は選択肢の文字（data-chip-text）で絞る。行のアバターの頭文字や「?」に当てない（本番の filterAttrOptions と同じ）
       const text = li.querySelector("[data-chip-text]")?.dataset.chipText ?? li.textContent;
       li.hidden = action ? needle !== "" : !text.toLowerCase().includes(needle);
       if (!action && !li.hidden) shown++;
     });
-    panel.querySelector("[data-chip-search-empty]").hidden = shown > 0;
+    panel.querySelector("[data-chip-search-empty]").hidden = shown > 0 || pending;
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && ev.target.matches && ev.target.matches("[data-chip-search]")) {

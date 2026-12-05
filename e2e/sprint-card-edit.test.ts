@@ -99,7 +99,7 @@ test('カードのチップでポイントと担当を選ぶと保存され、�
   await assigned;
   await expect(card.getByRole('button', { name: '担当: ミナト' })).toBeFocused();
 
-  // 文字で絞って Enter で先頭の候補（担当なし）を選ぶ
+  // 文字で絞って Enter で選ぶ。人に当たらなければ担当なしを選ぶ
   await card.getByRole('button', { name: '担当: ミナト' }).click();
   await search.fill('担当なし');
   const cleared = waitForResponses(page, '/task-assign');
