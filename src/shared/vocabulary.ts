@@ -3175,7 +3175,7 @@ export const dictionary = defineDictionary({
   meCapacityReload: '設定を読み直す',
   // マイプロフィールの休み（#1806）
   meTimeOffTitle: '休み',
-  meTimeOffDesc: '所属するすべての{workspace}に効きます。半日は稼働日 0.5 日と数えます。',
+  meTimeOffDesc: '終日または半日の休みを日付ごとに登録できます。',
   meTimeOffDate: '日付',
   meTimeOffKind: '長さ',
   meTimeOffFull: '終日',

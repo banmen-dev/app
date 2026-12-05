@@ -115,7 +115,7 @@
   </div>
 {/snippet}
 
-<Setting title={t('meTimeOffTitle')} description={t('meTimeOffDesc', { workspace: t('workspace') })}>
+<Setting title={t('meTimeOffTitle')} description={t('meTimeOffDesc')}>
   {#if list === null}
     <div class="form-actions">
       <button class="btn" type="button" aria-disabled={busy} onclick={read}>{t('retry')}</button>
