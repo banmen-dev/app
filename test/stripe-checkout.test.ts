@@ -213,7 +213,7 @@ describe('完了条件: 組織の管理者が Checkout を作る（organization-
       mode: 'subscription',
       'line_items[0][price]': 'price_FAKEteamMonthly',
       'line_items[0][quantity]': '1',
-      'payment_method_types[0]': 'card',
+      'allowed_payment_method_types[0]': 'card',
       client_reference_id: organization.id,
       'subscription_data[metadata][organization_id]': organization.id,
       'metadata[organization_id]': organization.id,
@@ -223,6 +223,8 @@ describe('完了条件: 組織の管理者が Checkout を作る（organization-
     });
     // 顧客が結ばれていなければ customer を送らない（Checkout が作る）
     expect(sent!.form.has('customer')).toBe(false);
+    // Stripe の API の版 2026-09-30.endive 以降は payment_method_types を 400 で断るので、前の名前を送らない
+    expect(sent!.form.has('payment_method_types[0]')).toBe(false);
     expect(sent!.headers.get('Idempotency-Key')).toBe(`checkout:${organization.id}:team:monthly:admin:new:${MINUTE}`);
 
     // 支払いが済むまで契約も上限もお試しも変えない（反映は webhook）
@@ -301,7 +303,7 @@ describe('完了条件: 請求管理者が Checkout を作る（billing-checkout
       mode: 'subscription',
       'line_items[0][price]': 'price_FAKEbusinessMonthly',
       'line_items[0][quantity]': '1',
-      'payment_method_types[0]': 'card',
+      'allowed_payment_method_types[0]': 'card',
       client_reference_id: organization.id,
       'subscription_data[metadata][organization_id]': organization.id,
       'metadata[organization_id]': organization.id,
