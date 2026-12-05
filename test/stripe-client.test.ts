@@ -250,6 +250,7 @@ describe('断る場合: 2xx 以外は StripeApiError', () => {
     ['空白', 'payment method'],
     ['引用符', 'customer"}'],
     ['改行', 'customer\nlevel=info'],
+    ['末尾の改行', 'customer\n'],
     ['空', ''],
     ['101 文字', 'a'.repeat(101)],
     ['値の混ざったもの', 'email=aoba@example.test'],

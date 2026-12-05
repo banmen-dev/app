@@ -577,6 +577,7 @@ describe('Stripe の失敗', () => {
     'Stripe が断った引数名（%s）をログの param に出す。形が合わなければ null。応答は 503 の unavailable のまま',
     async (param, logged) => {
       const organization = await createOrganization();
+      // stripe_customers.stripe_customer_id は一意で、test.each の各回は同じ D1 に書くので、回ごとに ID を変える
       await linkCustomer(organization, `cus_FAKE1923param${param.length}`);
       const billing = await billingAdmin(organization);
       const stripe = fakeStripe(() =>

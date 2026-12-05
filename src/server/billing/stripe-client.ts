@@ -102,7 +102,7 @@ export function stripeClient(
 }
 
 type ErrorFields = { type: string | null; code: string | null; param: string | null };
-const NO_FIELDS: ErrorFields = { type: null, code: null, param: null };
+const noFields = (): ErrorFields => ({ type: null, code: null, param: null });
 
 // `{"error":{"type":"...","code":"...","param":"..."}}` から type、code、param だけを取る。文字列でなければ null。
 // param は STRIPE_PARAM の形のときだけ持つ（message は文言に値が混ざりうるので読まない）
@@ -110,13 +110,13 @@ async function errorFields(response: Response): Promise<ErrorFields> {
   try {
     const body: unknown = await response.json();
     const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
-    if (typeof error !== 'object' || error === null) return NO_FIELDS;
+    if (typeof error !== 'object' || error === null) return noFields();
     const type = 'type' in error && typeof error.type === 'string' ? error.type : null;
     const code = 'code' in error && typeof error.code === 'string' ? error.code : null;
     const param =
       'param' in error && typeof error.param === 'string' && STRIPE_PARAM.test(error.param) ? error.param : null;
     return { type, code, param };
   } catch {
-    return NO_FIELDS;
+    return noFields();
   }
 }
