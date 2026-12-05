@@ -3236,6 +3236,15 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt .gantt-group th { font-weight: 600; }
 .gantt.has-edit :is(.gantt-lane.gantt-group, .gantt-group th) { height: max(var(--space-8), calc(var(--text-md) * var(--leading-body) + 1px)); }
 .board-toolbar + .gantt-toolbar { margin-block-start: var(--space-2); }
+/* 760px 以下のガントの帯は、絞り込みの最後の段の右端にグループを重ね、グループだけの段を作らない。
+   重なる段の左に置くもの（「完了を隠す」か「すべてクリア」）は1つにするため、「完了を隠す」は新しい段の頭から始める */
+@media (max-width: 760px) {
+  .board-toolbar:has(> .board-filter > .filter-option) { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .board-toolbar:has(> .board-filter > .filter-option) > .board-filter { grid-area: 1 / 1 / 2 / 3; }
+  .board-toolbar:has(> .board-filter > .filter-option) > .toolbar-end { grid-area: 1 / 2 / 2 / 3; align-self: end; margin-left: 0; }
+  .board-filter > .filter-option { flex-basis: 100%; }
+  .board-filter > .filter-option > span { margin-inline-end: auto; }
+}
 .gantt-calendar-details { margin-block-end: var(--space-2); font-size: var(--text-sm); }
 .gantt-calendar-details summary { width: fit-content; }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
@@ -3353,27 +3362,28 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.has-edit.is-weekly {
     --gantt-title-height: max(calc(var(--space-10) + var(--space-1)), calc(2 * var(--text-md) * var(--leading-tight)));
     --gantt-actions-height: calc(var(--space-10) + var(--space-1));
-    --gantt-row: calc(var(--gantt-title-height) + var(--gantt-actions-height) + var(--gantt-status-height) + var(--space-1) + 1px);
+    --gantt-row: calc(var(--gantt-title-height) + var(--gantt-actions-height) + var(--space-1) + 1px);
   }
   .gantt.has-edit.is-weekly .gantt-title-in a { min-height: var(--gantt-title-height); }
   .gantt.has-edit .gantt-title-in a > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: var(--leading-tight); }
   .gantt.has-edit .gantt-compact-meta {
     display: grid;
-    grid-template: var(--gantt-actions-height) var(--gantt-status-height) / minmax(0, 1fr) auto;
-    grid-template-areas: "assignee menu" "state state";
+    /* 担当、状態、「⋯」を題の下の1段に並べ、行を低く保つ。押す所の高さは 44px のまま。状態は残りの幅に収め、入らなければ省く */
+    grid-template: var(--gantt-actions-height) / auto minmax(0, 1fr) auto;
+    grid-template-areas: "assignee state menu";
     align-items: center;
     gap: var(--space-1);
     font-size: var(--text-xs);
     color: var(--color-muted);
   }
   .gantt-compact-assignee { grid-area: assignee; min-width: 0; }
-  .gantt-compact-state { grid-area: state; }
+  .gantt-compact-state { grid-area: state; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .gantt-compact-menu { grid-area: menu; }
   .gantt.has-edit .gantt-compact-meta :is(.chip-btn, .row-menu-btn) { min-width: 44px; min-height: 44px; }
   .gantt.has-edit .gantt-compact-meta .chip-btn::after { content: none; }
 }
 @media (max-width: 760px) {
-  .gantt.has-edit { grid-template-columns: minmax(0, min(60%, calc(5 * var(--space-8)))) minmax(0, 1fr); }
+  .gantt.has-edit { grid-template-columns: minmax(0, min(60%, calc(6 * var(--space-8) + var(--space-2)))) minmax(0, 1fr); }
   .gantt-draft .draft-row { padding-inline-start: var(--space-2); }
   .gantt-draft .draft-error { padding-inline-start: calc(var(--space-2) + var(--space-5) + var(--space-2)); }
 }
