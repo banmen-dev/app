@@ -10,7 +10,7 @@ import { previousStatementChanged, tailPosition, unindexed, type OrganizationDb 
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { implement } from './implement.ts';
-import { doneColumn, firstColumn } from './sprint.ts';
+import { doneColumn, firstColumn, openSprint } from './sprint.ts';
 import {
   activeMemberName,
   actorUserIdOf,
@@ -118,7 +118,14 @@ async function restorePlacement(db: OrganizationDb, workspaceId: string, sprintI
     db.statement((q) =>
       q
         .selectFrom('sprints')
-        .select(['sprints.id', 'sprints.name', 'sprints.start_on', 'sprints.end_on'])
+        .select([
+          'sprints.id',
+          'sprints.name',
+          'sprints.start_on',
+          'sprints.end_on',
+          'sprints.status',
+          'sprints.deleted_at',
+        ])
         .where('sprints.id', '=', sprintId)
         .where('sprints.workspace_id', '=', workspaceId),
     ),
@@ -126,6 +133,11 @@ async function restorePlacement(db: OrganizationDb, workspaceId: string, sprintI
   ] as const);
   const sprint = sprintResult.rows[0];
   const column = columnResult.rows[0];
+  // 未完了のタスクは、終了したか削除したスプリントには戻さない（完了を取り消したストーリーが終了したスプリントに残っているとき。
+  // 戻すと二度と動かせなくなる）。完了したタスクは、完了した兄弟と同じく終了したスプリントの完了の列に戻る
+  if (!completed && (sprint === undefined || sprint.status === 'closed' || sprint.deleted_at !== null)) {
+    throw new ApiError(409, 'conflict', { reason: 'sprint_closed' });
+  }
   if (sprint === undefined || column === undefined) throw new ApiError(409, 'conflict', { reason: 'changed' });
   const last = await db.first(
     db.statement((q) =>
@@ -327,6 +339,10 @@ export const taskRestoreOperation = implement(taskRestore, async ({ db, actor, w
                         .where('parent.deleted_at', 'is', null)
                         // 読んだ親のスプリントのまま（戻した配下を親と食い違わせない）
                         .where('parent.sprint_id', parentSprintId === null ? 'is' : '=', parentSprintId)
+                        // 未完了のタスクを戻すスプリントは、読んでから書くまでに終了も削除もされていない
+                        .$if(parentSprintId !== null && !completed, (pq) =>
+                          pq.where((pb) => pb.exists(openSprint(q, workspaceId, parentSprintId!))),
+                        )
                         .where((pb) =>
                           pb.or([pb('parent.completed_at', 'is', null), pb('tasks.completed_at', 'is not', null)]),
                         ),

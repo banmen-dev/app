@@ -22,7 +22,7 @@ export function sprintLabelWithPeriod(sprint: SprintNaming, t: Translate): strin
 }
 
 // タスクを完了にしたときの知らせ。始まっていないスプリントの中で完了してスプリントから外れたら（task-complete の left_sprint）、
-// 「始まっていない<スプリント>から外れました」を添える
+// 「始まっていない<スプリント>から外れました」を添える。ストーリーの下のタスクは親と一緒にスプリントに残るので外れない（#1932）
 export function completedMessage(leftSprint: boolean, t: Translate): string {
   const done = t('taskCompleted', { task: t('task'), done: t('done') });
   return leftSprint ? `${done}。${t('taskLeftPlannedSprint', { sprint: t('sprint') })}` : done;

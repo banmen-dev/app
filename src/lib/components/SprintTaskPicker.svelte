@@ -99,10 +99,14 @@
       return;
     }
     loadFailed = false;
-    // このスプリントに入っていない未完了のストーリーと親のないタスクだけ。木の順（エピックの下のストーリー、親のないストーリー、親のないタスク）
+    // このスプリントに入っていない未完了のストーリーと親のないタスクだけ。木の順（エピックの下のストーリー、親のないストーリー、親のないタスク）。
+    // 配下が0件（完了したものも無い）のストーリーは出さない（入れても計画の画面に行が出ず、外す口も無いため。空のストーリーの表示は #1934）
     const outside = (tasks: readonly BacklogTask[]) => tasks.filter((task) => task.sprint?.id !== target.id);
     const stories = treeStories(result.data).filter(
-      (story) => story.completed_at === null && story.sprint?.id !== target.id,
+      (story) =>
+        story.completed_at === null &&
+        story.sprint?.id !== target.id &&
+        story.tasks.length + story.completed_task_count > 0,
     );
     const rootTasks = outside(result.data.tasks);
     groups = [
@@ -132,7 +136,7 @@
   );
   const hits = (title: string) => words.every((word) => title.toLowerCase().includes(word));
   // 絞った見え方。ストーリーの題が当たれば配下を全部、そうでなければ題の当たるタスクだけ。
-  // ストーリーは、題か配下のどれかが当たれば出す（配下が0件のストーリーも、絞っていなければ出す）
+  // ストーリーは、題か配下のどれかが当たれば出す
   const visibleGroups = $derived(
     groups
       .map((group) => {
