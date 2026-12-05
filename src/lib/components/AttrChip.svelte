@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import { t } from '../vocabulary.svelte.ts';
+  import { attrEnterChoice, attrSearchNeedle, filterAttrOptions } from '../attr-chip-search.ts';
   import Icon from './Icon.svelte';
 
   // kit.js の attrChip。行の属性（ポイント、担当）のチップで、押すと値の一覧（行の「⋯」と同じメニューの形。role="menuitemradio"）が開き、
@@ -8,7 +9,7 @@
   // 開くと、選んでいる項目（無ければ先頭）へフォーカスを移し、上下の矢印、Home、End で移る。Esc で閉じてチップへフォーカスを戻す。
   // 外を押す、Tab、項目を選ぶと閉じる（選んだ後はチップへ戻す）。メニューは position: fixed で押したボタンの右端に合わせ、収まらなければ上に開く。
   // スクロールでは置き直し、幅の変化では閉じる。
-  // 押せるときは、題の後ろに下向きの山形（見本の icon("chevron")）を置く。ロックしたときは置かない。
+  // 押せるときは、題の後ろに下向きの山形（見本の icon("chevron")）を置く。ロックしたときと iconOnly では置かない。
   // points を真にすると、数を等幅の書体で出す（.attr-chip.is-points）。長い名前は包み（.attr-chip）ごと縮み、題を省略する。
   // 横送り（狭いバックログの .entry-chips、起票のシート）の中でフォーカスしたら、包み（アバターを含む）の全体が見えるまで送る。
   // 一部だけ見えているチップは、ブラウザがフォーカスで送らず、フォーカスの輪が切れるため。端の余白は CSS の scroll-margin-inline
@@ -19,11 +20,14 @@
   // 読み込み中と失敗は、メニューの隣に開いている間は常に置いた role="status" の領域へ、描いた次のフレームで文字を入れて読み上げに伝える
   // （読み込んでいます、failedNote、まだ読み込めませんでした、空）。領域と文字を同じ描画で入れない。
   // 幅の変化で閉じるとき、フォーカスがメニューか窓の中にあればチップへ戻す（高さだけの変化では閉じない）。
-  // searchable を真にすると（ボードのカードの担当）、メニューを絞り込みの欄つきの窓（role="dialog"。モーダルにしない）に入れる。
+  // searchable を真にすると（ボードのカードとガントの担当）、メニューを絞り込みの欄つきの窓（role="dialog"。モーダルにしない）に入れる。
   // 開くと欄へフォーカスし、打った文字を含む候補だけを残す（大文字と小文字を区別しない）。↓ で候補へ、先頭の候補の ↑ で欄へ戻る。
-  // 打った後の Enter で先頭の候補を選ぶ（空の欄の Enter では選ばない）。
+  // 打った後の Enter で当たった候補を選ぶ。担当なしと人の両方に当たれば人を選ぶ（空の欄の Enter では選ばない）。
   // actions は候補の前に置く操作（「自分に割り当てる」。role="menuitem"）で、選ぶと onselect に値を渡す。絞り込んでいる間は隠す。
   // 窓の中は Tab で欄と候補の間を移れ、外へ出たら閉じる（panel と同じ）
+  // iconOnly を真にすると（ガントの担当）、ボタンの中身を lead（アバター）だけにし、値の名前は title と読み上げの名前で伝える。
+  // 押せないときの title は「名前 — 理由」にする（見える名前が無いので、理由だけにすると誰の担当か分からない）。
+  // optionLead を渡すと、一覧の各行の文字の前に描く（担当のアバター）。値を受け取る
   type Option = { value: string; text: string };
   let {
     attr,
@@ -44,6 +48,8 @@
     points = false,
     searchable = false,
     actions = [],
+    iconOnly = false,
+    optionLead,
   }: {
     attr: string;
     text: string;
@@ -66,6 +72,8 @@
     points?: boolean;
     searchable?: boolean;
     actions?: readonly Option[];
+    iconOnly?: boolean;
+    optionLead?: Snippet<[string]>;
   } = $props();
 
   const ids = $props.id();
@@ -76,10 +84,8 @@
   let searchInput = $state<HTMLInputElement>();
   // 窓の形（Tab で中を移れ、外へ出たら閉じる）
   const dialog = $derived(panel !== undefined || searchable);
-  const needle = $derived(query.trim().toLocaleLowerCase());
-  const shownOptions = $derived(
-    needle === '' ? options : options.filter((option) => option.text.toLocaleLowerCase().includes(needle)),
-  );
+  const needle = $derived(attrSearchNeedle(query));
+  const shownOptions = $derived(filterAttrOptions(options, needle));
   const shownActions = $derived(needle === '' ? actions : []);
   // 読み込み中と失敗の間は、候補が無いとは言えないので出さない
   const searchEmpty = $derived(
@@ -196,7 +202,7 @@
     }
     // 窓は中の欄とボタンの間を Tab で移れる。外へ出たときは onFocusOut が閉じる
     if (dialog && event.key === 'Tab') return;
-    // 絞り込みの欄では Enter は先頭の候補を選ぶ
+    // 絞り込みの欄のキー。Enter で選ぶ候補は下の attrEnterChoice が決める
     if (event.target === searchInput) {
       // Home と End は文字の位置を動かす。↑ は欄の上に候補が無いので何もしない
       if (event.key === 'Home' || event.key === 'End') return;
@@ -204,10 +210,11 @@
         event.preventDefault();
         return;
       }
-      // 空の欄の Enter では選ばない（開いた直後の反射の Enter で担当を替えない）
+      // 選ぶ候補は attrEnterChoice（空の欄では選ばず、担当なしと人の両方に当たれば人）。「もう一度試す」は値でないので選ばない
       if (event.key === 'Enter') {
         event.preventDefault();
-        if (needle !== '') items()[0]?.click();
+        const target = attrEnterChoice(shownOptions, needle);
+        if (target) pick(target.value);
         return;
       }
     }
@@ -324,11 +331,12 @@
   onkeydown={onKeydown}
   onfocusout={onFocusOut}
 >
-  <!-- アバター（lead）はボタンの外に置く。頭文字が文字として数えられ、見える名前が aria-label を含まなくなるため -->
-  {@render lead?.()}
+  <!-- アバター（lead）はボタンの外に置く。頭文字が文字として数えられ、見える名前が aria-label を含まなくなるため。
+       iconOnly は見える名前が無いので、アバター（decorative）をボタンの中に置く -->
+  {#if !iconOnly}{@render lead?.()}{/if}
   <button
-    class="chip chip-btn"
-    class:is-unset={unset}
+    class={iconOnly ? 'attr-icon-btn' : 'chip chip-btn'}
+    class:is-unset={unset && !iconOnly}
     class:is-danger={tone === 'danger'}
     class:is-warn={tone === 'warn'}
     type="button"
@@ -338,12 +346,16 @@
     aria-disabled={locked !== undefined ? 'true' : undefined}
     aria-describedby={locked !== undefined ? reasonId : undefined}
     aria-label={label}
-    title={locked ?? text}
+    title={iconOnly && locked !== undefined ? `${text} — ${locked}` : (locked ?? text)}
     onfocus={() => root?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
     onclick={toggle}
   >
-    <span class="chip-text">{text}</span>
-    {#if locked === undefined}<Icon name="chevron" />{/if}
+    {#if iconOnly}
+      {@render lead?.()}
+    {:else}
+      <span class="chip-text">{text}</span>
+      {#if locked === undefined}<Icon name="chevron" />{/if}
+    {/if}
   </button>
   {#if locked !== undefined}
     <span class="visually-hidden" id={reasonId}>{locked}</span>
@@ -416,7 +428,13 @@
         aria-checked={option.value === current}
         onclick={() => pick(option.value)}
       >
-        {#if option.value === current}<Icon name="check" />{/if}<span>{option.text}</span>
+        {#if optionLead}
+          <!-- 行の頭のアバターをそろえるため、選んでいる印は右端に置く -->
+          {@render optionLead(option.value)}<span>{option.text}</span>
+          {#if option.value === current}<span class="menu-item-end"><Icon name="check" /></span>{/if}
+        {:else}
+          {#if option.value === current}<Icon name="check" />{/if}<span>{option.text}</span>
+        {/if}
       </button>
     </li>
   {/each}

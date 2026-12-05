@@ -325,6 +325,7 @@
     attrSearchLabel: "{attr}を探す",
     attrSearchEmpty: "当たる候補はありません",
     assignToMe: "自分に割り当てる",
+    assigneeMe: "{name}（自分）",
     cardTitleEditLabel: "タイトルを直す: {title}",
     cardTitleDone: "この{task}は{done}になっているため、タイトルは直せません。",
     cardTitleImported: "取り込んだ{task}のタイトルは直せません。",
@@ -782,13 +783,16 @@
   // （Avatar.svelte と同じ）。見本の画像は SAMPLE_PHOTO のような架空の data URI にし、外の URL を読まない
   function avatar(name, hue, opts = {}) {
     const label = name ? `${esc(name)}${opts.left ? "（離脱済み）" : ""}` : "担当なし";
-    const accessibility = opts.labelled ? ` role="img" aria-label="${label}"` : "";
-    if (!name) return `<span class="avatar is-none ${opts.lg ? "is-lg" : ""}" title="${label}"${accessibility}>?</span>`;
+    // decorative は読み上げから外す（同じ名前を読む要素の中に置くとき。本番の Avatar の decorative）
+    const accessibility = opts.labelled ? ` role="img" aria-label="${label}"` : opts.decorative ? ` aria-hidden="true"` : "";
+    // untitled は title を外す（アバターだけを中身にしたボタンで、ボタンの title を隠さないため。本番の Avatar の untitled）
+    const title = opts.untitled ? "" : ` title="${label}"`;
+    if (!name) return `<span class="avatar is-none ${opts.lg ? "is-lg" : ""}"${title}${accessibility}>?</span>`;
     const initial = esc([...name][0]);
     const inner = opts.image
       ? `<img src="${esc(opts.image)}" alt="" referrerpolicy="no-referrer" data-initial="${initial}" onerror="this.replaceWith(document.createTextNode(this.dataset.initial))">`
       : initial;
-    return `<span class="avatar ${opts.lg ? "is-lg" : ""} ${opts.left ? "is-left" : ""}" style="--h:${hue}" title="${label}"${accessibility}>${inner}</span>`;
+    return `<span class="avatar ${opts.lg ? "is-lg" : ""} ${opts.left ? "is-left" : ""}" style="--h:${hue}"${title}${accessibility}>${inner}</span>`;
   }
   // 見本のアバターの画像（架空の人の絵。data URI なので外へ通信しない）と、読み込めない画像（頭文字に戻る例）
   const SAMPLE_PHOTO = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36"><rect width="36" height="36" fill="#c9a24b"/><circle cx="18" cy="14" r="6" fill="#fffaf0"/><path d="M6 33c1-8 6-11 12-11s11 3 12 11z" fill="#fffaf0"/></svg>')}`;
@@ -951,9 +955,16 @@
     if (isWho && member?.left) options.push([x.who, `${opts.text || member.name}${t("leftMember")}`]);
     const shown = set ? (name === "who" ? `${opts.text || member.name}${member.left ? t("leftMember") : ""}` : options.find(([value]) => value === current)?.[1] || current) : label;
     const locked = x.doneAt && (isPts || isWho) ? t(isPts ? "taskSaveConflict" : "taskAssigneeDone").replace("{task}", t("task")).replace("{done}", t("done")).replace(isPts ? "{points}" : "{assignee}", label) : name === "cat" && cat?.inherited ? "親から引き継いだ区分" : name === "due" && dueOf(x)?.fromSource ? "取り込み元の期日" : null;
-    const search = Boolean(opts.search && isWho);
-    const items = (search ? `<li role="none" data-chip-action><button class="menu-item" type="button" role="menuitem" data-chip-set="${x.id}:${name}:${D.me}"><span>${t("assignToMe")}</span></button></li>` : "") +
-      options.map(([value, text]) => `<li role="none"><button class="menu-item" type="button" role="menuitemradio" aria-checked="${value === current}" data-chip-set="${x.id}:${name}:${value}">${value === current ? icon("check") : ""}<span>${esc(text)}</span></button></li>`).join("");
+    // icon はガントの担当（本番の AttrChip の iconOnly）。ボタンはアバターだけで、一覧は担当なし、自分（「<名前>（自分）」）、ほかの人の順に、
+    // 行の頭にアバターを付け、選んでいる印は右端に置く
+    const iconOnly = Boolean(opts.icon && isWho);
+    if (iconOnly) {
+      const me = options.findIndex(([value]) => value === D.me);
+      if (me > 0) options.splice(1, 0, [D.me, t("assigneeMe").replace("{name}", options.splice(me, 1)[0][1])]);
+    }
+    const search = Boolean((opts.search || iconOnly) && isWho);
+    const items = (search && !iconOnly ? `<li role="none" data-chip-action><button class="menu-item" type="button" role="menuitem" data-chip-set="${x.id}:${name}:${D.me}"><span>${t("assignToMe")}</span></button></li>` : "") +
+      options.map(([value, text]) => `<li role="none"><button class="menu-item" type="button" role="menuitemradio" aria-checked="${value === current}" data-chip-set="${x.id}:${name}:${value}" data-chip-value="${esc(value)}" data-chip-text="${esc(text)}">${iconOnly ? `${avatarOf(value, { untitled: true, decorative: true })}<span>${esc(text)}</span>${value === current ? `<span class="menu-item-end">${icon("check")}</span>` : ""}` : `${value === current ? icon("check") : ""}<span>${esc(text)}</span>`}</button></li>`).join("");
     const state = opts.state || "ready";
     const pending = state === "loading" ? `<li role="none"><button class="menu-item" type="button" role="menuitem" aria-disabled="true">${t("loading")}</button></li>` : `<li role="none"><button class="menu-item" type="button" role="menuitem" data-chip-retry>${t("assigneeCandidatesFailed").replace("{assignee}", t("assignee"))}。${t("retry")}</button></li>`;
     const reasonId = `chip-reason-${x.id}-${name}-${++attrChipSequence}`;
@@ -961,7 +972,11 @@
     const popup = search
       ? `<div class="account-menu-list row-menu-list attr-panel attr-search" role="dialog" aria-label="${label}を選ぶ" hidden><input class="input" type="search" autocomplete="off" data-chip-search aria-label="${t("attrSearchLabel").replace("{attr}", label)}" placeholder="${t("attrSearchLabel").replace("{attr}", label)}"><p class="action-note" data-chip-search-empty hidden>${t("attrSearchEmpty")}</p>${menu}</div>`
       : menu;
-    return `<span class="row-menu attr-chip${isPts ? " is-points" : ""}">${isWho && set ? avatarOf(x.who) : ""}<button class="chip chip-btn${set ? "" : " is-unset"}" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="${search ? "dialog" : "menu"}" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${shown} — ${locked}` : shown)}"><span class="chip-text">${esc(shown)}</span>${locked ? "" : icon("chevron")}</button>` +
+    const iconShown = set ? shown : `${t("assignee")}なし`;
+    const button = iconOnly
+      ? `<button class="attr-icon-btn" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="dialog" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${iconShown} — ${locked}` : iconShown)}">${avatarOf(set ? x.who : null, { untitled: true, decorative: true })}</button>`
+      : `${isWho && set ? avatarOf(x.who) : ""}<button class="chip chip-btn${set ? "" : " is-unset"}" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="${search ? "dialog" : "menu"}" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${shown} — ${locked}` : shown)}"><span class="chip-text">${esc(shown)}</span>${locked ? "" : icon("chevron")}</button>`;
+    return `<span class="row-menu attr-chip${isPts ? " is-points" : ""}">${button}` +
       (locked ? `<span class="visually-hidden" id="${reasonId}">${locked}</span>` : popup) + `</span>`;
   }
 
@@ -974,7 +989,10 @@
        ["loading", "候補の読み込み中", example, { state: "loading" }],
        ["failed", "候補の読み込み失敗（もう一度試すで復帰）", example, { state: "failed" }],
        ["left", "離脱済みの担当", example, {}],
-       ["long", "長い名前・320px・文字150%", example, { text: "長い担当名を持つメンバーの名前を省略して表示する見本" }]]
+       ["long", "長い名前・320px・文字150%", example, { text: "長い担当名を持つメンバーの名前を省略して表示する見本" }],
+       ["icon", "ガントの担当（アイコンだけ。押すと担当なし、自分、ほかの人の一覧）", { ...example, who: D.me }, { icon: true }],
+       ["icon-unset", "ガントの担当（担当なし）", { ...example, who: null }, { icon: true }],
+       ["icon-locked", "ガントの担当（完了した行。押せない）", { ...example, who: D.me, doneAt: "2026-11-01" }, { icon: true }]]
       .map(([key, title, x, opts]) => `<div class="entry" data-chip-example="${key}"><span>${title}</span><div class="entry-end">${attrChip({ ...x, id: `preview-${key}` }, "pts")}${attrChip({ ...x, id: `preview-${key}` }, "who", opts)}</div></div>`).join("") + `</div></details>`;
   }
 
@@ -2023,7 +2041,7 @@
       const caret = personal ? "" : x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
       const kind = issueTypeIcon(row.kind === "task" ? "subtask" : row.kind === "story" ? storyIconType(ref) : "epic");
       const who = () => row.kind === "task"
-        ? editing && !x.done ? attrChip({ ...ref, id: row.id }, "who") : avatarOf(ref.who)
+        ? editing ? attrChip({ ...ref, id: row.id, doneAt: x.done ? ref.doneAt || D.today : ref.doneAt }, "who", { icon: true }) : avatarOf(ref.who)
         : `<span class="visually-hidden">${t("assignee")}なし</span>`;
       const status = !weekly || x.overdue ? ganttRowState(x) : x.done ? `${icon("check")} ${t("done")}` : t("ganttOpen");
       const moves = [
@@ -5427,18 +5445,31 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     const field = ev.target.closest && ev.target.closest("[data-chip-search]");
     if (!field) return;
     const panel = field.closest(".attr-search"), needle = field.value.trim().toLowerCase();
-    let shown = 0;
+    let shown = 0, pending = false;
     panel.querySelectorAll("li").forEach((li) => {
       const action = li.hasAttribute("data-chip-action");
-      li.hidden = action ? needle !== "" : !li.textContent.toLowerCase().includes(needle);
+      // 読み込み中と「もう一度試す」の行（値を持たない）は、打った文字にかかわらず出す（本番の busy と retry の行と同じ）
+      if (!action && !li.querySelector("[data-chip-value]")) {
+        li.hidden = false;
+        pending = true;
+        return;
+      }
+      // 候補は選択肢の文字（data-chip-text）で絞る。行のアバターの頭文字や「?」に当てない（本番の filterAttrOptions と同じ）
+      const text = li.querySelector("[data-chip-text]")?.dataset.chipText ?? li.textContent;
+      li.hidden = action ? needle !== "" : !text.toLowerCase().includes(needle);
       if (!action && !li.hidden) shown++;
     });
-    panel.querySelector("[data-chip-search-empty]").hidden = shown > 0;
+    panel.querySelector("[data-chip-search-empty]").hidden = shown > 0 || pending;
   });
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Enter" && ev.target.matches && ev.target.matches("[data-chip-search]")) {
-      // 空の欄の Enter では選ばない（本番の AttrChip と同じ）
-      ev.preventDefault(); if (ev.target.value.trim()) visibleItems(ev.target.closest(".attr-search"))[0]?.click(); return;
+      // 空の欄の Enter では選ばない。当たった候補に人がいれば担当なしより先に選び、「もう一度試す」は選ばない（本番の attrEnterChoice と同じ）
+      ev.preventDefault();
+      if (ev.target.value.trim()) {
+        const values = visibleItems(ev.target.closest(".attr-search")).filter((b) => b.hasAttribute("data-chip-value"));
+        (values.find((b) => b.dataset.chipValue !== "") ?? values[0])?.click();
+      }
+      return;
     }
     const input = ev.target.closest && ev.target.closest("[data-card-title-input]");
     if (!input) return;

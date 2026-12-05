@@ -2434,6 +2434,16 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 :is(.drawer, .page-actions) .row-menu-btn { opacity: 1; }
 .row-menu-list { position: fixed; z-index: 30; width: max-content; min-width: 12rem; max-width: min(20rem, calc(100vw - 2 * var(--space-4))); }
 .row-menu-list .menu-item { display: flex; align-items: center; gap: var(--space-2); }
+/* 担当の一覧の行のアバター（ガントの担当）。行の文字の高さに合わせて小さくする */
+.row-menu-list .menu-item .avatar { width: var(--space-6); height: var(--space-6); font-size: var(--text-xs); }
+.row-menu-list .menu-item .menu-item-end { display: inline-flex; margin-inline-start: auto; }
+/* アイコンだけの属性のボタン（ガントの担当。AttrChip の iconOnly）。アバターだけを見せ、名前は title と読み上げの名前で伝える。
+   押せることは、指を置いたときとフォーカスの輪で示す。押せる範囲は ::after で 44px まで広げる（広い表では、セルの外にはみ出た分は押せない） */
+.attr-icon-btn { position: relative; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
+.attr-icon-btn:hover:not([aria-disabled="true"]) .avatar, .attr-icon-btn[aria-expanded="true"] .avatar { box-shadow: 0 0 0 2px var(--color-control-edge); }
+.attr-icon-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.attr-icon-btn[aria-disabled="true"] { cursor: default; }
+.attr-icon-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 .row-menu-list .menu-item .ico { flex: none; color: var(--color-muted); }
 .row-menu-list .menu-item.is-danger { color: var(--color-danger); }
 /* 末尾の危険色の項目（削除）は、ほかの項目と罫線で区切る。先頭にあるときは引かない */
@@ -3327,13 +3337,15 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 }
 
 /* ガントの左表の操作。空の行はエラーや文字の拡大に合わせて伸び、時間軸の対応する行も同じ高さにする。 */
-/* 左の表は 576px までで、時間軸に 40% 以上を残す。列は題、担当、状態を 53%、27%、20% で分ける。
-   ガントが 960px 以上あり左の表が 576px に届くときは、担当（アバターと名前3字のチップ）と状態（期日切れの札。文字を大きくすると一緒に広げる）を
-   中身の幅に決め、残りを題に回す。綴じやアシスタントの面でガントが狭いときは割合のままにし、題の列を残す。
+/* 左の表は 576px までで、時間軸に 40% 以上を残す。担当はアイコン（アバター）だけなので見出しの「担当」が入る幅に決め、
+   状態を 20% にし、残りを題に回す。
+   ガントが 960px 以上あり左の表が 576px に届くときは、状態（期日切れの札。文字を大きくすると一緒に広げる）を中身の幅に決める。
+   綴じやアシスタントの面でガントが狭いときは割合のままにし、題の列を残す。
    表の列の幅は % を min() に入れると効かないので、ガントの幅を container で測って切り替える */
 .gantt.has-edit {
-  --gantt-w-title: 53%;
-  --gantt-w-who: 27%;
+  --gantt-w-title: auto;
+  /* 担当は見出しの「担当」（2字の --text-xs と左右の余白）が入る幅。文字を大きくしたときは見出しに合わせて広げる */
+  --gantt-w-who: max(calc(var(--space-10) + var(--space-4)), calc(2 * var(--text-xs) + var(--space-4) + var(--space-2)));
   --gantt-w-state: 20%;
   grid-template-columns: minmax(0, min(60%, calc(18 * var(--space-8)))) minmax(0, 1fr);
   container: gantt / inline-size;
@@ -3341,8 +3353,6 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 @media (min-width: 1001px) {
   @container gantt (min-width: 960px) {
     .gantt.has-edit .gantt-table {
-      --gantt-w-title: auto;
-      --gantt-w-who: calc(3 * var(--space-8) + var(--space-4));
       --gantt-w-state: max(calc(3 * var(--space-8) + var(--space-2)), 6.5rem);
     }
   }
@@ -3409,7 +3419,9 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-gap:is(:hover, :focus-visible)::after,
   .gantt-gap:is(:hover, :focus-visible) > span { visibility: visible; }
 }
-.gantt-table :is(.chip-btn, .row-menu-btn):focus-visible { outline-offset: calc(-1 * var(--space-half)); }
+.gantt-table :is(.chip-btn, .row-menu-btn, .attr-icon-btn):focus-visible { outline-offset: calc(-1 * var(--space-half)); }
+/* 左表の担当のアイコンは、輪がセルの overflow: hidden に切られないよう、ボタンをアバターより一回り大きくして輪を内側に描く */
+.gantt-table .attr-icon-btn { padding: var(--space-half); }
 @media (max-width: 1000px) {
   .gantt.has-edit {
     --gantt-w-title: 100%;
@@ -3429,9 +3441,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.has-edit .gantt-compact-meta {
     display: grid;
     /* 担当と状態を題の下の1段に並べ、行を低く保つ（「⋯」は題の段の右端）。押す所の高さは 44px のまま。
-       状態（期日切れの札）は縮めずに全部を見せ、足りない幅は担当のチップが名前を省いて受け持つ
-       （アバター（--space-4）と間とチップの 44px より縮めない） */
-    grid-template: var(--gantt-actions-height) / minmax(calc(44px + var(--space-4) + var(--space-1)), max-content) max-content;
+       担当はアイコン（アバター）だけのボタンで、押せる範囲の 44px を取る。状態（期日切れの札）は縮めずに全部を見せる */
+    grid-template: var(--gantt-actions-height) / 44px max-content;
     grid-template-areas: "assignee state";
     justify-content: start;
     align-items: center;
@@ -3441,9 +3452,9 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   }
   .gantt-compact-assignee { grid-area: assignee; min-width: 0; overflow: hidden; }
   .gantt-compact-state { grid-area: state; white-space: nowrap; }
-  .gantt.has-edit .gantt-compact-meta :is(.chip-btn, .row-menu-btn) { min-width: 44px; min-height: 44px; }
+  .gantt.has-edit .gantt-compact-meta :is(.chip-btn, .row-menu-btn, .attr-icon-btn) { min-width: 44px; min-height: 44px; }
+  .gantt.has-edit .gantt-compact-meta .attr-icon-btn .avatar { width: var(--space-6); height: var(--space-6); }
   .gantt.has-edit .gantt-compact-meta .chip-btn::after { content: none; }
-  .gantt.has-edit .gantt-compact-meta .avatar { width: var(--space-4); height: var(--space-4); }
 }
 @media (max-width: 760px) {
   .gantt.has-edit { grid-template-columns: minmax(0, min(60%, calc(6 * var(--space-8) + var(--space-2)))) minmax(0, 1fr); }

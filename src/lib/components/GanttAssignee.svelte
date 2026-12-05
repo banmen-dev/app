@@ -2,6 +2,7 @@
   import { untrack } from 'svelte';
   import type { GanttRow } from '../gantt-display.ts';
   import type { GanttEditing } from '../gantt-edit.ts';
+  import { assigneeOptions, assigneePeople } from '../gantt-assignee.ts';
   import { taskAttributes } from '../task-attributes.svelte.ts';
   import { t } from '../vocabulary.svelte.ts';
   import AttrChip from './AttrChip.svelte';
@@ -29,34 +30,27 @@
   });
 
   const selected = $derived(session.assignee.shown ?? row.assignee?.id ?? '');
-  const options = $derived.by(() => {
-    const entries = [{ value: '', text: t('unassigned') }];
-    for (const { id, name } of session.candidates ?? []) entries.push({ value: id, text: name });
-    const current = row.assignee;
-    if (current && !entries.some(({ value }) => value === current.id)) {
-      entries.push({
-        value: current.id,
-        text: session.candidates === null ? current.name : `${current.name}${t('leftMember')}`,
-      });
-    }
-    return entries;
-  });
-  const text = $derived(
-    selected === '' ? t('assignee') : (options.find(({ value }) => value === selected)?.text ?? t('assignee')),
+  const people = $derived(assigneePeople(session.candidates, row.assignee));
+  const person = (id: string) => people.find((entry) => entry.id === id);
+  const options = $derived(
+    assigneeOptions(people, edit.meId, {
+      unassigned: t('unassigned'),
+      me: (name) => t('assigneeMe', { name }),
+      left: (name) => `${name}${t('leftMember')}`,
+    }),
   );
-
-  // チップの左のアバター。名前が分からない担当（保存中に候補を読み直せなかった）には出さない（頭文字が「担」になるため）。
-  // 候補を読んだうえで候補に居ない今の担当は、抜けた人として薄く出す
-  const avatar = $derived.by(() => {
-    if (selected === '') return null;
-    const current = row.assignee;
-    if (current?.id === selected) {
-      const candidates = session.candidates;
-      return { name: current.name, left: candidates !== null && !candidates.some(({ id }) => id === selected) };
-    }
-    const candidate = session.candidates?.find(({ id }) => id === selected);
-    return candidate ? { name: candidate.name, left: false } : null;
-  });
+  // 名前が分からない担当（保存中に候補を読み直せなかった）は、頭文字のアバターを作れないので空のアバターにし、名前を「担当」で伝える。
+  // アバターは title を持たせない（untitled）。ボタンの title（名前か押せない理由）をアバターの title が隠すため
+  const chosen = $derived(selected === '' ? undefined : person(selected));
+  const text = $derived(
+    selected === ''
+      ? t('unassigned')
+      : chosen === undefined
+        ? t('assignee')
+        : chosen.left
+          ? `${chosen.name}${t('leftMember')}`
+          : chosen.name,
+  );
 
   function load(): void {
     void session.loadCandidates();
@@ -73,6 +67,8 @@
     if (!edit.stale) session.assignee.choose(value, true);
   }}
   onopen={load}
+  searchable
+  iconOnly
   retry={session.candidatesFailed ? load : undefined}
   retrying={session.candidatesLoading}
   failedNote={t('assigneeCandidatesFailed', { assignee: t('assignee') })}
@@ -84,6 +80,19 @@
       : t('taskAssigneeDone', { task: t('task'), done: t('done'), assignee: t('assignee') })}
 >
   {#snippet lead()}
-    {#if avatar}<Avatar userId={selected} name={avatar.name} left={avatar.left} decorative />{/if}
+    {#if chosen}
+      <Avatar userId={selected} name={chosen.name} left={chosen.left} decorative untitled />
+    {:else}
+      <!-- 担当なしと、名前が分からない担当は、空のアバター（.avatar.is-none）にする -->
+      <Avatar userId={null} decorative untitled />
+    {/if}
+  {/snippet}
+  {#snippet optionLead(value: string)}
+    {@const entry = value === '' ? undefined : person(value)}
+    {#if entry}
+      <Avatar userId={value} name={entry.name} left={entry.left} decorative untitled />
+    {:else}
+      <Avatar userId={null} decorative untitled />
+    {/if}
   {/snippet}
 </AttrChip>

@@ -13,6 +13,7 @@ const edit: GanttEditing = {
   loadedAt: 0,
   canMove: true,
   stale: false,
+  meId: null,
   reload: async () => true,
   onstale: () => {},
 };

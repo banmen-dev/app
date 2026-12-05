@@ -2,9 +2,11 @@
   // userId が null なら担当なしで、名前を持たない。userId があるときは名前を必須にする。
   // image はアバターの画像の URL（上げたプロフィール画像か、ログインの手段の側のアイコン。運用者が指名する人を確かめるときなど）。無ければ頭文字の円。
   // decorative は、横に同じ名前を読む要素（選択欄など）があるときに、読み上げから外す（title は残す）
+  // untitled は title も外す。アバターだけを中身にしたボタン（ガントの担当）で、ボタンの title（押せない理由など）を隠さないため
+  type AvatarShared = { large?: boolean; decorative?: boolean; untitled?: boolean };
   export type AvatarProps =
-    | { userId: null; name?: undefined; large?: boolean; left?: undefined; image?: undefined; decorative?: boolean }
-    | { userId: string; name: string; large?: boolean; left?: boolean; image?: string | null; decorative?: boolean };
+    | (AvatarShared & { userId: null; name?: undefined; left?: undefined; image?: undefined })
+    | (AvatarShared & { userId: string; name: string; left?: boolean; image?: string | null });
 </script>
 
 <script lang="ts">
@@ -14,7 +16,15 @@
   // kit.js の avatar / avatarOf。色相は users.id から計算し、style:--h（CSSOM）で渡す。
   // style 属性の文字列は CSP の style-src に止められる。画像として読み上げられるよう role="img" と aria-label を付ける。
   // 画像が読み込めないとき（CSP、通信、URL の失効）は、頭文字の円に戻す
-  let { userId, name, large = false, left = false, image = null, decorative = false }: AvatarProps = $props();
+  let {
+    userId,
+    name,
+    large = false,
+    left = false,
+    image = null,
+    decorative = false,
+    untitled = false,
+  }: AvatarProps = $props();
 
   let failedImage = $state<string | null>(null);
 
@@ -30,7 +40,7 @@
     role={decorative ? undefined : 'img'}
     aria-label={decorative ? undefined : label}
     aria-hidden={decorative ? 'true' : undefined}
-    title={label}
+    title={untitled ? undefined : label}
   >
     {initial}
   </span>
@@ -43,7 +53,7 @@
     role={decorative ? undefined : 'img'}
     aria-label={decorative ? undefined : label}
     aria-hidden={decorative ? 'true' : undefined}
-    title={label}
+    title={untitled ? undefined : label}
   >
     {#if shownImage}<img
         src={shownImage}

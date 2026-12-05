@@ -95,6 +95,7 @@
           workspaceId: data.workspace.id,
           loadedAt: data.gantt.loadedAt,
           stale: data.ganttStale,
+          meId: data.organization?.me.id ?? null,
           canMove: !data.ganttStale && !isGanttFiltering(filter) && !filter.group,
           reload: reloadTree,
           onstale: () => void invalidateAll(),
