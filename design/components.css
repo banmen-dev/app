@@ -3123,9 +3123,13 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-bar { position: absolute; z-index: 2; top: var(--space-1); bottom: var(--space-1); inset-inline-start: calc(var(--from) * var(--gantt-day)); width: calc(var(--span) * var(--gantt-day)); display: flex; align-items: center; gap: var(--space-1); box-sizing: border-box; padding: 0 var(--space-1); overflow: hidden; white-space: nowrap; font-size: var(--text-xs); text-decoration: none; color: var(--color-accent); background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: var(--radius-1); }
 .gantt-bar .ico { flex: none; width: 12px; height: 12px; }
 /* 時間軸を横に送ってバーの頭が見えなくなっても、期間の文字は見えている左端に寄せて「開始〜終了」を読めるようにする。
-   バーは overflow: clip で切り、送る枠（.gantt-scroll）を sticky の基準に残す */
-.gantt-bar { overflow: clip; }
-.gantt-bar > span { position: sticky; inset-inline-start: var(--space-1); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+   sticky の文字はバーの右端より先へは動けないので、見えている部分が文字より短いときは、右の負の余白の分だけバーの外へはみ出して
+   全文を出す（地の色の縁取りで線の上でも読める）。バーは overflow: visible にし、送る枠（.gantt-scroll）を sticky の基準に残す */
+.gantt-bar:has(> span) { overflow: visible; }
+.gantt-bar > span {
+  position: sticky; inset-inline-start: var(--space-1); flex: none; margin-inline-end: calc(-5 * var(--space-10));
+  white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke: 3px var(--color-surface);
+}
 .gantt-bar.is-epic { color: var(--color-type-epic); background: var(--color-type-epic-soft); border-color: var(--color-type-epic); }
 .gantt-bar.is-done { color: var(--color-done); background: var(--color-ok-soft); border-color: var(--color-done); }
 .gantt-bar.is-overdue { color: var(--color-danger); background: var(--color-danger-soft); border-color: var(--color-danger); }
@@ -3260,7 +3264,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); }
 /* バーの外の日付と、片方だけの日付の印の文字は、今日の線と依存の線より前に出し、地の色の縁取りで線の上でも読めるようにする。
    四角い地は敷かない（線が札の所で途切れて見えるため） */
-.gantt-short-label, .gantt-mark { text-shadow: 0 0 2px var(--color-surface), 0 0 2px var(--color-surface), 0 0 1px var(--color-surface); }
+.gantt-short-label, .gantt-mark { paint-order: stroke fill; -webkit-text-stroke: 4px var(--color-surface); }
 .gantt-short-label { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-1)); translate: 0 -50%; font-size: var(--text-xs); white-space: nowrap; color: var(--color-muted); }
 .gantt-short-label.is-before { inset-inline-start: auto; inset-inline-end: calc((var(--gantt-days) - var(--from)) * var(--gantt-day) + var(--space-1)); }
 .gantt.is-weekly .gantt-mark { translate: calc(-1 * (var(--space-1) + var(--space-half))) -50%; }
