@@ -95,6 +95,22 @@ describe('稼働の基準と月の上書きのスキーマ', () => {
   });
 });
 
+test('休みは実在する日付と終日か半日を受け付け、同じ人の同じ日には1行だけ置ける', async () => {
+  const org = await createOrganization();
+  const first = await createUser(org);
+  const second = await createUser(org);
+  const insert = (userId: string, day: string, kind: string) =>
+    run('INSERT INTO user_time_off (user_id, off_on, kind, created_at) VALUES (?, ?, ?, ?)', userId, day, kind, AT);
+
+  await expect(insert(first.id, '2027-02-29', 'full')).rejects.toThrow(/CHECK/);
+  await expect(insert(first.id, '0000-12-31', 'full')).rejects.toThrow(/CHECK/);
+  await expect(insert(first.id, '2028-02-29', 'other')).rejects.toThrow(/CHECK/);
+  await expect(insert(id(), '2028-02-29', 'full')).rejects.toThrow(/FOREIGN KEY/);
+  await insert(first.id, '2028-02-29', 'full');
+  await insert(second.id, '2028-02-29', 'half');
+  await expect(insert(first.id, '2028-02-29', 'half')).rejects.toThrow(/UNIQUE/);
+});
+
 describe('容量通知のスキーマ', () => {
   test('通知本文はJSONで、日時はUTCミリ秒の形だけを受け付ける', async () => {
     const insert = (payload: string, created: string, read: string | null = null) =>

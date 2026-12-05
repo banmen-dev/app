@@ -478,6 +478,16 @@ export const pointers: Pointers = {
     user_id: (personOf(target, caller) ?? target.member).userId,
     month: now().toISOString().slice(0, 7),
   }),
+  'user-time-off-list': async (target, caller) => ({ user_id: (personOf(target, caller) ?? target.member).userId }),
+  'user-time-off-set': async (target, caller) => ({
+    user_id: (personOf(target, caller) ?? target.member).userId,
+    off_on: '2026-12-02',
+    kind: 'full',
+  }),
+  'user-time-off-delete': async (target, caller) => ({
+    user_id: (personOf(target, caller) ?? target.member).userId,
+    off_on: '2026-12-02',
+  }),
   // 自分のプロフィール画像（Issue #1265）。上げる・外す操作は入力に人の ID を持たず、呼んだ人の行だけを触る。
   // 上げる本文は一覧の検査の SMALL_FILE（1×1 の PNG）。外す操作は画像が無くても成功する
   'me-avatar-upload': { noReference: {} },

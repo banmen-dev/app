@@ -103,6 +103,9 @@ async function fillOrganization(organization: Awaited<ReturnType<typeof createOr
         updated_at: AT,
       }),
     ),
+    db.statement((q) =>
+      q.insertInto('user_time_off').values({ user_id: member.id, off_on: '2026-11-03', kind: 'half', created_at: AT }),
+    ),
   ]);
   await createWorkspacePointRate(organization, ws);
   await createMembership(organization, ws, admin.id, { role: 'leader' });

@@ -62,6 +62,7 @@ const TABLES: readonly (readonly [table: string, scope: Scope])[] = [
   ['user_avatars', 'user'],
   ['user_capacity_settings', 'user'],
   ['user_monthly_overrides', 'user'],
+  ['user_time_off', 'user'],
   ['users', 'organization'],
   // 共通の表の組織の契約。organizations を指すので、organizations の行の直前に消す
   ['billing_admin_events', 'organization'],

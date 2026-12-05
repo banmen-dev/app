@@ -5,6 +5,7 @@
   import MeCapacitySettings from '../../../lib/components/MeCapacitySettings.svelte';
   import MeInvitations from '../../../lib/components/MeInvitations.svelte';
   import MePasswordSetting from '../../../lib/components/MePasswordSetting.svelte';
+  import MeTimeOffSetting from '../../../lib/components/MeTimeOffSetting.svelte';
   import MeThemeSetting from '../../../lib/components/MeThemeSetting.svelte';
   import PageHead from '../../../lib/components/PageHead.svelte';
   import { previewWithoutAttachments } from '../../../lib/preview-without-attachments.ts';
@@ -30,6 +31,7 @@
   <div class="settings">
     {#key slug}
       <MeCapacitySettings {slug} initial={data.capacity} />
+      <MeTimeOffSetting {slug} initial={data.timeOff} />
     {/key}
     {#if !previewWithoutAttachments}
       {#key slug}

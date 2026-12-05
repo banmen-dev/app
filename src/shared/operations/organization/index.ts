@@ -31,6 +31,7 @@ import { myWorkspaces } from './my-workspaces.ts';
 import { organizationInfo } from './organization.ts';
 import { organizationHistory } from './organization-history.ts';
 import { organizationHolidayAdd, organizationHolidayDelete, organizationHolidayList } from './organization-holiday.ts';
+import { userTimeOffDelete, userTimeOffList, userTimeOffSet } from './user-time-off.ts';
 import { userAdminUpdate, userDisable, userEnable, userList } from './user.ts';
 import { recentActivity } from './recent-activity.ts';
 import { sourcePayloadSetting, sourcePayloadSettingUpdate } from './source-payload-setting.ts';
@@ -61,6 +62,9 @@ export {
   capacityPeriodUpdate,
   capacityOverrideSet,
   capacityOverrideDelete,
+  userTimeOffList,
+  userTimeOffSet,
+  userTimeOffDelete,
   myOrganizations,
   myRecentActivity,
   myToday,
@@ -104,6 +108,9 @@ export const organizationOperations: readonly AnyOperationDefinition[] = [
   capacityPeriodUpdate,
   capacityOverrideSet,
   capacityOverrideDelete,
+  userTimeOffList,
+  userTimeOffSet,
+  userTimeOffDelete,
   meAvatarUpload,
   meAvatarDelete,
   userAvatar,
