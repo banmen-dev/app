@@ -154,8 +154,10 @@
     return sprintPeriod(sprint, t);
   }
 
+  // ポイントは親のないタスクとストーリーが持つ（配下のサブタスクは持たない。#1933）
   function pointsOf(sprint: SprintPlan): number {
-    return sprint.tasks.reduce((total, task) => total + (task.points ?? 0), 0);
+    const tasks = sprint.tasks.reduce((total, task) => total + (task.story === null ? (task.points ?? 0) : 0), 0);
+    return tasks + sprint.stories.reduce((total, story) => total + (story.points ?? 0), 0);
   }
 
   async function reload(): Promise<void> {
@@ -383,7 +385,10 @@
             {/if}
             {#each sprint.tasks as task (task.id)}
               <div class="lane-row" class:is-done={task.completed_at !== null} data-row-id={task.id}>
-                {#if task.points === null}
+                {#if task.story !== null}
+                  <!-- 配下のサブタスクはポイントを持たない（#1933）。行の列（ポイント、題、末尾）をそろえるため、空の要素で位置を保つ -->
+                  <span aria-hidden="true"></span>
+                {:else if task.points === null}
                   <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
                     {t('pointsUnsetMark')}
                   </span>

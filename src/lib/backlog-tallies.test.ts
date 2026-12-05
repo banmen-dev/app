@@ -82,3 +82,17 @@ test('スプリント入りの見積もり済みの行の完了は、未見積�
   });
   expect(backlogTallies(counts, [task], [], ['task'], {})).toEqual({ ...counts, open_count: 99 });
 });
+
+test('ストーリーの配下のサブタスクは、ポイントを持たないので未見積もりに数えない', () => {
+  const child = row('child');
+  expect(backlogTallies(counts, [], [child], [], {}, new Set(['child']))).toEqual({
+    open_count: 101,
+    unestimated_count: 20,
+    unscheduled_count: 31,
+  });
+  expect(backlogTallies(counts, [child], [], ['child'], {}, new Set(['child']))).toEqual({
+    open_count: 99,
+    unestimated_count: 20,
+    unscheduled_count: 29,
+  });
+});

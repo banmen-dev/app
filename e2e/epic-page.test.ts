@@ -1,7 +1,7 @@
 // エピックの画面（/[slug]/w/[id]/epics/[epicId]）。木のエピックの題から開き、作成者、期日、区分、配下のストーリーを読む。
 // seed のセッション（seed/sessions.ts）の Cookie で開く。あおば開発の管理者はミナト。
-// seed の受託開発チームのエピック「ポイントの交換先を増やす」は、作成者がミナトで、配下のストーリーは完了したタスク1件（2 ポイント）の
-// 「送料の割引にポイントを使える」。
+// seed の受託開発チームのエピック「ポイントの交換先を増やす」は、作成者がミナトで、配下のストーリーは 2 ポイントで未完了の
+// 「送料の割引にポイントを使える」（配下の完了したタスク1件はポイントを持たない。#1933）。
 // 読むだけで、seed の行は書き換えない（ほかのファイルと並べて走るため）。書き込みはテストで作ったワークスペースの中で行い、
 // seed の画面での失敗の扱いは応答を差し替えて確かめる。参加者（討伐隊）、クリア報酬、完了の演出は外した（#1434）。
 // 中止と作成者の付け替えも外した（#1435）
@@ -62,13 +62,13 @@ test('seed の受託開発チーム: 木のエピックの題から画面が開�
   await expect(page.getByRole('heading', { name: '参加者' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /参加する|参加をやめる|割り振る|クリア報酬/ })).toHaveCount(0);
 
-  // 配下のストーリー。完了したタスクだけなので、完了 / 全体のポイントが同じ
+  // 配下のストーリー。ポイントはストーリーが持ち、ストーリーを完了にするまで「完了」に足さない
   const stories = page.getByRole('region', { name: '配下の課題' });
   await expect(stories.getByRole('heading', { level: 3, name: STORY_TITLE })).toBeVisible();
-  await expect(stories.locator('.progress-num')).toHaveText('2 / 2 pt');
-  await expect(stories.getByRole('img', { name: '完了 2 / 2 ポイント' })).toBeVisible();
+  await expect(stories.locator('.progress-num')).toHaveText('0 / 2 pt');
+  await expect(stories.getByRole('img', { name: '完了 0 / 2 ポイント' })).toBeVisible();
   // 頭の集計。参加者の人数は出さない
-  await expect(page.locator('.tally > div')).toHaveText(['完了のポイント 2', '残りのポイント 0']);
+  await expect(page.locator('.tally > div')).toHaveText(['完了のポイント 0', '残りのポイント 2']);
 
   // リーダーのミナトにも、作成者を替える口と中止の口は出ない（#1435）。完了は専用の面にあり（e2e/epic-clear.test.ts）、
   // seed の配下のストーリーは未完了なので押せない。直す口は見出しの横のボタン

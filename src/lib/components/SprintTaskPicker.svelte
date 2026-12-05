@@ -249,7 +249,13 @@
         await invalidateAll();
         return;
       }
-      const words = { sprint: t('sprint'), task: t('task'), done: t('done'), workspace: t('workspace') };
+      const words = {
+        sprint: t('sprint'),
+        task: t('task'),
+        story: t('story'),
+        done: t('done'),
+        workspace: t('workspace'),
+      };
       const reason = result.error?.code === 'conflict' ? sprintTaskConflictReasonOf(result.error.details) : undefined;
       if (reason === 'closed') failed(t('sprintTaskClosed', words));
       else if (reason === 'completed') failed(t('sprintTaskAddCompleted', words));

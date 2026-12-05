@@ -615,6 +615,10 @@
       [...added, ...tallyAdded].map((entry) => entry.task),
       completedIds,
       savedPoints,
+      new Set([
+        ...(tree === null ? [] : treeStories(tree).flatMap((story) => story.tasks.map((task) => task.id))),
+        ...added.filter((entry) => entry.storyId !== null).map((entry) => entry.task.id),
+      ]),
     ),
   );
 
@@ -668,32 +672,13 @@
     return hidden + storyRows(story).filter((task) => !completedIds.includes(task.id)).length;
   }
 
-  const fromTreeIds = $derived(new Set(added.filter((entry) => entry.fromTree).map((entry) => entry.task.id)));
-
-  // 親の「全体」のポイント。足した行と、画面で移してきた行の分を足し、画面で外へ移した行の分を引く
+  // 親の「全体」と「完了」のポイント。ポイントはストーリーそのものが持つ（#1933）ので、配下の行を足し引きしない
   function pointsAllOf(story: BacklogStory): number {
-    const rows = storyRows(story);
-    const known = new Set(story.tasks.map((task) => task.id));
-    const here = new Set(rows.map((task) => task.id));
-    const gained = rows.filter((task) => !known.has(task.id) && !fromTreeIds.has(task.id));
-    const lost = story.tasks.filter((task) => !here.has(task.id));
-    const sum = (tasks: readonly BacklogTask[]) => tasks.reduce((total, task) => total + (task.points ?? 0), 0);
-    const changed = rows.filter((task) => known.has(task.id));
-    const delta = changed.reduce((total, task) => total + (savedRow(task).points ?? 0) - (task.points ?? 0), 0);
-    return (
-      story.points_all + gained.reduce((total, task) => total + (savedRow(task).points ?? 0), 0) - sum(lost) + delta
-    );
+    return story.points_all;
   }
 
-  // 完了にした行のポイントを、親の「完了」に足す。完了にした行は、読み直した一覧では未完了だった行か、足した行なので、
-  // 読み直した「完了」の合計には入っていない
   function pointsDoneOf(story: BacklogStory): number {
-    // 木に無い、もとから木にあった行は、完了を含む木が持つ「完了」の合計に入っているので足さない
-    const known = new Set(story.tasks.map((task) => task.id));
-    const done = storyRows(story).filter(
-      (task) => completedIds.includes(task.id) && (known.has(task.id) || !fromTreeIds.has(task.id)),
-    );
-    return story.points_done + done.reduce((sum, task) => sum + (savedRow(task).points ?? 0), 0);
+    return story.points_done;
   }
 
   // エピックの合計は、今その下に並ぶストーリーの合計（画面で移したストーリーと、足した行、完了にした行の分を含む）に、
@@ -1059,6 +1044,7 @@
           tasks: [],
           completed_task_count: 0,
           open_task_count: 0,
+          points: null,
           points_done: 0,
           points_all: 0,
         },
@@ -1506,6 +1492,7 @@
     onDelete={canWrite ? removeTask : undefined}
     onConvert={canWrite ? openTaskConvert : undefined}
     showCategory={place?.parentId == null}
+    inStory={place?.parentId != null}
     dnd={rowDnd}
     taskQuery={taskQueryBase}
     attrs={canWrite && workspace !== null

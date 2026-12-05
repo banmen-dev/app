@@ -187,7 +187,9 @@
           </span>
         </div>
         <div class="entry-end">
-          {#if task.points === null}
+          {#if storyId !== null}
+            <!-- 配下のサブタスクはポイントを持たない（#1933） -->
+          {:else if task.points === null}
             <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
               {t('pointsUnsetMark')}
             </span>

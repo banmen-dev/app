@@ -122,9 +122,7 @@ describe('task-history', () => {
     const target = await createTarget();
     await rename(target, target.member, '若葉 湊');
     await rename(target, target.leader, '朝霧 楓');
-    const parent = await createStory(target.organization, target.workspace.id, target.admin.userId!, {
-      title: '見積もりの準備',
-    });
+    // ポイントは親のないサブタスクにだけ付く（#1933）。親なしで作ってポイントを直し、ストーリーの下へ移すとポイントが空になる
     const other = await createStory(target.organization, target.workspace.id, target.admin.userId!, {
       title: '請求の準備',
     });
@@ -137,7 +135,6 @@ describe('task-history', () => {
         body_md: '起票時の秘密の本文',
         points: 3,
         assignee_user_id: target.member.userId,
-        story_id: parent.id,
       },
       target.member,
       at(1),
@@ -185,11 +182,8 @@ describe('task-history', () => {
         action: 'update',
         actor: member,
         changes: [
-          {
-            field: 'story',
-            before: { id: parent.id, name: '見積もりの準備' },
-            after: { id: other.id, name: '請求の準備' },
-          },
+          { field: 'story', before: null, after: { id: other.id, name: '請求の準備' } },
+          { field: 'points', before: 5, after: null },
         ],
       },
       {
@@ -209,7 +203,6 @@ describe('task-history', () => {
           { field: 'body_md', before: null, after: null },
           { field: 'points', before: null, after: 3 },
           { field: 'assignee', before: null, after: { id: target.member.userId!, name: '若葉 湊' } },
-          { field: 'story', before: null, after: { id: parent.id, name: '見積もりの準備' } },
         ],
       },
     ]);

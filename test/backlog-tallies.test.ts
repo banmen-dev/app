@@ -33,11 +33,18 @@ describe('バックログの見出しの集計', () => {
   test('未完了のバックログ全体を数える。親と絞り込みに左右されず、0ポイントは見積もり済み', async () => {
     const target = await createTarget();
     const { organization, workspace, member } = target;
-    const story = await createStory(organization, workspace.id, member.userId!);
+    // 未見積もりは、ポイントを持つ単位（親のないタスクとストーリー）で数える（#1933）。配下のサブタスクはポイントを持たないので数えない
+    const story = await createStory(organization, workspace.id, member.userId!, { points: 0 });
+    await createStory(organization, workspace.id, member.userId!, { title: '未見積もりのストーリー' });
+    await createStory(organization, workspace.id, member.userId!, {
+      completed_at: '2026-11-01T00:00:00.000Z',
+      completed_by: member.userId,
+    });
+    await createStory(organization, workspace.id, member.userId!, { deleted_at: '2026-11-01T00:00:00.000Z' });
     const sprint = await createSprint(organization, workspace.id);
     const column = await createBoardColumn(organization, workspace.id);
     await createTask(organization, workspace.id, member.userId!, { title: '検索に当たる' });
-    await createTask(organization, workspace.id, member.userId!, { story_id: story.id, points: 0 });
+    await createTask(organization, workspace.id, member.userId!, { story_id: story.id });
     await createTask(organization, workspace.id, member.userId!, {
       points: 5,
       sprint_id: sprint.id,
@@ -50,7 +57,7 @@ describe('バックログの見出しの集計', () => {
     });
     await createTask(organization, workspace.id, member.userId!, { deleted_at: '2026-11-01T00:00:00.000Z' });
     await createTask(organization, workspace.id, member.userId!, { tray: 'inbox', is_imported: 1 });
-    const expected = { open_count: 3, unestimated_count: 1, unscheduled_count: 2 };
+    const expected = { open_count: 3, unestimated_count: 2, unscheduled_count: 2 };
     expect(await counts(target)).toMatchObject(expected);
     expect(await counts(target, '検索に当たる')).toMatchObject(expected);
     expect(await counts(target, '存在しない題')).toMatchObject(expected);

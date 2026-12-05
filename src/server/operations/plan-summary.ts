@@ -43,144 +43,170 @@ function velocitySprintOf(row: Row, counted: boolean): VelocitySprint {
 
 // 計画の画面の集計を1回の batch() で読む（docs/data-model.md の sprints の plan-summary）。
 // どの表もワークスペースで絞り、ワークスペースの行は組織でも絞る。エピックの残りは、バックログの木（task.ts の backlog-tree）の
-// points_done と points_all と同じ数え方（配下のストーリーの、バックログの削除していないタスク）
+// points_done と points_all と同じ数え方（配下の削除していないストーリーのポイント。#1933）
 export const planSummaryOperation = implement(planSummary, async ({ db, workspace }) => {
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
-  const [workspaceResult, countedResult, extendedResult, lanesResult, epicsResult, epicTotalsResult] = await db.batch([
-    db.statement((q) =>
-      q
-        .selectFrom('workspaces')
-        .select(['workspaces.timezone', 'workspaces.week_start'])
-        .where('workspaces.id', '=', workspaceId)
-        .where('workspaces.organization_id', '=', organizationId),
-    ),
-    // 平均に入れる、延長していない終了したスプリントの新しい 3 つ
-    db.statement((q) =>
-      q
-        .selectFrom('sprints')
-        .select((eb) => [
-          'sprints.id',
-          'sprints.name',
-          'sprints.start_on',
-          'sprints.end_on',
-          'sprints.extended_days',
-          pointsOf(eb, workspaceId),
-        ])
-        .where('sprints.workspace_id', '=', workspaceId)
-        .where('sprints.deleted_at', 'is', null)
-        .where('sprints.status', '=', 'closed')
-        .where('sprints.extended_days', '=', 0)
-        .orderBy('sprints.start_on', 'desc')
-        .orderBy('sprints.id', 'desc')
-        .limit(VELOCITY_COUNTED),
-    ),
-    // 除いたことを示す、延長した終了したスプリント。3 つのうち最も古いものより後のものに絞るのは、読んだ後に行う
-    db.statement((q) =>
-      q
-        .selectFrom('sprints')
-        .select((eb) => [
-          'sprints.id',
-          'sprints.name',
-          'sprints.start_on',
-          'sprints.end_on',
-          'sprints.extended_days',
-          pointsOf(eb, workspaceId),
-        ])
-        .where('sprints.workspace_id', '=', workspaceId)
-        .where('sprints.deleted_at', 'is', null)
-        .where('sprints.status', '=', 'closed')
-        .where('sprints.extended_days', '>', 0)
-        .orderBy('sprints.start_on', 'desc')
-        .orderBy('sprints.id', 'desc')
-        .limit(VELOCITY_EXCLUDED_MAX),
-    ),
-    // 先のスプリントごとの入れたポイント、件数、未見積もりの件数。タスクの無いスプリントも 0 で返す
-    db.statement((q) =>
-      q
-        .selectFrom('sprints')
-        .leftJoin('tasks', (join) =>
-          join
-            .onRef('tasks.sprint_id', '=', 'sprints.id')
-            .on('tasks.workspace_id', '=', workspaceId)
-            .on('tasks.deleted_at', 'is', null),
-        )
-        .select((eb) => [
-          'sprints.id',
-          eb.fn.count<number>('tasks.id').as('task_count'),
-          eb.fn.sum<number>(eb.fn.coalesce('tasks.points', eb.lit(0))).as('points'),
-          eb.fn
-            .sum<number>(
-              eb
-                .case()
-                .when(
-                  eb.and([
-                    eb('tasks.id', 'is not', null),
-                    eb('tasks.points', 'is', null),
-                    eb('tasks.completed_at', 'is', null),
-                  ]),
-                )
-                .then(1)
-                .else(0)
-                .end(),
-            )
-            .as('unestimated_count'),
-        ])
-        .where('sprints.workspace_id', '=', workspaceId)
-        .where('sprints.deleted_at', 'is', null)
-        .where('sprints.status', 'in', ['planned', 'active'])
-        .groupBy('sprints.id')
-        .orderBy('sprints.start_on')
-        .orderBy('sprints.id'),
-    ),
-    // 削除していない、完了していないエピック
-    db.statement((q) =>
-      q
-        .selectFrom('epics')
-        .select(['epics.id', 'epics.title', 'epics.due_on'])
-        .where('epics.workspace_id', '=', workspaceId)
-        .where('epics.deleted_at', 'is', null)
-        .where('epics.completed_at', 'is', null)
-        .orderBy('epics.position')
-        .orderBy('epics.id'),
-    ),
-    // エピックごとの、配下のストーリーのタスクのポイント（完了した分と全体。未見積もりは 0）。
-    // ストーリーから引いてタスクを結ぶ（backlog-tree と同じ形。タスクの story_id の索引にタスクの全件を探させない）
-    db.statement((q) =>
-      q
-        .selectFrom('stories')
-        .crossJoin('tasks')
-        .whereRef('tasks.story_id', '=', 'stories.id')
-        .whereRef('tasks.workspace_id', '=', 'stories.workspace_id')
-        .select((eb) => [
-          'stories.epic_id',
-          eb.fn
-            .sum<number>(
-              eb
-                .case()
-                .when('tasks.completed_at', 'is not', null)
-                .then(eb.fn.coalesce('tasks.points', eb.lit(0)))
-                .else(0)
-                .end(),
-            )
-            .as('points_done'),
-          eb.fn.sum<number>(eb.fn.coalesce('tasks.points', eb.lit(0))).as('points_all'),
-        ])
-        .where('stories.workspace_id', '=', workspaceId)
-        .where('stories.deleted_at', 'is', null)
-        .where('stories.epic_id', 'in', (eb) =>
-          eb
-            .selectFrom('epics')
-            .select('epics.id')
-            .where('epics.workspace_id', '=', workspaceId)
-            .where('epics.deleted_at', 'is', null)
-            .where('epics.completed_at', 'is', null),
-        )
-        .where('tasks.tray', '=', 'backlog')
-        .where('tasks.deleted_at', 'is', null)
-        .groupBy('stories.epic_id'),
-    ),
-  ] as const);
+  const [workspaceResult, countedResult, extendedResult, lanesResult, storyLanesResult, epicsResult, epicTotalsResult] =
+    await db.batch([
+      db.statement((q) =>
+        q
+          .selectFrom('workspaces')
+          .select(['workspaces.timezone', 'workspaces.week_start'])
+          .where('workspaces.id', '=', workspaceId)
+          .where('workspaces.organization_id', '=', organizationId),
+      ),
+      // 平均に入れる、延長していない終了したスプリントの新しい 3 つ
+      db.statement((q) =>
+        q
+          .selectFrom('sprints')
+          .select((eb) => [
+            'sprints.id',
+            'sprints.name',
+            'sprints.start_on',
+            'sprints.end_on',
+            'sprints.extended_days',
+            pointsOf(eb, workspaceId),
+          ])
+          .where('sprints.workspace_id', '=', workspaceId)
+          .where('sprints.deleted_at', 'is', null)
+          .where('sprints.status', '=', 'closed')
+          .where('sprints.extended_days', '=', 0)
+          .orderBy('sprints.start_on', 'desc')
+          .orderBy('sprints.id', 'desc')
+          .limit(VELOCITY_COUNTED),
+      ),
+      // 除いたことを示す、延長した終了したスプリント。3 つのうち最も古いものより後のものに絞るのは、読んだ後に行う
+      db.statement((q) =>
+        q
+          .selectFrom('sprints')
+          .select((eb) => [
+            'sprints.id',
+            'sprints.name',
+            'sprints.start_on',
+            'sprints.end_on',
+            'sprints.extended_days',
+            pointsOf(eb, workspaceId),
+          ])
+          .where('sprints.workspace_id', '=', workspaceId)
+          .where('sprints.deleted_at', 'is', null)
+          .where('sprints.status', '=', 'closed')
+          .where('sprints.extended_days', '>', 0)
+          .orderBy('sprints.start_on', 'desc')
+          .orderBy('sprints.id', 'desc')
+          .limit(VELOCITY_EXCLUDED_MAX),
+      ),
+      // 先のスプリントごとの入れたポイント、件数、未見積もりの件数。数えるのはポイントを持つ単位（ストーリーと親のないタスク。#1933）。
+      // 単位の無いスプリントも 0 で返す。ストーリーとタスクをそれぞれスプリントに結んで数え、読んだ後に足す
+      db.statement((q) =>
+        q
+          .selectFrom('sprints')
+          .leftJoin('tasks', (join) =>
+            join
+              .onRef('tasks.sprint_id', '=', 'sprints.id')
+              .on('tasks.workspace_id', '=', workspaceId)
+              .on('tasks.story_id', 'is', null)
+              .on('tasks.deleted_at', 'is', null),
+          )
+          .select((eb) => [
+            'sprints.id',
+            eb.fn.count<number>('tasks.id').as('task_count'),
+            eb.fn.sum<number>(eb.fn.coalesce('tasks.points', eb.lit(0))).as('points'),
+            eb.fn
+              .sum<number>(
+                eb
+                  .case()
+                  .when(
+                    eb.and([
+                      eb('tasks.id', 'is not', null),
+                      eb('tasks.points', 'is', null),
+                      eb('tasks.completed_at', 'is', null),
+                    ]),
+                  )
+                  .then(1)
+                  .else(0)
+                  .end(),
+              )
+              .as('unestimated_count'),
+          ])
+          .where('sprints.workspace_id', '=', workspaceId)
+          .where('sprints.deleted_at', 'is', null)
+          .where('sprints.status', 'in', ['planned', 'active'])
+          .groupBy('sprints.id')
+          .orderBy('sprints.start_on')
+          .orderBy('sprints.id'),
+      ),
+      db.statement((q) =>
+        q
+          .selectFrom('sprints')
+          .innerJoin('stories', (join) =>
+            join
+              .onRef('stories.sprint_id', '=', 'sprints.id')
+              .on('stories.workspace_id', '=', workspaceId)
+              .on('stories.deleted_at', 'is', null),
+          )
+          .select((eb) => [
+            'sprints.id',
+            eb.fn.countAll<number>().as('story_count'),
+            eb.fn.sum<number>(eb.fn.coalesce('stories.points', eb.lit(0))).as('points'),
+            eb.fn
+              .sum<number>(
+                eb
+                  .case()
+                  .when(eb.and([eb('stories.points', 'is', null), eb('stories.completed_at', 'is', null)]))
+                  .then(1)
+                  .else(0)
+                  .end(),
+              )
+              .as('unestimated_count'),
+          ])
+          .where('sprints.workspace_id', '=', workspaceId)
+          .where('sprints.deleted_at', 'is', null)
+          .where('sprints.status', 'in', ['planned', 'active'])
+          .groupBy('sprints.id'),
+      ),
+      // 削除していない、完了していないエピック
+      db.statement((q) =>
+        q
+          .selectFrom('epics')
+          .select(['epics.id', 'epics.title', 'epics.due_on'])
+          .where('epics.workspace_id', '=', workspaceId)
+          .where('epics.deleted_at', 'is', null)
+          .where('epics.completed_at', 'is', null)
+          .orderBy('epics.position')
+          .orderBy('epics.id'),
+      ),
+      // エピックごとの、配下のストーリーのポイント（完了した分と全体。未見積もりは 0。#1933）
+      db.statement((q) =>
+        q
+          .selectFrom('stories')
+          .select((eb) => [
+            'stories.epic_id',
+            eb.fn
+              .sum<number>(
+                eb
+                  .case()
+                  .when('stories.completed_at', 'is not', null)
+                  .then(eb.fn.coalesce('stories.points', eb.lit(0)))
+                  .else(0)
+                  .end(),
+              )
+              .as('points_done'),
+            eb.fn.sum<number>(eb.fn.coalesce('stories.points', eb.lit(0))).as('points_all'),
+          ])
+          .where('stories.workspace_id', '=', workspaceId)
+          .where('stories.deleted_at', 'is', null)
+          .where('stories.epic_id', 'in', (eb) =>
+            eb
+              .selectFrom('epics')
+              .select('epics.id')
+              .where('epics.workspace_id', '=', workspaceId)
+              .where('epics.deleted_at', 'is', null)
+              .where('epics.completed_at', 'is', null),
+          )
+          .groupBy('stories.epic_id'),
+      ),
+    ] as const);
 
   const settings = workspaceResult.rows[0];
   if (settings === undefined) throw new ApiError(404, 'not_found');
@@ -197,6 +223,7 @@ export const planSummaryOperation = implement(planSummary, async ({ db, workspac
   const countedPoints = counted.map((row) => amountOf(row.points));
 
   const totals = new Map(epicTotalsResult.rows.map((row) => [row.epic_id!, row]));
+  const storyLanes = new Map(storyLanesResult.rows.map((row) => [row.id, row]));
 
   return {
     today: todayIn(settings.timezone),
@@ -205,12 +232,15 @@ export const planSummaryOperation = implement(planSummary, async ({ db, workspac
       average: countedPoints.length === 0 ? null : countedPoints.reduce((a, b) => a + b, 0) / countedPoints.length,
       sprints,
     },
-    lanes: lanesResult.rows.map((row) => ({
-      sprint_id: row.id,
-      points: amountOf(row.points),
-      task_count: amountOf(row.task_count),
-      unestimated_count: amountOf(row.unestimated_count),
-    })),
+    lanes: lanesResult.rows.map((row) => {
+      const stories = storyLanes.get(row.id);
+      return {
+        sprint_id: row.id,
+        points: amountOf(row.points) + amountOf(stories?.points),
+        task_count: amountOf(row.task_count) + amountOf(stories?.story_count),
+        unestimated_count: amountOf(row.unestimated_count) + amountOf(stories?.unestimated_count),
+      };
+    }),
     epics: epicsResult.rows.map((row) => ({
       id: row.id,
       title: row.title,

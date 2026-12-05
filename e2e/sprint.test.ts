@@ -1274,7 +1274,7 @@ for (const [name, label] of [
       {
         ...OVERDUE_PLAN,
         // ボードと一覧へ同じスプリントを明示的に渡す。fixture 同士の ID の一致には頼らない。
-        sprints: [{ ...SAMPLE_BOARD.sprint!, name, tasks: [] }, ...OVERDUE_PLAN.sprints.slice(1)],
+        sprints: [{ ...SAMPLE_BOARD.sprint!, name, tasks: [], stories: [] }, ...OVERDUE_PLAN.sprints.slice(1)],
       },
     );
     await page.goto(`${AOBA_TEAM}/board`);

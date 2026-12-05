@@ -106,7 +106,9 @@ test('行のチップでポイントと担当を選ぶと、行に出る。キ�
   expect(await collect()).toEqual([]);
 });
 
-test('ポイントのチップで選ぶと、親のストーリーの集計に反映される', async ({ page }) => {
+test('ストーリーの配下のサブタスクにはポイントのチップを出さない。ストーリーの集計はストーリーのポイントから出す（#1933）', async ({
+  page,
+}) => {
   await createWorkspace(page, '集計のワークスペース');
   await addStoryRow(page, '会員の画面');
   await addTaskRow(page, '一覧を出す', '会員の画面');
@@ -114,10 +116,8 @@ test('ポイントのチップで選ぶと、親のストーリーの集計に�
   const story = page.locator('.tree-row.is-story', { hasText: '会員の画面' });
   await expect(story).toContainText('0 / 0 pt');
   const row = page.locator('.entry', { hasText: '一覧を出す' });
-  await row.getByRole('button', { name: 'ポイント: 未設定' }).click();
-  await page.getByRole('menuitemradio', { name: '3 pt', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'ポイント: 3 pt' })).toBeVisible();
-  await expect(story).toContainText('0 / 3 pt');
+  await expect(row).toBeVisible();
+  await expect(row.getByRole('button', { name: /^ポイント:/ })).toHaveCount(0);
 });
 
 test('断られたら理由を出して元の値に戻す。完了にした行のチップは押せず、理由が読める', async ({ page }) => {

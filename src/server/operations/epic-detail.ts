@@ -56,46 +56,29 @@ export const epicDetailOperation = implement(epicDetail, async ({ db, actor, wor
         .where('epics.workspace_id', '=', workspaceId)
         .where('epics.deleted_at', 'is', null),
     ),
-    // ポイントの数え方は backlog-tree と同じ。削除していないバックログのタスクのポイントで、未見積もりは 0
+    // ポイントの数え方は backlog-tree と同じ。ストーリーのポイントで、未見積もりは 0（#1933）
     db.statement((q) =>
       q
         .selectFrom('stories')
-        .leftJoin('tasks', (join) =>
-          join
-            .onRef('tasks.story_id', '=', 'stories.id')
-            .onRef('tasks.workspace_id', '=', 'stories.workspace_id')
-            .on('tasks.tray', '=', 'backlog')
-            .on('tasks.deleted_at', 'is', null),
-        )
+        // ポイントはストーリーそのものが持つ（#1933）。完了したストーリーのポイントが済みの分。未見積もりは 0
         .select((eb) => [
           'stories.id',
           'stories.title',
           'stories.issue_number',
           'stories.issue_type',
           'stories.completed_at',
-          eb.fn
-            .sum<number>(
-              eb
-                .case()
-                .when('tasks.completed_at', 'is not', null)
-                .then(eb.fn.coalesce('tasks.points', eb.lit(0)))
-                .else(0)
-                .end(),
-            )
+          eb
+            .case()
+            .when('stories.completed_at', 'is not', null)
+            .then(eb.fn.coalesce('stories.points', eb.lit(0)))
+            .else(0)
+            .end()
             .as('points_done'),
-          eb.fn.sum<number>(eb.fn.coalesce('tasks.points', eb.lit(0))).as('points_all'),
+          eb.fn.coalesce('stories.points', eb.lit(0)).as('points_all'),
         ])
         .where('stories.epic_id', '=', epicId)
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
-        .groupBy([
-          'stories.id',
-          'stories.title',
-          'stories.issue_number',
-          'stories.issue_type',
-          'stories.completed_at',
-          'stories.position',
-        ])
         .orderBy('stories.position')
         .orderBy('stories.id'),
     ),

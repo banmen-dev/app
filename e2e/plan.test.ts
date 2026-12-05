@@ -259,7 +259,7 @@ test('入れるダイアログ: 読めなければ枠と「もう一度試す」
   await picker.getByRole('checkbox', { name: /^地図を描く/ }).check();
   await picker.getByRole('button', { name: '1 件入れる' }).click();
   await expect(picker.getByRole('status').filter({ hasText: '1 件入れました' })).toHaveText(
-    '1 件入れました。1 件は完了済みのため入れませんでした',
+    '1 件入れました。1 件は完了済みのため入れませんでした。入れるには、先に完了を戻してください',
   );
   await expect(picker).toBeVisible();
   await expect(picker.getByRole('group', { name: '入れるサブタスク' }).getByRole('checkbox')).toHaveCount(1);
@@ -305,7 +305,8 @@ test('スクラムの言葉: スプリントが無いときは空の状態を出
 });
 
 // seed の受託開発チームには、終了したスプリントが4つある（夏の仕上げ 6 pt、延長した 9月の追い込み 13 pt、秋の準備 8 pt、秋の立ち上げ 7 pt）。
-// 延長した回を除いた新しい3つの平均は 7 pt。先のスプリントは名前の無いもの（3 pt、未見積もり 1 件）と空の「年末の仕上げ」
+// 延長した回を除いた新しい3つの平均は 7 pt。先のスプリントは名前の無いもの（ストーリー1件で 3 pt。配下のサブタスクはポイントを持たないので
+// 未見積もりに数えない）と空の「年末の仕上げ」。エピックの配下のストーリーは 2 pt で、まだ完了していない
 test('ベロシティは延長した回を除いた直近3回の平均で、先のスプリントの棒と未見積もりの件数、エピックごとの残りが並ぶ', async ({
   page,
   context,
@@ -333,7 +334,7 @@ test('ベロシティは延長した回を除いた直近3回の平均で、先�
   const tally = page.locator('.page-head .tally');
   await expect(tally.locator('div').filter({ hasText: 'ベロシティ（pt）' }).locator('dd')).toHaveText('7');
   await expect(tally.locator('div').filter({ hasText: '超過' }).locator('dd')).toHaveText('0');
-  await expect(tally.locator('div').filter({ hasText: '未見積もり' }).locator('dd')).toHaveText('1');
+  await expect(tally.locator('div').filter({ hasText: '未見積もり' }).locator('dd')).toHaveText('0');
 
   // 先のスプリントごとの棒。入れたポイントがベロシティ以下なら、赤の棒も超過の印も出ない。未見積もりは件数で出す
   const first = page.locator('.lane').first();
@@ -350,8 +351,7 @@ test('ベロシティは延長した回を除いた直近3回の平均で、先�
     }),
   ).toBeCloseTo(3 / (7 * 1.15), 3);
   await expect(first.locator('.lane-fill-bar.is-over, [data-lane-over]')).toHaveCount(0);
-  await expect(first.locator('[data-lane-unestimated]')).toHaveText('未見積もり 1 件');
-  await expect(page.locator('.lane').nth(1).locator('[data-lane-unestimated]')).toHaveCount(0);
+  await expect(page.locator('[data-lane-unestimated]')).toHaveCount(0);
 
   // エピックごとの残り。完了していないエピックが、題（エピックの画面へのリンク）、残り、進み、期日で並ぶ
   const row = page.locator('[data-plan-epic]');
@@ -361,8 +361,8 @@ test('ベロシティは延長した回を除いた直近3回の平均で、先�
     'href',
     /\/aoba\/w\/019a0000-0000-7000-8000-000000000401\/epics\/019a0000-0000-7000-8000-000000000b01$/,
   );
-  await expect(row.locator('td.is-num')).toHaveText('0');
-  await expect(row.locator('.progress-num')).toHaveText('2 / 2 pt');
+  await expect(row.locator('td.is-num')).toHaveText('2');
+  await expect(row.locator('.progress-num')).toHaveText('0 / 2 pt');
   await expect(row.locator('.chip')).toBeVisible();
   expect(await collect()).toEqual([]);
 });
@@ -373,16 +373,19 @@ test('入れたポイントがベロシティを上回るスプリントは、�
   baseURL,
 }) => {
   await signIn(context, baseURL, 'member');
-  // 集計の応答を差し替える（seed の行は書き換えない）。1つ目のスプリントに 10 pt 入っていることにして、ベロシティ 7 pt を 3 pt 上回らせる
+  // 集計の応答を差し替える（seed の行は書き換えない）。1つ目のスプリントに 10 pt 入っていることにして、ベロシティ 7 pt を 3 pt 上回らせる。
+  // 未見積もりも1件あることにして、件数の印を確かめる
   await rewriteOperation(page, planSummary, { slug: 'aoba' }, (output) => ({
     ...output,
-    lanes: output.lanes.map((lane, index) => (index === 0 ? { ...lane, points: 10 } : lane)),
+    lanes: output.lanes.map((lane, index) => (index === 0 ? { ...lane, points: 10, unestimated_count: 1 } : lane)),
   }));
   await page.goto(AOBA_TEAM);
   const first = page.locator('.lane').first();
   await expect(first.locator('.lane-fill-bar.is-over')).toBeVisible();
   await expect(first.locator('[data-lane-over]')).toHaveText('超過（ベロシティより 3 pt 多い）');
   await expect(first.locator('.lane-fill-text')).toContainText('入れた 10 pt');
+  await expect(first.locator('[data-lane-unestimated]')).toHaveText('未見積もり 1 件');
+  await expect(page.locator('.lane').nth(1).locator('[data-lane-unestimated]')).toHaveCount(0);
   await expect(page.locator('.page-head .tally div').filter({ hasText: '超過' }).locator('dd')).toHaveText('1');
 
   // 終了したスプリントが無ければ、平均と棒の代わりに文を出す。比べる相手が無いので、スプリントの棒は出さず、入れたポイントの文字だけを出す

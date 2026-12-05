@@ -849,6 +849,7 @@ export const dictionary = defineDictionary({
   recordsAllCategories: '{category}：すべて',
   recordsDeletedCategory: '{name}（削除済み）',
   recordsCompletedAt: '完了日時',
+  recordsItem: '{story}・{task}',
   recordsCompletedBy: '完了にした人',
   recordsCount: '件数',
   recordsTotal: '合計',
@@ -1345,6 +1346,8 @@ export const dictionary = defineDictionary({
   storyCompleteParentDone: '{done}した{epic}の下の{story}は、{done}にできません。一覧を読み直します',
   storyReopenParentDone: '{done}した{epic}の下の{story}は、取り消せません。一覧を読み直します',
   storyCompletionChanged: 'ほかの画面で変わったため、できませんでした。一覧を読み直します',
+  storyReopenSprintClosed:
+    '終了した{sprint}で{done}にした{story}は、取り消せません。続きの作業は、新しい{story}を起票して先の{sprint}に入れてください。一覧を読み直します',
   storyCompleteFailed: '{done}にできませんでした。もう一度試してください。',
   storyReopenFailed: '取り消せませんでした。もう一度試してください。',
 
@@ -2873,14 +2876,17 @@ export const dictionary = defineDictionary({
   sprintTaskAddTooMany: '1回に入れられる{task}は {max} 件までです。選ぶ数を減らしてください',
   sprintTaskAdding: '入れています',
   sprintTaskAdded: '{count} 件入れました',
-  sprintTaskSkippedCompleted: '{count} 件は{done}済みのため入れませんでした',
+  sprintTaskSkippedCompleted: '{count} 件は{done}済みのため入れませんでした。入れるには、先に{done}を戻してください',
   sprintTaskSkippedUnavailable: '{count} 件は見つからないため入れませんでした',
   sprintTaskSkippedAlready: '{count} 件は既に入っていました',
-  sprintTaskClosed: 'この{sprint}は終了しているので、中身を変えられません。一覧を読み直します',
-  sprintTaskAddCompleted: '{done}済みの{task}は入れられません。一覧を読み直します',
+  sprintTaskClosed:
+    'この{sprint}は終了しているので、中身を変えられません。始まっていないか進行中の{sprint}を選び直してください。一覧を読み直します',
+  sprintTaskAddCompleted:
+    '{done}済みの{task}か{story}は入れられません。入れるには、先に{done}を戻してください。一覧を読み直します',
   sprintTaskAddGone: '{task}か{sprint}が見つかりません。一覧を読み直します',
   sprintTaskAddFailed: '入れられませんでした。もう一度試してください',
-  sprintTaskInStory: '{story}の配下の{task}は、{story}ごと出し入れします。一覧を読み直します',
+  sprintTaskInStory:
+    '{story}の配下の{task}は1件だけ出し入れできません。{story}を選んで、配下ごと出し入れしてください。一覧を読み直します',
   sprintTaskTreeFailed: '{backlog}を読み込めませんでした',
   sprintTaskRemoveLabel: '外す: {title}',
   sprintTaskRemove: '外す',
@@ -2960,6 +2966,8 @@ export const dictionary = defineDictionary({
   // 名前のあるスプリントの呼び名に期間を添える。名前の無いスプリントは期間が名前なので、期間を重ねない（sprintLabelWithPeriod）
   sprintLabelWithPeriod: '{label}（{period}）',
   sprintCloseLoadFailed: '{sprint}の状態を読み込めませんでした。もう一度試してください',
+  sprintCloseStoriesAwaiting:
+    '配下の{task}がすべて{done}なのに、{done}にしていない{story}が {count} 件あります。{done}にしないまま終えると持ち越しになり、{velocity}に入りません。入れるには、このダイアログを閉じ、{sprint}が進行中のうちに{story}を{done}にしてから終えてください。',
   sprintCloseCarryLegend: '終わらなかった{task} {count} 件の行き先',
   sprintCloseCarryTo: '{sprint}「{label}」へ持ち越す',
   sprintCloseCarryToNote: '同じ{task}をそのまま移します。',
@@ -3108,6 +3116,7 @@ export const dictionary = defineDictionary({
   // 選んだカードの説明（aria-describedby）。{points} はポイントか未見積もりの文
   sprintCardSummary: '{points}、{assignee}は{name}',
   sprintCardSummaryUnassigned: '{points}、{unassigned}',
+  sprintCardSummaryAssignee: '{assignee}は{name}',
   sprintCardReopenBlockedSummary: '{summary}、{done}を戻せません',
   // 動かした後の読み上げ。{index} は移した先の{column}の中で何番目か、{total} はその件数
   sprintCardMoved: '「{title}」を{column}の {index} 番目に移しました（{total} 件中）',

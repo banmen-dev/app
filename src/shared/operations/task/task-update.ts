@@ -3,8 +3,18 @@ import { attachmentIdsSchema } from '../../attachment.ts';
 import { idSchema } from '../../id.ts';
 import { dueOnSchema, linkUrlSchema, longTextSchema, startOnSchema } from '../../story.ts';
 import { taskPointsSchema, taskTitleSchema } from '../../task.ts';
+import { conflictReasonOf } from '../conflict-reason.ts';
 import { defineOperation } from '../define.ts';
 import { taskDetailSchema } from './task.ts';
+
+// ポイントを書くのを 409 の conflict で断った理由（details.reason）。points_in_story はストーリーの配下のサブタスクにポイントを付けようとした
+// （ポイントはストーリーと親のないサブタスクにだけ付ける。#1933。空にするのは断らない）。task-create も同じ理由で断る
+export const taskPointsConflictReasons = ['points_in_story'] as const;
+export type TaskPointsConflictReason = (typeof taskPointsConflictReasons)[number];
+
+export function taskPointsConflictReasonOf(details: unknown): TaskPointsConflictReason | undefined {
+  return conflictReasonOf(details, taskPointsConflictReasons);
+}
 
 // タスクの欄を変える。送られた欄のうち、今の値と違うものだけを書く（送られない欄は触らない）。
 // 引き出しを開いたときの値から変えた欄だけを送ると、別の人が別の欄を直していても両方が残り、同じ欄は後の保存が勝つ。
@@ -12,6 +22,7 @@ import { taskDetailSchema } from './task.ts';
 // 断る変更は 409 の conflict:
 //   - 完了したタスクのポイント（経験値とスプリントの集計が、完了の記録の値を使うため）
 //   - 取り込んだタスクのタイトルとリンク（タイトルは同期で書き直し、リンクは手で作ったタスクだけが持つ）
+//   - ストーリーの配下のサブタスクに空でないポイント（details.reason は points_in_story。空にするのは通す）
 // 書き始める前の値（expected）は任意。引き出しの自動保存が、欄を書き始めたときの値を添える。書く欄（今の値と違うもの）のうち、
 // 添えられた欄の値がサーバーの今の値と違えば、何も書かず 409 の conflict（details.reason は stale、details.current は今の値）で断る。
 // 添えない呼び出し（CLI、MCP）は今のまま、後の保存が勝つ。

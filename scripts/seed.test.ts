@@ -314,7 +314,8 @@ describe('pnpm db:seed', () => {
       });
       assert.deepEqual(invalid, [], 'fractional-indexing が受け付けない位置の値が無い');
 
-      // 受託開発チームのバックログの親なしのタスク（受信箱のタスクは数えない）は、未完了の4件の後に完了の6件が、作った順に並ぶ（#881 で位置を直す前と同じ順）
+      // 受託開発チームのバックログの親なしのタスク（受信箱のタスクは数えない）は、未完了の4件の後に完了の8件が、作った順に並ぶ（#881 で位置を直す前と同じ順。
+      // 857 と 858 は #1933 で、秋の立ち上げのベロシティを親のないタスクで保つために足した）
       const rootTasks = spawnSync(
         wrangler,
         [
@@ -335,7 +336,7 @@ describe('pnpm db:seed', () => {
       const rootRows = (JSON.parse(rootTasks.stdout) as { results: { id: string; position: string }[] }[])[0].results;
       assert.deepEqual(
         rootRows.map((row) => row.id),
-        ['801', '802', '803', '804', '851', '852', '853', '854', '855', '856'],
+        ['801', '802', '803', '804', '851', '852', '853', '854', '855', '856', '857', '858'],
       );
       assert.equal(new Set(rootRows.map((row) => row.position)).size, rootRows.length, '位置が重ならない');
     } finally {

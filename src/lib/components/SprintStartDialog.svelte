@@ -77,8 +77,14 @@
     dialog?.show(trigger);
   }
 
-  const points = $derived((target?.tasks ?? []).reduce((total, task) => total + (task.points ?? 0), 0));
-  const unestimated = $derived((target?.tasks ?? []).filter((task) => task.points === null).length);
+  // ポイントは親のないタスクとストーリーが持つ（配下のサブタスクは持たない。#1933）。未見積もりも、この2つから数える
+  const estimable = $derived([
+    ...(target?.tasks ?? []).filter((task) => task.story === null),
+    ...(target?.stories ?? []),
+  ]);
+  const points = $derived(estimable.reduce((total, item) => total + (item.points ?? 0), 0));
+  // 未見積もりは、計画の画面の棒（plan-summary の lanes）と同じく完了していないものだけを数える
+  const unestimated = $derived(estimable.filter((item) => item.points === null && item.completed_at === null).length);
   const blocked = $derived(activeExists);
 
   function goalProblemText(value: string | null): string | null {

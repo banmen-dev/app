@@ -1,5 +1,5 @@
 import { issueTypeSchema } from '../../shared/story.ts';
-import { now } from '../../shared/clock.ts';
+import { monthIn, now } from '../../shared/clock.ts';
 import {
   storyChoices,
   storyComplete,
@@ -91,6 +91,7 @@ async function readStory(db: OrganizationDb, workspaceId: string, storyId: strin
           'stories.due_on',
           'stories.start_on',
           'stories.link_url',
+          'stories.points',
           'stories.epic_id',
           'stories.category_id',
           'stories.created_by',
@@ -131,6 +132,7 @@ function detailOf(row: StoryRow): StoryDetail {
     due_on: row.due_on,
     start_on: row.start_on,
     link_url: row.link_url,
+    points: row.points as StoryDetail['points'],
     epic_id: row.epic_id,
     category,
   };
@@ -410,6 +412,8 @@ export const storyCreateOperation = implement(storyCreate, async ({ db, actor, w
       due_on: input.due_on,
       start_on: input.start_on,
       link_url: input.link_url,
+      // 作るときはポイントを受け取らない。見積もりは作った後に引き出しで付ける
+      points: null,
       epic_id: parent?.id ?? null,
       category:
         parent !== null
@@ -431,6 +435,7 @@ type UpdatedFields = {
   due_on?: string | null;
   start_on?: string | null;
   link_url?: string | null;
+  points?: StoryDetail['points'];
   category_id?: string | null;
 };
 
@@ -449,6 +454,10 @@ function diffOf(current: StoryRow, input: UpdatedFields, nextCategory: { id: str
     values[field] = next;
     changes[field] = [current[field], next];
   }
+  if (input.points !== undefined && input.points !== current.points) {
+    values.points = input.points;
+    changes.points = [current.points, input.points];
+  }
   if (input.category_id !== undefined && input.category_id !== current.category_id) {
     values.category_id = input.category_id;
     changes.category = [refOf(current.category_id, current.category_name), nextCategory];
@@ -456,7 +465,8 @@ function diffOf(current: StoryRow, input: UpdatedFields, nextCategory: { id: str
   return { values, changes, isEmpty: Object.keys(changes).length === 0 };
 }
 
-// 照合とまとめの欄。expected の照合と履歴のまとめは change-log-merge.ts が受け持つ（task-update、epic-update と共通）
+// 照合とまとめの欄。expected の照合と履歴のまとめは change-log-merge.ts が受け持つ（task-update、epic-update と共通）。
+// ポイントは、正規化の決まりが無い（#1933）
 const MERGE_FIELDS = {
   title: trimmed,
   acceptance_criteria_md: longText,
@@ -464,7 +474,8 @@ const MERGE_FIELDS = {
   due_on: asIs,
   start_on: asIs,
   link_url: linkUrl,
-} satisfies MergeFields<(typeof EDITABLE_FIELDS)[number]>;
+  points: asIs,
+} satisfies MergeFields<(typeof EDITABLE_FIELDS)[number] | 'points'>;
 
 export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, workspace, input }) => {
   const actorUserId = actorUserIdOf(actor);
@@ -501,6 +512,11 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
       // 書くものが無くても、閉じたワークスペースは断る
       await throwIfClosed(db, workspaceId);
       return { story: detailOf(current) };
+    }
+    // 完了したストーリーのポイントは変えない。完了の記録（completions.points）がベロシティに使われるため（task-update と同じ。#1933）
+    if (values.points !== undefined && current.completed_at !== null) {
+      await throwIfClosed(db, workspaceId);
+      throw new ApiError(409, 'conflict', { reason: 'completed' });
     }
     // 書き始める前の値が今と違う欄があれば、何も書かずに今の値を返す
     const stale = staleFields(MERGE_FIELDS, current, values, input.expected);
@@ -545,6 +561,10 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
                 ? []
                 : [eb('due_on', 'is', current.due_on), eb('start_on', 'is', current.start_on)]),
               ...(values.link_url === undefined ? [] : [eb('link_url', 'is', current.link_url)]),
+              // ポイントは、読んだ値のままで、完了していない（読んでから書くまでに完了にされたら、次の周の読み直しで 409）
+              ...(values.points === undefined
+                ? []
+                : [eb('points', 'is', current.points), eb('completed_at', 'is', null)]),
               // 区分は、読んだ値のままで、親が無く、振る区分が削除されていない
               ...(values.category_id === undefined
                 ? []
@@ -905,6 +925,99 @@ async function readCompletion(db: OrganizationDb, workspaceId: string, storyId: 
   };
 }
 
+// 完了の記録の列。INSERT ... SELECT の選ぶ列の並びと合わせる
+const storyCompletionColumns = [
+  'id',
+  'workspace_id',
+  'story_id',
+  'completed_at',
+  'completed_by',
+  'points',
+  'assignee_user_id',
+  'sprint_id',
+  'category_id',
+  'billing_month',
+  'created_at',
+  'updated_at',
+] as const;
+
+// ストーリーの完了の記録（#1933）。直前の stories の UPDATE が通ったときだけ、完了した時点のポイント、区分（親のエピック、ストーリーの順）、
+// 計上月（引き継いだ区分が月ごとに計上するときだけ）を写す。スプリントは、入っているスプリントが進行中のときだけ入れる
+// （始まる前に終えた仕事でベロシティを膨らませない。タスクの完了と同じ）。ストーリーは担当を持たないので、担当は空
+function storyCompletionStatement(
+  db: OrganizationDb,
+  context: {
+    completionId: string;
+    workspaceId: string;
+    storyId: string;
+    userId: string;
+    completedAt: string;
+    billingMonth: string;
+  },
+) {
+  const { completionId, workspaceId, storyId, userId, completedAt, billingMonth } = context;
+  return db.statement((q) =>
+    q
+      .insertInto('completions')
+      .columns(storyCompletionColumns)
+      .expression(
+        q
+          .selectFrom('stories')
+          .leftJoin('epics', (join) =>
+            join.onRef('epics.id', '=', 'stories.epic_id').onRef('epics.workspace_id', '=', 'stories.workspace_id'),
+          )
+          // 段ごとに、同じワークスペースの区分だけを結ぶ（タスクの完了と同じ）
+          .leftJoin('categories as ec', (join) =>
+            join.onRef('ec.id', '=', 'epics.category_id').onRef('ec.workspace_id', '=', 'stories.workspace_id'),
+          )
+          .leftJoin('categories as sc', (join) =>
+            join.onRef('sc.id', '=', 'stories.category_id').onRef('sc.workspace_id', '=', 'stories.workspace_id'),
+          )
+          .leftJoin('sprints as active_sprint', (join) =>
+            join
+              .onRef('active_sprint.id', '=', 'stories.sprint_id')
+              .onRef('active_sprint.workspace_id', '=', 'stories.workspace_id')
+              .on('active_sprint.status', '=', 'active')
+              .on('active_sprint.deleted_at', 'is', null),
+          )
+          .select((eb) => [
+            eb.val(completionId).as('id'),
+            'stories.workspace_id as workspace_id',
+            'stories.id as story_id',
+            'stories.completed_at as completed_at',
+            'stories.completed_by as completed_by',
+            'stories.points as points',
+            eb.val(null).as('assignee_user_id'),
+            'active_sprint.id as sprint_id',
+            eb.fn.coalesce('ec.id', 'sc.id').as('category_id'),
+            eb
+              .case()
+              .when(
+                eb
+                  .case()
+                  .when('ec.id', 'is not', null)
+                  .then(eb.ref('ec.is_billed_monthly'))
+                  .else(eb.ref('sc.is_billed_monthly'))
+                  .end(),
+                '=',
+                1,
+              )
+              .then(billingMonth)
+              .else(null)
+              .end()
+              .as('billing_month'),
+            eb.val(completedAt).as('created_at'),
+            eb.val(completedAt).as('updated_at'),
+          ])
+          .where(previousStatementChanged)
+          .where('stories.id', '=', storyId)
+          .where('stories.workspace_id', '=', workspaceId)
+          .where('stories.completed_at', '=', completedAt)
+          .where('stories.completed_by', '=', userId),
+      ),
+  );
+}
+
 // 完了の文は、配下に未完了のタスクが無いことと、親のエピックが完了していないことを条件にする。
 // 通らなかったら読み直し、断る理由を返す
 export const storyCompleteOperation = implement(storyComplete, async ({ db, actor, workspace, input }) => {
@@ -913,13 +1026,22 @@ export const storyCompleteOperation = implement(storyComplete, async ({ db, acto
   const workspaceId = workspace.workspaceId;
   const storyId = input.story_id;
 
-  // 履歴に残す自分の名前
-  const user = await db.first(
+  // 履歴に残す自分の名前と、計上月を決めるタイムゾーン
+  const [userResult, workspaceResult] = await db.batch([
     db.statement((q) =>
       q.selectFrom('users').select('name').where('id', '=', userId).where('organization_id', '=', organizationId),
     ),
-  );
-  if (user === undefined) throw new ApiError(404, 'not_found');
+    db.statement((q) =>
+      q
+        .selectFrom('workspaces')
+        .select('timezone')
+        .where('id', '=', workspaceId)
+        .where('organization_id', '=', organizationId),
+    ),
+  ] as const);
+  const user = userResult.rows[0];
+  const timezone = workspaceResult.rows[0]?.timezone;
+  if (user === undefined || timezone === undefined) throw new ApiError(404, 'not_found');
 
   for (let attempt = 0; attempt < MAX_UPDATE_ATTEMPTS; attempt++) {
     const state = await readCompletion(db, workspaceId, storyId);
@@ -944,6 +1066,7 @@ export const storyCompleteOperation = implement(storyComplete, async ({ db, acto
     const at = now();
     const completedAt = at.toISOString();
     const logId = uuidv7(at);
+    const completionId = uuidv7(at);
     const results = await db.batch([
       db.statement((q) =>
         q
@@ -972,7 +1095,16 @@ export const storyCompleteOperation = implement(storyComplete, async ({ db, acto
             ]),
           ),
       ),
-      // 直前の UPDATE が行を変えたときだけ
+      // 完了の記録（#1933）。直前の UPDATE が行を変えたときだけ
+      storyCompletionStatement(db, {
+        completionId,
+        workspaceId,
+        storyId,
+        userId,
+        completedAt,
+        billingMonth: monthIn(timezone, at),
+      }),
+      // 自分の完了の記録が入ったときだけ
       db.statement((q) =>
         q
           .insertInto('change_logs')
@@ -997,7 +1129,15 @@ export const storyCompleteOperation = implement(storyComplete, async ({ db, acto
                   .as('changes_json'),
                 eb.val(completedAt).as('created_at'),
               ])
-              .where(previousStatementChanged),
+              .where((eb) =>
+                eb.exists(
+                  eb
+                    .selectFrom('completions')
+                    .select('completions.id')
+                    .where('completions.id', '=', completionId)
+                    .where('completions.workspace_id', '=', workspaceId),
+                ),
+              ),
           ),
       ),
     ]);
@@ -1026,13 +1166,20 @@ function readReopening(db: OrganizationDb, workspaceId: string, storyId: string)
         .leftJoin('users', (join) =>
           join.onRef('users.id', '=', 'stories.completed_by').on('users.organization_id', '=', db.organizationId),
         )
+        // 入っているスプリント。終了したか削除したスプリントの中で完了したストーリーは取り消さない（#1933）
+        .leftJoin('sprints', (join) =>
+          join.onRef('sprints.id', '=', 'stories.sprint_id').onRef('sprints.workspace_id', '=', 'stories.workspace_id'),
+        )
         .select([
           'stories.id',
           'stories.epic_id',
+          'stories.sprint_id',
           'stories.completed_at',
           'stories.completed_by',
           'users.name as completed_by_name',
           'epics.completed_at as epic_completed_at',
+          'sprints.status as sprint_status',
+          'sprints.deleted_at as sprint_deleted_at',
         ])
         .where('stories.id', '=', storyId)
         .where('stories.workspace_id', '=', workspaceId)
@@ -1049,6 +1196,10 @@ function throwIfNotReopenable(
   if (story.completed_at === null) throw completionConflict('not_completed');
   if (story.epic_id !== null && story.epic_completed_at !== null) {
     throw completionConflict('parent_completed');
+  }
+  // 終了したスプリントの中身（ベロシティと完了の記録）は、終了の後から動かさない（タスクの task-reopen と同じ。#1933）
+  if (story.sprint_id !== null && (story.sprint_status === 'closed' || story.sprint_deleted_at !== null)) {
+    throw completionConflict('sprint_closed');
   }
 }
 
@@ -1076,7 +1227,26 @@ export const storyReopenOperation = implement(storyReopen, async ({ db, actor, w
         .where('deleted_at', 'is', null)
         .where('completed_at', '=', completedAt)
         .where('epic_id', epicId === null ? 'is' : '=', epicId)
+        .where('sprint_id', story.sprint_id === null ? 'is' : '=', story.sprint_id)
         .where((eb) => eb.exists(openWorkspace(q, organizationId, workspaceId)))
+        // 入っているスプリントが、終了していない（読んでから書くまでに終了したら、読み直して sprint_closed）
+        .where((eb) =>
+          eb.not(
+            eb.exists(
+              eb
+                .selectFrom('sprints as closed_sprint')
+                .select('closed_sprint.id')
+                .whereRef('closed_sprint.id', '=', 'stories.sprint_id')
+                .where('closed_sprint.workspace_id', '=', workspaceId)
+                .where((inner) =>
+                  inner.or([
+                    inner('closed_sprint.status', '=', 'closed'),
+                    inner('closed_sprint.deleted_at', 'is not', null),
+                  ]),
+                ),
+            ),
+          ),
+        )
         // 親のエピック（削除したものを除く）が、完了していない。読むときと同じく、削除したエピックは親として数えない
         .where((eb) =>
           eb.not(
@@ -1123,6 +1293,25 @@ export const storyReopenOperation = implement(storyReopen, async ({ db, actor, w
               eb.val(reopenedAt).as('created_at'),
             ])
             .where(previousStatementChanged),
+        ),
+    ),
+    // 完了の記録を消す（#1933）。自分の取り消しが通ったとき（完了が空で、更新した日時が自分の時刻）だけ
+    db.statement((q) =>
+      q
+        .deleteFrom('completions')
+        .where('completions.workspace_id', '=', workspaceId)
+        .where('completions.story_id', '=', storyId)
+        .where('completions.completed_at', '=', completedAt)
+        .where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom('stories')
+              .select('stories.id')
+              .where('stories.id', '=', storyId)
+              .where('stories.workspace_id', '=', workspaceId)
+              .where('stories.completed_at', 'is', null)
+              .where('stories.updated_at', '=', reopenedAt),
+          ),
         ),
     ),
   ]);

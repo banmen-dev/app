@@ -13,7 +13,7 @@ export function completionFailureMessage(
   if (result.error?.code === 'workspace_closed') {
     return { message: t('workspaceClosedReadOnly', { workspace: t('workspace') }), reload: true };
   }
-  const words = { story: t('story'), task: t('task'), epic: t('epic'), done: t('done') };
+  const words = { story: t('story'), task: t('task'), epic: t('epic'), done: t('done'), sprint: t('sprint') };
   switch (storyCompletionConflictReasonOf(result.error?.details)) {
     case 'open_tasks':
       return { message: t('storyOpenTasks', words), reload: true };
@@ -26,6 +26,8 @@ export function completionFailureMessage(
         message: action === 'complete' ? t('storyCompleteParentDone', words) : t('storyReopenParentDone', words),
         reload: true,
       };
+    case 'sprint_closed':
+      return { message: t('storyReopenSprintClosed', words), reload: true };
     case 'changed':
       return { message: t('storyCompletionChanged'), reload: true };
     default:

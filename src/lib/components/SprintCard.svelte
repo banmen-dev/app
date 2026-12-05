@@ -397,10 +397,15 @@
   const pointsText = $derived(
     task.points === null ? t('pointsUnsetTitle') : t('pointsLabel', { points: t('points'), value: task.points }),
   );
+  // 配下のサブタスクはポイントを持たないので、読み上げも担当だけにする（#1933）
   const baseSummary = $derived(
-    task.assignee === null
-      ? t('sprintCardSummaryUnassigned', { points: pointsText, unassigned: t('unassigned') })
-      : t('sprintCardSummary', { points: pointsText, assignee: t('assignee'), name: task.assignee.name }),
+    task.story !== null
+      ? task.assignee === null
+        ? t('unassigned')
+        : t('sprintCardSummaryAssignee', { assignee: t('assignee'), name: task.assignee.name })
+      : task.assignee === null
+        ? t('sprintCardSummaryUnassigned', { points: pointsText, unassigned: t('unassigned') })
+        : t('sprintCardSummary', { points: pointsText, assignee: t('assignee'), name: task.assignee.name }),
   );
   const summary = $derived(
     done && !task.reopenable
@@ -515,16 +520,19 @@
     {/if}
     <span class="card-end">
       {#if attrs !== undefined}
-        <AttrChip
-          attr={t('points')}
-          text={pointsShown === null ? t('points') : t('pointsValue', { value: pointsShown })}
-          unset={pointsShown === null}
-          options={pointOptions}
-          current={pointsShown === null ? '' : String(pointsShown)}
-          onselect={(value) => editor?.points.choose(value === '' ? null : (Number(value) as PointsChoice), true)}
-          locked={pointsLockedReason}
-          points
-        />
+        <!-- ポイントは親のないサブタスクにだけ付ける（#1933）。ストーリーの配下のカードにはチップを出さない -->
+        {#if task.story === null}
+          <AttrChip
+            attr={t('points')}
+            text={pointsShown === null ? t('points') : t('pointsValue', { value: pointsShown })}
+            unset={pointsShown === null}
+            options={pointOptions}
+            current={pointsShown === null ? '' : String(pointsShown)}
+            onselect={(value) => editor?.points.choose(value === '' ? null : (Number(value) as PointsChoice), true)}
+            locked={pointsLockedReason}
+            points
+          />
+        {/if}
         <AttrChip
           attr={t('assignee')}
           text={assigneeText}
@@ -549,6 +557,8 @@
             {/if}
           {/snippet}
         </AttrChip>
+      {:else if task.story !== null}
+        <!-- 配下のサブタスクはポイントを持たない（#1933） -->
       {:else if task.points === null}
         <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
           {t('pointsUnsetMark')}

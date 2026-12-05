@@ -194,6 +194,8 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
   // 区分は親のないタスクだけが持つ（親の下では引き継ぐ）
   if (parentId !== null && input.category_id !== null) throw categoryConflict('has_parent');
   const parent = parentId === null ? null : await readParentStory(db, workspaceId, parentId);
+  // ポイントはストーリーと親のないサブタスクにだけ付ける（#1933）。親の下に空でないポイントで作ろうとしたら断る
+  if (parentId !== null && input.points !== null) throw new ApiError(409, 'conflict', { reason: 'points_in_story' });
   // 区分とリポジトリは、同じワークスペースの削除していないものだけ。無ければ 404。読んで名前を残し、書く文にも同じ条件を入れる
   const category = input.category_id === null ? null : await readCategoryRef(db, workspaceId, input.category_id);
   const repository =
@@ -437,7 +439,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
 
 type TaskPoints = 0 | 1 | 2 | 3 | 5 | 8 | 13 | null;
 
-// ストーリーごとの、完了した件数とポイントの合計。未見積もりは 0
+// ストーリーごとの、配下の完了した件数と未完了の件数（ポイントはストーリーそのものが持つ。#1933）
 export function storyTaskCountsStatement(db: OrganizationDb, workspaceId: string) {
   return db.statement((q) =>
     backlogTasksUnderStories(q, workspaceId, 'all')
@@ -447,17 +449,6 @@ export function storyTaskCountsStatement(db: OrganizationDb, workspaceId: string
           .sum<number>(eb.case().when('tasks.completed_at', 'is not', null).then(1).else(0).end())
           .as('completed_count'),
         eb.fn.sum<number>(eb.case().when('tasks.completed_at', 'is', null).then(1).else(0).end()).as('open_count'),
-        eb.fn
-          .sum<number>(
-            eb
-              .case()
-              .when('tasks.completed_at', 'is not', null)
-              .then(eb.fn.coalesce('tasks.points', eb.lit(0)))
-              .else(0)
-              .end(),
-          )
-          .as('points_done'),
-        eb.fn.sum<number>(eb.fn.coalesce('tasks.points', eb.lit(0))).as('points_all'),
       ])
       .groupBy('stories.id'),
   );
@@ -677,7 +668,24 @@ export function backlogCountsStatement(db: OrganizationDb, workspaceId: string) 
       .selectFrom('tasks')
       .select((eb) => [
         eb.fn.countAll<number>().as('open_count'),
-        eb.fn.count<number>(eb.case().when('tasks.points', 'is', null).then(1).end()).as('unestimated_count'),
+        // 未見積もりは、ポイントを持つ単位（親のないタスクとストーリー。#1933）のうち、ポイントが空のもの。ストーリーの分は下の文で数えて足す
+        eb.fn
+          .count<number>(
+            eb
+              .case()
+              .when(eb.and([eb('tasks.points', 'is', null), eb('tasks.story_id', 'is', null)]))
+              .then(1)
+              .end(),
+          )
+          .as('unestimated_count'),
+        eb
+          .selectFrom('stories')
+          .select((inner) => inner.fn.countAll<number>().as('count'))
+          .where('stories.workspace_id', '=', workspaceId)
+          .where('stories.deleted_at', 'is', null)
+          .where('stories.completed_at', 'is', null)
+          .where('stories.points', 'is', null)
+          .as('unestimated_story_count'),
         eb.fn
           .count<number>(
             eb
@@ -802,6 +810,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
           'stories.start_on',
           'stories.link_url',
           'stories.completed_at',
+          'stories.points',
           'categories.id as category_ref_id',
           'categories.name as category_name',
         ])
@@ -920,8 +929,10 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       tasks: tasksByStory.get(story.id) ?? [],
       completed_task_count: Number(totals?.completed_count ?? 0),
       open_task_count: Number(totals?.open_count ?? 0),
-      points_done: Number(totals?.points_done ?? 0),
-      points_all: Number(totals?.points_all ?? 0),
+      // ポイントはストーリーそのものに付ける（#1933）。完了したストーリーのポイントが済みの分。未見積もりは 0
+      points: story.points as TaskPoints,
+      points_done: story.completed_at === null ? 0 : (story.points ?? 0),
+      points_all: story.points ?? 0,
     };
   };
   // 親そのものが、区分、エピック、検索の絞り込みのすべてに当たるか。検索は、自身か親のエピックの題・課題 ID が検索の語に当たれば残す
@@ -1006,7 +1017,8 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
     // 絞っているときは出さない（画面は折りたたみの1行を出さない）
     completed_count: filtering ? null : Number(rootDoneResult.rows[0]?.count ?? 0),
     open_count: Number(countsResult.rows[0]?.open_count ?? 0),
-    unestimated_count: Number(countsResult.rows[0]?.unestimated_count ?? 0),
+    unestimated_count:
+      Number(countsResult.rows[0]?.unestimated_count ?? 0) + Number(countsResult.rows[0]?.unestimated_story_count ?? 0),
     unscheduled_count: Number(countsResult.rows[0]?.unscheduled_count ?? 0),
     choices: {
       // 今所属している人を先に、それぞれ名前の順（並べ替えは安定）
@@ -1413,7 +1425,8 @@ function completeStatements(db: OrganizationDb, context: CompleteContext) {
               'tasks.id as task_id',
               'tasks.completed_at as completed_at',
               'tasks.completed_by as completed_by',
-              'tasks.points as points',
+              // 配下のサブタスクの完了の記録はポイントを持たない。ポイントはストーリーの完了の記録が持ち、ベロシティで二重に数えない（#1933）
+              eb.case().when('tasks.story_id', 'is', null).then(eb.ref('tasks.points')).else(null).end().as('points'),
               'tasks.assignee_user_id as assignee_user_id',
               // 始まっていないスプリントの中の配下はスプリントに残るが、完了の記録はスプリントの外の完了にする
               // （後でそのスプリントが終わっても、始まる前の完了がベロシティに入らないように。#1932）
@@ -1719,6 +1732,7 @@ function movingTask(db: OrganizationDb, workspaceId: string, taskId: string) {
           'tasks.story_id',
           'tasks.completed_at',
           'tasks.category_id',
+          'tasks.points',
           'tasks.sprint_id',
           'tasks.column_id',
           'tasks.column_position',
@@ -1753,6 +1767,8 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
   // ストーリーの下へ移して区分が消えるときは、前の区分を履歴に残す。親が変わってストーリーの下へ移すときは、
   // 書く文は区分が読んだ値（空も含む）のままであることも条件にする。読んだ後に付いた区分を、履歴なしに消さないため
   const guardsCategory = parentChanged && parentId !== null;
+  // ポイントも同じ。ストーリーの配下のサブタスクはポイントを持たないので、ストーリーの下へ移したら空にして、前の値を履歴に残す（#1933）
+  const clearedPoints = guardsCategory && current.points !== null ? current.points : null;
   const clearedCategory =
     parentChanged && parentId !== null && current.category_id !== null
       ? { id: current.category_id, name: current.category_name ?? '' }
@@ -1793,6 +1809,8 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
           updated_at: updatedAt,
           // 区分は親のないタスクにだけ入る。ストーリーの下へ移したら空にする
           ...(parentId === null ? {} : { category_id: null }),
+          // ポイントは親のないタスクにだけ入る。ストーリーの下へ移したら空にする（#1933）
+          ...(guardsCategory ? { points: null } : {}),
           ...(next === null
             ? {}
             : { sprint_id: next.sprintId, column_id: next.columnId, column_position: next.position }),
@@ -1804,7 +1822,9 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
         .where('deleted_at', 'is', null)
         .where('story_id', current.story_id === null ? 'is' : '=', current.story_id)
         .$if(guardsCategory, (qb) =>
-          qb.where('category_id', current.category_id === null ? 'is' : '=', current.category_id),
+          qb
+            .where('category_id', current.category_id === null ? 'is' : '=', current.category_id)
+            .where('points', current.points === null ? 'is' : '=', current.points),
         )
         // 親を付け替えるときは、読んだスプリントと列のまま（次のスプリントと列は、読んだ値から決めた）
         .$if(next !== null, (qb) =>
@@ -1881,6 +1901,7 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
                             parent === null ? null : { id: parent.id, title: parent.title },
                           ],
                           ...(clearedCategory === null ? {} : { category: [clearedCategory, null] }),
+                          ...(clearedPoints === null ? {} : { points: [clearedPoints, null] }),
                           ...(sprintChange === null ? {} : { sprint: sprintChange }),
                         }),
                       )

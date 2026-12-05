@@ -145,6 +145,7 @@ describe('sprint-list', () => {
         extended_days: 0,
         status: 'active',
         tasks: [],
+        stories: [],
       },
       {
         id: later.id,
@@ -156,6 +157,7 @@ describe('sprint-list', () => {
         extended_days: 0,
         status: 'planned',
         tasks: [],
+        stories: [],
       },
     ]);
   });

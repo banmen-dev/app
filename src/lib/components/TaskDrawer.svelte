@@ -1915,50 +1915,53 @@
           }}
         />
       {/if}
-      <div>
-        <dt id={pointsLabelId}>{t('points')}</dt>
-        <dd>
-          <div
-            class="segmented"
-            class:is-readonly={!pointsEditable}
-            role="radiogroup"
-            aria-labelledby={pointsLabelId}
-            aria-describedby={[
-              done ? pointsReasonId : !canWrite ? readOnlyId : null,
-              pointsError !== null ? pointsErrorId : null,
-            ]
-              .filter((id) => id !== null)
-              .join(' ') || undefined}
-          >
-            {#each pointChoices as choice (choice)}
-              <label>
-                <input
-                  type="radio"
-                  name="{ids}-points"
-                  value={choice}
-                  checked={pointsShown === choice}
-                  disabled={!pointsEditable}
-                  onchange={() => choosePoints(choice)}
-                  aria-label={choice === null ? t('pointsUnsetTitle') : undefined}
-                />
-                <span>{choice === null ? t('pointsUnsetMark') : choice}</span>
-              </label>
-            {/each}
-          </div>
-          {#if done}
-            <span class="props-note" id={pointsReasonId}>
-              <Icon name="lock" />{t('taskPointsLocked', {
-                task: t('task'),
-                done: t('done'),
-                points: t('points'),
-              })}
-            </span>
-          {/if}
-          {#if pointsError !== null}
-            <span class="field-error" id={pointsErrorId} role="alert"><Icon name="alert" />{pointsError}</span>
-          {/if}
-        </dd>
-      </div>
+      <!-- ポイントはストーリーと親のないサブタスクにだけ付ける（#1933）。ストーリーの配下のサブタスクには欄を出さない -->
+      {#if task.story_id === null}
+        <div>
+          <dt id={pointsLabelId}>{t('points')}</dt>
+          <dd>
+            <div
+              class="segmented"
+              class:is-readonly={!pointsEditable}
+              role="radiogroup"
+              aria-labelledby={pointsLabelId}
+              aria-describedby={[
+                done ? pointsReasonId : !canWrite ? readOnlyId : null,
+                pointsError !== null ? pointsErrorId : null,
+              ]
+                .filter((id) => id !== null)
+                .join(' ') || undefined}
+            >
+              {#each pointChoices as choice (choice)}
+                <label>
+                  <input
+                    type="radio"
+                    name="{ids}-points"
+                    value={choice}
+                    checked={pointsShown === choice}
+                    disabled={!pointsEditable}
+                    onchange={() => choosePoints(choice)}
+                    aria-label={choice === null ? t('pointsUnsetTitle') : undefined}
+                  />
+                  <span>{choice === null ? t('pointsUnsetMark') : choice}</span>
+                </label>
+              {/each}
+            </div>
+            {#if done}
+              <span class="props-note" id={pointsReasonId}>
+                <Icon name="lock" />{t('taskPointsLocked', {
+                  task: t('task'),
+                  done: t('done'),
+                  points: t('points'),
+                })}
+              </span>
+            {/if}
+            {#if pointsError !== null}
+              <span class="field-error" id={pointsErrorId} role="alert"><Icon name="alert" />{pointsError}</span>
+            {/if}
+          </dd>
+        </div>
+      {/if}
       <div>
         <dt>
           {#if canWrite}<label for={startId}>{t('start')}</label>{:else}{t('start')}{/if}

@@ -801,7 +801,7 @@ export async function createWorkspacePointRate(
 export async function createCompletion(
   organization: OrganizationFixture,
   workspaceId: string,
-  taskId: string,
+  taskId: string | null,
   completedBy: string,
   overrides: Partial<Row<OrganizationTables, 'completions'>> = {},
 ) {

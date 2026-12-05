@@ -27,6 +27,9 @@ export const completionList = defineOperation({
     records: z.array(
       z.object({
         id: z.string(),
+        // 完了したもの。task はサブタスク、story はストーリー（課題の種類のストーリー、バグ、タスクを含む。#1933）
+        kind: z.enum(['task', 'story']),
+        // 完了したサブタスクかストーリーの題
         task_title: z.string(),
         completed_at: z.string(),
         completed_by_name: z.string().nullable(),

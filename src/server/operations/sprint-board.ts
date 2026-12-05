@@ -152,7 +152,14 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
     db.statement((q) =>
       q
         .selectFrom('stories')
-        .select(['stories.id', 'stories.title', 'stories.issue_number', 'stories.issue_type', 'stories.completed_at'])
+        .select([
+          'stories.id',
+          'stories.title',
+          'stories.issue_number',
+          'stories.issue_type',
+          'stories.points',
+          'stories.completed_at',
+        ])
         .where('stories.sprint_id', '=', activeSprint(q, workspaceId))
         .where('stories.workspace_id', '=', workspaceId)
         .where('stories.deleted_at', 'is', null)
@@ -238,6 +245,7 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
     title: row.title,
     ...issueKeyFields(settings.issue_prefix, row.issue_number),
     issue_type: issueTypeSchema.parse(row.issue_type),
+    points: row.points,
     completed_at: row.completed_at,
   }));
   return { sprint: summaryOf(sprintRow), columns, stories, today, week_start: weekStart };

@@ -179,7 +179,7 @@
               ...common,
               story_id: storyId || null,
               assignee_user_id: assignee || null,
-              points: points === '' ? null : (Number(points) as (typeof TASK_POINT_VALUES)[number]),
+              points: points === '' || storyId ? null : (Number(points) as (typeof TASK_POINT_VALUES)[number]),
             },
             { slug },
           )
@@ -353,19 +353,22 @@
               onselect={(value) => (assignee = value)}
               {locked}
             />
-            <AttrChip
-              attr={t('points')}
-              text={points || t('taskParentNone')}
-              unset={points === ''}
-              current={points}
-              options={[
-                { value: '', text: t('taskParentNone') },
-                ...TASK_POINT_VALUES.map((p) => ({ value: String(p), text: String(p) })),
-              ]}
-              onselect={(value) => (points = value)}
-              locked={busy ? t('storyCreating') : undefined}
-              points={true}
-            />
+            <!-- ポイントは親のないサブタスクにだけ付ける（#1933）。親を選んだらチップを出さず、送らない -->
+            {#if !storyId}
+              <AttrChip
+                attr={t('points')}
+                text={points || t('taskParentNone')}
+                unset={points === ''}
+                current={points}
+                options={[
+                  { value: '', text: t('taskParentNone') },
+                  ...TASK_POINT_VALUES.map((p) => ({ value: String(p), text: String(p) })),
+                ]}
+                onselect={(value) => (points = value)}
+                locked={busy ? t('storyCreating') : undefined}
+                points={true}
+              />
+            {/if}
           {:else}
             <AttrChip
               attr={t('epic')}

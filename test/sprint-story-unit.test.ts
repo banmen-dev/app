@@ -525,7 +525,7 @@ describe('配下のサブタスクのスプリントを親にそろえる操作'
     expect((await rowsOf(target)).taskOf(child.id)).toMatchObject({ sprint_id: active.id, column_id: board.first });
   });
 
-  test('完了を取り消したストーリーが終了したスプリントに残っていれば、その下へ移すことと未完了の配下を戻すことは断る', async () => {
+  test('未完了のストーリーが終了したスプリントに残っていれば、その下へ移すことと未完了の配下を戻すことは断る', async () => {
     const { target, board, active } = await setup();
     const parent = await story(target);
     const done = await task(target, { story_id: parent.id });
@@ -535,9 +535,18 @@ describe('配下のサブタスクのスプリントを親にそろえる操作'
     expect(
       (await call(target, sprintClose, { sprint_id: active.id, carry_sprint_id: null }, target.leader)).status,
     ).toBe(200);
-    // 完了したストーリーは終了したスプリントに残る。完了を取り消すと、未完了のまま終了したスプリントに残る
+    // 完了したストーリーは終了したスプリントに残る。#1933 から、その完了は取り消せない（sprint_closed）
     expect((await rowsOf(target)).storyOf(parent.id).sprint_id).toBe(active.id);
-    expect((await call(target, storyReopen, { story_id: parent.id })).status).toBe(200);
+    const reopen = await call(target, storyReopen, { story_id: parent.id });
+    expect(reopen.status).toBe(409);
+    expect(await reasonOf(reopen)).toBe('sprint_closed');
+    // #1933 より前に取り消した行は、未完了のまま終了したスプリントに残る。その形を直に作る
+    const db = orgDb(env, target.organization.verified);
+    await db.run(
+      db.statement((q) =>
+        q.updateTable('stories').set({ completed_at: null, completed_by: null }).where('id', '=', parent.id),
+      ),
+    );
 
     const loose = await task(target);
     const moved = await call(target, taskMove, { task_id: loose.id, story_id: parent.id });

@@ -13,6 +13,7 @@ import {
   fillStoryFields,
   signIn,
   waitForSettled,
+  waitForResponses,
   watchViolations,
 } from './helpers.ts';
 import { failOperation, rewriteOperation, routeOperation } from './operations.ts';
@@ -47,7 +48,7 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');
   await expect(group.getByText('サブタスクはまだありません')).toBeVisible();
 
-  // 親の詳細からサブタスクを作り、木に戻って行のチップでポイントを選ぶ
+  // 親の詳細からサブタスクを作る。ポイントはストーリーに付けるので（#1933）、配下の行にはポイントのチップを出さない
   await addTaskRow(page, '付与のバッチを書く', 'ポイント制度を公開する');
   await expect(group.locator('.tree-children')).toBeVisible();
   // トーストには親の題を添える
@@ -55,27 +56,32 @@ test('作ったワークスペース: ストーリーを作り、その下にタ
     page.getByRole('status').filter({ hasText: 'ストーリー「ポイント制度を公開する」の末尾に足しました' }),
   ).toBeVisible();
 
-  // 親の配下に出る。ポイントを付けると親の「全体」に足される
   const row = group.locator('.entry', { hasText: '付与のバッチを書く' });
   await expect(row).toHaveCount(1);
-  await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 0 pt');
   await expect(group.getByText('サブタスクはまだありません')).toHaveCount(0);
-  await row.getByRole('button', { name: 'ポイント: 未設定' }).click();
-  await page.getByRole('menuitemradio', { name: '3 pt', exact: true }).click();
-  await expect(row.getByRole('button', { name: 'ポイント: 3 pt' })).toBeVisible();
+  await expect(row.getByRole('button', { name: /^ポイント:/ })).toHaveCount(0);
+
+  // ストーリーの引き出しでポイントを選ぶと、木の「全体」に出る
+  const drawer = page.getByRole('dialog', { name: 'ポイント制度を公開する', exact: true });
+  await group.getByRole('link', { name: 'ポイント制度を公開する', exact: true }).click();
+  const saved = waitForResponses(page, '/story-update');
+  await drawer.getByRole('radiogroup', { name: 'ポイント' }).getByRole('radio', { name: '3', exact: true }).check();
+  await saved;
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
   await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 3 pt');
 
-  // ストーリーの下でも完了にできる。行はその場に残り、完了の印が付き、その行のポイントが「完了」に足される
+  // ストーリーの下でも完了にできる。行はその場に残り、完了の印が付く。ストーリーを完了にするまで「完了」は増えない
   await row.getByRole('button', { name: /完了にする/ }).click();
   await expect(row.getByRole('img', { name: '付与のバッチを書く: 完了' })).toBeVisible();
-  await expect(group.locator('.tree-ratio')).toHaveText('完了 3 / 3 pt');
+  await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 3 pt');
   // 折りたたみの件数は、読み直すまで変わらない
   await expect(group.locator('.tree-folded')).toHaveCount(0);
 
   // 読み直しても同じ。完了した行は件数の1行に畳まれる
   await page.reload();
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
-  await expect(group.locator('.tree-ratio')).toHaveText('完了 3 / 3 pt');
+  await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 3 pt');
   await expect(group.locator('.tree-folded')).toHaveText('完了 1 件を折りたたんでいます');
   await expect(group.locator('.entry')).toHaveCount(0);
   expect(await collect()).toEqual([]);
@@ -303,7 +309,7 @@ test('期日の印: 過ぎた（赤）、今日と今週（橙）、それ以外
   const first = storyGroup(page, 'ポイントの付与と失効を管理画面で確かめられる');
   // ストーリーの期日（T+3）は今週
   await expect(first.locator('.tree-row .chip.is-warn')).toHaveText(`今週 ${seedDueMonthDay(3)}`);
-  await expect(first.locator('.tree-ratio')).toHaveText('完了 5 / 10 pt');
+  await expect(first.locator('.tree-ratio')).toHaveText('完了 0 / 8 pt');
   await expect(first.locator('.tree-folded')).toHaveText('完了 1 件を折りたたんでいます');
   const overdue = first.locator('.entry', { hasText: '失効日の計算に月末の扱いを足す' });
   await expect(overdue.locator('.chip.is-danger')).toHaveText(`期日切れ ${seedDueMonthDay(-1)}`);
@@ -356,7 +362,7 @@ test('seed の社内ツール: ストーリーの行の合計と畳んだ件数�
   await expect(page.getByRole('heading', { level: 1, name: 'バックログ' })).toBeVisible();
   await expect(page.getByRole('radiogroup', { name: '足す種類' })).toBeVisible();
   const group = storyGroup(page, '勤怠の締め処理を月末にまとめて回せる');
-  await expect(group.locator('.tree-ratio')).toHaveText('完了 1 / 6 pt');
+  await expect(group.locator('.tree-ratio')).toHaveText('完了 0 / 5 pt');
   await expect(group.locator('.tree-folded')).toHaveText('完了 1 件を折りたたんでいます');
   await expect(group.locator('.entry')).toHaveCount(2);
   await expect(

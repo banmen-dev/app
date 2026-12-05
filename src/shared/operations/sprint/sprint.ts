@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { issueTypeSchema } from '../../story.ts';
+import { taskPointsSchema } from '../../task.ts';
 import { conflictReasonOf } from '../conflict-reason.ts';
 
 // 計画の画面が出すスプリントの項目。作る操作と変える操作が、書いた後の値として返す。
@@ -97,13 +98,29 @@ export const sprintBoardStorySchema = z.object({
   title: z.string(),
   issue_key: z.string().nullable().optional(),
   issue_type: issueTypeSchema,
+  // ポイントはストーリーが持つ（#1933）。見出しの進み（完了 / 全体）に足す
+  points: z.number().int().nullable(),
   completed_at: z.string().nullable(),
 });
 
 export type SprintBoardStory = z.output<typeof sprintBoardStorySchema>;
 
-// 一覧（sprint-list）の行。スプリントの項目に、入っているタスクを足したもの
-export const sprintPlanSchema = sprintSummarySchema.extend({ tasks: z.array(sprintTaskSchema) });
+// 計画の画面のスプリントの行に添える、入っているストーリー（配下のサブタスクが0件のものも含む。stories.position、id の順）。
+// ポイントはストーリーが持つ（#1933）。終了のダイアログが、配下がすべて完了なのに完了していないストーリーの件数を出すのに使う
+export const sprintStorySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  points: taskPointsSchema.nullable(),
+  completed_at: z.string().nullable(),
+});
+
+export type SprintStory = z.output<typeof sprintStorySchema>;
+
+// 一覧（sprint-list）の行。スプリントの項目に、入っているタスクとストーリーを足したもの
+export const sprintPlanSchema = sprintSummarySchema.extend({
+  tasks: z.array(sprintTaskSchema),
+  stories: z.array(sprintStorySchema),
+});
 
 export type SprintPlan = z.output<typeof sprintPlanSchema>;
 

@@ -132,6 +132,7 @@ function chainedPlan(count: number, shiftDays: number) {
       start_on: iso(start),
       end_on: iso(start + 13 * day),
       tasks: [],
+      stories: [],
     };
   });
   return {
