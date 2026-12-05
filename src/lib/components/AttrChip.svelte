@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
   import { t } from '../vocabulary.svelte.ts';
+  import { attrEnterChoice, filterAttrOptions } from '../attr-chip-search.ts';
   import Icon from './Icon.svelte';
 
   // kit.js の attrChip。行の属性（ポイント、担当）のチップで、押すと値の一覧（行の「⋯」と同じメニューの形。role="menuitemradio"）が開き、
@@ -21,10 +22,11 @@
   // 幅の変化で閉じるとき、フォーカスがメニューか窓の中にあればチップへ戻す（高さだけの変化では閉じない）。
   // searchable を真にすると（ボードのカードとガントの担当）、メニューを絞り込みの欄つきの窓（role="dialog"。モーダルにしない）に入れる。
   // 開くと欄へフォーカスし、打った文字を含む候補だけを残す（大文字と小文字を区別しない）。↓ で候補へ、先頭の候補の ↑ で欄へ戻る。
-  // 打った後の Enter で当たった候補を選ぶ。値の無い候補（担当なし）より値のある候補を先にする（空の欄の Enter では選ばない）。
+  // 打った後の Enter で当たった候補を選ぶ。担当なしと人の両方に当たれば人を選ぶ（空の欄の Enter では選ばない）。
   // actions は候補の前に置く操作（「自分に割り当てる」。role="menuitem"）で、選ぶと onselect に値を渡す。絞り込んでいる間は隠す。
   // 窓の中は Tab で欄と候補の間を移れ、外へ出たら閉じる（panel と同じ）
   // iconOnly を真にすると（ガントの担当）、ボタンの中身を lead（アバター）だけにし、値の名前は title と読み上げの名前で伝える。
+  // 押せないときの title は「名前 — 理由」にする（見える名前が無いので、理由だけにすると誰の担当か分からない）。
   // optionLead を渡すと、一覧の各行の文字の前に描く（担当のアバター）。値を受け取る
   type Option = { value: string; text: string };
   let {
@@ -83,9 +85,7 @@
   // 窓の形（Tab で中を移れ、外へ出たら閉じる）
   const dialog = $derived(panel !== undefined || searchable);
   const needle = $derived(query.trim().toLocaleLowerCase());
-  const shownOptions = $derived(
-    needle === '' ? options : options.filter((option) => option.text.toLocaleLowerCase().includes(needle)),
-  );
+  const shownOptions = $derived(filterAttrOptions(options, needle));
   const shownActions = $derived(needle === '' ? actions : []);
   // 読み込み中と失敗の間は、候補が無いとは言えないので出さない
   const searchEmpty = $derived(
@@ -210,13 +210,11 @@
         event.preventDefault();
         return;
       }
-      // 空の欄の Enter では選ばない（開いた直後の反射の Enter で担当を替えない）。
-      // 選ぶのは当たった値で、値の無い項目（担当なし）より値のある項目（人）を先にする（「担当」と打って担当を外さないため）。
-      // 「もう一度試す」は値でないので選ばない
+      // 選ぶ候補は attrEnterChoice（空の欄では選ばず、担当なしと人の両方に当たれば人）。「もう一度試す」は値でないので選ばない
       if (event.key === 'Enter') {
         event.preventDefault();
-        const target = shownOptions.find(({ value }) => value !== '') ?? shownOptions[0];
-        if (needle !== '' && target) pick(target.value);
+        const target = attrEnterChoice(shownOptions, needle);
+        if (target) pick(target.value);
         return;
       }
     }
@@ -348,7 +346,7 @@
     aria-disabled={locked !== undefined ? 'true' : undefined}
     aria-describedby={locked !== undefined ? reasonId : undefined}
     aria-label={label}
-    title={locked ?? text}
+    title={iconOnly && locked !== undefined ? `${text} — ${locked}` : (locked ?? text)}
     onfocus={() => root?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
     onclick={toggle}
   >

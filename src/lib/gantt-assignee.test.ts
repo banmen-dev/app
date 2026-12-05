@@ -38,6 +38,11 @@ describe('assigneeOptions', () => {
     ]);
   });
 
+  test('候補を読めて空（[]）なら、今の担当は抜けた人。担当が無ければ担当なしだけを置く', () => {
+    expect(assigneePeople([], haruka)).toEqual([{ id: 'haruka', name: 'ハルカ', left: true }]);
+    expect(assigneeOptions(assigneePeople([], null), 'minato', labels)).toEqual([{ value: '', text: '担当なし' }]);
+  });
+
   test('候補を読めて、その中にいない今の担当は抜けた人。自分が抜けたときも、自分の行に印を付ける', () => {
     expect(assigneeOptions(assigneePeople([haruka], sora), null, labels)).toEqual([
       { value: '', text: '担当なし' },

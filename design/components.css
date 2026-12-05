@@ -2438,7 +2438,7 @@ a.choice:hover > .ico, a.choice:focus-visible > .ico { color: var(--color-accent
 .row-menu-list .menu-item .avatar { width: var(--space-6); height: var(--space-6); font-size: var(--text-xs); }
 .row-menu-list .menu-item .menu-item-end { display: inline-flex; margin-inline-start: auto; }
 /* アイコンだけの属性のボタン（ガントの担当。AttrChip の iconOnly）。アバターだけを見せ、名前は title と読み上げの名前で伝える。
-   押せることは、指を置いたときとフォーカスの輪で示す。押せる範囲は 44px（狭い幅と指の画面） */
+   押せることは、指を置いたときとフォーカスの輪で示す。押せる範囲は ::after で 44px まで広げる（広い表では、セルの外にはみ出た分は押せない） */
 .attr-icon-btn { position: relative; display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
 .attr-icon-btn:hover:not([aria-disabled="true"]) .avatar, .attr-icon-btn[aria-expanded="true"] .avatar { box-shadow: 0 0 0 2px var(--color-control-edge); }
 .attr-icon-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
