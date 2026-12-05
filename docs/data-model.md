@@ -25,7 +25,7 @@
 
 ### #406 の適用と旧版の実行計画
 
-（まとめ直す前の 0040 を本番に当てたときの記録。まとめ直した `0001_create_tables.sql` も末尾で同じ2つの索引の統計を採る。）マイグレーションは新版へ切り替える前に適用し、コードを旧版に戻した後も索引を残す。配下削除でストーリーごとにワークスペース全体を読む計画を避けるため、競合するワークスペース起点の索引 `tasks_workspace_fk` と `stories_workspace_fk` の統計を採る。論理削除の有無、ストーリー配下の完了日時、コメントの並びなど、既存の問い合わせで絞り込みや並べ替えに使う列は、該当する外部キーの後ろに置く。タスクの挿入では `workspace_id` の索引1本と、空でない参照列に応じて最大5本の索引エントリーが増える。完了日時や論理削除日時だけを変える場合は、この移行で足した複合索引のうち、空でない `story_id` と `repository_id` に応じて最大2本のエントリーを置き換える。移動で索引に含む参照列が変わると、その索引も更新する。
+（まとめ直す前の 0040 を本番に当てたときの記録。まとめ直した `0001_create_tables.sql` は空の D1 に当てるので統計を採らない。新版は `INDEXED BY` で索引を指定する。）マイグレーションは新版へ切り替える前に適用し、コードを旧版に戻した後も索引を残す。配下削除でストーリーごとにワークスペース全体を読む計画を避けるため、競合するワークスペース起点の索引 `tasks_workspace_fk` と `stories_workspace_fk` の統計を採る。論理削除の有無、ストーリー配下の完了日時、コメントの並びなど、既存の問い合わせで絞り込みや並べ替えに使う列は、該当する外部キーの後ろに置く。タスクの挿入では `workspace_id` の索引1本と、空でない参照列に応じて最大5本の索引エントリーが増える。完了日時や論理削除日時だけを変える場合は、この移行で足した複合索引のうち、空でない `story_id` と `repository_id` に応じて最大2本のエントリーを置き換える。移動で索引に含む参照列が変わると、その索引も更新する。
 
 検証用 DB（6万タスク、3千ストーリー）では、既存の索引統計がない場合と、`tasks_story_open` にだけ統計がある場合の両方で、`0040` 適用後の旧版で、未完了のバックログを無絞り込みまたは担当で読む計画と、配下の件数・ポイントの集計が、ストーリーごとにワークスペースのタスクを読み直した。これは適用から切り替えまでと、旧版に戻したときの性能上の制約になる。新版は `tasks_story_open` で未完了行を読み、集計は `tasks_story` で引く。両方とも `INDEXED BY` で指定するので、どちらかの索引を削除したり部分索引の条件を変えたりするときは、先に指定を外すか新しい索引に切り替えた版を出し、その後に古い索引を別のマイグレーションで消す。旧版でもリポジトリで絞る場合は、リポジトリとストーリーの両方で引ける索引を用意した。
 
@@ -1443,7 +1443,7 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 - 一意: `(task_id) WHERE ended_at IS NULL`。1つのタスクが入っている行は1つ。
 - 一意: `(story_id) WHERE ended_at IS NULL AND story_id IS NOT NULL`（`sprint_entries_story_open`）。1つのストーリーが入っている行は1つ。
 - 索引（外部キーの検査）: `(story_id) WHERE story_id IS NOT NULL`（`sprint_entries_story`）。
-- 索引: `(workspace_id, sprint_id)`（スプリントの行を引く。スプリントの削除と終了）、`(task_id)`、`(added_by)`（外部キーの検査）。
+- 索引: `(workspace_id, sprint_id)`（スプリントの行を引く。スプリントの削除と終了）、`(task_id) WHERE task_id IS NOT NULL`、`(added_by)`（外部キーの検査）。
 - 索引（外部キーの検査）: `(sprint_id)`。
 - タスクの `sprint_id` があることと、そのタスクの入っている行（`ended_at` が空）が1つあることを常に一致させる（行の `sprint_id` はタスクの `sprint_id` と同じ）。入れる、外す、移す、スプリントの列の末尾の空の行で作る（`task-create` の `sprint`）、スプリントの削除、タスクの削除、始まっていないスプリントの中の完了は、タスクと行を同じ `batch()` で書く。
 - 完了では書かない。進行中のスプリントの中で完了したタスクは、`sprint_id` を持ったまま完了の列の末尾へ移り、行は開いたまま残る。このスプリントで何がいつ完了したかは `completions`（`sprint_id`、`completed_at`）から読む。完了を戻す（`task-reopen`）ときは列を戻すだけで、行を足さない。
@@ -1539,6 +1539,8 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 - 索引（課題ごとの実績と外部キーの検査）: `(story_id, worked_on) WHERE story_id IS NOT NULL`、`(task_id, worked_on) WHERE task_id IS NOT NULL`。
 - 索引（人ごと・ワークスペースごとの実績と外部キーの検査）: `(user_id, worked_on)`、`(workspace_id, worked_on)`。
 - 実績時間は保存せず、読むたびにこの表の `minutes` を足す（「決まりごと」の集計）。
+- 解約した組織のデータを消すとき（`scripts/purge-organization-sql.ts`）は、`workspace_id` で絞って、`stories`、`tasks`、`users` より前に消す。
+- 課題と作業した人が同じワークスペースと組織の行であることは、DB では止めない。書く操作（#1936）が書く文の条件で確かめ、別の組織の ID は 404 にする。
 - 同じ人が同じ日に同じ課題へ複数の行を持てる（一意は置かない）。1日の合計の上限を設けるかと、画面で受ける見積もり時間の範囲は、書く操作（#1936）で決める。
 
 ## Wiki
@@ -1688,7 +1690,7 @@ Wiki のページ。組織の Wiki とワークスペースの Wiki で共有す
 | story_id | TEXT | FK stories | ストーリー（#1931 で足した）。`task_id` とどちらか一方 |
 
 - `CHECK ((task_id IS NULL) <> (story_id IS NULL))`。タスクかストーリーのどちらか一方だけを指す。
-- 索引: `(workspace_id, completed_at)`、`(workspace_id, billing_month)`、`(sprint_id)`、`(task_id)`。
+- 索引: `(workspace_id, completed_at)`、`(workspace_id, billing_month)`、`(sprint_id)`、`(task_id) WHERE task_id IS NOT NULL`。
 - 索引（外部キーの検査）: `(story_id) WHERE story_id IS NOT NULL`（`completions_story`）。
 - 索引（外部キーの検査）: `(completed_by)`、`(assignee_user_id) WHERE assignee_user_id IS NOT NULL`、`(previous_column_id) WHERE previous_column_id IS NOT NULL`。
 - 索引（外部キーの検査）: `(category_id) WHERE category_id IS NOT NULL`。

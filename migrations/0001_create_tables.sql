@@ -786,7 +786,7 @@ CREATE TABLE sprint_entries (
 );
 CREATE UNIQUE INDEX sprint_entries_task_open ON sprint_entries (task_id) WHERE ended_at IS NULL;
 CREATE INDEX sprint_entries_workspace_sprint ON sprint_entries (workspace_id, sprint_id);
-CREATE INDEX sprint_entries_task ON sprint_entries (task_id);
+CREATE INDEX sprint_entries_task ON sprint_entries (task_id) WHERE task_id IS NOT NULL;
 CREATE INDEX sprint_entries_added_by ON sprint_entries (added_by);
 CREATE INDEX sprint_entries_sprint_fk ON sprint_entries (sprint_id);
 CREATE UNIQUE INDEX sprint_entries_story_open ON sprint_entries (story_id) WHERE ended_at IS NULL AND story_id IS NOT NULL;
@@ -887,7 +887,7 @@ CREATE TABLE completions (
 CREATE INDEX completions_workspace_completed ON completions (workspace_id, completed_at);
 CREATE INDEX completions_workspace_billing ON completions (workspace_id, billing_month);
 CREATE INDEX completions_sprint ON completions (sprint_id);
-CREATE INDEX completions_task ON completions (task_id);
+CREATE INDEX completions_task ON completions (task_id) WHERE task_id IS NOT NULL;
 CREATE INDEX completions_completed_by ON completions (completed_by);
 CREATE INDEX completions_assignee_user ON completions (assignee_user_id) WHERE assignee_user_id IS NOT NULL;
 CREATE INDEX completions_previous_column ON completions (previous_column_id) WHERE previous_column_id IS NOT NULL;
@@ -1088,7 +1088,3 @@ BEGIN
   FROM workspace_issue_rows
   WHERE workspace_id = NEW.workspace_id AND kind = NEW.from_kind AND id = NEW.from_id AND issue_number IS NOT NULL;
 END;
-
--- 配下削除でストーリーごとにワークスペース全体を読む計画を避けるため、競合する索引の統計を採る（docs/data-model.md の「#406 の適用と旧版の実行計画」）
-ANALYZE tasks_workspace_fk;
-ANALYZE stories_workspace_fk;

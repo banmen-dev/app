@@ -75,7 +75,8 @@ if (isMain) {
       git(['diff', '-z', '--name-only', '--no-renames', '--diff-filter=A', `${baseRef}...${headRef}`, '--', DIR]),
     );
     // main の側は、最新の全ファイルを見る（merge-base 以降に main が足したものも入る）。
-    // ただし、この PR が消したファイルは、マージすると無くなるので数えない（人が決めた Issue でまとめ直したとき。#1931）。
+    // ただし、この PR が消したファイルは、マージすると無くなるので数えない（人が決めた Issue でまとめ直したとき専用。#1931）。
+    // ベータが始まって既にあるファイルの書き換えを落とす検査を入れるときに、この扱いも見直す。
     // merge-base 以降に main が足したファイルは、この PR の三点の diff に消したものとして出ないので残る。
     const deleted = new Set(
       names(
