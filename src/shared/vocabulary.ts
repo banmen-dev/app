@@ -2967,7 +2967,7 @@ export const dictionary = defineDictionary({
   sprintLabelWithPeriod: '{label}（{period}）',
   sprintCloseLoadFailed: '{sprint}の状態を読み込めませんでした。もう一度試してください',
   sprintCloseStoriesAwaiting:
-    '配下の{task}がすべて{done}なのに、{done}にしていない{story}が {count} 件あります。{done}にしないまま終えると持ち越しになり、{velocity}に入りません。入れるには、閉じてからバックログで{story}を{done}にしてください。',
+    '配下の{task}がすべて{done}なのに、{done}にしていない{story}が {count} 件あります。{done}にしないまま終えると持ち越しになり、{velocity}に入りません。入れるには、このダイアログを閉じ、{sprint}が進行中のうちに{story}を{done}にしてから終えてください。',
   sprintCloseCarryLegend: '終わらなかった{task} {count} 件の行き先',
   sprintCloseCarryTo: '{sprint}「{label}」へ持ち越す',
   sprintCloseCarryToNote: '同じ{task}をそのまま移します。',
@@ -3116,6 +3116,7 @@ export const dictionary = defineDictionary({
   // 選んだカードの説明（aria-describedby）。{points} はポイントか未見積もりの文
   sprintCardSummary: '{points}、{assignee}は{name}',
   sprintCardSummaryUnassigned: '{points}、{unassigned}',
+  sprintCardSummaryAssignee: '{assignee}は{name}',
   sprintCardReopenBlockedSummary: '{summary}、{done}を戻せません',
   // 動かした後の読み上げ。{index} は移した先の{column}の中で何番目か、{total} はその件数
   sprintCardMoved: '「{title}」を{column}の {index} 番目に移しました（{total} 件中）',

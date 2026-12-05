@@ -795,6 +795,10 @@
     if (categoryConflictReasonOf(details) === 'has_parent') {
       return t('categoryHasParent', { task: issueLabel, category: t('category') });
     }
+    // 完了したストーリーのポイントは直せない（story-update の 409、理由 completed。#1933）
+    if (typeof details === 'object' && details !== null && (details as { reason?: unknown }).reason === 'completed') {
+      return t('taskPointsLocked', { task: issueLabel, done: t('done'), points: t('points') });
+    }
     return t('taskSaveRaced');
   }
 
@@ -837,6 +841,8 @@
     }
     const pending = pointsPending;
     pointsPending = null;
+    // 消されていた（404 で引き出しを閉じた）ときは、選び直した分を送らない
+    if (storyGone || leaving) return;
     if (pointsError !== null) {
       restorePointsChoice();
       return;

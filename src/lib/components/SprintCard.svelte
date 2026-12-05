@@ -397,10 +397,15 @@
   const pointsText = $derived(
     task.points === null ? t('pointsUnsetTitle') : t('pointsLabel', { points: t('points'), value: task.points }),
   );
+  // 配下のサブタスクはポイントを持たないので、読み上げも担当だけにする（#1933）
   const baseSummary = $derived(
-    task.assignee === null
-      ? t('sprintCardSummaryUnassigned', { points: pointsText, unassigned: t('unassigned') })
-      : t('sprintCardSummary', { points: pointsText, assignee: t('assignee'), name: task.assignee.name }),
+    task.story !== null
+      ? task.assignee === null
+        ? t('unassigned')
+        : t('sprintCardSummaryAssignee', { assignee: t('assignee'), name: task.assignee.name })
+      : task.assignee === null
+        ? t('sprintCardSummaryUnassigned', { points: pointsText, unassigned: t('unassigned') })
+        : t('sprintCardSummary', { points: pointsText, assignee: t('assignee'), name: task.assignee.name }),
   );
   const summary = $derived(
     done && !task.reopenable

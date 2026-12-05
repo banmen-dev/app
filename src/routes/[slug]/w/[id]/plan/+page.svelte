@@ -386,7 +386,8 @@
             {#each sprint.tasks as task (task.id)}
               <div class="lane-row" class:is-done={task.completed_at !== null} data-row-id={task.id}>
                 {#if task.story !== null}
-                  <!-- 配下のサブタスクはポイントを持たない（#1933） -->
+                  <!-- 配下のサブタスクはポイントを持たない（#1933）。行の列（ポイント、題、末尾）をそろえるため、空の要素で位置を保つ -->
+                  <span aria-hidden="true"></span>
                 {:else if task.points === null}
                   <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
                     {t('pointsUnsetMark')}

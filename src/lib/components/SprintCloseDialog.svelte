@@ -292,6 +292,7 @@
             <div class="callout is-warn">
               <Icon name="alert" /><span>
                 {t('sprintCloseStoriesAwaiting', {
+                  sprint: t('sprint'),
                   story: t('story'),
                   task: t('task'),
                   done: t('done'),
