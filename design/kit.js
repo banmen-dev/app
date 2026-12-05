@@ -2069,9 +2069,9 @@
     return `<div class="gantt-toolbar">${ganttStepNav()}<div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>`;
   }
   // 凡例。バーの形と同じ部品を小さく並べ、色だけに頼らず形と文字で読めるようにする
-  function ganttLegend(barEditing = false) {
+  function ganttLegend(barEditing = false, weekly = false) {
     const swatch = (cls, text, inner = "") => `<li><span class="gantt-key ${cls}" aria-hidden="true">${inner}</span>${text}</li>`;
-    return `<ul class="gantt-legend">
+    return `<ul class="gantt-legend${weekly ? " is-weekly" : ""}">
       ${swatch("is-weekend", "土・日")}${swatch("is-holiday", "休日", '<i class="gantt-holiday-mark"></i>')}
       ${swatch("is-task", "未完了")}${swatch("is-task is-done", t("done"), icon("check"))}${swatch("is-task is-overdue", `${t("due")}切れ`, icon("alert"))}
       ${swatch("is-task is-start-filled", `開始日を${t("sprint")}などから補った端（破線）`)}${swatch("is-mark", "片方の日付だけ（菱形）")}

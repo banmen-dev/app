@@ -3127,7 +3127,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
    全文を出す（地の色の縁取りで線の上でも読める）。バーは overflow: visible にし、送る枠（.gantt-scroll）を sticky の基準に残す */
 .gantt-bar:has(> span) { overflow: visible; }
 .gantt-bar > span {
-  position: sticky; inset-inline-start: var(--space-1); flex: none; margin-inline-end: calc(-5 * var(--space-10));
+  position: sticky; inset-inline-start: var(--space-1); flex: none; margin-inline-end: calc(-3 * var(--space-10));
   white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke: 3px var(--color-surface);
 }
 .gantt-bar.is-epic { color: var(--color-type-epic); background: var(--color-type-epic-soft); border-color: var(--color-type-epic); }
@@ -3183,6 +3183,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-key { display: inline-flex; align-items: center; justify-content: center; width: var(--space-6); height: var(--space-4); box-sizing: border-box; color: var(--color-accent); background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: var(--radius-1); }
 .gantt-key .ico { width: 12px; height: 12px; }
 .gantt-key.is-done { color: var(--color-done); background: var(--color-ok-soft); border-color: var(--color-done); }
+/* 週の表示の完了バーは無彩色（.gantt.is-weekly .gantt-bar.is-done）なので、凡例の見本もそろえる */
+.gantt-legend.is-weekly .gantt-key.is-done { color: var(--color-muted); background: var(--color-sunken); border-color: var(--color-muted); }
 .gantt-key.is-overdue { color: var(--color-danger); background: var(--color-danger-soft); border-color: var(--color-danger); }
 .gantt-key.is-start-filled { border-inline-start: 2px dashed; }
 .gantt-key.is-mark { width: var(--space-2); height: var(--space-2); box-sizing: content-box; margin-inline: var(--space-1); color: var(--color-muted); background: var(--color-surface); border-width: 2px; border-radius: 0; rotate: 45deg; }

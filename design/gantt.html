@@ -73,7 +73,7 @@ SQ.mount(personal ? "my-gantt" : "gantt", () => {
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
       ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal, group, hideDone, dependencies, insertBefore: state.rootOpen ? null : state.insertBefore, insertKind: state.insertKind, rootOpen: state.rootOpen })}
-      ${SQ.ganttLegend()}
+      ${SQ.ganttLegend(false, weekly)}
     </div>`;
 });
 

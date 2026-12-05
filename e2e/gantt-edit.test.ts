@@ -248,8 +248,11 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
         .locator('.gantt-compact-state')
         .evaluate((state) => {
           const cell = state.closest('th');
-          return [...state.children].every(
-            (chip) => cell !== null && chip.getBoundingClientRect().right <= cell.getBoundingClientRect().right + 0.5,
+          return (
+            state.children.length > 0 &&
+            [...state.children].every(
+              (chip) => cell !== null && chip.getBoundingClientRect().right <= cell.getBoundingClientRect().right + 0.5,
+            )
           );
         }),
     )

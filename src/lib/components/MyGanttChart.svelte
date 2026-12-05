@@ -222,7 +222,7 @@
     <span class="field-hint">{t('myGanttUndatedHint')}</span>
   </p>
 {/if}
-<ul class="gantt-legend">
+<ul class="gantt-legend is-weekly">
   <li><span class="gantt-key is-weekend" aria-hidden="true"></span>{t('ganttWeekend')}</li>
   <li>
     <span class="gantt-key is-holiday" aria-hidden="true"><i class="gantt-holiday-mark"></i></span>{t('ganttHoliday')}
