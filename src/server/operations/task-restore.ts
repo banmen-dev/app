@@ -118,7 +118,14 @@ async function restorePlacement(db: OrganizationDb, workspaceId: string, sprintI
     db.statement((q) =>
       q
         .selectFrom('sprints')
-        .select(['sprints.id', 'sprints.name', 'sprints.start_on', 'sprints.end_on'])
+        .select([
+          'sprints.id',
+          'sprints.name',
+          'sprints.start_on',
+          'sprints.end_on',
+          'sprints.status',
+          'sprints.deleted_at',
+        ])
         .where('sprints.id', '=', sprintId)
         .where('sprints.workspace_id', '=', workspaceId),
     ),
@@ -126,6 +133,11 @@ async function restorePlacement(db: OrganizationDb, workspaceId: string, sprintI
   ] as const);
   const sprint = sprintResult.rows[0];
   const column = columnResult.rows[0];
+  // 未完了のタスクは、終了したか削除したスプリントには戻さない（完了を取り消したストーリーが終了したスプリントに残っているとき。
+  // 戻すと二度と動かせなくなる）。完了したタスクは、完了した兄弟と同じく終了したスプリントの完了の列に戻る
+  if (!completed && (sprint === undefined || sprint.status === 'closed' || sprint.deleted_at !== null)) {
+    throw new ApiError(409, 'conflict', { reason: 'sprint_closed' });
+  }
   if (sprint === undefined || column === undefined) throw new ApiError(409, 'conflict', { reason: 'changed' });
   const last = await db.first(
     db.statement((q) =>

@@ -13,7 +13,7 @@ import {
   sprintTaskAdd,
   sprintTaskRemove,
 } from '../src/shared/operations/sprint/index.ts';
-import { storyConvert, storyDelete } from '../src/shared/operations/story/index.ts';
+import { storyComplete, storyConvert, storyDelete, storyReopen } from '../src/shared/operations/story/index.ts';
 import {
   taskComplete,
   taskCreate,
@@ -501,6 +501,12 @@ describe('配下のサブタスクのスプリントを親にそろえる操作'
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ left_sprint: false });
     expect((await rowsOf(target)).taskOf(child.id)).toMatchObject({ sprint_id: next.id, column_id: board.done });
+    // 完了の記録はスプリントの外の完了（後でそのスプリントが終わっても、始まる前の完了をベロシティに入れない）
+    const db = orgDb(env, target.organization.verified);
+    const completion = await db.first(
+      db.statement((q) => q.selectFrom('completions').select('sprint_id').where('task_id', '=', child.id)),
+    );
+    expect(completion).toEqual({ sprint_id: null });
     expect((await call(target, taskReopen, { task_id: child.id })).status).toBe(200);
     expect((await rowsOf(target)).taskOf(child.id)).toMatchObject({
       sprint_id: next.id,
@@ -517,6 +523,42 @@ describe('配下のサブタスクのスプリントを親にそろえる操作'
     expect((await call(target, taskDelete, { task_id: child.id })).status).toBe(200);
     expect((await call(target, taskRestore, { task_id: child.id })).status).toBe(200);
     expect((await rowsOf(target)).taskOf(child.id)).toMatchObject({ sprint_id: active.id, column_id: board.first });
+  });
+
+  test('完了を取り消したストーリーが終了したスプリントに残っていれば、その下へ移すことと未完了の配下を戻すことは断る', async () => {
+    const { target, board, active } = await setup();
+    const parent = await story(target);
+    const done = await task(target, { story_id: parent.id });
+    expect((await call(target, sprintTaskAdd, { sprint_id: active.id, story_ids: [parent.id] })).status).toBe(200);
+    expect((await call(target, taskComplete, { task_id: done.id })).status).toBe(200);
+    expect((await call(target, storyComplete, { story_id: parent.id })).status).toBe(200);
+    expect(
+      (await call(target, sprintClose, { sprint_id: active.id, carry_sprint_id: null }, target.leader)).status,
+    ).toBe(200);
+    // 完了したストーリーは終了したスプリントに残る。完了を取り消すと、未完了のまま終了したスプリントに残る
+    expect((await rowsOf(target)).storyOf(parent.id).sprint_id).toBe(active.id);
+    expect((await call(target, storyReopen, { story_id: parent.id })).status).toBe(200);
+
+    const loose = await task(target);
+    const moved = await call(target, taskMove, { task_id: loose.id, story_id: parent.id });
+    expect(moved.status).toBe(409);
+    expect(await reasonOf(moved)).toBe('sprint_closed');
+    expect((await rowsOf(target)).taskOf(loose.id)).toMatchObject({ story_id: null, sprint_id: null });
+
+    // 削除した未完了の配下（終了したスプリントの列にいた）は戻さない。完了した配下は完了の列へ戻せる
+    const deleted = await task(target, {
+      story_id: parent.id,
+      sprint_id: active.id,
+      column_id: board.first,
+      column_position: 'a5',
+      deleted_at: '2026-11-03T00:00:00.000Z',
+    });
+    const restored = await call(target, taskRestore, { task_id: deleted.id });
+    expect(restored.status).toBe(409);
+    expect(await reasonOf(restored)).toBe('sprint_closed');
+    expect((await call(target, taskDelete, { task_id: done.id })).status).toBe(200);
+    expect((await call(target, taskRestore, { task_id: done.id })).status).toBe(200);
+    expect((await rowsOf(target)).taskOf(done.id)).toMatchObject({ sprint_id: active.id, column_id: board.done });
   });
 
   test('スプリントを削除すると、ストーリーのスプリントも空になる', async () => {
@@ -550,6 +592,21 @@ describe('配下のサブタスクのスプリントを親にそろえる操作'
     expect(rows.entries.filter((entry) => entry.story_id !== null).every((entry) => entry.outcome === 'removed')).toBe(
       true,
     );
+  });
+
+  test('始まっていないスプリントのストーリーを配下を残して削除すると、完了した配下はスプリントから外れ、未完了の配下は残る', async () => {
+    const { target, board, next } = await setup();
+    const parent = await story(target);
+    const open = await task(target, { story_id: parent.id });
+    const done = await task(target, { story_id: parent.id });
+    expect((await call(target, sprintTaskAdd, { sprint_id: next.id, story_ids: [parent.id] })).status).toBe(200);
+    expect((await call(target, taskComplete, { task_id: done.id })).status).toBe(200);
+    expect((await call(target, storyDelete, { story_id: parent.id, children: 'keep' }, target.leader)).status).toBe(
+      200,
+    );
+    const rows = await rowsOf(target);
+    expect(rows.taskOf(open.id)).toMatchObject({ story_id: null, sprint_id: next.id, column_id: board.first });
+    expect(rows.taskOf(done.id)).toMatchObject({ story_id: null, sprint_id: null, column_id: null });
   });
 
   test('スプリントに入っているストーリーはエピックへ作り直せない（同じ階層の種類の変更はできる）', async () => {
