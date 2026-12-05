@@ -5,6 +5,7 @@
   import { taskAttributes } from '../task-attributes.svelte.ts';
   import { t } from '../vocabulary.svelte.ts';
   import AttrChip from './AttrChip.svelte';
+  import Avatar from './Avatar.svelte';
 
   let { row, edit }: { row: GanttRow; edit: GanttEditing } = $props();
   const session = $derived(taskAttributes(edit.slug, edit.workspaceId, row.id));
@@ -44,6 +45,19 @@
     selected === '' ? t('assignee') : (options.find(({ value }) => value === selected)?.text ?? t('assignee')),
   );
 
+  // チップの左のアバター。名前が分からない担当（保存中に候補を読み直せなかった）には出さない（頭文字が「担」になるため）。
+  // 候補を読んだうえで候補に居ない今の担当は、抜けた人として薄く出す
+  const avatar = $derived.by(() => {
+    if (selected === '') return null;
+    const current = row.assignee;
+    if (current?.id === selected) {
+      const candidates = session.candidates;
+      return { name: current.name, left: candidates !== null && !candidates.some(({ id }) => id === selected) };
+    }
+    const candidate = session.candidates?.find(({ id }) => id === selected);
+    return candidate ? { name: candidate.name, left: false } : null;
+  });
+
   function load(): void {
     void session.loadCandidates();
   }
@@ -68,4 +82,8 @@
     : row.completed_at === null
       ? undefined
       : t('taskAssigneeDone', { task: t('task'), done: t('done'), assignee: t('assignee') })}
-/>
+>
+  {#snippet lead()}
+    {#if avatar}<Avatar userId={selected} name={avatar.name} left={avatar.left} decorative />{/if}
+  {/snippet}
+</AttrChip>

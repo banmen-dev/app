@@ -1837,7 +1837,7 @@
         ticks += cell(i, 1, `<b>${+date.slice(8)}</b>${GANTT_WEEKDAY[wd]}`, date === today ? "is-today" : "", holidays.get(date) || "");
       }
     } else {
-      for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), scale === "week" ? md(dayDate(first + i)) : `${+dayDate(first + i).slice(8)}`, "is-week");
+      for (let i = 0; i < days; i += 7) ticks += cell(i, Math.min(7, days - i), `<span>${scale === "week" ? md(dayDate(first + i)) : +dayDate(first + i).slice(8)}</span>`, "is-week");
     }
     return `<div class="gantt-axis" aria-hidden="true"><div class="gantt-axis-row">${months}</div>${personal ? "" : `<div class="gantt-axis-row">${bands}</div>`}<div class="gantt-axis-row">${ticks}</div></div>`;
   }

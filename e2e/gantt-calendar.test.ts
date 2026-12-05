@@ -60,6 +60,16 @@ test('目盛りを URL に保ち、休日とスプリントを広い画面と狭
   await expect(chart.locator(holidaySelector)).toBeVisible();
   await expect(band).toContainText('進行中 公開準備');
   await expect(band).toHaveAttribute('title', `進行中 公開準備 ${start}から${end}`);
+  // 休日のひし形は、週の目盛りの日付の段に重ねず、その下の段に置く
+  await expect
+    .poll(() =>
+      chart.evaluate((element, selector) => {
+        const mark = element.querySelector(`${selector} .gantt-holiday-mark`)!.getBoundingClientRect();
+        const ticks = element.querySelector('.gantt-axis-row:last-child')!.getBoundingClientRect();
+        return mark.top >= ticks.bottom - 0.5;
+      }, holidaySelector),
+    )
+    .toBe(true);
 
   for (const { label, scale, tickCount } of [
     { label: '日', scale: 'day', tickCount: 42 },
@@ -99,6 +109,45 @@ test('目盛りを URL に保ち、休日とスプリントを広い画面と狭
         }),
       )
       .toBe(true);
+  }
+  // 時間軸を送っても、月と目盛りの見出しは見えている幅に収まるものだけを出し、収まらないものは隠す
+  // （頭だけ残すと「2026年1」「11/3」のように別の日付に読める）。文字が2文字ほどの余裕をもって入る幅があれば隠さない。
+  // 送るのは20回ほどにして、テストの時間を抑える
+  const labelsWhileScrolling = () =>
+    chart.evaluate(async (element) => {
+      const scroller = element.querySelector('.gantt-scroll')!;
+      const rows = [...element.querySelectorAll('.gantt-axis-row')];
+      const labels = [rows[0]!, rows.at(-1)!].flatMap((row) => [...row.querySelectorAll('.gantt-cell > span')]);
+      let clipped = 0;
+      let hidden = 0;
+      let hiddenWithRoom = 0;
+      const range = scroller.scrollWidth - scroller.clientWidth;
+      for (let x = 0; x <= range; x += Math.max(8, Math.ceil(range / 20))) {
+        scroller.scrollLeft = x;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const view = scroller.getBoundingClientRect();
+        for (const label of labels) {
+          const cell = label.parentElement!.getBoundingClientRect();
+          const shown = Math.min(cell.right, view.right) - Math.max(cell.left, view.left);
+          if (shown <= 0) continue;
+          const box = label.getBoundingClientRect();
+          if (getComputedStyle(label).visibility === 'hidden') {
+            hidden++;
+            if (shown > box.width + 2 * parseFloat(getComputedStyle(label).fontSize)) hiddenWithRoom++;
+            continue;
+          }
+          if (box.left < Math.max(cell.left, view.left) - 0.5 || box.right > Math.min(cell.right, view.right) + 0.5)
+            clipped++;
+        }
+      }
+      scroller.scrollLeft = 0;
+      return { clipped, hiddenWithRoom, hidden: hidden > 0 };
+    });
+  expect(await labelsWhileScrolling()).toEqual({ clipped: 0, hiddenWithRoom: 0, hidden: true });
+  for (const label of ['週', '日']) {
+    await page.getByRole('radio', { name: label, exact: true }).check();
+    await expect(chart).toHaveAttribute('data-scale', label === '週' ? 'week' : 'day');
+    expect(await labelsWhileScrolling(), label).toMatchObject({ clipped: 0, hiddenWithRoom: 0 });
   }
   await page.locator('summary').filter({ hasText: '休日とスプリントの詳細' }).press('Enter');
   await expect(page.getByText(`${holiday} 文化の日`, { exact: true })).toBeVisible();
