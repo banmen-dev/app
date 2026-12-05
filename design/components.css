@@ -3267,6 +3267,20 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 /* 見出しの月、帯、目盛りの文字は、送っても見えている左端に留めて頭から出す。負の余白は sticky の動く余地で、
    文字が枠の残りより長くても枠の右端へ寄せず（寄せると「…11月」の尻だけが残る）、はみ出た尻を枠の clip で切る */
 .gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); margin-inline-end: calc(-3 * var(--space-10)); }
+/* 月と目盛りの見出しは、見えている幅が文字（--gantt-label。左の寄せと右の余白を含む）より短いと隠す。
+   頭だけ残すと「2026年11月」が「2026年1」、「11/30」が「11/3」と別の日付に読めるため。
+   枠そのものが狭い（範囲の端の数日だけの月）ときは container query で、送りで出入りする途中は view timeline で隠す。
+   view timeline の無いブラウザは送りの途中の切れ端が残る */
+.gantt.is-weekly .gantt-axis-row:is(:first-child, :last-child) .gantt-cell { --gantt-label: 2.5rem; container-type: inline-size; view-timeline: --gantt-cell inline; }
+.gantt.is-weekly .gantt-axis-row:first-child .gantt-cell { --gantt-label: 4.5rem; }
+.gantt.is-weekly .gantt-axis-row:is(:first-child, :last-child) .gantt-cell > span {
+  animation: gantt-label-hide linear, gantt-label-hide linear;
+  animation-timeline: --gantt-cell, --gantt-cell;
+  animation-range: entry 0% entry var(--gantt-label), exit calc(100% - var(--gantt-label)) exit 100%;
+}
+@keyframes gantt-label-hide { from, to { visibility: hidden; } }
+@container (width < 4.5rem) { .gantt.is-weekly .gantt-axis-row:first-child .gantt-cell > span { visibility: hidden; } }
+@container (width < 2.5rem) { .gantt.is-weekly .gantt-axis-row:last-child .gantt-cell > span { visibility: hidden; } }
 /* 休日のひし形は、目盛りの文字の段でなく、その下の「今日」の札の段の中ほどに置く（週と月の見出しの日付に重なるため）。
    その段は見出しの ::after が地の色で塗るので、印をその上に出す */
 .gantt.has-calendar:not(.is-personal) .gantt-col .gantt-holiday-mark { position: relative; z-index: 1; translate: 0 calc(var(--gantt-axis) + (var(--gantt-axis) - var(--space-1)) / 2); }
