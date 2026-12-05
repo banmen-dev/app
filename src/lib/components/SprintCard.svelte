@@ -552,6 +552,8 @@
             {/if}
           {/snippet}
         </AttrChip>
+      {:else if task.story !== null}
+        <!-- 配下のサブタスクはポイントを持たない（#1933） -->
       {:else if task.points === null}
         <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
           {t('pointsUnsetMark')}

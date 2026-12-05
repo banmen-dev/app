@@ -1492,6 +1492,7 @@
     onDelete={canWrite ? removeTask : undefined}
     onConvert={canWrite ? openTaskConvert : undefined}
     showCategory={place?.parentId == null}
+    inStory={place?.parentId != null}
     dnd={rowDnd}
     taskQuery={taskQueryBase}
     attrs={canWrite && workspace !== null

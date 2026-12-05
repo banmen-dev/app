@@ -2967,7 +2967,7 @@ export const dictionary = defineDictionary({
   sprintLabelWithPeriod: '{label}（{period}）',
   sprintCloseLoadFailed: '{sprint}の状態を読み込めませんでした。もう一度試してください',
   sprintCloseStoriesAwaiting:
-    '配下の{task}がすべて{done}なのに、{done}にしていない{story}が {count} 件あります。{done}にしないまま終えると持ち越しになり、{velocity}に入りません。',
+    '配下の{task}がすべて{done}なのに、{done}にしていない{story}が {count} 件あります。{done}にしないまま終えると持ち越しになり、{velocity}に入りません。入れるには、閉じてからバックログで{story}を{done}にしてください。',
   sprintCloseCarryLegend: '終わらなかった{task} {count} 件の行き先',
   sprintCloseCarryTo: '{sprint}「{label}」へ持ち越す',
   sprintCloseCarryToNote: '同じ{task}をそのまま移します。',

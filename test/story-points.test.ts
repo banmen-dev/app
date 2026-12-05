@@ -111,7 +111,7 @@ describe('ストーリーのポイント（story-update）', () => {
     expect((await call(target, storyUpdate, { story_id: parent.id, points: 4 })).status).toBe(400);
   });
 
-  test('完了したストーリーのポイントは 409 の conflict で断る。同じ値を送るだけなら断らない', async () => {
+  test('完了したストーリーのポイントは 409 の conflict（completed）で断る。同じ値を送るだけなら断らない', async () => {
     const target = await createTarget();
     const done = await story(target, {
       points: 3,
@@ -120,6 +120,7 @@ describe('ストーリーのポイント（story-update）', () => {
     });
     const res = await call(target, storyUpdate, { story_id: done.id, points: 5 });
     expect(res.status).toBe(409);
+    expect(await reasonOf(res)).toBe('completed');
     expect((await readRow(target, 'stories', done.id))?.points).toBe(3);
     expect((await call(target, storyUpdate, { story_id: done.id, points: 3 })).status).toBe(200);
   });

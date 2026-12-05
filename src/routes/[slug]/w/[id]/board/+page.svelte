@@ -511,8 +511,9 @@
     );
   }
 
+  // 配下のサブタスクはポイントを持たないので、親のないタスクだけを足す（前の版で配下に振った値が残っていても数えない。#1933）
   function pointsOf(tasks: readonly SprintBoardTask[]): number {
-    return tasks.reduce((total, task) => total + (task.points ?? 0), 0);
+    return tasks.reduce((total, task) => total + (task.story === null ? (task.points ?? 0) : 0), 0);
   }
 
   // 見出しの進みは、親のないタスクのポイントに、入っているストーリーのポイントを足す（配下のサブタスクはポイントを持たない。#1933）

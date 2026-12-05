@@ -516,7 +516,7 @@ export const storyUpdateOperation = implement(storyUpdate, async ({ db, actor, w
     // 完了したストーリーのポイントは変えない。完了の記録（completions.points）がベロシティに使われるため（task-update と同じ。#1933）
     if (values.points !== undefined && current.completed_at !== null) {
       await throwIfClosed(db, workspaceId);
-      throw new ApiError(409, 'conflict');
+      throw new ApiError(409, 'conflict', { reason: 'completed' });
     }
     // 書き始める前の値が今と違う欄があれば、何も書かずに今の値を返す
     const stale = staleFields(MERGE_FIELDS, current, values, input.expected);

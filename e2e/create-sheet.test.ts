@@ -75,8 +75,8 @@ for (const kind of ['task', 'story'] as const) {
       await sheet.getByRole('menuitemradio', { name: target.story.title, exact: true }).click();
       await sheet.getByRole('button', { name: /^担当:/ }).click();
       await sheet.getByRole('menuitemradio').filter({ hasNotText: 'なし' }).first().click();
-      await sheet.getByRole('button', { name: /^ポイント:/ }).click();
-      await sheet.getByRole('menuitemradio', { name: '3', exact: true }).click();
+      // ストーリーの下のサブタスクはポイントを持たないので、親を選ぶとポイントの欄は出ない（#1933）
+      await expect(sheet.getByRole('button', { name: /^ポイント:/ })).toHaveCount(0);
     } else {
       const parent = sheet.getByRole('button', { name: /^エピック:/ });
       await expect(parent).not.toHaveAttribute('aria-disabled', 'true');
@@ -116,7 +116,7 @@ for (const kind of ['task', 'story'] as const) {
     await expect(drawer.locator('blockquote')).toContainText('起票シートの本文です。');
     await expect(drawer.getByRole('group', { name: '本文の書式' })).toHaveCount(0);
     if (kind === 'task') {
-      expect(entity.points).toBe(3);
+      expect(entity.points).toBeNull();
       expect(entity.story_id).toBe(target.story.id);
       expect(entity.assignee).not.toBeNull();
     } else {

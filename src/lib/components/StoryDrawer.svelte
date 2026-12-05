@@ -302,7 +302,8 @@
   let pointsSaving = $state(false);
   let pointsError = $state<string | null>(null);
   // 断られたときに選んだ印を保存した値へ戻すため、選択肢を描き直す
-  let pointsVersion = $state(0);
+  let pointsPending: { choice: PointsChoice } | null = null;
+  let pointsGroup = $state<HTMLElement | null>(null);
 
   async function loadDefinitions(): Promise<void> {
     const mine = ++definitionsVersion;
@@ -818,17 +819,36 @@
     return null;
   }
 
-  // ポイントを選んだら、その場で書く。保存の間は選び直せない。失敗したら欄の下に理由を出し、保存した値に戻す
+  // ポイントを選んだら、その場で書く。保存の間も選び直せ（矢印キーのフォーカスを落とさないため、欄は止めない）、
+  // 保存が終わってから最後に選んだ値だけを書く。失敗したら欄の下に理由を出し、選んだ印を保存した値に戻す（フォーカスはそのまま）
   async function choosePoints(choice: PointsChoice): Promise<void> {
-    if (story === null || pointsSaving || choice === story.points) return;
+    if (story === null) return;
+    if (pointsSaving) {
+      pointsPending = { choice };
+      return;
+    }
+    if (choice === story.points) return;
     pointsSaving = true;
     pointsError = null;
     try {
       pointsError = await saveFields({ points: choice }, undefined, false);
     } finally {
       pointsSaving = false;
-      if (pointsError !== null) pointsVersion++;
     }
+    const pending = pointsPending;
+    pointsPending = null;
+    if (pointsError !== null) {
+      restorePointsChoice();
+      return;
+    }
+    if (pending !== null) await choosePoints(pending.choice);
+  }
+
+  function restorePointsChoice(): void {
+    const saved = story?.points ?? null;
+    pointsGroup?.querySelectorAll<HTMLInputElement>('input[type=radio]').forEach((input, index) => {
+      input.checked = pointChoices[index] === saved;
+    });
   }
 
   function saveTitle(raw: string): Promise<string | null> {
@@ -1589,27 +1609,29 @@
             class="segmented"
             class:is-readonly={!pointsEditable}
             role="radiogroup"
+            bind:this={pointsGroup}
             aria-labelledby={pointsLabelId}
-            aria-describedby={[done ? pointsReasonId : null, pointsError !== null ? pointsErrorId : null]
+            aria-describedby={[
+              done ? pointsReasonId : !canWrite ? readOnlyId : null,
+              pointsError !== null ? pointsErrorId : null,
+            ]
               .filter((id) => id !== null)
               .join(' ') || undefined}
           >
-            {#key pointsVersion}
-              {#each pointChoices as choice (choice)}
-                <label>
-                  <input
-                    type="radio"
-                    name="{ids}-points"
-                    value={choice}
-                    checked={story.points === choice}
-                    disabled={!pointsEditable || pointsSaving}
-                    onchange={() => void choosePoints(choice)}
-                    aria-label={choice === null ? t('pointsUnsetTitle') : undefined}
-                  />
-                  <span>{choice === null ? t('pointsUnsetMark') : choice}</span>
-                </label>
-              {/each}
-            {/key}
+            {#each pointChoices as choice (choice)}
+              <label>
+                <input
+                  type="radio"
+                  name="{ids}-points"
+                  value={choice}
+                  checked={story.points === choice}
+                  disabled={!pointsEditable}
+                  onchange={() => void choosePoints(choice)}
+                  aria-label={choice === null ? t('pointsUnsetTitle') : undefined}
+                />
+                <span>{choice === null ? t('pointsUnsetMark') : choice}</span>
+              </label>
+            {/each}
           </div>
           {#if done}
             <span class="props-note" id={pointsReasonId}>

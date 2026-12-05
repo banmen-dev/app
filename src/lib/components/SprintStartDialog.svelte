@@ -83,7 +83,8 @@
     ...(target?.stories ?? []),
   ]);
   const points = $derived(estimable.reduce((total, item) => total + (item.points ?? 0), 0));
-  const unestimated = $derived(estimable.filter((item) => item.points === null).length);
+  // 未見積もりは、計画の画面の棒（plan-summary の lanes）と同じく完了していないものだけを数える
+  const unestimated = $derived(estimable.filter((item) => item.points === null && item.completed_at === null).length);
   const blocked = $derived(activeExists);
 
   function goalProblemText(value: string | null): string | null {

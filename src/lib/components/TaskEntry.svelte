@@ -89,6 +89,7 @@
     onDelete,
     onConvert,
     showCategory = false,
+    inStory = false,
     dnd,
     taskQuery = '?task=',
     workspaceId,
@@ -119,6 +120,9 @@
     // 種類を変える確認を開く（画面が、書き込めるときだけ渡す）。削除と同じく、サーバーが削除できると答えた行だけに出す
     onConvert?: (task: BacklogTask, trigger: HTMLElement) => void;
     showCategory?: boolean;
+    // ストーリーの配下の行か。配下のサブタスクはポイントを持たないので、ポイントのチップも印も出さない（#1933）。
+    // parent を渡す画面（今日やることなど）は、parent があれば配下として扱う
+    inStory?: boolean;
     dnd?: BacklogDnd;
     taskQuery?: string;
     workspaceId?: string;
@@ -132,6 +136,7 @@
   } = $props();
 
   const category = $derived(showCategory ? task.category : null);
+  const pointsHidden = $derived(inStory || parent != null);
 
   const movable = $derived(onMove !== undefined && !done);
   const dropRow = $derived<DropRow>({ kind: 'task', id: task.id });
@@ -711,7 +716,7 @@
             locked={categoryLocked}
           />
           <!-- ポイントは親のないサブタスクにだけ付ける（#1933）。ストーリーの配下の行にはチップを出さない -->
-          {#if showCategory}
+          {#if !pointsHidden}
             <AttrChip
               attr={t('points')}
               text={pointsShown === null ? t('points') : t('pointsValue', { value: pointsShown })}
@@ -756,6 +761,8 @@
               locked={delegateeLockedReason}
             />
           {/if}
+        {:else if pointsHidden}
+          <!-- 配下のサブタスクはポイントを持たない -->
         {:else if task.points === null}
           <span class="pts is-none" role="img" aria-label={t('pointsUnsetTitle')} title={t('pointsUnsetTitle')}>
             {t('pointsUnsetMark')}
