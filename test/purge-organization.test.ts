@@ -180,6 +180,25 @@ async function fillOrganization(organization: Awaited<ReturnType<typeof createOr
       }),
     ),
   );
+  for (const target of [{ story_id: story.id }, { task_id: task.id }]) {
+    await organizationDb.run(
+      organizationDb.statement((q) =>
+        q.insertInto('work_logs').values({
+          id: uuidv7(),
+          workspace_id: ws,
+          story_id: null,
+          task_id: null,
+          ...target,
+          user_id: member.id,
+          worked_on: '2026-11-03',
+          minutes: 30,
+          note: null,
+          created_at: AT,
+          updated_at: AT,
+        }),
+      ),
+    );
+  }
   const comment = await createComment(organization, ws, task.id, member.id);
   for (const target of [
     {},

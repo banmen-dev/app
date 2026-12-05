@@ -1539,6 +1539,7 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 - 索引（課題ごとの実績と外部キーの検査）: `(story_id, worked_on) WHERE story_id IS NOT NULL`、`(task_id, worked_on) WHERE task_id IS NOT NULL`。
 - 索引（人ごと・ワークスペースごとの実績と外部キーの検査）: `(user_id, worked_on)`、`(workspace_id, worked_on)`。
 - 実績時間は保存せず、読むたびにこの表の `minutes` を足す（「決まりごと」の集計）。
+- 同じ人が同じ日に同じ課題へ複数の行を持てる（一意は置かない）。1日の合計の上限を設けるかと、見積もり時間（`estimate_minutes`）の上限は、書く操作（#1936）で決める。
 
 ## Wiki
 

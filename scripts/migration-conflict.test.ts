@@ -147,6 +147,29 @@ describe('CLI', () => {
     assert.match(result.stderr, /0002_z\.sql/);
   });
 
+  test('まとめ直して消した main のファイルとは重ならず、まとめた後に main が足したファイルとは重なる', () => {
+    let git!: ReturnType<typeof gitIn>;
+    let writeFile!: (path: string, body?: string) => void;
+    const dir = repo((g, write) => {
+      git = g;
+      writeFile = write;
+      write('migrations/0001_init.sql');
+      write('migrations/0002_b.sql');
+      commit(g, 'init');
+      g('checkout', '-q', '-b', 'squash');
+      g('rm', '-q', 'migrations/0001_init.sql', 'migrations/0002_b.sql');
+      write('migrations/0001_all.sql');
+      commit(g, 'squash');
+    });
+    assert.equal(run(dir, 'main', 'squash').status, 0);
+    git('checkout', '-q', 'main');
+    writeFile('migrations/0001_late.sql');
+    commit(git, 'late');
+    const result = run(dir, 'main', 'squash');
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /0001_late\.sql/);
+  });
+
   test('存在しない ref では、重なりと区別できる終了コード 2 で ref 名を出して止まる', () => {
     const dir = repo((git, write) => {
       write('migrations/0001_init.sql');
