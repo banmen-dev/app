@@ -147,24 +147,27 @@
         {epic.title}
       </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      <!-- 区分はエピックに振ったものを出す（配下のストーリーとタスクは引き継ぐので、繰り返さない） -->
-      {#if epic.category !== null}
-        <DefinitionChip kind="category" name={epic.category.name} />
-      {/if}
-      {#if epic.completed_at !== null}
-        <span class="chip is-done"><Icon name="check" />{t('epicCleared')}</span>
-      {/if}
-      {#if epic.due_on !== null}
-        <DueChip dueOn={epic.due_on} today={clock.today} weekStart={clock.weekStart} done={finished} />
-      {/if}
-    </span>
-    <span class="tree-end">
-      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
-        {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
+      <!-- チップと右端は1つの段（components.css の .tree-meta）。狭い幅では題の下に、行の幅いっぱいに並べる -->
+      <span class="tree-meta">
+        <!-- 区分はエピックに振ったものを出す（配下のストーリーとタスクは引き継ぐので、繰り返さない） -->
+        {#if epic.category !== null}
+          <DefinitionChip kind="category" name={epic.category.name} />
+        {/if}
+        {#if epic.completed_at !== null}
+          <span class="chip is-done"><Icon name="check" />{t('epicCleared')}</span>
+        {/if}
+        {#if epic.due_on !== null}
+          <DueChip dueOn={epic.due_on} today={clock.today} weekStart={clock.weekStart} done={finished} />
+        {/if}
+        <span class="tree-end">
+          <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
+            {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
+          </span>
+          {#if onMove !== undefined}
+            <RowMenu title={epic.title} items={menuItems} />
+          {/if}
+        </span>
       </span>
-      {#if onMove !== undefined}
-        <RowMenu title={epic.title} items={menuItems} />
-      {/if}
     </span>
   </div>
   <div class="tree-children" id={bodyId} hidden={!expanded}>

@@ -1555,23 +1555,26 @@
     [...document.querySelectorAll("[data-column-collapse]")].find((item) => item.dataset.columnCollapse === key)?.focus();
   });
 
-  // ストーリーの完了の操作（本番の TreeStory）。完了したストーリーは完了の印と「取り消す」。完了していなければ「完了にする」で、
-  // 配下の未完了のタスクが残るあいだは aria-disabled にして、横に「残り N 件」を添える
+  // ストーリーの完了の操作（本番の TreeStory）。完了したストーリーは完了の印と「取り消す」。完了していなければ、行の「⋯」の
+  // 「完了にする」（storyCompleteItem）で、右端には押せない理由（親のエピックが完了している、配下の「残り N 件」）だけを添える
   // 親のエピックが完了していれば（blocked）、完了と取り消しは押せない aria-disabled にして、理由を横に出す。
-  // 残りの件数は見える文字で、押せない理由の全文は見えない文字で置き、どちらも aria-describedby で結ぶ
   function storyDoneControl(key, st, remaining, blocked) {
     if (st.doneAt) {
       const reason = blocked ? `<span class="tree-note" id="tree-${key}-blocked">${t("done")}した${t("epic")}の下の${t("story")}は取り消せません</span>` : "";
       return `<span class="hanko" role="img" aria-label="${esc(st.title)}: ${t("done")}">${icon("check")}</span>
         ${reason}<button class="btn is-sm is-quiet" type="button" aria-label="${t("done")}を取り消す: ${esc(st.title)}"${blocked ? ` aria-disabled="true" aria-describedby="tree-${key}-blocked"` : ` data-toast="${t("story")}の${t("done")}を取り消しました"`}>取り消す</button>`;
     }
-    if (blocked) {
-      return `<span class="tree-note" id="tree-${key}-blocked">${t("done")}した${t("epic")}の下の${t("story")}は${t("done")}にできません</span><button class="btn is-sm" type="button" aria-label="${t("complete")}: ${esc(st.title)}" aria-disabled="true" aria-describedby="tree-${key}-blocked">${icon("check")}${t("complete")}</button>`;
-    }
-    const note = remaining
-      ? `<span class="tree-note" id="tree-${key}-remaining">残り ${remaining} 件の${t("task")}</span><span class="visually-hidden" id="tree-${key}-reason">未完了の${t("task")}が残っているあいだは${t("done")}にできません</span>`
-      : "";
-    return `${note}<button class="btn is-sm" type="button" aria-label="${t("complete")}: ${esc(st.title)}"${remaining ? ` aria-disabled="true" aria-describedby="tree-${key}-remaining tree-${key}-reason"` : ` data-toast="${t("story")}を${t("done")}にしました"`}>${icon("check")}${t("complete")}</button>`;
+    if (blocked) return `<span class="tree-note" id="tree-${key}-blocked">${t("done")}した${t("epic")}の下の${t("story")}は${t("done")}にできません</span>`;
+    return remaining ? `<span class="tree-note" id="tree-${key}-remaining">残り ${remaining} 件の${t("task")}</span>` : "";
+  }
+  // 行の「⋯」の「完了にする」。押せないあいだは aria-disabled の項目にし、理由を添える（押すと理由をトーストで知らせる）
+  function storyCompleteItem(remaining, blocked) {
+    const reason = blocked
+      ? `${t("done")}した${t("epic")}の下の${t("story")}は${t("done")}にできません`
+      : remaining ? `未完了の${t("task")}が残っているあいだは${t("done")}にできません` : "";
+    return reason
+      ? { label: t("complete"), icon: "check", reason }
+      : { attr: `data-toast="${t("story")}を${t("done")}にしました"`, label: t("complete"), icon: "check" };
   }
 
   // 完了の折りたたみ（本番の CompletedTasks）。閉じているときは「完了 N 件を折りたたんでいます」の開閉のボタン（chevron は開くと回る）、
@@ -1625,17 +1628,23 @@
     // 前後の線は配下を含めた塊（.tree-group）に、囲みは行に付ける
     const into = mark.drop === "into";
     // 題はリンク（a.tree-link。?story=<ID>）で、押すとタスクと同じ引き出しをストーリーの形で開く（本番の TreeStory と StoryDrawer）。
-    // 行の「⋯」は並べ替えと親を移すと種類を変えるだけで、削除は引き出しの帯の「⋯」にある
+    // 行の「⋯」は並べ替えと親を移すと種類を変えると「完了にする」で、削除は引き出しの帯の「⋯」にある
+    const menuItems = [
+      ...(opts.order ? [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), convertItem("story", sid)] : []),
+      ...(st.doneAt ? [] : [storyCompleteItem(open.length, Boolean(opts.blocked))]),
+    ];
+    const storyMenu = menuItems.length ? rowMenu(st.title, menuItems) : "";
     return `<div data-sample-issue-type="${issueType}" class="tree-group${mark.state === "is-dragging" ? " is-dragging" : ""}"${into ? "" : dropAttr(mark)}>
       <div class="tree-row is-story ${solo ? "is-root" : ""}${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
         ${opts.order ? gripCell(false) : ""}
         ${treeCaret(`tree-${key}`, st.title)}
         ${issueTypeIcon(storyIconType(st))}
-        <span class="tree-title">${st.issue_key ? issueKey(st) : ""}<a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a>${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}</span>
-        <span class="tree-end">
-          <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
-          ${storyDoneControl(key, st, open.length, Boolean(opts.blocked))}
-          ${opts.order ? rowMenu(st.title, [...orderItems({ ...opts.order, parent: opts.order.parent && !opts.blocked }), convertItem("story", sid)]) : ""}
+        <span class="tree-title">${st.issue_key ? issueKey(st) : ""}<a class="tree-link" href="?story=${encodeURIComponent(sid)}" data-story="${sid}">${esc(st.title)}</a><span class="tree-meta">${solo && st.cat ? ` ${categoryTag(st.cat)}` : ""} ${dueChip(st.due)}
+          <span class="tree-end">
+            <span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>
+            ${storyDoneControl(key, st, open.length, Boolean(opts.blocked))}
+            ${storyMenu}
+          </span></span>
         </span>
       </div>
       <div class="tree-children" id="tree-${key}">${open.map((x, i) => entry(x, { showParent: false, showAssignee: true, showSprint: true,
@@ -1672,8 +1681,9 @@
       <div class="tree-row is-epic${opts.order ? " has-grip" : ""}${mark.state === "is-dropped" ? " is-dropped" : ""}"${into ? dropAttr(mark) : ""}>
         ${opts.order ? gripCell(false) : ""}${treeCaret(`tree-${key}`, e.title)}
         ${issueTypeIcon("epic")}
-        <span class="tree-title">${e.issue_key ? issueKey(e) : ""}<a class="tree-link" href="?epic_id=${encodeURIComponent(eid)}" data-epic-id="${eid}">${esc(e.title)}</a> ${categoryTag(e.cat)} ${state} ${dueChip(e.due, { done: finished })}</span>
-        <span class="tree-end"><span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>${epicOrder ? rowMenu(e.title, [...orderItems({ first: epicOrder.first, last: epicOrder.last }), convertItem("epic", eid)]) : ""}</span>
+        <span class="tree-title">${e.issue_key ? issueKey(e) : ""}<a class="tree-link" href="?epic_id=${encodeURIComponent(eid)}" data-epic-id="${eid}">${esc(e.title)}</a><span class="tree-meta"> ${categoryTag(e.cat)} ${state} ${dueChip(e.due, { done: finished })}
+          <span class="tree-end"><span class="tree-ratio" title="完了 / 全体">${t("done")} ${p.done} / ${p.all} pt</span>${epicOrder ? rowMenu(e.title, [...orderItems({ first: epicOrder.first, last: epicOrder.last }), convertItem("epic", eid)]) : ""}</span></span>
+        </span>
       </div>
       <div class="tree-children" id="tree-${key}">${stories.map((s, i) => treeStory(s, false, {
         key: `${key}-${s}`,
