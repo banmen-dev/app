@@ -1,6 +1,6 @@
 // Stripe の API を呼ぶ薄い client（Issue #1901）。fetcher を差し替えられる（テストと、本番では fetch）。
 // フラグがオフかキーが空なら client を作らない（null）ので、オフの間は Stripe に一切つながらない。
-// 例外の message にはキー、本文、Stripe が返した文言を入れない（status、type、code だけを持つ）
+// 例外の message にはキー、本文、Stripe が返した文言を入れない（status、type、code、断られた引数名だけを持つ）
 import { stripeBillingEnabled, stripeSecret } from './stripe-config.ts';
 
 export type StripeMethod = 'GET' | 'POST' | 'DELETE';
@@ -19,6 +19,9 @@ const STRIPE_API_BASE = 'https://api.stripe.com/v1';
 export const STRIPE_REQUEST_TIMEOUT_MS = 10_000;
 // path に許す形。Stripe の API の path と ID は英数字と _ と / だけでできている
 const STRIPE_PATH = /^\/?[A-Za-z0-9_/]+$/;
+// Stripe が断った引数名（param）に許す形。引数名は英数字と _、[、]、. だけでできている（line_items[0][price] など）。
+// 外から来た文字列をそのままログに流さないよう、形の合わない値と長すぎる値は捨てる
+const STRIPE_PARAM = /^[A-Za-z0-9_.[\]]{1,100}$/;
 
 export class StripeApiError extends Error {
   // HTTP の status。fetch 自体が失敗したときは 0
@@ -26,13 +29,16 @@ export class StripeApiError extends Error {
   // Stripe のエラーの type（card_error など）と code（card_declined など）。読めなければ null
   readonly type: string | null;
   readonly code: string | null;
+  // Stripe が断った引数名（payment_method_types など）。値は含まない。読めないか形が合わなければ null
+  readonly param: string | null;
 
-  constructor(status: number, type: string | null, code: string | null) {
+  constructor(status: number, type: string | null, code: string | null, param: string | null = null) {
     super(`stripe api error (status ${status})`);
     this.name = 'StripeApiError';
     this.status = status;
     this.type = type;
     this.code = code;
+    this.param = param;
   }
 }
 
@@ -83,8 +89,8 @@ export function stripeClient(
         throw new StripeApiError(0, null, null);
       }
       if (!response.ok) {
-        const { type, code } = await errorFields(response);
-        throw new StripeApiError(response.status, type, code);
+        const { type, code, param } = await errorFields(response);
+        throw new StripeApiError(response.status, type, code, param);
       }
       try {
         return (await response.json()) as T;
@@ -95,16 +101,22 @@ export function stripeClient(
   };
 }
 
-// `{"error":{"type":"...","code":"..."}}` から type と code だけを取る。文字列でなければ null
-async function errorFields(response: Response): Promise<{ type: string | null; code: string | null }> {
+type ErrorFields = { type: string | null; code: string | null; param: string | null };
+const noFields = (): ErrorFields => ({ type: null, code: null, param: null });
+
+// `{"error":{"type":"...","code":"...","param":"..."}}` から type、code、param だけを取る。文字列でなければ null。
+// param は STRIPE_PARAM の形のときだけ持つ（message は文言に値が混ざりうるので読まない）
+async function errorFields(response: Response): Promise<ErrorFields> {
   try {
     const body: unknown = await response.json();
     const error = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
-    if (typeof error !== 'object' || error === null) return { type: null, code: null };
+    if (typeof error !== 'object' || error === null) return noFields();
     const type = 'type' in error && typeof error.type === 'string' ? error.type : null;
     const code = 'code' in error && typeof error.code === 'string' ? error.code : null;
-    return { type, code };
+    const param =
+      'param' in error && typeof error.param === 'string' && STRIPE_PARAM.test(error.param) ? error.param : null;
+    return { type, code, param };
   } catch {
-    return { type: null, code: null };
+    return noFields();
   }
 }

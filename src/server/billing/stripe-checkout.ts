@@ -67,7 +67,7 @@ export async function createCheckoutSessionUrl(
   try {
     session = await client.request<unknown>('POST', '/checkout/sessions', params, { idempotencyKey });
   } catch (error) {
-    // ログは組織の ID と status、type、code だけ（Stripe が返した文言と本文は出さない）
+    // ログは組織の ID、status、type、code、断られた引数名（param）だけ（Stripe が返した文言と本文は出さない）
     const failure = error instanceof StripeApiError ? error : null;
     console.error(
       JSON.stringify({
@@ -78,6 +78,7 @@ export async function createCheckoutSessionUrl(
         status: failure?.status ?? null,
         type: failure?.type ?? null,
         code: failure?.code ?? null,
+        param: failure?.param ?? null,
       }),
     );
     throw new ApiError(503, 'unavailable');
