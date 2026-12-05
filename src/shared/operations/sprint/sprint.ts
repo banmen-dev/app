@@ -99,7 +99,7 @@ export const sprintBoardStorySchema = z.object({
   issue_key: z.string().nullable().optional(),
   issue_type: issueTypeSchema,
   // ポイントはストーリーが持つ（#1933）。見出しの進み（完了 / 全体）に足す
-  points: taskPointsSchema.nullable(),
+  points: z.number().int().nullable(),
   completed_at: z.string().nullable(),
 });
 
