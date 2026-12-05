@@ -10,10 +10,8 @@ import { fileURLToPath } from 'node:url';
 // 既にマージ済みのものは、本番の D1 が当てたファイル名を覚えているので改名も書き換えもできず、ALLOWED_DUPLICATES に足す。
 const migrationsDir = fileURLToPath(new URL('../migrations/', import.meta.url));
 
-// 0049 は #1681 と #1682 が同時に取った。互いの表を参照せず、ファイル名の辞書順で当たるので DB は壊れない。
-export const ALLOWED_DUPLICATES: Record<string, string[]> = {
-  '0049': ['0049_add_kind_conversions.sql', '0049_make_epics_reward_tier_nullable.sql'],
-};
+// #1931 でマイグレーションを1本にまとめ直したので、許した重なりは今は無い（前の 0049 の2本もまとめた）。
+export const ALLOWED_DUPLICATES: Record<string, string[]> = {};
 
 export function findDuplicates(names: string[]): Record<string, string[]> {
   const byNumber = new Map<string, string[]>();
@@ -27,9 +25,12 @@ export function findDuplicates(names: string[]): Record<string, string[]> {
   );
 }
 
-function unexpected(duplicates: Record<string, string[]>): string[] {
+function unexpected(
+  duplicates: Record<string, string[]>,
+  allowed: Record<string, string[]> = ALLOWED_DUPLICATES,
+): string[] {
   return Object.entries(duplicates)
-    .filter(([n, files]) => JSON.stringify(files) !== JSON.stringify([...(ALLOWED_DUPLICATES[n] ?? [])].sort()))
+    .filter(([n, files]) => JSON.stringify(files) !== JSON.stringify([...(allowed[n] ?? [])].sort()))
     .map(([n, files]) => `${n}: ${files.join(', ')}`);
 }
 
@@ -65,12 +66,15 @@ describe('migrations の番号', () => {
     ]);
   });
 
+  // 許可の一覧が空のあいだも照合を確かめるため、例の一覧を渡す
+  const allowedExample = { '0049': ['0049_a.sql', '0049_b.sql'] };
+
   test('許した重なりに3つ目が加わると見つける', () => {
-    const names = [...ALLOWED_DUPLICATES['0049'], '0049_c.sql'];
-    assert.equal(unexpected(findDuplicates(names)).length, 1);
+    const names = [...allowedExample['0049'], '0049_c.sql'];
+    assert.equal(unexpected(findDuplicates(names), allowedExample).length, 1);
   });
 
   test('許した2つだけなら通る', () => {
-    assert.deepEqual(unexpected(findDuplicates(ALLOWED_DUPLICATES['0049'])), []);
+    assert.deepEqual(unexpected(findDuplicates(allowedExample['0049']), allowedExample), []);
   });
 });

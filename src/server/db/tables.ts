@@ -51,7 +51,6 @@ export const commonTableColumns = {
     expires_at: text,
     api_token_seen_at: textOrNull,
   },
-  // migrations/0012_add_api_tokens.sql で足した
   api_tokens: {
     token_hash: text,
     account_id: text,
@@ -72,11 +71,10 @@ export const commonTableColumns = {
     claim_token_hash: textOrNull,
     return_to: textOrNull,
     expires_at: text,
-    // migrations/0015_add_oauth_states_signup.sql で足した。会員登録の往復なら 1
+    // 会員登録の往復なら 1
     is_signup: integerDefault,
   },
   rate_limits: { key: text, window_start_at: text, count: integer },
-  // migrations/0010_add_password_credentials.sql で足した
   password_credentials: {
     login_subject: text,
     email: text,
@@ -90,11 +88,11 @@ export const commonTableColumns = {
     id: text,
     slug: text,
     name: text,
-    // migrations/0017_add_organization_kind.sql で足す。'team' か 'personal'（自分用）
+    // 'team' か 'personal'（自分用）
     kind: textDefault,
     suspended_at: textOrNull,
     purge_on: textOrNull,
-    // migrations/0061_add_organization_suspension_cause.sql で足した。停止の理由（'operator'、'trial'、'billing'）。停止していなければ NULL
+    // 停止の理由（'operator'、'trial'、'billing'）。停止していなければ NULL
     suspension_cause: textOrNull,
     member_limit: integerDefault,
     attachment_quota_bytes: integerDefault,
@@ -106,13 +104,13 @@ export const commonTableColumns = {
     source_payload_generation: integerDefault,
     source_payload_cleanup_due_at: textOrNull,
     created_by_operator: text,
-    // migrations/0014_add_organization_trial.sql で足す。運用者が作る組織は両方 NULL
+    // 運用者が作る組織は両方 NULL
     created_by_account_id: textOrNull,
     trial_ends_on: textOrNull,
     created_at: text,
     updated_at: text,
   },
-  // migrations/0028_add_organization_contracts.sql で足した。組織と1対1の契約。行が無い組織は未契約
+  // 組織と1対1の契約。行が無い組織は未契約
   organization_contracts: {
     organization_id: text,
     custom_member_limit: integerOrNull,
@@ -124,17 +122,17 @@ export const commonTableColumns = {
     created_at: text,
     updated_at: text,
   },
-  // migrations/0059_add_stripe_tables.sql で足した。組織と Stripe の顧客の1対1の対応
+  // 組織と Stripe の顧客の1対1の対応
   stripe_customers: {
     organization_id: text,
     stripe_customer_id: text,
     stripe_subscription_id: textOrNull,
     created_at: text,
     updated_at: text,
-    // migrations/0060_add_stripe_subscription_event_at.sql で足した。最後に反映したサブスクリプションのイベントの created（ISO）
+    // 最後に反映したサブスクリプションのイベントの created（ISO）
     subscription_event_at: textOrNull,
   },
-  // migrations/0059_add_stripe_tables.sql で足した。処理を終えた webhook のイベント（2回目を飛ばす）
+  // 処理を終えた webhook のイベント（2回目を飛ばす）
   stripe_events: {
     id: text,
     type: text,
@@ -198,7 +196,7 @@ export const organizationTableColumns = {
     created_at: text,
     updated_at: text,
   },
-  // migrations/0056_add_user_capacity_settings.sql で足した稼働の基準と月の上書き
+  // 稼働の基準と月の上書き
   user_capacity_settings: {
     user_id: text,
     effective_month: text,
@@ -220,7 +218,7 @@ export const organizationTableColumns = {
     kind: text,
     created_at: text,
   },
-  // migrations/0034_add_user_avatars.sql で足した。1人1行のプロフィール画像のメタデータ（中身は R2）
+  // 1人1行のプロフィール画像のメタデータ（中身は R2）
   user_avatars: {
     user_id: text,
     id: text,
@@ -230,7 +228,6 @@ export const organizationTableColumns = {
     size_bytes: integer,
     created_at: text,
   },
-  // migrations/0004_add_organization_holidays.sql で足した
   organization_holidays: {
     organization_id: text,
     holiday_on: text,
@@ -331,7 +328,6 @@ export const organizationTableColumns = {
     created_at: text,
     updated_at: text,
   },
-  // migrations/0022_add_connections_and_task_sources.sql で足した
   connections: {
     id: text,
     workspace_id: text,
@@ -342,7 +338,6 @@ export const organizationTableColumns = {
     stopped_reason: textOrNull,
     scope_mode: textDefault,
     ignore_source_due: integerDefault,
-    // migrations/0046_add_connections_ignore_source_due_generation.sql で足した
     ignore_source_due_generation: integerDefault,
     settings_json: textDefault,
     credential_ciphertext: textOrNull,
@@ -439,6 +434,10 @@ export const organizationTableColumns = {
     deleted_at: textOrNull,
     created_at: text,
     updated_at: text,
+    sprint_id: textOrNull,
+    points: integerOrNull,
+    estimate_minutes: integerOrNull,
+    plan_position: textOrNull,
   },
   sprints: {
     id: text,
@@ -486,6 +485,8 @@ export const organizationTableColumns = {
     created_at: text,
     updated_at: text,
     deleted_at: textOrNull,
+    estimate_minutes: integerOrNull,
+    plan_position: textOrNull,
   },
   task_dependencies: {
     workspace_id: text,
@@ -494,7 +495,6 @@ export const organizationTableColumns = {
     created_by: text,
     created_at: text,
   },
-  // migrations/0016_add_task_field_values.sql で足した
   task_field_values: {
     task_id: text,
     field_id: text,
@@ -506,7 +506,9 @@ export const organizationTableColumns = {
     id: text,
     workspace_id: text,
     sprint_id: text,
-    task_id: text,
+    // ストーリーか親のないサブタスクのどちらか一方（#1930）
+    task_id: textOrNull,
+    story_id: textOrNull,
     added_at: text,
     added_by: text,
     ended_at: textOrNull,
@@ -523,7 +525,6 @@ export const organizationTableColumns = {
     deleted_by: textOrNull,
     created_at: text,
   },
-  // migrations/0018_add_attachments.sql で足した
   attachments: {
     id: text,
     workspace_id: text,
@@ -542,7 +543,8 @@ export const organizationTableColumns = {
   completions: {
     id: text,
     workspace_id: text,
-    task_id: text,
+    // ストーリーか親のないサブタスクのどちらか一方（#1930）
+    task_id: textOrNull,
     completed_at: text,
     completed_by: text,
     points: integerOrNull,
@@ -553,6 +555,20 @@ export const organizationTableColumns = {
     created_at: text,
     updated_at: text,
     previous_column_id: textOrNull,
+    story_id: textOrNull,
+  },
+  // 作業ログ（実績時間）。課題（ストーリーかサブタスクのどちらか一方）に日ごとに足す（#1930）
+  work_logs: {
+    id: text,
+    workspace_id: text,
+    story_id: textOrNull,
+    task_id: textOrNull,
+    user_id: text,
+    worked_on: text,
+    minutes: integer,
+    note: textOrNull,
+    created_at: text,
+    updated_at: text,
   },
   notifications: {
     id: text,
@@ -567,7 +583,7 @@ export const organizationTableColumns = {
     read_at: textOrNull,
     created_at: text,
   },
-  // migrations/0049_add_kind_conversions.sql で足した。種類の変更の元と先の対応
+  // 種類の変更の元と先の対応
   kind_conversions: {
     id: text,
     workspace_id: text,
@@ -584,7 +600,7 @@ export const organizationTableColumns = {
     workspace_id: textOrNull,
     actor_user_id: textOrNull,
     operator: textOrNull,
-    // migrations/0057_add_change_log_billing_account.sql。請求管理者の操作のときの accounts の ID（外部キーは張らない）
+    // 請求管理者の操作のときの accounts の ID（外部キーは張らない）
     billing_account_id: textOrNull,
     entity_type: text,
     entity_id: text,

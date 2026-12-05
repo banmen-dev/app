@@ -441,6 +441,10 @@ export async function createStory(
     deleted_at: null,
     created_at: AT,
     updated_at: AT,
+    sprint_id: null,
+    points: null,
+    estimate_minutes: null,
+    plan_position: null,
     ...overrides,
   };
   const db = orgDb(env, organization.verified);
@@ -483,6 +487,8 @@ export async function createTask(
     created_at: AT,
     updated_at: AT,
     deleted_at: null,
+    estimate_minutes: null,
+    plan_position: null,
     ...overrides,
   };
   const db = orgDb(env, organization.verified);
@@ -813,6 +819,7 @@ export async function createCompletion(
     billing_month: null,
     created_at: AT,
     updated_at: AT,
+    story_id: null,
     ...overrides,
   };
   const db = orgDb(env, organization.verified);
@@ -834,6 +841,7 @@ export async function createSprintEntry(
     workspace_id: workspaceId,
     sprint_id: sprintId,
     task_id: taskId,
+    story_id: null,
     added_at: AT,
     added_by: addedBy,
     ended_at: null,
