@@ -157,6 +157,8 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   const assigned = waitForResponses(page, '/task-assign');
   await page.getByRole('menu', { name: '担当を選ぶ' }).getByRole('menuitemradio', { name: 'ミナト' }).click();
   expect((await assigned).ok()).toBe(true);
+  // 選んだ直後は、読んだ候補から名前を引いてアバターを出す（読み直した後は行の担当から引く）
+  await expect(row(first).locator('.attr-chip .avatar')).toHaveAttribute('title', 'ミナト');
   await page.reload();
   await expect(row(first).getByRole('button', { name: '担当: ミナト' })).toBeVisible();
   await expect(row(first).locator('.attr-chip .avatar')).toHaveAttribute('title', 'ミナト');

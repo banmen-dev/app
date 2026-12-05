@@ -3268,24 +3268,25 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
    どれだけ長い帯の名前より大きく取る。文字が枠の残りより長くても枠の右端へ寄せず（寄せると「…11月」の尻だけが残る）、
    はみ出た尻を枠の clip で切る */
 .gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); margin-inline-end: calc(-100 * var(--space-10)); }
-/* 週と月の目盛りの、月と日付の見出しは、見えている幅が文字より短いと隠す。
+/* 月の見出し（どの目盛りでも）と、週と月の目盛りの日付の見出しは、見えている幅が文字より短いと隠す
+   （日の目盛りの日付は1日の幅に収まり、span で包まないので対象の外）。
    頭だけ残すと「2026年11月」が「2026年1」、「11/30」が「11/3」と別の日付に読めるため。
    しきい値は見出しの文字の大きさに比例させ（em。文字を拡大しても隠しすぎない）、文字の幅に1文字ほどの余裕を足す。
-   枠そのものが狭い（範囲の端の数日だけの月）ときは container query（枠の内側の幅で測る: --gantt-label-fit）で、
-   送りで出入りする途中は view timeline（枠全体で測るので、左の寄せと右の余白を足す: --gantt-label）で隠す。
-   container query の条件には var() を書けないので、同じ値を @container にも書く。
+   枠そのものが狭い（範囲の端の数日だけの月）ときは container query（枠の内側の幅で測る）で、
+   送りで出入りする途中は view timeline（枠全体で測るので、左右の余白と罫の 0.75em ほどを足した --gantt-label）で隠す。
+   container query の条件には var() を書けないので、--gantt-label から 0.75em を引いた値を @container に直に書く（2か所を一緒に直す）。
    view timeline と overflow-clip-margin の無いブラウザは、送りの途中の切れ端が残る。
    隠すのは動きでないので、動きを減らす設定の `animation: none !important`（* に当てる）より強く当てる */
-.gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:is(:first-child, :last-child) .gantt-cell { --gantt-label: 3.5em; container-type: inline-size; view-timeline: --gantt-cell inline; }
-.gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:first-child .gantt-cell { --gantt-label: 6.25em; }
+.gantt.is-weekly :is(.gantt-axis-row:first-child, .gantt-axis-row:last-child) .gantt-cell { --gantt-label: 3.5em; container-type: inline-size; view-timeline: --gantt-cell inline; }
+.gantt.is-weekly .gantt-axis-row:first-child .gantt-cell { --gantt-label: 6.25em; }
 .gantt.is-weekly[data-scale="month"] .gantt-axis-row:last-child .gantt-cell { --gantt-label: 2.25em; }
-.gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:is(:first-child, :last-child) .gantt-cell > span {
+.gantt.is-weekly :is(.gantt-axis-row:first-child, .gantt-axis-row:last-child) .gantt-cell > span {
   animation: gantt-label-hide linear, gantt-label-hide linear !important;
   animation-timeline: --gantt-cell, --gantt-cell !important;
   animation-range: entry 0% entry var(--gantt-label), exit calc(100% - var(--gantt-label)) exit 100% !important;
 }
 @keyframes gantt-label-hide { from, to { visibility: hidden; } }
-@container (width < 5.5em) { .gantt.is-weekly:not([data-scale="day"]) .gantt-axis-row:first-child .gantt-cell > span { visibility: hidden; } }
+@container (width < 5.5em) { .gantt.is-weekly .gantt-axis-row:first-child .gantt-cell > span { visibility: hidden; } }
 @container (width < 2.75em) { .gantt.is-weekly[data-scale="week"] .gantt-axis-row:last-child .gantt-cell > span { visibility: hidden; } }
 @container (width < 1.5em) { .gantt.is-weekly[data-scale="month"] .gantt-axis-row:last-child .gantt-cell > span { visibility: hidden; } }
 /* 休日のひし形は、目盛りの文字の段でなく、その下の段（ワークスペースのガントは「今日」の札の段、自分のガントは
