@@ -87,6 +87,7 @@ export const screens: Screen[] = [
       op('invitation-list'),
       op('me', {}, false, true),
       op('capacity-settings'),
+      op('user-time-off-list'),
     ],
   },
   { route: '/[slug]/w/[id]/+layout', operations: [w('workspace')] },

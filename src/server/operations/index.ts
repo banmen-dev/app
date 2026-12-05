@@ -106,6 +106,7 @@ import { passwordChangeOperation } from './password.ts';
 import { credentialsRevokeAllOperation } from './credentials.ts';
 import { tokenCreateOperation, tokenListOperation, tokenRevokeOperation } from './token.ts';
 import { tokenNoticeOperation, tokenNoticeSeenOperation } from './token-notice.ts';
+import { userTimeOffDeleteOperation, userTimeOffListOperation, userTimeOffSetOperation } from './user-time-off.ts';
 import { userAdminUpdateOperation, userDisableOperation, userEnableOperation, userListOperation } from './user.ts';
 import { ganttViewOperation } from './gantt-view.ts';
 import { planSummaryOperation } from './plan-summary.ts';
@@ -244,6 +245,9 @@ const listedOperations: readonly ImplementedOperation[] = [
   capacityPeriodUpdateOperation,
   capacityOverrideSetOperation,
   capacityOverrideDeleteOperation,
+  userTimeOffListOperation,
+  userTimeOffSetOperation,
+  userTimeOffDeleteOperation,
   todayOperation,
   myTodayOperation,
   myGanttOperation,

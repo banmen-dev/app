@@ -214,6 +214,12 @@ export const organizationTableColumns = {
     created_at: text,
     updated_at: text,
   },
+  user_time_off: {
+    user_id: text,
+    off_on: text,
+    kind: text,
+    created_at: text,
+  },
   // migrations/0034_add_user_avatars.sql で足した。1人1行のプロフィール画像のメタデータ（中身は R2）
   user_avatars: {
     user_id: text,

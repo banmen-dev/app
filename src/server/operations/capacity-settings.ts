@@ -29,7 +29,7 @@ function nextMonthOf(at: Date): string {
 }
 
 // まだアカウントの無い users 行は既存の管理者指名の取り消しで物理削除される。
-function capacityUser(
+export function capacityUser(
   query: QueryCreator<OrganizationTables>,
   organizationId: string,
   actor: OrganizationActor,

@@ -540,11 +540,12 @@ Price の対応（プランと支払いの周期から Stripe の Price の ID�
 | 列 | 型 | 制約 | 説明 |
 | --- | --- | --- | --- |
 | user_id | TEXT | PK、FK users | |
-| off_on | TEXT | PK | |
+| off_on | TEXT | PK、`CHECK (off_on IS date(off_on) AND off_on >= '0001-01-01')` | 休みの日付 |
 | kind | TEXT | NOT NULL、`full` か `half` | 終日か半日 |
-| created_at | TEXT | NOT NULL | |
+| created_at | TEXT | NOT NULL | 最初に登録した日時 |
 
-理由の列は持たない。
+- 同じ人の同じ日には1行まで。再登録するとその日の区分が変わる。理由は保存しない。
+- 本人と同じ組織の管理者が登録、削除できる。一覧は日付の新しい順に50件ずつ読む。`users` を通して組織で絞り、まだアカウントに結び付いていないユーザーは対象外。
 
 ## ワークスペース
 
