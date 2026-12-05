@@ -3161,7 +3161,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 }
 
 /* 片方の日付だけの印。終了だけは塗った菱形、開始だけは枠の菱形 */
-.gantt-mark { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + 0.5) * var(--gantt-day)); translate: calc(-1 * var(--space-2)) -50%; display: flex; align-items: center; gap: var(--space-2); padding-inline-end: var(--space-half); background: var(--color-surface); border-radius: var(--radius-1); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; text-decoration: none; }
+.gantt-mark { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + 0.5) * var(--gantt-day)); translate: calc(-1 * var(--space-2)) -50%; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; text-decoration: none; }
 .gantt-mark::before { content: ""; flex: none; width: var(--space-2); height: var(--space-2); box-sizing: content-box; border: 2px solid currentColor; background: var(--color-surface); rotate: 45deg; }
 .gantt-mark.is-end::before { background: currentColor; }
 .gantt-mark.is-overdue { color: var(--color-danger); }
@@ -3258,15 +3258,18 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
 .gantt.is-weekly .gantt-cell { overflow: clip; }
 .gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); }
-/* バーの外の日付と、片方だけの日付の印の文字は、地を敷いて今日の線と依存の線より前に出し、線に貫かれずに読めるようにする */
-.gantt-short-label { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-1)); translate: 0 -50%; padding: 0 var(--space-half); background: var(--color-surface); border-radius: var(--radius-1); font-size: var(--text-xs); white-space: nowrap; color: var(--color-muted); }
+/* バーの外の日付と、片方だけの日付の印の文字は、今日の線と依存の線より前に出し、地の色の縁取りで線の上でも読めるようにする。
+   四角い地は敷かない（線が札の所で途切れて見えるため） */
+.gantt-short-label, .gantt-mark { text-shadow: 0 0 2px var(--color-surface), 0 0 2px var(--color-surface), 0 0 1px var(--color-surface); }
+.gantt-short-label { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-1)); translate: 0 -50%; font-size: var(--text-xs); white-space: nowrap; color: var(--color-muted); }
 .gantt-short-label.is-before { inset-inline-start: auto; inset-inline-end: calc((var(--gantt-days) - var(--from)) * var(--gantt-day) + var(--space-1)); }
 .gantt.is-weekly .gantt-mark { translate: calc(-1 * (var(--space-1) + var(--space-half))) -50%; }
 .gantt.is-weekly .gantt-mark.is-label-before { flex-direction: row-reverse; translate: calc(-100% + var(--space-1) + var(--space-half)) -50%; }
 .gantt.is-weekly .gantt-bar.is-single-day { padding-inline: 0; justify-content: center; }
 .gantt.is-weekly .gantt-bar.is-done { color: var(--color-muted); background: var(--color-sunken); border-color: var(--color-muted); }
 .gantt.is-weekly .gantt-table { align-self: start; }
-.gantt.is-weekly .gantt-body { overflow: hidden; }
+/* clip で切る（hidden だとこの箱が送る枠になり、バーの期間の文字を見えている左端に寄せる sticky が効かない） */
+.gantt.is-weekly .gantt-body { overflow: clip; }
 .gantt.is-weekly .gantt-title-in a { flex: 1; }
 .gantt.is-weekly .tree-caret:focus-visible { outline-offset: 0; }
 .gantt.is-weekly .gantt-title-in a:focus-visible { outline-offset: calc(-1 * var(--space-half)); }
