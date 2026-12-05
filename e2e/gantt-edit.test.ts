@@ -156,16 +156,21 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await row(first).getByRole('button', { name: '担当: 未設定' }).click();
   // 一覧は担当なし、自分（「<名前>（自分）」）、ほかの人の順
   const assigneeItems = page.getByRole('menu', { name: '担当を選ぶ' }).getByRole('menuitemradio');
-  await expect(assigneeItems.nth(0)).toHaveText('担当なし');
-  await expect(assigneeItems.nth(1)).toHaveText('ミナト（自分）');
+  // 行の頭のアバター（頭文字と「?」）は読み上げから外すので、項目の名前で比べる
+  await expect(assigneeItems.nth(0)).toHaveAccessibleName('担当なし');
+  await expect(assigneeItems.nth(1)).toHaveAccessibleName('ミナト（自分）');
   const assigned = waitForResponses(page, '/task-assign');
   await assigneeItems.nth(1).click();
   expect((await assigned).ok()).toBe(true);
-  // 選んだ直後は、読んだ候補から名前を引いてアバターを出す（読み直した後は行の担当から引く）
-  await expect(row(first).locator('.attr-chip .avatar')).toHaveAttribute('title', 'ミナト');
+  // 選んだ直後は、読んだ候補から名前を引いてアバターと title を出す（読み直した後は行の担当から引く）。
+  // アバターは title を持たず、ボタンの title が名前を伝える
+  const assigneeIcon = row(first).locator('.attr-icon-btn');
+  await expect(assigneeIcon).toHaveAttribute('title', 'ミナト');
+  await expect(assigneeIcon.locator('.avatar:not(.is-none)')).toHaveText('ミ');
   await page.reload();
   await expect(row(first).getByRole('button', { name: '担当: ミナト' })).toBeVisible();
-  await expect(row(first).locator('.attr-chip .avatar')).toHaveAttribute('title', 'ミナト');
+  await expect(assigneeIcon).toHaveAttribute('title', 'ミナト');
+  await expect(assigneeIcon.locator('.avatar:not(.is-none)')).toHaveText('ミ');
 
   const tasks = table.locator('[data-task-id]');
   await expect(tasks).toHaveText([second, first]);
