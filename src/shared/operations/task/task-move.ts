@@ -5,9 +5,11 @@ import { defineOperation } from '../define.ts';
 
 // 移動を 409 の conflict で断った理由。親のない一覧の並べ替えなども一部の理由を共用する。
 // parent_completed は完了した親の下へ移そうとした、task_completed は完了したタスクを動かそうとした、
-// changed は読んでから書くまでに別の要求が並びか親を変えた、ties は同じ値の行が多すぎて振り直さなかった
+// changed は読んでから書くまでに別の要求が並びか親を変えた、ties は同じ値の行が多すぎて振り直さなかった、
+// sprint_closed は終了したか削除したスプリントに入っている親の下へ移そうとした（配下は親のスプリントに従うため。#1932）
 export const moveConflictReasons = [
   'parent_completed',
+  'sprint_closed',
   'task_completed',
   'changed',
   'ties',

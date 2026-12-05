@@ -89,7 +89,8 @@ function checkSeededAt(db: DatabaseSync, now: Date): void {
     }
 
     // 同じ出来事の日時の組は、どの日に流しても揃う（タスクの完了を戻す処理は tasks と completions の完了の日時で結ぶ。
-    // 終えたスプリントの closed_at と閉じた行の ended_at、持ち越した行の ended_at と先のスプリントの開いた行の added_at は同じ）
+    // 終えたスプリントの closed_at と閉じた行の ended_at、持ち越した行の ended_at と先のスプリントの開いた行の added_at は同じ）。
+    // ストーリーの下のタスクの sprint_id は親のストーリーの写しで、入った行（sprint_entries）を持たない
     const pairs = db
       .prepare(
         `SELECT
@@ -99,10 +100,14 @@ function checkSeededAt(db: DatabaseSync, now: Date): void {
             WHERE s.status = 'closed' AND e.ended_at IS NOT s.closed_at) AS closed_mismatch,
           (SELECT count(*) FROM sprint_entries e WHERE e.ended_at < e.added_at) AS reversed_entries,
           (SELECT count(*) FROM sprint_entries carried JOIN sprint_entries next
-            ON next.task_id = carried.task_id AND next.ended_at IS NULL
+            ON (next.task_id = carried.task_id OR next.story_id = carried.story_id) AND next.ended_at IS NULL
             WHERE carried.outcome = 'carried_over' AND next.added_at IS NOT carried.ended_at) AS carried_mismatch,
           (SELECT count(*) FROM completions c JOIN sprints s ON s.id = c.sprint_id
-            WHERE c.completed_at < s.started_at) AS completed_before_start`,
+            WHERE c.completed_at < s.started_at) AS completed_before_start,
+          (SELECT count(*) FROM tasks t JOIN stories st ON st.id = t.story_id
+            WHERE t.deleted_at IS NULL AND t.sprint_id IS NOT st.sprint_id) AS child_sprint_mismatch,
+          (SELECT count(*) FROM sprint_entries e JOIN tasks t ON t.id = e.task_id
+            WHERE t.story_id IS NOT NULL) AS child_entries`,
       )
       .get();
     assert.deepEqual(
@@ -113,6 +118,8 @@ function checkSeededAt(db: DatabaseSync, now: Date): void {
         reversed_entries: 0,
         carried_mismatch: 0,
         completed_before_start: 0,
+        child_sprint_mismatch: 0,
+        child_entries: 0,
       },
       label,
     );

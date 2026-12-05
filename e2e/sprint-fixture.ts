@@ -37,6 +37,7 @@ export const SAMPLE_BOARD: Board = {
   },
   today: '2026-10-20',
   week_start: 1,
+  stories: [],
   columns: [
     {
       id: '019a0000-0000-7000-8000-00000000f101',
@@ -110,6 +111,7 @@ export const OVERDUE_PLAN: Plan = {
         {
           id: '019a0000-0000-7000-8000-00000000f201',
           title: '管理画面にポイント履歴の一覧を出す',
+          story: null,
           points: 5,
           assignee: null,
           completed_at: null,
@@ -117,6 +119,7 @@ export const OVERDUE_PLAN: Plan = {
         {
           id: '019a0000-0000-7000-8000-00000000f203',
           title: 'ポイント付与のバッチを作る',
+          story: null,
           points: 3,
           assignee: null,
           completed_at: null,
@@ -124,6 +127,7 @@ export const OVERDUE_PLAN: Plan = {
         {
           id: '019a0000-0000-7000-8000-00000000f204',
           title: '付与の履歴を返す API を作る',
+          story: null,
           points: 2,
           assignee: null,
           completed_at: '2026-10-19T08:00:00.000Z',

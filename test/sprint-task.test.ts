@@ -1021,7 +1021,7 @@ describe('task-create の入れ先（スプリントの列の末尾の空の行�
     ]);
   });
 
-  test('担当つきで親のストーリーの下に作っても、スプリントへの入れ込みが同じ batch() で入る', async () => {
+  test('担当つきでスプリントに入っている親のストーリーの下に作ると、同じスプリントに入り、行は持たない', async () => {
     const { target, board, sprint } = await setup();
     const epic = await createEpic(target.organization, target.workspace.id, target.admin.userId!, {
       title: '親のエピック',
@@ -1029,6 +1029,7 @@ describe('task-create の入れ先（スプリントの列の末尾の空の行�
     const story = await createStory(target.organization, target.workspace.id, target.admin.userId!, {
       title: '親',
       epic_id: epic.id,
+      sprint_id: sprint.id,
     });
     const res = await create(
       target,
@@ -1043,7 +1044,8 @@ describe('task-create の入れ先（スプリントの列の末尾の空の行�
       sprint_id: sprint.id,
       assignee_user_id: target.leader.userId,
     });
-    expect(state.entries).toHaveLength(1);
+    // 入れる単位は親のストーリー。配下のサブタスクは sprint_entries の行を持たない（#1932）
+    expect(state.entries).toHaveLength(0);
   });
 
   test('完了の列、終了したスプリント、削除したスプリントや列は断り、タスクも作らない', async () => {

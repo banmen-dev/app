@@ -9,7 +9,7 @@
     type SprintSummary,
   } from '../../shared/operations/sprint/index.ts';
   import { backlogTree } from '../../shared/operations/task/index.ts';
-  import type { BacklogTask } from '../../shared/operations/task/backlog-tree.ts';
+  import type { BacklogStory, BacklogTask } from '../../shared/operations/task/backlog-tree.ts';
   import { treeStories } from '../added-rows.ts';
   import { callOperation } from '../api.ts';
   import { sprintLabel } from '../sprint-label.ts';
@@ -19,11 +19,11 @@
   import Icon from './Icon.svelte';
 
   // 計画の画面の「<バックログ>から入れる」のダイアログ（design/plan.html、kit.js の DIALOGS.sprintTaskAdd）。開くたびにバックログの木
-  // （backlog-tree）を読み、このスプリントに入っていない未完了のタスクを、ストーリーを見出し（.pick-row.is-head）にして配下を字下げした行
-  // （.pick-row.is-child）で並べる。親のないタスクは別の見出しの下。同じタスクを二度描かない。
-  // 見出しのチェックで配下をまとめて選び、1件ずつ外せる（一部だけ選んでいれば indeterminate）。タイトルで絞る検索欄を持ち、一覧（.pick-list）は
-  // 高さに上限を付けて中でスクロールし、足元に選んだ件数（.pick-count）と主ボタンを保つ。ほかのスプリントに入っているタスクには
-  // 「<スプリント> から移します」を添える。選んだタスクを木の順で1回の sprint-task-add に送る（入れる単位はタスク）。
+  // （backlog-tree）を読み、このスプリントに入っていない未完了のストーリーを見出し（.pick-row.is-head）にして配下の未完了のタスクを字下げした行
+  // （.pick-row.is-child）で並べ、このスプリントに入っていない親のないタスクを別の見出しの下に並べる。同じタスクを二度描かない。
+  // 入れる単位はストーリーと親のないタスク（#1932）。ストーリーは見出しのチェックで選び（配下ごと入る）、配下は1件ずつ選べない（チェックを出さない）。
+  // タイトルで絞る検索欄を持ち、一覧（.pick-list）は高さに上限を付けて中でスクロールし、足元に選んだ件数（.pick-count）と主ボタンを保つ。
+  // ほかのスプリントに入っているストーリーとタスクには「<スプリント> から移します」を添える。選んだものを木の順で1回の sprint-task-add に送る。
   // 全部入ったら閉じてトーストで知らせ、画面が一覧を読み直す（onadded）。飛ばしたものがあれば、閉じずに結果をダイアログの中に残し
   // （読む前に消えないように）、一覧を読み直す。1件も入らなかったときは成功の印を付けない。
   // 1件も入らなかったとき（終了した、完了した、見つからない）は、理由をトーストで知らせて閉じ、読み直す
@@ -37,7 +37,7 @@
     onadded: () => void;
   } = $props();
 
-  type Group = { id: string | null; title: string; tasks: BacklogTask[] };
+  type Group = { id: string | null; title: string; story: BacklogStory | null; tasks: BacklogTask[] };
   type Outcome = { added: number; skipped: { completed: number; unavailable: number; already: number } };
 
   const ids = $props.id();
@@ -57,7 +57,9 @@
   // 飛ばしたものがあったときの結果。ダイアログの中に残す
   let outcome = $state<Outcome | null>(null);
   let query = $state('');
+  // 選んだ親のないタスクと、選んだストーリー
   const picked = new SvelteSet<string>();
+  const pickedStories = new SvelteSet<string>();
   // 開き直しで進める。古い応答が、今の状態を上書きしない
   let generation = 0;
 
@@ -66,6 +68,7 @@
     sprint = target;
     groups = [];
     picked.clear();
+    pickedStories.clear();
     query = '';
     outcome = null;
     submitError = null;
@@ -96,16 +99,24 @@
       return;
     }
     loadFailed = false;
-    // このスプリントに入っていない未完了のタスクだけ。木の順（エピックの下のストーリー、親のないストーリー、親のないタスク）
+    // このスプリントに入っていない未完了のストーリーと親のないタスクだけ。木の順（エピックの下のストーリー、親のないストーリー、親のないタスク）。
+    // 配下が0件のストーリーは出さない（入れても計画の画面に行が出ず、外す口も無いため。空のストーリーの表示は #1934）
     const outside = (tasks: readonly BacklogTask[]) => tasks.filter((task) => task.sprint?.id !== target.id);
-    const stories = treeStories(result.data).filter((story) => story.completed_at === null);
+    const stories = treeStories(result.data).filter(
+      (story) => story.completed_at === null && story.sprint?.id !== target.id && story.tasks.length > 0,
+    );
+    const rootTasks = outside(result.data.tasks);
     groups = [
-      ...stories.map((story) => ({ id: story.id, title: story.title, tasks: outside(story.tasks) })),
-      { id: null, title: t('sprintTaskAddRootTasks', { task: t('task') }), tasks: outside(result.data.tasks) },
-    ].filter((group) => group.tasks.length > 0);
-    // 読み直した一覧に無くなったタスクは選びから外す
-    const shown = new Set(groups.flatMap((group) => group.tasks.map((task) => task.id)));
+      ...stories.map((story) => ({ id: story.id, title: story.title, story, tasks: story.tasks })),
+      ...(rootTasks.length === 0
+        ? []
+        : [{ id: null, title: t('sprintTaskAddRootTasks', { task: t('task') }), story: null, tasks: rootTasks }]),
+    ];
+    // 読み直した一覧に無くなったものは選びから外す
+    const shown = new Set(rootTasks.map((task) => task.id));
     for (const id of [...picked]) if (!shown.has(id)) picked.delete(id);
+    const shownStories = new Set(stories.map((story) => story.id));
+    for (const id of [...pickedStories]) if (!shownStories.has(id)) pickedStories.delete(id);
     if (focus) {
       await tick();
       searchInput?.focus();
@@ -121,39 +132,38 @@
       .filter((word) => word !== ''),
   );
   const hits = (title: string) => words.every((word) => title.toLowerCase().includes(word));
-  // 絞った見え方。ストーリーの題が当たれば配下を全部、そうでなければ題の当たるタスクだけ
+  // 絞った見え方。ストーリーの題が当たれば配下を全部、そうでなければ題の当たるタスクだけ。
+  // ストーリーは、題か配下のどれかが当たれば出す
   const visibleGroups = $derived(
     groups
-      .map((group) => ({
-        ...group,
-        shown:
-          words.length === 0 || (group.id !== null && hits(group.title))
-            ? group.tasks
-            : group.tasks.filter((task) => hits(task.title)),
-      }))
-      .filter((group) => group.shown.length > 0),
+      .map((group) => {
+        const selfHit = words.length === 0 || (group.id !== null && hits(group.title));
+        return {
+          ...group,
+          selfHit,
+          shown: selfHit ? group.tasks : group.tasks.filter((task) => hits(task.title)),
+        };
+      })
+      .filter((group) => group.shown.length > 0 || (group.story !== null && group.selfHit)),
   );
 
-  // 送るタスクの ID。木の順
-  const chosen = $derived(
-    groups.flatMap((group) => group.tasks.filter((task) => picked.has(task.id)).map((task) => task.id)),
+  // 送る ID。木の順
+  const chosenStories = $derived(
+    groups.flatMap((group) => (group.id !== null && pickedStories.has(group.id) ? [group.id] : [])),
   );
+  const chosenTasks = $derived(
+    groups.flatMap((group) =>
+      group.story !== null ? [] : group.tasks.filter((task) => picked.has(task.id)).map((task) => task.id),
+    ),
+  );
+  const chosen = $derived([...chosenStories, ...chosenTasks]);
   const tooMany = $derived(chosen.length > SPRINT_TASK_ADD_MAX);
   const ready = $derived(!loading && !loadFailed && sprint !== null);
 
-  // 見出しのチェックが見るのは、見えている配下（shown）だけ。絞っている間に、見えないタスクまで選ばないため
-  type VisibleGroup = Group & { shown: BacklogTask[] };
-
-  function groupState(group: VisibleGroup): 'all' | 'some' | 'none' {
-    const count = group.shown.filter((task) => picked.has(task.id)).length;
-    return count === 0 ? 'none' : count === group.shown.length ? 'all' : 'some';
-  }
-
-  function toggleGroup(group: VisibleGroup, checked: boolean): void {
-    for (const task of group.shown) {
-      if (checked) picked.add(task.id);
-      else picked.delete(task.id);
-    }
+  // ストーリーの見出しのチェック。ストーリーを選ぶと配下ごと入る
+  function toggleStory(id: string, checked: boolean): void {
+    if (checked) pickedStories.add(id);
+    else pickedStories.delete(id);
     submitError = null;
   }
 
@@ -163,13 +173,6 @@
     submitError = null;
   }
 
-  // 見出しのチェックボックスの、一部だけ選んだ印（indeterminate は属性ではなく DOM の値なので、ここで入れる）
-  function partial(group: VisibleGroup) {
-    return (node: HTMLInputElement) => {
-      node.indeterminate = groupState(group) === 'some';
-    };
-  }
-
   function taskMeta(task: BacklogTask): string {
     // 親のストーリーの題は見出しにあるので、繰り返さない
     const parts = [
@@ -177,6 +180,13 @@
     ];
     if (task.sprint !== null)
       parts.push(t('sprintTaskAddInSprint', { sprint: t('sprint'), label: sprintLabel(task.sprint, t) }));
+    return parts.join('・');
+  }
+
+  function storyMeta(group: Group): string {
+    const parts = [t('sprintTaskAddStoryMeta', { task: t('task'), count: group.tasks.length })];
+    const sprint = group.story?.sprint ?? null;
+    if (sprint !== null) parts.push(t('sprintTaskAddInSprint', { sprint: t('sprint'), label: sprintLabel(sprint, t) }));
     return parts.join('・');
   }
 
@@ -213,7 +223,7 @@
     try {
       const result = await callOperation(
         sprintTaskAdd,
-        { workspace_id: workspaceId, sprint_id: sprint.id, task_ids: chosen },
+        { workspace_id: workspaceId, sprint_id: sprint.id, task_ids: chosenTasks, story_ids: chosenStories },
         { slug },
       );
       if (mine !== generation) return;
@@ -228,6 +238,7 @@
         // 飛ばしたものがあれば、閉じずに結果を残し、一覧を読み直す（入ったものは一覧から消える）
         outcome = result.data;
         picked.clear();
+        pickedStories.clear();
         void load(false);
         return;
       }
@@ -239,6 +250,7 @@
       const reason = result.error?.code === 'conflict' ? sprintTaskConflictReasonOf(result.error.details) : undefined;
       if (reason === 'closed') failed(t('sprintTaskClosed', words));
       else if (reason === 'completed') failed(t('sprintTaskAddCompleted', words));
+      else if (reason === 'in_story') failed(t('sprintTaskInStory', { ...words, story: t('story') }));
       else if (result.status === 409 && result.error?.code === 'workspace_closed') {
         failed(t('workspaceClosedReadOnly', words));
         await invalidateAll();
@@ -309,38 +321,41 @@
       <fieldset class="form-fields" disabled={submitting}>
         <div class="pick-list" role="group" aria-labelledby={listLabelId} aria-describedby={hintId}>
           {#each visibleGroups as group (group.id ?? '')}
-            {@const state = groupState(group)}
             <div class="pick-group">
               {#if group.id !== null}
+                {@const storyId = group.id}
                 <label class="pick-row is-head">
                   <input
                     type="checkbox"
-                    checked={state === 'all'}
-                    {@attach partial(group)}
-                    onchange={(event) => toggleGroup(group, event.currentTarget.checked)}
+                    checked={pickedStories.has(storyId)}
+                    onchange={(event) => toggleStory(storyId, event.currentTarget.checked)}
                   />
                   <span>
-                    {group.title}<span class="pick-meta">
-                      {t('sprintTaskAddStoryMeta', { task: t('task'), count: group.shown.length })}
-                    </span>
+                    {group.title}<span class="pick-meta">{storyMeta(group)}</span>
                   </span>
                 </label>
+                <!-- 配下は親のストーリーごと入るので、1件ずつ選ぶチェックを出さない -->
+                {#each group.shown as task (task.id)}
+                  <div class="pick-row is-child">
+                    <span>{task.title}</span>
+                  </div>
+                {/each}
               {:else}
                 <div class="pick-row is-head"><span>{group.title}</span></div>
+                {#each group.shown as task (task.id)}
+                  {@const meta = taskMeta(task)}
+                  <label class="pick-row is-child">
+                    <input
+                      type="checkbox"
+                      checked={picked.has(task.id)}
+                      onchange={(event) => toggleTask(task.id, event.currentTarget.checked)}
+                    />
+                    <span>
+                      {task.title}{#if meta !== ''}<span class="pick-meta">{meta}</span>{/if}
+                    </span>
+                  </label>
+                {/each}
               {/if}
-              {#each group.shown as task (task.id)}
-                {@const meta = taskMeta(task)}
-                <label class="pick-row is-child">
-                  <input
-                    type="checkbox"
-                    checked={picked.has(task.id)}
-                    onchange={(event) => toggleTask(task.id, event.currentTarget.checked)}
-                  />
-                  <span>
-                    {task.title}{#if meta !== ''}<span class="pick-meta">{meta}</span>{/if}
-                  </span>
-                </label>
-              {/each}
             </div>
           {:else}
             <p class="pick-empty">{t('sprintTaskPickNoMatch', { task: t('task') })}</p>

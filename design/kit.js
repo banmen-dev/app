@@ -3589,18 +3589,19 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
       const groups = Object.keys(D.stories).map((sid) => ({ sid, title: D.stories[sid].title, list: tasksWhere((x) => open(x) && x.story === sid) }))
         .filter((g) => g.list.length);
       const roots = tasksWhere((x) => open(x) && !x.story);
-      const picked = (groups[0]?.list.length ?? 0) + (groups[1] ? 1 : 0);
+      // ストーリーは見出しで丸ごと選び、配下は名前だけを並べる（#1932）。親のないタスクは1件ずつ選ぶ
+      const picked = (groups[0] ? 1 : 0) + (roots[0] ? 1 : 0);
+      const child = (x) => `<div class="pick-row is-child"><span>${esc(x.title)}</span></div>`;
       const row = (x, checked) => `<label class="pick-row is-child"><input type="checkbox" ${checked ? "checked" : ""}><span>${esc(x.title)}<span class="pick-meta">${x.pts == null ? "未見積もり" : `${x.pts} pt`}${x.sprint ? `・${t("sprint")}「${esc(sprintLabel(x.sprint))}」から移します` : ""}</span></span></label>`;
       openDialog(`${t("sprint")}「${esc(sprintLabel("sp16"))}」に入れる`,
-        `<p class="field-hint" id="d-pick-hint">${t("story")}を選ぶと、配下の未完了の${t("task")}をまとめて入れます。ほかの${t("sprint")}に入っている${t("task")}は、こちらへ移します。</p>
+        `<p class="field-hint" id="d-pick-hint">${t("story")}を選ぶと、配下の${t("task")}ごと入れます。配下の${t("task")}だけを選ぶことはできません。ほかの${t("sprint")}に入っているものは、こちらへ移します。</p>
          <label class="search">${icon("search")}<input type="search" aria-label="${t("task")}と${t("story")}のタイトルで絞る" placeholder="タイトルで絞る"></label>
          <div class="pick-list" role="group" aria-label="入れる${t("task")}" aria-describedby="d-pick-hint">
-           ${groups.map((g, gi) => `<div class="pick-group"><label class="pick-row is-head"><input type="checkbox" ${gi === 0 ? "checked" : ""} data-indeterminate="${gi === 1}"><span>${esc(g.title)}<span class="pick-meta">未完了の${t("task")} ${g.list.length} 件</span></span></label>
-             ${g.list.map((x, i) => row(x, gi === 0 || (gi === 1 && i === 0))).join("")}</div>`).join("")}
-           ${roots.length ? `<div class="pick-group"><div class="pick-row is-head"><span>親のない${t("task")}</span></div>${roots.map((x) => row(x, false)).join("")}</div>` : ""}
+           ${groups.map((g, gi) => `<div class="pick-group"><label class="pick-row is-head"><input type="checkbox" ${gi === 0 ? "checked" : ""}><span>${esc(g.title)}<span class="pick-meta">未完了の${t("task")} ${g.list.length} 件</span></span></label>
+             ${g.list.map(child).join("")}</div>`).join("")}
+           ${roots.length ? `<div class="pick-group"><div class="pick-row is-head"><span>親のない${t("task")}</span></div>${roots.map((x, i) => row(x, i === 0)).join("")}</div>` : ""}
          </div>`,
         `<span class="pick-count">${picked} 件を選んでいます</span><button class="btn is-quiet" type="button" data-close-dialog>やめる</button><button class="btn is-primary" type="button" data-close-dialog data-toast="${picked} 件入れました">${picked} 件入れる</button>`);
-      document.querySelectorAll("#dialog [data-indeterminate='true']").forEach((el) => { el.indeterminate = true; });
     },
     sprintCreate: () => sprintDialog(null),
     // 始まる前のスプリントを直す（本番の SprintDialog）。計画の画面の先のスプリントの「直す」から開く。欄は作るときと同じ

@@ -255,14 +255,17 @@
     focusPageHeading();
   }
 
-  // スプリントから外す。確かめのダイアログは挟まない（もう一度入れられるため）。1本ずつ送る
+  // スプリントから外す。確かめのダイアログは挟まない（もう一度入れられるため）。1本ずつ送る。
+  // 配下のサブタスクの行は、親のストーリーを配下ごと外す（入れる単位はストーリー。#1932）
   async function removeTask(sprint: SprintSummary, task: SprintTask): Promise<void> {
     if (removingId !== null || workspace === null) return;
     removingId = task.id;
     try {
       const result = await callOperation(
         sprintTaskRemove,
-        { workspace_id: workspace.id, sprint_id: sprint.id, task_id: task.id },
+        task.story === null
+          ? { workspace_id: workspace.id, sprint_id: sprint.id, task_id: task.id }
+          : { workspace_id: workspace.id, sprint_id: sprint.id, story_id: task.story.id },
         { slug },
       );
       if (!result.ok && isUnauthenticated(result)) {
@@ -271,7 +274,7 @@
       }
       const words = { sprint: t('sprint'), task: t('task'), done: t('done'), workspace: t('workspace') };
       const reason = result.ok ? undefined : sprintTaskConflictReasonOf(result.error?.details);
-      if (result.ok) showToast(t('sprintTaskRemoved', { title: task.title }), 'check');
+      if (result.ok) showToast(t('sprintTaskRemoved', { title: task.story?.title ?? task.title }), 'check');
       else if (result.error?.code === 'workspace_closed') {
         showToast(t('workspaceClosedReadOnly', words), 'alert');
         await invalidate('app:workspace');
@@ -424,8 +427,12 @@
                     <button
                       class="icon-btn"
                       type="button"
-                      aria-label={t('sprintTaskRemoveLabel', { title: task.title })}
-                      title={t('sprintTaskRemove')}
+                      aria-label={task.story === null
+                        ? t('sprintTaskRemoveLabel', { title: task.title })
+                        : t('sprintStoryRemoveLabel', { story: t('story'), title: task.story.title })}
+                      title={task.story === null
+                        ? t('sprintTaskRemove')
+                        : t('sprintStoryRemove', { story: t('story') })}
                       aria-disabled={removingId !== null}
                       onclick={() => void removeTask(sprint, task)}
                     >

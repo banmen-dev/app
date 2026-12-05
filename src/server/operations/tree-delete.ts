@@ -674,6 +674,112 @@ function keepTaskStatements(db: OrganizationDb, context: DeleteContext, storyId:
   ];
 }
 
+// 消すストーリー（根のストーリーか、配下ごと消すエピックの配下）がスプリントに入っていれば外す2文（#1932）。
+// 1. 入っている行を removed で閉じる、2. ストーリーのスプリントを空にする。消すストーリーを書き換える文より前に置く
+function storySprintLeaveStatements(
+  db: OrganizationDb,
+  context: DeleteContext,
+  root: Root,
+): Statement<'organization'>[] {
+  const { workspaceId, deletedAt } = context;
+  const storiesToDelete = (from: From) =>
+    root.kind === 'story'
+      ? from
+          .selectFrom('stories as ls')
+          .select('ls.id')
+          .where('ls.id', '=', root.id)
+          .where('ls.workspace_id', '=', workspaceId)
+      : from
+          .selectFrom('stories as ls')
+          .select('ls.id')
+          .where('ls.workspace_id', '=', workspaceId)
+          .where('ls.epic_id', '=', root.id)
+          .where('ls.deleted_at', 'is', null);
+  return [
+    db.statement((q) =>
+      q
+        .updateTable('sprint_entries')
+        .set({ ended_at: deletedAt, outcome: 'removed' })
+        .where('workspace_id', '=', workspaceId)
+        .where('ended_at', 'is', null)
+        .where('story_id', 'in', storiesToDelete(q))
+        .where((eb) => eb.exists(guardRow(q, context, root))),
+    ),
+    db.statement((q) =>
+      q
+        .updateTable('stories')
+        .set({ sprint_id: null })
+        .where('id', 'in', storiesToDelete(q))
+        .where('workspace_id', '=', workspaceId)
+        .where('sprint_id', 'is not', null)
+        .where((eb) => eb.exists(guardRow(q, context, root))),
+    ),
+  ];
+}
+
+// keep（ストーリー）: 配下が親のないタスクになってスプリントに残るので、単位として入った行を足す（#1932 の「親の付け替え」）。
+// 配下の親を外す文より前に置く
+// 配下を残すとき、始まっていないスプリントにいる完了した配下はスプリントから外す（親のないタスクになると、先のスプリントには
+// 完了したものが入らない決まりに従う。残すと外す操作も完了を戻す操作も通らず取り残される。#1932）
+function keptCompletedLeaveStatement(db: OrganizationDb, context: DeleteContext, storyId: string) {
+  const { workspaceId, deletedAt } = context;
+  const root: Root = { kind: 'story', id: storyId };
+  return db.statement((q) =>
+    q
+      .updateTable('tasks')
+      .set({ sprint_id: null, column_id: null, column_position: null, updated_at: deletedAt })
+      .where('tasks.workspace_id', '=', workspaceId)
+      .where('tasks.story_id', '=', storyId)
+      .where('tasks.deleted_at', 'is', null)
+      .where('tasks.completed_at', 'is not', null)
+      .where('tasks.sprint_id', 'in', (eb) =>
+        eb
+          .selectFrom('sprints as planned_sprint')
+          .select('planned_sprint.id')
+          .where('planned_sprint.workspace_id', '=', workspaceId)
+          .where('planned_sprint.status', '=', 'planned'),
+      )
+      .where((eb) => eb.exists(guardRow(q, context, root))),
+  );
+}
+
+function keptTaskEntryStatement(db: OrganizationDb, context: DeleteContext, storyId: string) {
+  const { workspaceId, actorUserId, at, deletedAt } = context;
+  const root: Root = { kind: 'story', id: storyId };
+  return db.statement((q) =>
+    q
+      .insertInto('sprint_entries')
+      .columns(['id', 'workspace_id', 'sprint_id', 'task_id', 'added_at', 'added_by', 'ended_at', 'outcome'])
+      .expression(
+        q
+          .selectFrom('tasks as t')
+          .select((eb) => [
+            uuidv7Sql(at).as('id'),
+            eb.val(workspaceId).as('workspace_id'),
+            eb.ref('t.sprint_id').as('sprint_id'),
+            eb.ref('t.id').as('task_id'),
+            eb.val(deletedAt).as('added_at'),
+            eb.val(actorUserId).as('added_by'),
+            eb.val(null).as('ended_at'),
+            eb.val(null).as('outcome'),
+          ])
+          .where(unindexed('t.workspace_id'), '=', workspaceId)
+          .where('t.story_id', '=', storyId)
+          .where('t.deleted_at', 'is', null)
+          // 終了したスプリントの中身は変えない（完了したストーリーの完了した配下は、行を足さずに残る）
+          .where('t.sprint_id', 'in', (eb) =>
+            eb
+              .selectFrom('sprints as open_sprint')
+              .select('open_sprint.id')
+              .where('open_sprint.workspace_id', '=', workspaceId)
+              .where('open_sprint.deleted_at', 'is', null)
+              .where('open_sprint.status', 'in', ['planned', 'active']),
+          )
+          .where((eb) => eb.exists(guardRow(q, context, root))),
+      ),
+  );
+}
+
 // 削除の batch() に並べる文。子の文、根の UPDATE、根の履歴の順。根の UPDATE は rootIndex 番目
 export function deleteStatements(
   db: OrganizationDb,
@@ -685,8 +791,14 @@ export function deleteStatements(
     children === 'keep'
       ? root.kind === 'epic'
         ? keepStoryStatements(db, context, root.id)
-        : keepTaskStatements(db, context, root.id)
+        : [
+            ...storySprintLeaveStatements(db, context, root),
+            keptCompletedLeaveStatement(db, context, root.id),
+            keptTaskEntryStatement(db, context, root.id),
+            ...keepTaskStatements(db, context, root.id),
+          ]
       : [
+          ...storySprintLeaveStatements(db, context, root),
           ...deleteTaskStatements(db, context, root),
           ...(root.kind === 'epic' ? deleteStoryStatements(db, context, root.id) : []),
         ];

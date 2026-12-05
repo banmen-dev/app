@@ -28,7 +28,7 @@ import {
 import { implement } from './implement.ts';
 import { findIssueByKey, issueKeyFields, issueKeyOf, issueKeyStatement } from './issue-key.ts';
 import { sprintRefColumns, sprintRefOf, type SprintRefRow } from './sprint-refs.ts';
-import { openSprint } from './sprint.ts';
+import { firstColumn, openSprint } from './sprint.ts';
 import { assertStartNotAfterDueOpen } from './start-on.ts';
 import {
   MAX_TIES,
@@ -82,16 +82,22 @@ async function rejectInvalidParent(db: OrganizationDb, workspaceId: string, pare
   throw new ApiError(404, 'not_found');
 }
 
-// 新しく親にする課題を読む。無ければ 404、完了していれば 409 の conflict
+// 新しく親にする課題を読む。無ければ 404、完了していれば 409 の conflict。
+// sprint_id は親の入っているスプリント（配下のサブタスクはこれに従う。#1932）
 async function readParentStory(db: OrganizationDb, workspaceId: string, storyId: string) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId).select([
+        'stories.id',
+        'stories.title',
+        'stories.completed_at',
+        'stories.sprint_id',
+      ]),
     ),
   );
   if (story === undefined) return rejectInvalidParent(db, workspaceId, storyId);
   if (story.completed_at !== null) throw new ApiError(409, 'conflict');
-  return { id: story.id, title: story.title };
+  return { id: story.id, title: story.title, sprintId: story.sprint_id };
 }
 
 // 作ったタスクを入れる先。スプリントは同じワークスペースの削除していない、始まっていないか進行中のもの（終了したものは 409 の closed）、
@@ -158,6 +164,13 @@ async function readSprintTarget(
   };
 }
 
+// 親のストーリーのスプリントへ作るときの置き場所。先頭の列（完了でない列のうち先頭）
+async function parentSprintPlacement(db: OrganizationDb, workspaceId: string, sprintId: string) {
+  const column = await db.first(db.statement((q) => firstColumn(q, workspaceId)));
+  if (column === undefined) throw new ApiError(404, 'not_found');
+  return { sprint_id: sprintId, column_id: column.id };
+}
+
 export const taskCreateOperation = implement(taskCreate, async ({ db, actor, workspace, input }) => {
   const actorUserId = actorUserIdOf(actor);
   const organizationId = db.organizationId;
@@ -186,8 +199,19 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
   const repository =
     input.repository_id === null ? null : await readRepositoryRef(db, workspaceId, input.repository_id);
 
+  // 配下のサブタスクのスプリントは親のストーリーに従う。親と違う入れ先は断り、入れ先を送らなければ親のスプリントの先頭の列の末尾に置く
+  if (parent !== null && input.sprint !== null && input.sprint.sprint_id !== parent.sprintId) {
+    await throwIfClosed(db, workspaceId);
+    throw new ApiError(409, 'conflict', { reason: 'in_story' });
+  }
+  const placeIn =
+    input.sprint !== null
+      ? input.sprint
+      : parent?.sprintId == null
+        ? null
+        : await parentSprintPlacement(db, workspaceId, parent.sprintId);
   // 入れ先のスプリントと列。読んで、断る場合は書く前に断る（書く文にも同じ条件を入れる）
-  const target = input.sprint === null ? null : await readSprintTarget(db, workspaceId, input.sprint);
+  const target = placeIn === null ? null : await readSprintTarget(db, workspaceId, placeIn);
 
   // 位置は親の配下（親なしなら、親のないタスク）の末尾。完了したタスクも並びに残っているので、それも含めた末尾に置く。
   // 同時に作ると同じ位置になりうる。同じ位置の行は id の順に並ぶ（同じミリ秒の中では作った順とは限らない）
@@ -251,10 +275,14 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
             .$if(assignee !== null, (qb) =>
               qb.where((eb) => eb.exists(activeMemberName(eb, organizationId, workspaceId, assignee!.id))),
             )
+            // 親は未完了で、読んだスプリントのまま（読んでから書くまでに親がスプリントを移ったら、配下を親と食い違わせない）
             .$if(parent !== null, (qb) =>
               qb.where((eb) =>
                 eb.exists(
-                  storyRow(eb, workspaceId, parent!.id).select('stories.id').where('stories.completed_at', 'is', null),
+                  storyRow(eb, workspaceId, parent!.id)
+                    .select('stories.id')
+                    .where('stories.completed_at', 'is', null)
+                    .where('stories.sprint_id', parent!.sprintId === null ? 'is' : '=', parent!.sprintId),
                 ),
               ),
             )
@@ -306,7 +334,7 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
                     ...(input.due_on === null ? {} : { due_on: [null, input.due_on] }),
                     ...(input.start_on === null ? {} : { start_on: [null, input.start_on] }),
                     ...(assignee === null ? {} : { assignee: [null, assignee] }),
-                    ...(parent === null ? {} : { story: [null, parent] }),
+                    ...(parent === null ? {} : { story: [null, { id: parent.id, title: parent.title }] }),
                     ...(category === null ? {} : { category: [null, category] }),
                     ...(repository === null ? {} : { repository: [null, repository] }),
                     ...(target === null
@@ -337,8 +365,9 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
         ),
     ),
     issueKeyStatement(db, workspaceId, 'tasks', taskId),
-    // スプリントの列に作ったら、入った行を足す（作った行がある = 入れ先の条件を通ったときだけ）。入れ込みと作成は同じ batch() で書く
-    ...(target === null
+    // スプリントの列に作ったら、入った行を足す（作った行がある = 入れ先の条件を通ったときだけ）。入れ込みと作成は同じ batch() で書く。
+    // 配下のサブタスクは行を持たない（入れる単位は親のストーリー）
+    ...(target === null || parent !== null
       ? []
       : [
           db.statement((q) =>
@@ -376,9 +405,13 @@ export const taskCreateOperation = implement(taskCreate, async ({ db, actor, wor
   if (inserted.changes === 0) {
     await throwIfClosed(db, workspaceId);
     // 親が消えていれば 404、完了していれば 409。親は無事なら、担当が外れたか区分かリポジトリが消えたので 404
-    if (parent !== null) await readParentStory(db, workspaceId, parent.id);
+    if (parent !== null) {
+      const latest = await readParentStory(db, workspaceId, parent.id);
+      // 親が別のスプリントへ移った。作り直せば親のスプリントに入る
+      if (latest.sprintId !== parent.sprintId) throw new ApiError(409, 'conflict', { reason: 'in_story' });
+    }
     // 入れ先が消えたか終了した、列が消えたか完了の列になった。読み直して理由どおりに断る
-    if (input.sprint !== null) await readSprintTarget(db, workspaceId, input.sprint);
+    if (placeIn !== null) await readSprintTarget(db, workspaceId, placeIn);
     throw new ApiError(404, 'not_found');
   }
   const key = keyResult.rows[0];
@@ -752,7 +785,14 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
             .on('categories.workspace_id', '=', workspaceId)
             .on('categories.deleted_at', 'is', null),
         )
+        .leftJoin('sprints', (join) =>
+          join
+            .onRef('sprints.id', '=', 'stories.sprint_id')
+            .on('sprints.workspace_id', '=', workspaceId)
+            .on('sprints.deleted_at', 'is', null),
+        )
         .select([
+          ...sprintRefColumns,
           'stories.id',
           'stories.epic_id',
           'stories.title',
@@ -875,6 +915,7 @@ export const backlogTreeOperation = implement(backlogTree, async ({ db, actor, w
       start_on: story.start_on,
       link_url: story.link_url,
       completed_at: story.completed_at,
+      sprint: sprintRefOf(story),
       category: storyCategories.get(story.id) ?? null,
       tasks: tasksByStory.get(story.id) ?? [],
       completed_task_count: Number(totals?.completed_count ?? 0),
@@ -1094,6 +1135,7 @@ async function readCompleteTarget(db: OrganizationDb, workspaceId: string, taskI
           'task_sources.review_cycle',
           'task_sources.review_revision',
           'tasks.id',
+          'tasks.story_id',
           'tasks.sprint_id',
           'tasks.column_id',
           'tasks.completed_at',
@@ -1115,13 +1157,16 @@ type CompleteTarget = NonNullable<Awaited<ReturnType<typeof readCompleteTarget>>
 
 // 完了にするタスクの置き場所と、完了で書くもの（docs/data-model.md の「書き込みの単位」の「タスクの完了」）。
 // - outside: スプリントの外。今のまま
-// - active: 進行中のスプリントの中。完了の列の末尾へ移し、完了の記録にスプリントと完了の前の列を入れる。sprint_entries は書かない
-// - planned: 始まっていないスプリントの中。スプリントから外し（sprint_entries を removed で閉じる）、スプリントの外の完了にする。
+// - active: 進行中のスプリントの中。完了の列の末尾へ移し、完了の記録にスプリントと完了の前の列を入れる。sprint_entries は書かない。
+//   始まっていないスプリントの中のストーリーの配下のサブタスクも同じに扱う（sprintStatus が planned）。配下のスプリントは親に従うので、
+//   完了でスプリントから外さない（#1932）
+// - planned: 始まっていないスプリントの中の親のないタスク。スプリントから外し（sprint_entries を removed で閉じる）、スプリントの外の完了にする。
 //   削除したスプリントを指すタスク（前の版に戻して作られうる）も同じに扱う（sprintDeleted が真）
 type Placement =
   | { kind: 'outside' }
   | {
       kind: 'active';
+      sprintStatus: 'active' | 'planned';
       sprintId: string;
       columnId: string | null;
       doneColumnId: string | null;
@@ -1132,10 +1177,12 @@ type Placement =
 async function placementOf(db: OrganizationDb, workspaceId: string, target: CompleteTarget): Promise<Placement> {
   const sprintId = target.sprint_id;
   if (sprintId === null) return { kind: 'outside' };
-  if (target.sprint_deleted_at !== null || target.sprint_status === 'planned') {
+  const childInPlanned =
+    target.story_id !== null && target.sprint_deleted_at === null && target.sprint_status === 'planned';
+  if (!childInPlanned && (target.sprint_deleted_at !== null || target.sprint_status === 'planned')) {
     return { kind: 'planned', sprintId, columnId: target.column_id, sprintDeleted: target.sprint_deleted_at !== null };
   }
-  if (target.sprint_status !== 'active') {
+  if (target.sprint_status !== 'active' && !childInPlanned) {
     // 終了したスプリントに残った未完了のタスク（終了で持ち越すので、ふつうは無い）は完了にしない
     await throwIfClosed(db, workspaceId);
     throw new ApiError(409, 'conflict');
@@ -1176,6 +1223,7 @@ async function placementOf(db: OrganizationDb, workspaceId: string, target: Comp
   const moving = doneColumnId !== null && doneColumnId !== target.column_id;
   return {
     kind: 'active',
+    sprintStatus: childInPlanned ? 'planned' : 'active',
     sprintId,
     columnId: target.column_id,
     doneColumnId: moving ? doneColumnId : null,
@@ -1217,7 +1265,9 @@ function completeStatements(db: OrganizationDb, context: CompleteContext) {
       .where('read_sprint.workspace_id', '=', workspaceId);
     if (inSprint!.kind === 'planned' && inSprint!.sprintDeleted)
       return sprint.where('read_sprint.deleted_at', 'is not', null);
-    return sprint.where('read_sprint.deleted_at', 'is', null).where('read_sprint.status', '=', inSprint!.kind);
+    return sprint
+      .where('read_sprint.deleted_at', 'is', null)
+      .where('read_sprint.status', '=', inSprint!.kind === 'active' ? inSprint!.sprintStatus : 'planned');
   };
 
   // 同期で依頼回が替わった後に、古い回として完了を記録しない。
@@ -1365,7 +1415,11 @@ function completeStatements(db: OrganizationDb, context: CompleteContext) {
               'tasks.completed_by as completed_by',
               'tasks.points as points',
               'tasks.assignee_user_id as assignee_user_id',
-              'tasks.sprint_id as sprint_id',
+              // 始まっていないスプリントの中の配下はスプリントに残るが、完了の記録はスプリントの外の完了にする
+              // （後でそのスプリントが終わっても、始まる前の完了がベロシティに入らないように。#1932）
+              placement.kind === 'active' && placement.sprintStatus === 'planned'
+                ? eb.val<string | null>(null).as('sprint_id')
+                : eb.ref('tasks.sprint_id').as('sprint_id'),
               eb.fn.coalesce('ec.id', 'sc.id', 'tc.id').as('category_id'),
               // 引き継いだ区分が月ごとに計上するときだけ入る。既定は完了した月（ワークスペースのタイムゾーン）
               eb
@@ -1570,12 +1624,80 @@ async function planTaskMove(
 async function readMoveParent(db: OrganizationDb, workspaceId: string, storyId: string, changing: boolean) {
   const story = await db.first(
     db.statement((q) =>
-      storyRow(q, workspaceId, storyId).select(['stories.id', 'stories.title', 'stories.completed_at']),
+      storyRow(q, workspaceId, storyId)
+        // 親が入っているスプリント。終了したか削除したスプリントの下へは移さない
+        .leftJoin('sprints', (join) =>
+          join.onRef('sprints.id', '=', 'stories.sprint_id').on('sprints.workspace_id', '=', workspaceId),
+        )
+        .select([
+          'stories.id',
+          'stories.title',
+          'stories.completed_at',
+          'stories.sprint_id',
+          'sprints.status as sprint_status',
+          'sprints.deleted_at as sprint_deleted_at',
+        ]),
     ),
   );
   if (story === undefined) return rejectInvalidParent(db, workspaceId, storyId);
   if (changing && story.completed_at !== null) throw moveConflict('parent_completed');
-  return { id: story.id, title: story.title };
+  // 完了を取り消したストーリーが終了したスプリントに残っていると、その下へ移したタスクは二度と動かせなくなる。
+  // 配下は親のスプリントに従うので、終了したか削除したスプリントに入っている親の下へは移さない（#1932）
+  if (
+    changing &&
+    story.sprint_id !== null &&
+    (story.sprint_status === 'closed' || story.sprint_status === null || story.sprint_deleted_at !== null)
+  ) {
+    throw moveConflict('sprint_closed');
+  }
+  return { id: story.id, title: story.title, sprintId: story.sprint_id };
+}
+
+// 変更の履歴に残すスプリントの形（{id, name}。名前が無ければ期間）
+async function sprintLogRef(db: OrganizationDb, workspaceId: string, sprintId: string | null) {
+  if (sprintId === null) return null;
+  const sprint = await db.first(
+    db.statement((q) =>
+      q
+        .selectFrom('sprints')
+        .select(['sprints.id', 'sprints.name', 'sprints.start_on', 'sprints.end_on'])
+        .where('sprints.id', '=', sprintId)
+        .where('sprints.workspace_id', '=', workspaceId),
+    ),
+  );
+  if (sprint === undefined) return null;
+  return { id: sprint.id, name: sprint.name ?? `${sprint.start_on}〜${sprint.end_on}` };
+}
+
+// 親を付け替えたときの、移すタスクの次のスプリントと列（#1932 の「親の付け替え」）。
+// - ストーリーの配下へ: 親のスプリントに従う。同じスプリントなら列と位置はそのまま、違うスプリントなら先頭の列の末尾、親がスプリントの外なら外す
+// - 親のないタスクへ: いたスプリントに単位として残り、列もそのまま（作業中のカードがボードから黙って消えないため）
+async function moveSprintPlan(
+  db: OrganizationDb,
+  workspaceId: string,
+  current: { sprint_id: string | null; column_id: string | null; column_position: string | null },
+  parent: { sprintId: string | null } | null,
+) {
+  const keep = { sprintId: current.sprint_id, columnId: current.column_id, position: current.column_position };
+  if (parent === null || parent.sprintId === current.sprint_id) return keep;
+  if (parent.sprintId === null) return { sprintId: null, columnId: null, position: null };
+  const sprintId = parent.sprintId;
+  const column = await db.first(db.statement((q) => firstColumn(q, workspaceId)));
+  if (column === undefined) throw new ApiError(404, 'not_found');
+  const last = await db.first(
+    db.statement((q) =>
+      q
+        .selectFrom('tasks')
+        .select('tasks.column_position')
+        .where('tasks.workspace_id', '=', workspaceId)
+        .where('tasks.sprint_id', '=', sprintId)
+        .where('tasks.column_id', '=', column.id)
+        .where('tasks.deleted_at', 'is', null)
+        .orderBy('tasks.column_position', 'desc')
+        .limit(1),
+    ),
+  );
+  return { sprintId, columnId: column.id, position: generateKeyBetween(last?.column_position ?? null, null) };
 }
 
 // 移すタスク。削除していないバックログのタスクで、今の親の題と区分の名前（履歴に残す）も読む
@@ -1597,6 +1719,9 @@ function movingTask(db: OrganizationDb, workspaceId: string, taskId: string) {
           'tasks.story_id',
           'tasks.completed_at',
           'tasks.category_id',
+          'tasks.sprint_id',
+          'tasks.column_id',
+          'tasks.column_position',
           'stories.title as story_title',
           'categories.name as category_name',
         ])
@@ -1633,6 +1758,15 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
       ? { id: current.category_id, name: current.category_name ?? '' }
       : null;
   const { plan, after } = await planTaskMove(db, workspaceId, parentId, taskId, afterId);
+  // 親を付け替えるときの、次のスプリントと列。配下のサブタスクのスプリントは親のストーリーの写し（#1932）
+  const next = parentChanged ? await moveSprintPlan(db, workspaceId, current, parent) : null;
+  const sprintChanged = next !== null && next.sprintId !== current.sprint_id;
+  const sprintChange = sprintChanged
+    ? [await sprintLogRef(db, workspaceId, current.sprint_id), await sprintLogRef(db, workspaceId, next.sprintId)]
+    : null;
+  // 入る単位の行の付け外し。親のないタスクがストーリーの下へ入るなら自分の行を閉じ、配下が親のないタスクになってスプリントに残るなら行を足す
+  const closesEntry = parentChanged && parentId !== null && current.story_id === null && current.sprint_id !== null;
+  const opensEntry = parentChanged && parentId === null && current.story_id !== null && current.sprint_id !== null;
 
   const at = now();
   const updatedAt = at.toISOString();
@@ -1659,6 +1793,9 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
           updated_at: updatedAt,
           // 区分は親のないタスクにだけ入る。ストーリーの下へ移したら空にする
           ...(parentId === null ? {} : { category_id: null }),
+          ...(next === null
+            ? {}
+            : { sprint_id: next.sprintId, column_id: next.columnId, column_position: next.position }),
         })
         .where('id', '=', taskId)
         .where('workspace_id', '=', workspaceId)
@@ -1669,13 +1806,28 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
         .$if(guardsCategory, (qb) =>
           qb.where('category_id', current.category_id === null ? 'is' : '=', current.category_id),
         )
+        // 親を付け替えるときは、読んだスプリントと列のまま（次のスプリントと列は、読んだ値から決めた）
+        .$if(next !== null, (qb) =>
+          qb
+            .where('sprint_id', current.sprint_id === null ? 'is' : '=', current.sprint_id)
+            .where('column_id', current.column_id === null ? 'is' : '=', current.column_id),
+        )
         .where((eb) => eb.exists(openWorkspace(q, organizationId, workspaceId)))
         .$if(parentId !== null, (qb) =>
           qb.where((eb) =>
             eb.exists(
               storyRow(q, workspaceId, parentId!)
                 .select('stories.id')
-                .$if(parentChanged, (sb) => sb.where('stories.completed_at', 'is', null)),
+                .$if(parentChanged, (sb) =>
+                  sb
+                    .where('stories.completed_at', 'is', null)
+                    // 読んだ親のスプリントのまま（読んでから書くまでに親が移ったら、配下を親と食い違わせない）
+                    .where('stories.sprint_id', parent!.sprintId === null ? 'is' : '=', parent!.sprintId)
+                    // 親のスプリントは、削除していない始まっていないか進行中のもの
+                    .$if(parent!.sprintId !== null, (pb) =>
+                      pb.where((eb) => eb.exists(openSprint(q, workspaceId, parent!.sprintId!))),
+                    ),
+                ),
             ),
           ),
         )
@@ -1726,13 +1878,53 @@ export const taskMoveOperation = implement(taskMove, async ({ db, actor, workspa
                         JSON.stringify({
                           story: [
                             current.story_id === null ? null : { id: current.story_id, title: current.story_title },
-                            parent,
+                            parent === null ? null : { id: parent.id, title: parent.title },
                           ],
                           ...(clearedCategory === null ? {} : { category: [clearedCategory, null] }),
+                          ...(sprintChange === null ? {} : { sprint: sprintChange }),
                         }),
                       )
                       .as('changes_json'),
                     eb.val(updatedAt).as('created_at'),
+                  ])
+                  .where((eb) => eb.exists(moved(q))),
+              ),
+          ),
+        ]
+      : []),
+    // 親のないタスクがストーリーの下へ入った。入る単位はストーリーになるので、自分の行を removed で閉じる
+    ...(closesEntry
+      ? [
+          db.statement((q) =>
+            q
+              .updateTable('sprint_entries')
+              .set({ ended_at: updatedAt, outcome: 'removed' })
+              .where('workspace_id', '=', workspaceId)
+              .where('task_id', '=', taskId)
+              .where('sprint_id', '=', current.sprint_id!)
+              .where('ended_at', 'is', null)
+              .where((eb) => eb.exists(moved(q))),
+          ),
+        ]
+      : []),
+    // 配下が親のないタスクになってスプリントに残った。単位として入った行を足す
+    ...(opensEntry
+      ? [
+          db.statement((q) =>
+            q
+              .insertInto('sprint_entries')
+              .columns(['id', 'workspace_id', 'sprint_id', 'task_id', 'added_at', 'added_by', 'ended_at', 'outcome'])
+              .expression(
+                q
+                  .selectNoFrom((eb) => [
+                    eb.val(uuidv7(at)).as('id'),
+                    eb.val(workspaceId).as('workspace_id'),
+                    eb.val(current.sprint_id!).as('sprint_id'),
+                    eb.val(taskId).as('task_id'),
+                    eb.val(updatedAt).as('added_at'),
+                    eb.val(actorUserId).as('added_by'),
+                    eb.val(null).as('ended_at'),
+                    eb.val(null).as('outcome'),
                   ])
                   .where((eb) => eb.exists(moved(q))),
               ),

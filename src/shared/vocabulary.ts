@@ -1214,6 +1214,7 @@ export const dictionary = defineDictionary({
   moveFailed: '移せませんでした。一覧を読み直します',
   moveConflict: 'ほかの画面で変わったため、移せませんでした。一覧を読み直します',
   moveParentDone: '{done}した{story}の下へは移せません。一覧を読み直します',
+  moveParentSprintClosed: '終了したか削除した{sprint}に入っている{story}の下へは移せません。一覧を読み直します',
   // 動かした行か、直前の行か、親が見つからなかった（404）。どれが消えたかは分からない
   moveGone: '一覧が変わったため移せませんでした。一覧を読み直します',
   subtaskCannotHaveChildren: '{task}の下には{task}を置けません。',
@@ -2609,6 +2610,7 @@ export const dictionary = defineDictionary({
   taskRestoreForbidden: '削除した人と、作った人と{leader}だけが取り消せます',
   taskRestoreGone: '取り消せませんでした。ほかの画面で変わったため、一覧を読み直します',
   taskRestoreParentCompleted: '親の{story}が{done}しているため、戻せませんでした',
+  taskRestoreSprintClosed: '親の{story}が終了したか削除した{sprint}に入っているため、戻せませんでした',
   // エピックとストーリーの削除（ダイアログの下のボタンと、配下の扱いを選ぶ確認。TreeDeleteDialog）。
   // 削除できる人、確認の本文と結び、送っている間、失敗の文はタスクの削除と同じ言葉を使う
   epicDelete: 'この{epic}を削除する',
@@ -2863,7 +2865,7 @@ export const dictionary = defineDictionary({
   sprintTaskAddOpenLabel: '{backlog}から入れる: {sprint}「{label}」',
   sprintTaskAddTitle: '{sprint}「{label}」に入れる',
   sprintTaskAddHint:
-    '{story}を選ぶと、配下の未完了の{task}をまとめて入れます。ほかの{sprint}に入っている{task}は、こちらへ移します。',
+    '{story}を選ぶと、配下の{task}ごと入れます。配下の{task}だけを選ぶことはできません。ほかの{sprint}に入っているものは、こちらへ移します。',
   sprintTaskAddStoryMeta: '未完了の{task} {count} 件',
   sprintTaskAddRootTasks: '親のない{task}',
   sprintTaskAddInSprint: '{sprint}「{label}」から移します',
@@ -2880,11 +2882,15 @@ export const dictionary = defineDictionary({
   sprintTaskAddCompleted: '{done}済みの{task}は入れられません。一覧を読み直します',
   sprintTaskAddGone: '{task}か{sprint}が見つかりません。一覧を読み直します',
   sprintTaskAddFailed: '入れられませんでした。もう一度試してください',
+  sprintTaskInStory: '{story}の配下の{task}は、{story}ごと出し入れします。一覧を読み直します',
   sprintTaskTreeFailed: '{backlog}を読み込めませんでした',
   sprintTaskRemoveLabel: '外す: {title}',
   sprintTaskRemove: '外す',
   sprintTaskRemoving: '外しています',
   sprintTaskRemoved: '「{title}」を外しました',
+  // 配下のサブタスクの行の外す口は、親のストーリーを配下ごと外す（#1932）
+  sprintStoryRemoveLabel: '{story}ごと外す: {title}',
+  sprintStoryRemove: '{story}ごと外す',
   sprintTaskRemoveCompleted: '{done}済みの{task}は外せません。外すには、先に{done}を戻してください。一覧を読み直します',
   sprintTaskRemoveGone: 'この{task}はもう入っていません。一覧を読み直します',
   sprintTaskRemoveFailed: '外せませんでした。もう一度試してください',
