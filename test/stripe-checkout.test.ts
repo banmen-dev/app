@@ -223,6 +223,8 @@ describe('完了条件: 組織の管理者が Checkout を作る（organization-
     });
     // 顧客が結ばれていなければ customer を送らない（Checkout が作る）
     expect(sent!.form.has('customer')).toBe(false);
+    // Stripe の API の版 2026-09-30.endive 以降は payment_method_types を 400 で断るので、前の名前を送らない
+    expect(sent!.form.has('payment_method_types[0]')).toBe(false);
     expect(sent!.headers.get('Idempotency-Key')).toBe(`checkout:${organization.id}:team:monthly:admin:new:${MINUTE}`);
 
     // 支払いが済むまで契約も上限もお試しも変えない（反映は webhook）
