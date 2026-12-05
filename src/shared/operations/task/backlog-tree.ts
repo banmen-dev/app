@@ -47,6 +47,8 @@ export const backlogStorySchema = storyDetailSchema
     category: definitionRefSchema.nullable(),
     // 完了した日時。完了したストーリーは、タスクの親に選べない
     completed_at: z.string().nullable(),
+    // 入っているスプリント（削除していないもの）。入っていなければ null。配下のサブタスクも同じスプリントに入る（#1932）
+    sprint: sprintRefSchema.nullable().optional(),
     // 配下の未完了のタスク（position の順）
     tasks: z.array(backlogTaskSchema),
     // 配下の完了したタスクの件数。行は返さない

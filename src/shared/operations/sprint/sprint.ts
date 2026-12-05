@@ -29,10 +29,12 @@ export const sprintRefSchema = z.object({
 export type SprintRef = z.output<typeof sprintRefSchema>;
 
 // 計画の画面のスプリントの行に並べる、入っているタスクの1行（列の順、その中の column_position、id の順）。
-// 完了したタスク（進行中のスプリントの中で完了したもの）も並べ、completed_at で見分ける（外す口を出さない）
+// 完了したタスク（進行中のスプリントの中で完了したもの）も並べ、completed_at で見分ける（外す口を出さない）。
+// story は親のストーリー。配下のサブタスクはストーリーごと入るので、外す口はストーリーを外す（#1932）
 export const sprintTaskSchema = z.object({
   id: z.string(),
   title: z.string(),
+  story: z.object({ id: z.string(), title: z.string() }).nullable(),
   points: z.number().int().nullable(),
   assignee: z.object({ id: z.string(), name: z.string() }).nullable(),
   completed_at: z.string().nullable(),
@@ -88,6 +90,18 @@ export const sprintBoardColumnSchema = z.object({
 
 export type SprintBoardColumn = z.output<typeof sprintBoardColumnSchema>;
 
+// スプリントの画面（sprint-board）が読む、スプリントに入っているストーリー（配下のサブタスクが0件のものも含む。
+// 課題の種類のストーリー、バグ、タスク）。並びは stories.position、id の順
+export const sprintBoardStorySchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  issue_key: z.string().nullable().optional(),
+  issue_type: issueTypeSchema,
+  completed_at: z.string().nullable(),
+});
+
+export type SprintBoardStory = z.output<typeof sprintBoardStorySchema>;
+
 // 一覧（sprint-list）の行。スプリントの項目に、入っているタスクを足したもの
 export const sprintPlanSchema = sprintSummarySchema.extend({ tasks: z.array(sprintTaskSchema) });
 
@@ -109,8 +123,9 @@ export function sprintConflictReasonOf(details: unknown): SprintConflictReason |
 
 // タスクの出し入れ（sprint-task-add、sprint-task-remove）を 409 の conflict で断った理由（details.reason）。
 // closed は終了したスプリントへ入れようとした、または終了したスプリントから外そうとした（終了したスプリントの中身は変えない）、
-// completed は完了したタスクを入れようとした、または外そうとした（外すときは、先に完了を戻す）
-export const sprintTaskConflictReasons = ['closed', 'completed'] as const;
+// completed は完了したタスクかストーリーを入れようとした、または外そうとした（外すときは、先に完了を戻す）、
+// in_story はストーリーの配下のサブタスクを1つだけ入れようとした、または外そうとした（配下は親のストーリーごと出し入れする。#1932）
+export const sprintTaskConflictReasons = ['closed', 'completed', 'in_story'] as const;
 export type SprintTaskConflictReason = (typeof sprintTaskConflictReasons)[number];
 
 export function sprintTaskConflictReasonOf(details: unknown): SprintTaskConflictReason | undefined {

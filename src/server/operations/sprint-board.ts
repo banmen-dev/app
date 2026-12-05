@@ -37,7 +37,7 @@ function columnConflict(reason: ColumnMoveConflictReason): ApiError {
 export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, workspace }) => {
   const organizationId = db.organizationId;
   const workspaceId = workspace.workspaceId;
-  const [workspaceResult, sprintResult, columnsResult, tasksResult] = await db.batch([
+  const [workspaceResult, sprintResult, columnsResult, tasksResult, storiesResult] = await db.batch([
     db.statement((q) =>
       q
         .selectFrom('workspaces')
@@ -148,6 +148,17 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
         .orderBy('tasks.column_position')
         .orderBy('tasks.id'),
     ),
+    // 進行中のスプリントに入っているストーリー（配下が0件のものも。stories_sprint_fk の索引で引く）
+    db.statement((q) =>
+      q
+        .selectFrom('stories')
+        .select(['stories.id', 'stories.title', 'stories.issue_number', 'stories.issue_type', 'stories.completed_at'])
+        .where('stories.sprint_id', '=', activeSprint(q, workspaceId))
+        .where('stories.workspace_id', '=', workspaceId)
+        .where('stories.deleted_at', 'is', null)
+        .orderBy('stories.position')
+        .orderBy('stories.id'),
+    ),
   ] as const);
 
   const settings = workspaceResult.rows[0];
@@ -155,7 +166,7 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
   const today = todayIn(settings.timezone);
   const sprintRow = sprintResult.rows[0];
   const weekStart = settings.week_start;
-  if (sprintRow === undefined) return { sprint: null, columns: [], today, week_start: weekStart };
+  if (sprintRow === undefined) return { sprint: null, columns: [], stories: [], today, week_start: weekStart };
 
   const firstOpenId = columnsResult.rows.find((column) => column.is_done === 0)?.id;
   const knownIds = new Set(columnsResult.rows.map((column) => column.id));
@@ -222,7 +233,14 @@ export const sprintBoardOperation = implement(sprintBoard, async ({ db, actor, w
     wip_limit: column.is_done === 1 ? null : column.wip_limit,
     tasks: cardsByColumn.get(column.id) ?? [],
   }));
-  return { sprint: summaryOf(sprintRow), columns, today, week_start: weekStart };
+  const stories = storiesResult.rows.map((row) => ({
+    id: row.id,
+    title: row.title,
+    ...issueKeyFields(settings.issue_prefix, row.issue_number),
+    issue_type: issueTypeSchema.parse(row.issue_type),
+    completed_at: row.completed_at,
+  }));
+  return { sprint: summaryOf(sprintRow), columns, stories, today, week_start: weekStart };
 });
 
 // 引き継ぎを解いた区分（task-edit.ts の categoryOf と同じ順）。親のあるタスクは親のエピック、親のストーリーの順に引き継ぎ、

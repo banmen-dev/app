@@ -96,25 +96,27 @@ test('一般のメンバーには、スプリントと入っているタスク�
   const firstPlanned = seedSprintLabel(14, 27);
   await expect(page.locator('.lane-title')).toHaveText([firstPlanned, '年末の仕上げ']);
   await expect(page.locator('.lane-sub').first()).toContainText('14 日');
-  // seed の先のスプリントには、ストーリーの下のタスクが1件ずつ入っている
+  // seed の名前の無いスプリントにはストーリーが1件入っていて、配下のタスクが並ぶ。「年末の仕上げ」は空
   await expect(page.locator('.lane').first().locator('.lane-row a')).toHaveText([
-    '失効予定のポイントを知らせる文面を決める',
+    '一次回答のテンプレートを10件書く',
+    '回答までにかかる時間を測る',
   ]);
-  await expect(page.locator('.lane').nth(1).locator('.lane-row a')).toHaveText(['回答までにかかる時間を測る']);
-  await expect(page.locator('.lane-sub').first()).toContainText('1 件・2 pt');
-  await expect(page.getByRole('button', { name: '外す: 回答までにかかる時間を測る' })).toBeVisible();
+  await expect(page.locator('.lane').nth(1).locator('.lane-row')).toHaveCount(0);
+  await expect(page.locator('.lane-sub').first()).toContainText('2 件・3 pt');
+  // ストーリーの下のタスクの行からは、ストーリーごと外す
+  await expect(page.getByRole('button', { name: 'ストーリーごと外す: 問い合わせの一次回答を早くする' })).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'バックログから入れる: スプリント「年末の仕上げ」' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'スプリントを作る' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^直す/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^削除する/ })).toHaveCount(0);
-  await page.getByRole('link', { name: '失効予定のポイントを知らせる文面を決める', exact: true }).click();
+  await page.getByRole('link', { name: '一次回答のテンプレートを10件書く', exact: true }).click();
   const drawer = page.getByRole('dialog');
   await expect(drawer.locator('.props dd').filter({ hasText: firstPlanned })).toHaveText(
     new RegExp(`^${firstPlanned}\\s*計画の画面で出し入れします$`),
   );
 });
 
-test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し、始まっていないスプリントの中で完了にすると外れる', async ({
+test('スクラムの言葉: ストーリーごとと親のないタスクを入れ、ストーリーごと外し、始まっていないスプリントの中で完了にすると外れる', async ({
   page,
   context,
   baseURL,
@@ -146,22 +148,21 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
   await addButton.click();
   const picker = page.getByRole('dialog', { name: 'スプリント「第1回」に入れる' });
   const list = picker.getByRole('group', { name: '入れるサブタスク' });
-  // ストーリーの見出しと、その下の2件、親のないタスクの1件。同じタスクを二度描かない
-  await expect(list.getByRole('checkbox')).toHaveCount(4);
+  // 選べるのはストーリーの見出しと親のないタスク。ストーリーの下のタスクは1件ずつ選べず、名前だけが並ぶ（#1932）
+  await expect(list.getByRole('checkbox')).toHaveCount(2);
+  await expect(list.getByText('フォームを置く')).toBeVisible();
+  await expect(list.getByText('送信を確かめる')).toBeVisible();
   await expect(picker.getByRole('button', { name: '入れる', exact: true })).toBeVisible();
   const story = list.getByRole('checkbox', { name: /^ログインを作り直す/ });
-  const form = list.getByRole('checkbox', { name: /^フォームを置く/ });
-  const send = list.getByRole('checkbox', { name: /^送信を確かめる/ });
   const search = picker.getByRole('searchbox', { name: 'サブタスクとストーリーのタイトルで絞る' });
-  // 絞っている間の見出しは、見えている配下だけを選ぶ
+  // 配下のタイトルで絞っても、ストーリーの見出しが出て選べる
   await search.fill('送信');
-  await expect(list.getByRole('checkbox')).toHaveCount(2);
+  await expect(list.getByRole('checkbox')).toHaveCount(1);
   await story.check();
   // 新しいワークスペースの決まった欄は書かれていないが、選んだ件数に未記入の件数は添えない（#1263）
   await expect(picker.locator('.pick-count')).toHaveText('1 件を選んでいます');
   await search.fill('');
-  await expect(send).toBeChecked();
-  await expect(form).not.toBeChecked();
+  await expect(story).toBeChecked();
   // 検索欄で Enter を押しても送らない（選んだものが入ってしまわない）
   let adds = 0;
   page.on('request', (request) => {
@@ -171,26 +172,17 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
   await expect(picker).toBeVisible();
   await expect(picker.locator('.callout')).toHaveCount(0);
   expect(adds).toBe(0);
-  await send.uncheck();
-  // 見出しを選ぶと配下がまとめて選ばれ、1件外すと見出しは一部だけの印（indeterminate）になる
-  await story.check();
-  await expect(form).toBeChecked();
-  await expect(send).toBeChecked();
-  await form.uncheck();
-  expect(await story.evaluate((node) => (node as HTMLInputElement).indeterminate)).toBe(true);
-  await form.check();
-  expect(await story.evaluate((node) => (node as HTMLInputElement).indeterminate)).toBe(false);
-  await expect(story).toBeChecked();
   // タイトルで絞る。絞っても選んだものは残る
-  await picker.getByRole('searchbox', { name: 'サブタスクとストーリーのタイトルで絞る' }).fill('ヘルプ');
+  await search.fill('ヘルプ');
   await expect(list.getByRole('checkbox')).toHaveCount(1);
   await list.getByRole('checkbox', { name: /^ヘルプを書く/ }).check();
-  await expect(picker.locator('.pick-count')).toHaveText('3 件を選んでいます');
-  await picker.getByRole('searchbox', { name: 'サブタスクとストーリーのタイトルで絞る' }).fill('');
-  await picker.getByRole('button', { name: '3 件入れる' }).click();
+  await expect(picker.locator('.pick-count')).toHaveText('2 件を選んでいます');
+  await search.fill('');
+  await picker.getByRole('button', { name: '2 件入れる' }).click();
   await expect(picker).toBeHidden();
-  await expect(page.getByRole('status').filter({ hasText: '3 件入れました' })).toBeVisible();
-  await expect(page.locator('.lane-row a')).toHaveText(['フォームを置く', '送信を確かめる', 'ヘルプを書く']);
+  await expect(page.getByRole('status').filter({ hasText: '2 件入れました' })).toBeVisible();
+  // ストーリーを入れると配下のタスクがすべて入る。親のないタスク、ストーリーの配下の順に末尾へ並ぶ
+  await expect(page.locator('.lane-row a')).toHaveText(['ヘルプを書く', 'フォームを置く', '送信を確かめる']);
   await expect(page.locator('.lane-sub')).toContainText('3 件・0 pt');
 
   // もう入れられるタスクが無い
@@ -201,15 +193,9 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
   await picker.getByRole('button', { name: 'やめる' }).click();
   await expect(picker).toBeHidden();
 
-  // 1件外す。行が消え、同じスプリントの「バックログから入れる」へフォーカスが移る
-  await page.getByRole('button', { name: '外す: ヘルプを書く' }).click();
-  await expect(page.getByRole('status').filter({ hasText: '「ヘルプを書く」を外しました' })).toBeVisible();
-  await expect(page.locator('.lane-row a')).toHaveText(['フォームを置く', '送信を確かめる']);
-  await expect(addButton).toBeFocused();
-
-  // 行から詳細を開くと、入っているスプリントが出る。完了にすると、始まっていないスプリントから外れてバックログに戻る
-  await page.locator('.lane-row').getByRole('link', { name: 'フォームを置く' }).click();
-  const drawer = page.getByRole('dialog', { name: 'フォームを置く' });
+  // 親のないタスクの行から詳細を開くと、入っているスプリントが出る。完了にすると、始まっていないスプリントから外れてバックログに戻る
+  await page.locator('.lane-row').getByRole('link', { name: 'ヘルプを書く' }).click();
+  const drawer = page.getByRole('dialog', { name: 'ヘルプを書く' });
   await expect(drawer.locator('.props')).toContainText('第1回');
   await expect(drawer.locator('.props')).toContainText('計画の画面で出し入れします');
   await drawer.getByRole('button', { name: '完了にする' }).click();
@@ -217,19 +203,22 @@ test('スクラムの言葉: ストーリーごとと1件ずつ入れ、外し�
     page.getByRole('status').filter({ hasText: 'サブタスクを完了にしました。始まっていないスプリントから外れました' }),
   ).toBeVisible();
   await expect(drawer.locator('.props')).not.toContainText('第1回');
-  await expect(page.locator('.lane-row a')).toHaveText(['送信を確かめる']);
+  await expect(page.locator('.lane-row a')).toHaveText(['フォームを置く', '送信を確かめる']);
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();
 
-  // バックログの木の行にも、入っているスプリントの名前が出る
+  // ストーリーの下のタスクの行からは、ストーリーごと外す。行が消え、同じスプリントの「バックログから入れる」へフォーカスが移る
+  await expect(page.getByRole('button', { name: '外す: フォームを置く' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'ストーリーごと外す: ログインを作り直す' }).first().click();
+  await expect(page.getByRole('status').filter({ hasText: '「ログインを作り直す」を外しました' })).toBeVisible();
+  await expect(page.locator('.lane-row')).toHaveCount(0);
+  await expect(addButton).toBeFocused();
+
+  // 外した配下のタスクには、バックログの木の行でスプリントの印が出ない
   await page.getByRole('link', { name: 'バックログ' }).click();
   // 新しいワークスペースには決まった欄が1つあり、どのタスクも書かれていないが、「詳細 未記入」の印は出さない（#1263）
-  await expect(page.locator('.entry', { hasText: '送信を確かめる' }).locator('.entry-meta .chip')).toHaveText([
-    'スプリント：第1回',
-  ]);
-  // スプリントから外した「ヘルプを書く」には、印が1つも無い
-  await expect(page.locator('.entry', { hasText: 'ヘルプを書く' })).toHaveCount(1);
-  await expect(page.locator('.entry', { hasText: 'ヘルプを書く' }).locator('.entry-meta .chip')).toHaveCount(0);
+  await expect(page.locator('.entry', { hasText: '送信を確かめる' })).toHaveCount(1);
+  await expect(page.locator('.entry', { hasText: '送信を確かめる' }).locator('.entry-meta .chip')).toHaveCount(0);
   expect(await collect()).toEqual([]);
 });
 
@@ -316,7 +305,7 @@ test('スクラムの言葉: スプリントが無いときは空の状態を出
 });
 
 // seed の受託開発チームには、終了したスプリントが4つある（夏の仕上げ 6 pt、延長した 9月の追い込み 13 pt、秋の準備 8 pt、秋の立ち上げ 7 pt）。
-// 延長した回を除いた新しい3つの平均は 7 pt。先のスプリントは名前の無いもの（2 pt）と「年末の仕上げ」（未見積もり 1 件）
+// 延長した回を除いた新しい3つの平均は 7 pt。先のスプリントは名前の無いもの（3 pt、未見積もり 1 件）と空の「年末の仕上げ」
 test('ベロシティは延長した回を除いた直近3回の平均で、先のスプリントの棒と未見積もりの件数、エピックごとの残りが並ぶ', async ({
   page,
   context,
@@ -348,9 +337,9 @@ test('ベロシティは延長した回を除いた直近3回の平均で、先�
 
   // 先のスプリントごとの棒。入れたポイントがベロシティ以下なら、赤の棒も超過の印も出ない。未見積もりは件数で出す
   const first = page.locator('.lane').first();
-  await expect(first.locator('.lane-fill-text')).toContainText('入れた 2 pt');
+  await expect(first.locator('.lane-fill-text')).toContainText('入れた 3 pt');
   await expect(first.locator('.lane-fill-text')).toContainText('ベロシティ 7');
-  await expect(first.locator('.lane-fill-bar')).toHaveAttribute('aria-label', '入れた 2 pt、ベロシティ 7 pt');
+  await expect(first.locator('.lane-fill-bar')).toHaveAttribute('aria-label', '入れた 3 pt、ベロシティ 7 pt');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(first.locator('.lane-fill-bar > span')).toHaveCSS('transition-property', 'transform, background-color');
   await expect(first.locator('.lane-fill-bar > span')).toHaveCSS('transition-duration', '0.12s, 0.12s');
@@ -359,10 +348,10 @@ test('ベロシティは延長した回を除いた直近3回の平均で、先�
       const track = element.getBoundingClientRect();
       return element.querySelector('span')!.getBoundingClientRect().width / track.width;
     }),
-  ).toBeCloseTo(2 / (7 * 1.15), 3);
+  ).toBeCloseTo(3 / (7 * 1.15), 3);
   await expect(first.locator('.lane-fill-bar.is-over, [data-lane-over]')).toHaveCount(0);
-  await expect(first.locator('[data-lane-unestimated]')).toHaveCount(0);
-  await expect(page.locator('.lane').nth(1).locator('[data-lane-unestimated]')).toHaveText('未見積もり 1 件');
+  await expect(first.locator('[data-lane-unestimated]')).toHaveText('未見積もり 1 件');
+  await expect(page.locator('.lane').nth(1).locator('[data-lane-unestimated]')).toHaveCount(0);
 
   // エピックごとの残り。完了していないエピックが、題（エピックの画面へのリンク）、残り、進み、期日で並ぶ
   const row = page.locator('[data-plan-epic]');
@@ -407,7 +396,7 @@ test('入れたポイントがベロシティを上回るスプリントは、�
   );
   await expect(page.locator('.velocity, .bars')).toHaveCount(0);
   await expect(page.locator('.lane').first().locator('.lane-fill-bar')).toHaveCount(0);
-  await expect(page.locator('.lane').first().locator('.lane-fill-text')).toContainText('入れた 2 pt');
+  await expect(page.locator('.lane').first().locator('.lane-fill-text')).toContainText('入れた 3 pt');
   await expect(page.locator('.page-head .tally').getByText('ベロシティ（pt）')).toHaveCount(0);
 });
 

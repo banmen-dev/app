@@ -15,6 +15,7 @@ export {
   jsonPairLookup,
   jsonPairRows,
   sprintLeftLogSql,
+  sprintMovedLogSql,
   taskArchiveLogSql,
   sprintLogRefSql,
 } from './json-list.ts';

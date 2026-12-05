@@ -31,6 +31,11 @@ export function sprintLeftLogSql(alias: string): RawBuilder<string> {
   return sql<string>`json_object('sprint', json_array(${sprintLogRefSql(alias)}, null))`;
 }
 
+// スプリントを移った変更の履歴（{"sprint": [前, 後]}、JSON）。前と後は prev と next の表の今の名前（sprintLogRefSql）
+export function sprintMovedLogSql(prev: string, next: string): RawBuilder<string> {
+  return sql<string>`json_object('sprint', json_array(${sprintLogRefSql(prev)}, ${sprintLogRefSql(next)}))`;
+}
+
 // アーカイブへ移す履歴（{"story": [{id, title}, null], "sprint": [{id, name}, null], "tray": [前, "archive"]}、JSON）。
 // 外した親（別名 st の stories）とスプリント（別名 sp の sprints）は、書く時点の題と名前を引く。無ければその鍵は置かない。tray は別名 t の tasks の今の置き場所
 export function taskArchiveLogSql(): RawBuilder<string> {

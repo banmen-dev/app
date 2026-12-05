@@ -1,4 +1,5 @@
 // 削除したタスクを戻す（task-restore）。docs/data-model.md の「書き込みの単位」の「タスクの削除の取り消し」
+import { generateKeyBetween } from 'fractional-indexing';
 import { now } from '../../shared/clock.ts';
 import {
   taskRestore,
@@ -9,6 +10,7 @@ import { previousStatementChanged, tailPosition, unindexed, type OrganizationDb 
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { implement } from './implement.ts';
+import { doneColumn, firstColumn } from './sprint.ts';
 import {
   activeMemberName,
   actorUserIdOf,
@@ -66,6 +68,7 @@ async function readDeletable(db: OrganizationDb, workspaceId: string, taskId: st
           'stories.title as story_title',
           'stories.deleted_at as story_deleted_at',
           'stories.completed_at as story_completed_at',
+          'stories.sprint_id as story_sprint_id',
           'assignee.name as assignee_name',
           'cat.name as category_name',
           'cat.deleted_at as category_deleted_at',
@@ -108,6 +111,41 @@ function blockOf(row: Readout): TaskRestoreConflictReason | null {
 // 履歴の値は、担当、区分、リポジトリは task-update と同じ {id, name}、ストーリーは task-move、tree-delete と同じ {id, title}
 const refOf = (id: string, name: string | null) => ({ id, name: name ?? '' });
 const storyRefOf = (id: string, title: string | null) => ({ id, title: title ?? '' });
+
+// 戻した配下を親のスプリントへ置く場所。列は未完了なら先頭の完了でない列、完了していれば完了の列
+async function restorePlacement(db: OrganizationDb, workspaceId: string, sprintId: string, completed: boolean) {
+  const [sprintResult, columnResult] = await db.batch([
+    db.statement((q) =>
+      q
+        .selectFrom('sprints')
+        .select(['sprints.id', 'sprints.name', 'sprints.start_on', 'sprints.end_on'])
+        .where('sprints.id', '=', sprintId)
+        .where('sprints.workspace_id', '=', workspaceId),
+    ),
+    db.statement((q) => (completed ? doneColumn(q, workspaceId) : firstColumn(q, workspaceId))),
+  ] as const);
+  const sprint = sprintResult.rows[0];
+  const column = columnResult.rows[0];
+  if (sprint === undefined || column === undefined) throw new ApiError(409, 'conflict', { reason: 'changed' });
+  const last = await db.first(
+    db.statement((q) =>
+      q
+        .selectFrom('tasks')
+        .select('tasks.column_position')
+        .where('tasks.workspace_id', '=', workspaceId)
+        .where('tasks.sprint_id', '=', sprintId)
+        .where('tasks.column_id', '=', column.id)
+        .where('tasks.deleted_at', 'is', null)
+        .orderBy('tasks.column_position', 'desc')
+        .limit(1),
+    ),
+  );
+  return {
+    sprintRef: { id: sprint.id, name: sprint.name ?? `${sprint.start_on}〜${sprint.end_on}` },
+    columnId: column.id,
+    position: generateKeyBetween(last?.column_position ?? null, null),
+  };
+}
 
 export const taskRestoreOperation = implement(taskRestore, async ({ db, actor, workspace, input }) => {
   const actorUserId = actorUserIdOf(actor);
@@ -177,6 +215,12 @@ export const taskRestoreOperation = implement(taskRestore, async ({ db, actor, w
       : {}),
   };
 
+  // 親のストーリーがスプリントに入っていれば、戻した配下も同じスプリントに入れる（配下のスプリントは親の写し。#1932）。
+  // 未完了なら先頭の列、完了していれば完了の列の、そのスプリントでの末尾
+  const parentSprintId = parentDeleted ? null : task.story_sprint_id;
+  const placement = parentSprintId === null ? null : await restorePlacement(db, workspaceId, parentSprintId, completed);
+  if (placement !== null) changes.sprint = [null, placement.sprintRef];
+
   const at = now();
   const restoredAt = at.toISOString();
   const results = await db.batch([
@@ -207,6 +251,13 @@ export const taskRestoreOperation = implement(taskRestore, async ({ db, actor, w
                 ),
               }
             : {}),
+          ...(placement === null
+            ? {}
+            : {
+                sprint_id: placement.sprintRef.id,
+                column_id: placement.columnId,
+                column_position: placement.position,
+              }),
           ...(assigneeGone ? { assignee_user_id: null, today_on: null } : {}),
           ...(categoryGone ? { category_id: null } : {}),
           ...(repositoryGone ? { repository_id: null } : {}),
@@ -274,6 +325,8 @@ export const taskRestoreOperation = implement(taskRestore, async ({ db, actor, w
                     .$if(!parentDeleted, (qb) =>
                       qb
                         .where('parent.deleted_at', 'is', null)
+                        // 読んだ親のスプリントのまま（戻した配下を親と食い違わせない）
+                        .where('parent.sprint_id', parentSprintId === null ? 'is' : '=', parentSprintId)
                         .where((pb) =>
                           pb.or([pb('parent.completed_at', 'is', null), pb('tasks.completed_at', 'is not', null)]),
                         ),

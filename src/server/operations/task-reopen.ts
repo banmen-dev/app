@@ -12,7 +12,7 @@ import {
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { implement } from './implement.ts';
-import { activeSprint } from './sprint.ts';
+import { activeSprint, openSprint } from './sprint.ts';
 import { actorUserIdOf, changeLogColumns, openWorkspace, throwIfClosed } from './write-guards.ts';
 
 type From = Pick<QueryCreator<OrganizationTables>, 'selectFrom'>;
@@ -67,17 +67,22 @@ function currentCompletion(
 // - not_completed: 完了していない
 // - sprint_closed: スプリントに入ったまま完了していて、そのスプリントが進行中でない（終了したか削除した）。
 //   完了で始まっていないスプリントからは外れる（task-complete）ので、始まっていないスプリントの中の完了したタスクはふつう無い。あれば同じに断る
+//   ストーリーの配下のサブタスクは、始まっていないスプリントの中でも戻せる（inStory と sprintPlanned。配下のスプリントは親に従い、
+//   持ち越した完了済みの配下は親と一緒に先のスプリントへ移るので、戻せるかは親の完了で決める。#1932）
 // - parent_completed: 親のストーリーが完了している
 export function reopenBlockOf(state: {
   tray: string;
   completedAt: string | null;
   sprintId: string | null;
   sprintActive: boolean;
+  sprintPlanned?: boolean;
+  inStory?: boolean;
   parentCompleted: boolean;
 }): TaskReopenConflictReason | 'not_found' | null {
   if (state.tray !== 'backlog') return 'not_found';
   if (state.completedAt === null) return 'not_completed';
-  if (state.sprintId !== null && !state.sprintActive) return 'sprint_closed';
+  const sprintOpen = state.sprintActive || (state.inStory === true && state.sprintPlanned === true);
+  if (state.sprintId !== null && !sprintOpen) return 'sprint_closed';
   if (state.parentCompleted) return 'parent_completed';
   return null;
 }
@@ -108,6 +113,7 @@ async function readReopenTarget(db: OrganizationDb, workspaceId: string, taskId:
         .select([
           'tasks.id',
           'tasks.tray',
+          'tasks.story_id',
           'tasks.sprint_id',
           'tasks.column_id',
           'tasks.completed_at',
@@ -177,6 +183,8 @@ function throwIfNotReopenable(target: Awaited<ReturnType<typeof readReopenTarget
     completedAt: task.completed_at,
     sprintId: task.sprint_id,
     sprintActive: task.sprint_status === 'active' && task.sprint_deleted_at === null,
+    sprintPlanned: task.sprint_status === 'planned' && task.sprint_deleted_at === null,
+    inStory: task.story_id !== null,
     parentCompleted: task.story_completed_at !== null,
   });
   if (reason === 'not_found') throw new ApiError(404, 'not_found');
@@ -322,7 +330,12 @@ export const taskReopenOperation = implement(taskReopen, async ({ db, actor, wor
                   .where('stories.completed_at', 'is not', null),
               ),
             ),
-            ...(sprintId === null ? [] : [eb.exists(activeSprint(q, workspaceId).where('act.id', '=', sprintId))]),
+            // 読んだスプリントが進行中のまま（配下のサブタスクは、始まっていないスプリントのままでもよい）
+            ...(sprintId === null
+              ? []
+              : task.story_id === null
+                ? [eb.exists(activeSprint(q, workspaceId).where('act.id', '=', sprintId))]
+                : [eb.exists(openSprint(q, workspaceId, sprintId))]),
             // 戻す列が今も削除されていない
             ...(destination === null
               ? []
