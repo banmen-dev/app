@@ -241,6 +241,22 @@ test('ガントの左表で起票、担当の変更、並べ替えと親の移�
   await kindSelect.selectOption('task');
   const compactAssignee = row(first).getByRole('button', { name: '担当: ミナト' });
   await expect(row(first).locator('.gantt-compact-state').getByText('期日切れ')).toBeVisible();
+  // 期日切れの札は担当のチップに押されて切れない（toBeVisible は overflow で切れた分を見ないので、左表の右端と比べる）
+  await expect
+    .poll(() =>
+      row(first)
+        .locator('.gantt-compact-state')
+        .evaluate((state) => {
+          const cell = state.closest('th');
+          return (
+            state.children.length > 0 &&
+            [...state.children].every(
+              (chip) => cell !== null && chip.getBoundingClientRect().right <= cell.getBoundingClientRect().right + 0.5,
+            )
+          );
+        }),
+    )
+    .toBe(true);
   await expect(compactAssignee).toBeVisible();
   await expect.poll(async () => (await compactAssignee.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(44);
   await compactAssignee.click();

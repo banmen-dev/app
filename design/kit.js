@@ -610,7 +610,7 @@
     paneActivity: "最近の更新", activityEmptyTitle: "まだ更新はありません", activityEmptyText: "{task}・{story}・{epic}の変更とコメントが、ここに新しい順に並びます。", activityEmptyNoWorkspaceText: "{workspace}に所属すると、{task}、{story}、{epic}の更新がここに並びます。",
     activityCreated: "{actor}が作成した", activityUpdated: "{actor}が{fields}を変更した", activityChanged: "{actor}が変更した", activityCompleted: "{actor}が{done}にした", activityReopened: "{actor}が{done}を戻した", activityCommented: "{actor}がコメントした",
     activityMore: "さらに読む", activityLoadFailed: "最近の更新を読み込めませんでした。", activityMoreFailed: "続きを読み込めませんでした。もう一度試してください。",
-    workspace: "ワークスペース", inbox: "受信箱", backlog: "バックログ", board: "ボード", sprint: "スプリント", plan: "計画", ganttTab: "ガント", ganttPrevious: "前の週へ", ganttNext: "次の週へ", ganttToday: "今日", ganttOpen: "未完了", epic: "エピック", story: "ストーリー", taskTemplate: "テンプレート",
+    workspace: "ワークスペース", inbox: "受信箱", backlog: "バックログ", board: "ボード", sprint: "スプリント", plan: "計画", ganttTab: "ガント", ganttPeriod: "表示する期間", ganttPrevious: "前の週へ", ganttNext: "次の週へ", ganttToday: "今日", ganttOpen: "未完了", epic: "エピック", story: "ストーリー", taskTemplate: "テンプレート",
     menuCollapse: "メニューを閉じる", menuExpand: "メニューを開く", navResize: "メニューの幅", navResizeTip: "ダブルクリックで閉じる", breadcrumb: "パンくず", organizationMoving: "移っています",
     personalOrganizationName: "自分用", dashboardPersonalHome: "ホーム", createPersonalOrganizationAction: "自分用を作る",
     bug: "バグ", issueTask: "タスク", issue: "課題", issueType: "課題の種類", issueTypeUnder: "「{title}」に足す課題の種類",
@@ -2033,7 +2033,7 @@
       ];
       const menu = () => editing ? rowMenu(ref.title, moves) : "";
       const compact = editing
-        ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span><span class="gantt-compact-menu">${menu()}</span></span>`
+        ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span></span>`
         : weekly ? `<span class="gantt-compact-meta">${personal ? "" : who()}${status}</span>` : "";
       const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
       body.push(`<tr data-row-id="${row.id}"><th scope="row" class="gantt-title">${gap}<span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : opts.group ? 0 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
@@ -2060,13 +2060,18 @@
     </div>
     ${filteredExample ? `<details class="table-details gantt-calendar-details"><summary>日付なし ${undatedRows.length} 件${opts.hideDone ? "（絞り込み後）" : ""}</summary><ul class="wrap-anywhere">${undatedRows.map((ref) => `<li><span class="issue-type-title">${issueTypeIcon("subtask")}<a ${ganttHref({ id: ref.id, kind: "task" })}>${esc(ref.title)}</a></span></li>`).join("")}</ul></details>` : `<p class="gantt-undated">${undated ? `<span class="chip">${icon("calendar")}日付のない${t("task")} ${undated} 件</span><span class="field-hint">開始日も${t("due")}も${t("sprint")}も無いため、バーには出ません。</span>` : `<span class="field-hint">日付のない${t("task")}はありません。</span>`}</p>`}`;
   }
+  // 表示期間の前後と「今日」の塊（本番の GanttStepNav.svelte）。前後は矢印だけを見せ、名前は aria-label と title で伝える
+  function ganttStepNav({ previous = true } = {}) {
+    const arrow = (shift, label, cls) => `<button class="step-nav-btn${cls}" type="button" data-gantt-shift="${shift}" aria-label="${label}" title="${label}"${shift < 0 && !previous ? " disabled" : ""}>${icon("chevron")}</button>`;
+    return `<div class="step-nav" role="group" aria-label="${t("ganttPeriod")}">${arrow(-1, t("ganttPrevious"), " is-previous")}<button class="step-nav-btn" type="button" data-gantt-today>${t("ganttToday")}</button>${arrow(1, t("ganttNext"), "")}</div>`;
+  }
   function ganttToolbar(scale = "week") {
-    return `<div class="gantt-toolbar"><div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div><button class="btn is-sm" type="button" data-gantt-today>${icon("clock")}今日</button></div>`;
+    return `<div class="gantt-toolbar">${ganttStepNav()}<div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>`;
   }
   // 凡例。バーの形と同じ部品を小さく並べ、色だけに頼らず形と文字で読めるようにする
-  function ganttLegend(barEditing = false) {
+  function ganttLegend(barEditing = false, weekly = false) {
     const swatch = (cls, text, inner = "") => `<li><span class="gantt-key ${cls}" aria-hidden="true">${inner}</span>${text}</li>`;
-    return `<ul class="gantt-legend">
+    return `<ul class="gantt-legend${weekly ? " is-weekly" : ""}">
       ${swatch("is-weekend", "土・日")}${swatch("is-holiday", "休日", '<i class="gantt-holiday-mark"></i>')}
       ${swatch("is-task", "未完了")}${swatch("is-task is-done", t("done"), icon("check"))}${swatch("is-task is-overdue", `${t("due")}切れ`, icon("alert"))}
       ${swatch("is-task is-start-filled", `開始日を${t("sprint")}などから補った端（破線）`)}${swatch("is-mark", "片方の日付だけ（菱形）")}
@@ -6173,7 +6178,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     onRedraw: (fn) => extraRedraws.push(fn), openDrawer, drawerHtml, drawerState: drawer, flashRow,
     user, task, tasksWhere, repoTag, categoryTag, sprintTag, repoPicker, sprintLabel, colName, categoryOf, storyPts, epicPts, dueOf,
     attrChipExamples, avatar, avatarOf, SAMPLE_PHOTO, BROKEN_PHOTO, pts, dueChip, taskDue, sourceKey, issueKey, entry, rowMenu, orderItems, draftRow, draftKindRow, draftAttrs, attrChip, book, section, foldedSection, pane, paneList, newsList, dashboard, activity, activityLoading, activityFailed, activityEmptyNoWorkspace, wikiTree, wikiCrumbs, wikiHit, pageHead, mobilePageHead,
-    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttToolbar, ganttFilterToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
+    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttStepNav, ganttToolbar, ganttFilterToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
     openDialog, closeDialog, toast, miniCap, redraw: () => redrawAll(), DIALOGS, loginTarget, orgMenuHtml, workspaceListHtml, accountMenuHtml, breadcrumbHtml,
     filesOf, fileThumb, fileRow, dropzone, attachments, markdownEditor, markdownToolbarHtml, mdBody, markdownSample, meter, storageBytes,
     PROVIDER, ASSIST_KEY, assistMsg, assistBlocked, assistSuggest, openAssist,

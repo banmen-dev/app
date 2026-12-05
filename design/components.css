@@ -1947,6 +1947,19 @@ dialog.dialog::backdrop { background: none; }
 /* 読み取り専用（完了したタスクのポイントなど）は薄めず、選んだ値の色を保つ。読み取り専用であることは、鍵のアイコンと理由の文で示す */
 .segmented.is-readonly input:disabled { cursor: default; }
 .segmented.is-readonly input:disabled + span { opacity: 1; }
+/* 前後へ送るボタンと「今日」を1つの塊にする（ガントの表示期間）。隣に置く .segmented と同じ枠、文字、高さにそろえる。
+   前後は矢印だけを見せ、名前（前の週へ など）は aria-label と title で伝える。矢印だけのボタンは、文字のある「今日」の高さに伸ばす */
+.step-nav { display: inline-flex; border: 1px solid var(--color-line); border-radius: var(--radius-1); background: var(--color-surface); overflow: hidden; }
+.step-nav-btn {
+  display: inline-flex; align-items: center; justify-content: center; padding: var(--space-1) var(--space-3);
+  border: 0; background: transparent; color: var(--color-fg); font: inherit; font-size: var(--text-sm); text-decoration: none; cursor: pointer;
+}
+.step-nav-btn + .step-nav-btn { box-shadow: -1px 0 0 var(--color-line); }
+@media (hover: hover) { .step-nav-btn:not(:disabled):hover { background: var(--color-rule); } }
+.step-nav-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+.step-nav-btn:disabled { color: var(--color-muted); opacity: .5; cursor: not-allowed; }
+.step-nav-btn .ico { width: var(--text-lg); height: var(--text-lg); }
+.step-nav-btn.is-previous .ico { transform: rotate(180deg); }
 /* 狭い幅と、指で押す画面では、押す所を 44px 四方以上にする。完了の操作の丸は見た目の大きさのまま、押せる範囲だけを広げる */
 @media (max-width: 760px), (pointer: coarse) {
   /* 小さくない .btn と、入力欄と選択欄は、見た目ごと 44px の高さにする */
@@ -3109,7 +3122,14 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 /* バー。未完了は操作の色、エピックは課題タイプの色。補った端は破線の太い縁、完了と期日切れはアイコンと文字を添える */
 .gantt-bar { position: absolute; z-index: 2; top: var(--space-1); bottom: var(--space-1); inset-inline-start: calc(var(--from) * var(--gantt-day)); width: calc(var(--span) * var(--gantt-day)); display: flex; align-items: center; gap: var(--space-1); box-sizing: border-box; padding: 0 var(--space-1); overflow: hidden; white-space: nowrap; font-size: var(--text-xs); text-decoration: none; color: var(--color-accent); background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: var(--radius-1); }
 .gantt-bar .ico { flex: none; width: 12px; height: 12px; }
-.gantt-bar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 時間軸を横に送ってバーの頭が見えなくなっても、期間の文字は見えている左端に寄せて「開始〜終了」を読めるようにする。
+   sticky の文字はバーの右端より先へは動けないので、見えている部分が文字より短いときは、右の負の余白の分だけバーの外へはみ出して
+   全文を出す（地の色の縁取りで線の上でも読める）。バーは overflow: visible にし、送る枠（.gantt-scroll）を sticky の基準に残す */
+.gantt-bar:has(> span) { overflow: visible; }
+.gantt-bar > span {
+  position: sticky; inset-inline-start: var(--space-1); flex: none; margin-inline-end: calc(-3 * var(--space-10));
+  white-space: nowrap; paint-order: stroke fill; -webkit-text-stroke: 3px var(--color-surface);
+}
 .gantt-bar.is-epic { color: var(--color-type-epic); background: var(--color-type-epic-soft); border-color: var(--color-type-epic); }
 .gantt-bar.is-done { color: var(--color-done); background: var(--color-ok-soft); border-color: var(--color-done); }
 .gantt-bar.is-overdue { color: var(--color-danger); background: var(--color-danger-soft); border-color: var(--color-danger); }
@@ -3163,6 +3183,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-key { display: inline-flex; align-items: center; justify-content: center; width: var(--space-6); height: var(--space-4); box-sizing: border-box; color: var(--color-accent); background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: var(--radius-1); }
 .gantt-key .ico { width: 12px; height: 12px; }
 .gantt-key.is-done { color: var(--color-done); background: var(--color-ok-soft); border-color: var(--color-done); }
+/* 週の表示の完了バーは無彩色（.gantt.is-weekly .gantt-bar.is-done）なので、凡例の見本もそろえる */
+.gantt-legend.is-weekly .gantt-key.is-done { color: var(--color-muted); background: var(--color-sunken); border-color: var(--color-muted); }
 .gantt-key.is-overdue { color: var(--color-danger); background: var(--color-danger-soft); border-color: var(--color-danger); }
 .gantt-key.is-start-filled { border-inline-start: 2px dashed; }
 .gantt-key.is-mark { width: var(--space-2); height: var(--space-2); box-sizing: content-box; margin-inline: var(--space-1); color: var(--color-muted); background: var(--color-surface); border-width: 2px; border-radius: 0; rotate: 45deg; }
@@ -3178,6 +3200,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-bar { top: 0; bottom: 0; }
   .gantt-mark { min-height: var(--gantt-row); }
   .gantt-toolbar .btn { min-height: 44px; }
+  .gantt-toolbar .step-nav-btn { min-width: 44px; min-height: 44px; }
 }
 
 /* 週の表示。目盛りを二段にし、狭い幅では題の下に担当と状態を残す。
@@ -3222,19 +3245,37 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt .gantt-group th { font-weight: 600; }
 .gantt.has-edit :is(.gantt-lane.gantt-group, .gantt-group th) { height: max(var(--space-8), calc(var(--text-md) * var(--leading-body) + 1px)); }
 .board-toolbar + .gantt-toolbar { margin-block-start: var(--space-2); }
+/* 760px 以下のガントの帯は、絞り込みの最後の段の右端にグループを重ね、グループだけの段を作らない。
+   絞り込みの並びの最後に、グループと同じ幅の見えない空き（::after）を置き、グループはその上にだけ重ねる。最後の段に空きが入らなければ、
+   空きごと次の段へ送られるので、「完了を隠す」や「すべてクリア」には重ならない。幅は rem で書き、文字を大きくするとグループと一緒に広がる */
+@media (max-width: 760px) {
+  .board-toolbar:has(> .board-filter > .filter-option) { --board-group-reserve: 10rem; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .board-toolbar:has(> .board-filter > .filter-option) > .board-filter { grid-area: 1 / 1; }
+  .board-toolbar:has(> .board-filter > .filter-option) > .board-filter::after { content: ""; flex: 0 0 var(--board-group-reserve); min-height: 44px; }
+  .board-toolbar:has(> .board-filter > .filter-option) > .toolbar-end {
+    grid-area: 1 / 1; justify-self: end; align-self: end; width: var(--board-group-reserve); margin-left: 0; flex-wrap: nowrap;
+  }
+  .board-toolbar:has(> .board-filter > .filter-option) .board-group { flex: 1 1 auto; min-width: 0; }
+  .board-toolbar:has(> .board-filter > .filter-option) .board-group > .select { flex: 1 1 auto; }
+  .board-toolbar:has(> .board-filter > .filter-option) > .toolbar-note { grid-column: 1; }
+}
 .gantt-calendar-details { margin-block-end: var(--space-2); font-size: var(--text-sm); }
 .gantt-calendar-details summary { width: fit-content; }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
 .gantt.is-weekly .gantt-cell { overflow: clip; }
 .gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); }
-.gantt-short-label { position: absolute; top: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-1)); translate: 0 -50%; font-size: var(--text-xs); white-space: nowrap; color: var(--color-muted); }
+/* バーの外の日付と、片方だけの日付の印の文字は、今日の線と依存の線より前に出し、地の色の縁取りで線の上でも読めるようにする。
+   四角い地は敷かない（線が札の所で途切れて見えるため） */
+.gantt-short-label, .gantt-mark { paint-order: stroke fill; -webkit-text-stroke: 4px var(--color-surface); }
+.gantt-short-label { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-1)); translate: 0 -50%; font-size: var(--text-xs); white-space: nowrap; color: var(--color-muted); }
 .gantt-short-label.is-before { inset-inline-start: auto; inset-inline-end: calc((var(--gantt-days) - var(--from)) * var(--gantt-day) + var(--space-1)); }
 .gantt.is-weekly .gantt-mark { translate: calc(-1 * (var(--space-1) + var(--space-half))) -50%; }
 .gantt.is-weekly .gantt-mark.is-label-before { flex-direction: row-reverse; translate: calc(-100% + var(--space-1) + var(--space-half)) -50%; }
 .gantt.is-weekly .gantt-bar.is-single-day { padding-inline: 0; justify-content: center; }
 .gantt.is-weekly .gantt-bar.is-done { color: var(--color-muted); background: var(--color-sunken); border-color: var(--color-muted); }
 .gantt.is-weekly .gantt-table { align-self: start; }
-.gantt.is-weekly .gantt-body { overflow: hidden; }
+/* clip で切る（hidden だとこの箱が送る枠になり、バーの期間の文字を見えている左端に寄せる sticky が効かない） */
+.gantt.is-weekly .gantt-body { overflow: clip; }
 .gantt.is-weekly .gantt-title-in a { flex: 1; }
 .gantt.is-weekly .tree-caret:focus-visible { outline-offset: 0; }
 .gantt.is-weekly .gantt-title-in a:focus-visible { outline-offset: calc(-1 * var(--space-half)); }
@@ -3256,11 +3297,25 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 }
 
 /* ガントの左表の操作。空の行はエラーや文字の拡大に合わせて伸び、時間軸の対応する行も同じ高さにする。 */
+/* 左の表は 576px までで、時間軸に 40% 以上を残す。列は題、担当、状態を 53%、27%、20% で分ける。
+   ガントが 960px 以上あり左の表が 576px に届くときは、担当（アバターと名前3字のチップ）と状態（期日切れの札。文字を大きくすると一緒に広げる）を
+   中身の幅に決め、残りを題に回す。綴じやアシスタントの面でガントが狭いときは割合のままにし、題の列を残す。
+   表の列の幅は % を min() に入れると効かないので、ガントの幅を container で測って切り替える */
 .gantt.has-edit {
   --gantt-w-title: 53%;
   --gantt-w-who: 27%;
   --gantt-w-state: 20%;
-  grid-template-columns: minmax(0, min(60%, calc(15 * var(--space-8)))) minmax(0, 1fr);
+  grid-template-columns: minmax(0, min(60%, calc(18 * var(--space-8)))) minmax(0, 1fr);
+  container: gantt / inline-size;
+}
+@media (min-width: 1001px) {
+  @container gantt (min-width: 960px) {
+    .gantt.has-edit .gantt-table {
+      --gantt-w-title: auto;
+      --gantt-w-who: calc(3 * var(--space-8) + var(--space-4));
+      --gantt-w-state: max(calc(3 * var(--space-8) + var(--space-2)), 6.5rem);
+    }
+  }
 }
 .gantt.has-edit .gantt-table { width: 100%; }
 .gantt-table tr[data-row-id] { position: relative; }
@@ -3334,31 +3389,32 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt.has-edit .gantt-table :is(.gantt-who, .gantt-state, col.is-who, col.is-state) { display: none; }
   .gantt.has-edit .gantt-title-in { gap: 0; }
   .gantt.has-edit .gantt-title-in > .issue-type-icon { margin-inline-end: var(--space-1); }
-  [data-gantt-edit-sample] .gantt-title-in > .row-menu { display: none; }
   .gantt.has-edit.is-weekly {
     --gantt-title-height: max(calc(var(--space-10) + var(--space-1)), calc(2 * var(--text-md) * var(--leading-tight)));
     --gantt-actions-height: calc(var(--space-10) + var(--space-1));
-    --gantt-row: calc(var(--gantt-title-height) + var(--gantt-actions-height) + var(--gantt-status-height) + var(--space-1) + 1px);
+    --gantt-row: calc(var(--gantt-title-height) + var(--gantt-actions-height) + var(--space-1) + 1px);
   }
   .gantt.has-edit.is-weekly .gantt-title-in a { min-height: var(--gantt-title-height); }
   .gantt.has-edit .gantt-title-in a > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; line-height: var(--leading-tight); }
   .gantt.has-edit .gantt-compact-meta {
     display: grid;
-    grid-template: var(--gantt-actions-height) var(--gantt-status-height) / minmax(0, 1fr) auto;
-    grid-template-areas: "assignee menu" "state state";
+    /* 担当と状態を題の下の1段に並べ、行を低く保つ（「⋯」は題の段の右端）。押す所の高さは 44px のまま。
+       状態（期日切れの札）は縮めずに全部を見せ、足りない幅は担当のチップが名前を省いて受け持つ（アバターの 44px より縮めない） */
+    grid-template: var(--gantt-actions-height) / minmax(44px, max-content) max-content;
+    grid-template-areas: "assignee state";
+    justify-content: start;
     align-items: center;
     gap: var(--space-1);
     font-size: var(--text-xs);
     color: var(--color-muted);
   }
-  .gantt-compact-assignee { grid-area: assignee; min-width: 0; }
-  .gantt-compact-state { grid-area: state; }
-  .gantt-compact-menu { grid-area: menu; }
+  .gantt-compact-assignee { grid-area: assignee; min-width: 0; overflow: hidden; }
+  .gantt-compact-state { grid-area: state; white-space: nowrap; }
   .gantt.has-edit .gantt-compact-meta :is(.chip-btn, .row-menu-btn) { min-width: 44px; min-height: 44px; }
   .gantt.has-edit .gantt-compact-meta .chip-btn::after { content: none; }
 }
 @media (max-width: 760px) {
-  .gantt.has-edit { grid-template-columns: minmax(0, min(60%, calc(5 * var(--space-8)))) minmax(0, 1fr); }
+  .gantt.has-edit { grid-template-columns: minmax(0, min(60%, calc(6 * var(--space-8) + var(--space-2)))) minmax(0, 1fr); }
   .gantt-draft .draft-row { padding-inline-start: var(--space-2); }
   .gantt-draft .draft-error { padding-inline-start: calc(var(--space-2) + var(--space-5) + var(--space-2)); }
 }

@@ -6,6 +6,7 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import MyGanttChart from '../../../lib/components/MyGanttChart.svelte';
   import { callOperation, type ApiResult } from '../../../lib/api.ts';
+  import GanttStepNav from '../../../lib/components/GanttStepNav.svelte';
   import Icon from '../../../lib/components/Icon.svelte';
   import EmptyState from '../../../lib/components/EmptyState.svelte';
   import TaskDrawer from '../../../lib/components/TaskDrawer.svelte';
@@ -223,15 +224,7 @@
   {:else}
     <div>
       <div class="gantt-toolbar" data-sveltekit-reset="false">
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- 各リンクは resolve した経路に表示週のクエリだけを足す -->
-        {#if previous}<a class="btn is-sm" href={previous}>{previousLabel}</a>{:else}
-          <button class="btn is-sm" type="button" disabled>{previousLabel}</button>
-        {/if}
-        <button class="btn is-sm" type="button" onclick={showToday}>{t('ganttToday')}</button>
-        {#if next}<a class="btn is-sm" href={next}>{nextLabel}</a>{:else}
-          <button class="btn is-sm" type="button" disabled>{nextLabel}</button>
-        {/if}
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        <GanttStepNav {previous} {next} {previousLabel} {nextLabel} onToday={showToday} />
         <div class="segmented" role="radiogroup" aria-label={t('ganttScale')}>
           {#each GANTT_SCALES as option (option)}
             <label>

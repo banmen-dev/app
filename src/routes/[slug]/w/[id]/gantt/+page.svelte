@@ -7,6 +7,7 @@
   import { callOperation } from '../../../../../lib/api.ts';
   import BoardFilterBar from '../../../../../lib/components/BoardFilterBar.svelte';
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
+  import GanttStepNav from '../../../../../lib/components/GanttStepNav.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
   import { focusIsFree, focusPageHeading } from '../../../../../lib/focus-heading.ts';
@@ -268,15 +269,7 @@
       />
     {/key}
     <div class="gantt-toolbar" data-sveltekit-reset="false">
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- 各リンクは resolve した経路に表示週のクエリだけを足す -->
-      {#if previous}<a class="btn is-sm" href={previous}>{previousLabel}</a>{:else}
-        <button class="btn is-sm" type="button" disabled>{previousLabel}</button>
-      {/if}
-      <button class="btn is-sm" type="button" onclick={showToday}>{t('ganttToday')}</button>
-      {#if next}<a class="btn is-sm" href={next}>{nextLabel}</a>{:else}
-        <button class="btn is-sm" type="button" disabled>{nextLabel}</button>
-      {/if}
-      <!-- eslint-enable svelte/no-navigation-without-resolve -->
+      <GanttStepNav {previous} {next} {previousLabel} {nextLabel} onToday={showToday} />
       <div class="segmented" role="radiogroup" aria-label={t('ganttScale')}>
         {#each GANTT_SCALES as option (option)}
           <label>
