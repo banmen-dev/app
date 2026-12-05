@@ -695,6 +695,7 @@ export const dictionary = defineDictionary({
   ganttKindAndPeriod: '{kind}、{period}',
   ganttNoPeriod: 'この期間に表示する日付はありません',
   ganttUndated: '日付なし {count} 件',
+  ganttUndatedHint: '開始日と期日を補えない行は、バーに出ません',
   ganttHideDone: '{done}を隠す',
   ganttFilteredUndated: '日付なし {count} 件（絞り込み後）',
   ganttFilterUnavailable: 'この期間に該当なし（{number}）',

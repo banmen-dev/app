@@ -401,6 +401,7 @@
       </ul>
     {/if}
   </details>
+  {#if undatedCount > 0}<p class="gantt-undated field-hint">{t('ganttUndatedHint')}</p>{/if}
 {:else}
   <p class="gantt-undated">{undatedLabel}</p>
 {/if}
@@ -414,6 +415,9 @@
   <li>
     <span class="gantt-key is-holiday" aria-hidden="true"><i class="gantt-holiday-mark"></i></span>{t('ganttHoliday')}
   </li>
+  <li><span class="gantt-key" aria-hidden="true"></span>{t('ganttOpen')}</li>
+  <li><span class="gantt-key is-done" aria-hidden="true"><Icon name="check" /></span>{t('done')}</li>
+  <li><span class="gantt-key is-overdue" aria-hidden="true"><Icon name="alert" /></span>{t('overdue')}</li>
   <li><span class="gantt-key is-start-filled" aria-hidden="true"></span>{t('ganttFilledKey')}</li>
   <li><span class="gantt-key is-mark" aria-hidden="true"></span>{t('ganttPointKey')}</li>
   {#if onBarChange}

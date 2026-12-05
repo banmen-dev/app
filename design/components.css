@@ -3122,7 +3122,10 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 /* バー。未完了は操作の色、エピックは課題タイプの色。補った端は破線の太い縁、完了と期日切れはアイコンと文字を添える */
 .gantt-bar { position: absolute; z-index: 2; top: var(--space-1); bottom: var(--space-1); inset-inline-start: calc(var(--from) * var(--gantt-day)); width: calc(var(--span) * var(--gantt-day)); display: flex; align-items: center; gap: var(--space-1); box-sizing: border-box; padding: 0 var(--space-1); overflow: hidden; white-space: nowrap; font-size: var(--text-xs); text-decoration: none; color: var(--color-accent); background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: var(--radius-1); }
 .gantt-bar .ico { flex: none; width: 12px; height: 12px; }
-.gantt-bar > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 時間軸を横に送ってバーの頭が見えなくなっても、期間の文字は見えている左端に寄せて「開始〜終了」を読めるようにする。
+   バーは overflow: clip で切り、送る枠（.gantt-scroll）を sticky の基準に残す */
+.gantt-bar { overflow: clip; }
+.gantt-bar > span { position: sticky; inset-inline-start: var(--space-1); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .gantt-bar.is-epic { color: var(--color-type-epic); background: var(--color-type-epic-soft); border-color: var(--color-type-epic); }
 .gantt-bar.is-done { color: var(--color-done); background: var(--color-ok-soft); border-color: var(--color-done); }
 .gantt-bar.is-overdue { color: var(--color-danger); background: var(--color-danger-soft); border-color: var(--color-danger); }
@@ -3158,7 +3161,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 }
 
 /* 片方の日付だけの印。終了だけは塗った菱形、開始だけは枠の菱形 */
-.gantt-mark { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + 0.5) * var(--gantt-day)); translate: calc(-1 * var(--space-2)) -50%; display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; text-decoration: none; }
+.gantt-mark { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + 0.5) * var(--gantt-day)); translate: calc(-1 * var(--space-2)) -50%; display: flex; align-items: center; gap: var(--space-2); padding-inline-end: var(--space-half); background: var(--color-surface); border-radius: var(--radius-1); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; text-decoration: none; }
 .gantt-mark::before { content: ""; flex: none; width: var(--space-2); height: var(--space-2); box-sizing: content-box; border: 2px solid currentColor; background: var(--color-surface); rotate: 45deg; }
 .gantt-mark.is-end::before { background: currentColor; }
 .gantt-mark.is-overdue { color: var(--color-danger); }
@@ -3255,7 +3258,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
 .gantt.is-weekly .gantt-cell { overflow: clip; }
 .gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); }
-.gantt-short-label { position: absolute; top: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-1)); translate: 0 -50%; font-size: var(--text-xs); white-space: nowrap; color: var(--color-muted); }
+/* バーの外の日付と、片方だけの日付の印の文字は、地を敷いて今日の線と依存の線より前に出し、線に貫かれずに読めるようにする */
+.gantt-short-label { position: absolute; z-index: 2; top: 50%; inset-inline-start: calc((var(--from) + var(--span)) * var(--gantt-day) + var(--space-1)); translate: 0 -50%; padding: 0 var(--space-half); background: var(--color-surface); border-radius: var(--radius-1); font-size: var(--text-xs); white-space: nowrap; color: var(--color-muted); }
 .gantt-short-label.is-before { inset-inline-start: auto; inset-inline-end: calc((var(--gantt-days) - var(--from)) * var(--gantt-day) + var(--space-1)); }
 .gantt.is-weekly .gantt-mark { translate: calc(-1 * (var(--space-1) + var(--space-half))) -50%; }
 .gantt.is-weekly .gantt-mark.is-label-before { flex-direction: row-reverse; translate: calc(-100% + var(--space-1) + var(--space-half)) -50%; }
