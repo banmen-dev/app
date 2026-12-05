@@ -501,7 +501,6 @@ INSERT INTO review_request_cycles (task_id, review_cycle, created_at) VALUES
   ('019a0000-0000-7000-8000-0000000008a3', 'seed-review-1', '2026-10-20T01:00:00.000Z');
 
 -- 開始日（#1741）。期日と並べて持つ。期日より前の開始日、期日のない行の開始日、開始日だけを持つ行を置く。
--- 列を足した後の UPDATE にしてあるので、旧スキーマへ seed を流す検査（scripts/legacy-seed.ts）はこの文を外す。
 UPDATE epics SET start_on = {{T-7}} WHERE id = '019a0000-0000-7000-8000-000000000b01';
 UPDATE stories SET start_on = {{T+1}} WHERE id = '019a0000-0000-7000-8000-000000000911';
 UPDATE tasks SET start_on = {{T-1}} WHERE id = '019a0000-0000-7000-8000-000000000811';

@@ -1,6 +1,6 @@
 # Banmen データモデル
 
-状態: 確定。要件定義（`requirements.md`）を D1（SQLite）のテーブルに落としたもの。最初のマイグレーション（`migrations/0001_create_initial_tables.sql`）で、共通の6表と、一本道に要る組織の中の16表を作った。`organization_holidays` は `migrations/0004_add_organization_holidays.sql` で、`comments` は `migrations/0006_add_comments.sql` で、`sprint_entries` と `completions.previous_column_id` は `migrations/0008_add_sprint_entries.sql` で、`epic_party_members` と `thanks`（どちらも `migrations/0048_drop_game_tables.sql` で消した）は `migrations/0009_add_epic_party_members_and_thanks.sql` で、共通の表の `password_credentials` は `migrations/0010_add_password_credentials.sql`、`api_tokens` は `migrations/0012_add_api_tokens.sql`、`account_consents` は `migrations/0013_add_account_consents.sql` で足した（ここまでで共通の表は9表になった）。`account_profiles` は `migrations/0023_add_account_profiles.sql` で足した（共通の表は10表）。`organization_contracts` は `migrations/0028_add_organization_contracts.sql` で足した（共通の表は11表）。請求管理者と監査の `billing_administrators`・`billing_admin_events` を #1240 で足した（共通の表は13表）。Stripe の `stripe_customers`・`stripe_events` を `migrations/0059_add_stripe_tables.sql` で足した（#1901。共通の表は15表）。`stripe_customers.subscription_event_at` を `migrations/0060_add_stripe_subscription_event_at.sql` で足した（#1902）。組織の中の表の `user_avatars`（プロフィール画像）は `migrations/0034_add_user_avatars.sql` で足した（#1265）。残りの表は、使う機能の Issue でマイグレーションを足して作る
+状態: 確定。要件定義（`requirements.md`）を D1（SQLite）のテーブルに落としたもの。マイグレーションは #1931 で1本（`migrations/0001_create_tables.sql`）にまとめ直した（`docs/development.md` の「DB を作り直してよい期間」）。まとめ直す前の 0001〜0062 を当てた後の表、索引、ビュー、トリガーをそのまま写し、ストーリーをスプリントに入れる形（#1930）の列と表（`stories.sprint_id`、`points`、`estimate_minutes`、`plan_position`、`tasks.estimate_minutes`、`plan_position`、`sprint_entries.story_id`、`completions.story_id`、`work_logs`）を足した。この文書の「0050 で足した」「`migrations/0040_...`」のような番号とファイル名は、まとめ直す前のマイグレーションを指す経緯で、ファイルは git の履歴にだけある。共通の表は15表、残りは組織の中の表
 
 ## 決まりごと
 
@@ -16,7 +16,7 @@
 - 論理削除は `deleted_at` で持つ。一覧の索引は `deleted_at IS NULL` の部分索引にする。
 - SQL は D1 で通る SQLite の方言で書く（部分索引、`json_valid`、`date()`、CHECK を使う）。
 - 外部キーは張る。D1 は検査が有効。`ON DELETE` は付けず、物理削除はアプリが順に行う。
-- 外部キーの子の列には、親の行を消すときの検査に使える索引を持つ。SQLite は子の列を等価条件で引くので、その列を先頭に置く主キーや索引があれば共用する。空にできる列に検査用の索引を足すときは、その列が `IS NOT NULL` の行だけを含める。論理削除された子の行も検査されるため、`deleted_at IS NULL` や `left_at IS NULL` の部分索引では足りない。索引を足すと D1 の書き込み行数が増える。現行の不足分は `migrations/0040_add_foreign_key_indexes.sql`（#406）で補い、`test/schema.test.ts` が親行の `DELETE` の実行計画で検査に索引が使われることを確かめる。
+- 外部キーの子の列には、親の行を消すときの検査に使える索引を持つ。SQLite は子の列を等価条件で引くので、その列を先頭に置く主キーや索引があれば共用する。空にできる列に検査用の索引を足すときは、その列が `IS NOT NULL` の行だけを含める。論理削除された子の行も検査されるため、`deleted_at IS NULL` や `left_at IS NULL` の部分索引では足りない。索引を足すと D1 の書き込み行数が増える。現行の不足分は #406 で補い（まとめ直す前の 0040）、`test/schema.test.ts` が親行の `DELETE` の実行計画で検査に索引が使われることを確かめる。
 - 作成日時と更新日時は `created_at`、`updated_at` で、更新はアプリが書く。
 - 手で並べ替える並びは、分数の並び（fractional indexing）の文字列 `position` で持つ。間に入れても他の行を書き換えない。新しく入ったものは末尾の値を取る。同時に作ると同じ値になりうるので、読むときは `position, id` の順で並べる（同じ値の行は `id` の順で、同じミリ秒の中では作った順とは限らない）。並べ替えは、移す先の中で直前の行とその次の行（移す行を除き、完了した行も含む）の間の値を取る。直前の行と次の行が同じ値なら、間に入る値が無いので、直前の行と同じ値で `id` が後ろの行（同じ値の続き）を、移す行と一緒に、直前の行の値と次の違う値の間で振り直す（同じ `batch()` で書く。決まりは `tasks` の「並べ替えと親の移動」）。値は `fractional-indexing` のパッケージで作る（ワークスペースを作るときの最初の列も同じ）。例外は、エピックとストーリーの削除で配下をまとめて移す末尾の値で、子の数によらず1つの文で振るため SQL の中で作る（移す先の最後の値（`ORDER BY position DESC LIMIT 1`。無ければ `a0`）の後ろに、元の並びの順番を桁をそろえた10進数で足し、`V` で閉じる。最後の値が接頭辞なので、どの値も既存の行より後ろで、順番の桁がそろうので文字列の比較でも元の並びのまま。小数の部分が `0` で終わらないので `fractional-indexing` の鍵としてそのまま使える。式は `src/server/db/tail-position.ts` の `tailPosition` の1か所に置く。続けて削除すると、末尾の値はそのたびに順番の桁と `V` の分だけ伸びる（次に末尾へ足す行は `generateKeyBetween` で短い値に戻る）。「書き込みの単位」の「エピックとストーリーの削除」）。
 - 集計（積載量、ポイントの合計、ベロシティ）は保存せず、読むたびに計算する。
@@ -25,7 +25,7 @@
 
 ### #406 の適用と旧版の実行計画
 
-マイグレーションは新版へ切り替える前に適用し、コードを旧版に戻した後も索引を残す。配下削除でストーリーごとにワークスペース全体を読む計画を避けるため、競合するワークスペース起点の索引 `tasks_workspace_fk` と `stories_workspace_fk` の統計を採る。論理削除の有無、ストーリー配下の完了日時、コメントの並びなど、既存の問い合わせで絞り込みや並べ替えに使う列は、該当する外部キーの後ろに置く。タスクの挿入では `workspace_id` の索引1本と、空でない参照列に応じて最大5本の索引エントリーが増える。完了日時や論理削除日時だけを変える場合は、この移行で足した複合索引のうち、空でない `story_id` と `repository_id` に応じて最大2本のエントリーを置き換える。移動で索引に含む参照列が変わると、その索引も更新する。
+（まとめ直す前の 0040 を本番に当てたときの記録。まとめ直した `0001_create_tables.sql` も末尾で同じ2つの索引の統計を採る。）マイグレーションは新版へ切り替える前に適用し、コードを旧版に戻した後も索引を残す。配下削除でストーリーごとにワークスペース全体を読む計画を避けるため、競合するワークスペース起点の索引 `tasks_workspace_fk` と `stories_workspace_fk` の統計を採る。論理削除の有無、ストーリー配下の完了日時、コメントの並びなど、既存の問い合わせで絞り込みや並べ替えに使う列は、該当する外部キーの後ろに置く。タスクの挿入では `workspace_id` の索引1本と、空でない参照列に応じて最大5本の索引エントリーが増える。完了日時や論理削除日時だけを変える場合は、この移行で足した複合索引のうち、空でない `story_id` と `repository_id` に応じて最大2本のエントリーを置き換える。移動で索引に含む参照列が変わると、その索引も更新する。
 
 検証用 DB（6万タスク、3千ストーリー）では、既存の索引統計がない場合と、`tasks_story_open` にだけ統計がある場合の両方で、`0040` 適用後の旧版で、未完了のバックログを無絞り込みまたは担当で読む計画と、配下の件数・ポイントの集計が、ストーリーごとにワークスペースのタスクを読み直した。これは適用から切り替えまでと、旧版に戻したときの性能上の制約になる。新版は `tasks_story_open` で未完了行を読み、集計は `tasks_story` で引く。両方とも `INDEXED BY` で指定するので、どちらかの索引を削除したり部分索引の条件を変えたりするときは、先に指定を外すか新しい索引に切り替えた版を出し、その後に古い索引を別のマイグレーションで消す。旧版でもリポジトリで絞る場合は、リポジトリとストーリーの両方で引ける索引を用意した。
 
@@ -40,7 +40,7 @@
 | ワークスペースの定義 | `board_columns`、`detail_fields`、`categories`、`repositories` |
 | タスクの雛形 | `task_templates`、`task_template_items`、`task_template_item_field_values` |
 | 接続 | `connections`、`connection_scopes`、`connection_status_mappings` |
-| 計画と作業 | `epics`、`stories`、`tasks`、`task_sources`、`review_request_cycles`、`task_source_payloads`、`task_field_values`、`comments`、`attachments`、`sprints`、`sprint_entries`、`kind_conversions` |
+| 計画と作業 | `epics`、`stories`、`tasks`、`task_sources`、`review_request_cycles`、`task_source_payloads`、`task_field_values`、`comments`、`attachments`、`sprints`、`sprint_entries`、`kind_conversions`、`work_logs` |
 | Wiki | `wiki_pages`、`wiki_page_revisions` |
 | 記録 | `completions`、`notifications`、`favorites`、`change_logs` |
 
@@ -997,6 +997,10 @@ Price の対応（プランと支払いの周期から Stripe の Price の ID�
 | due_on | TEXT | | |
 | start_on | TEXT | `CHECK (start_on IS date(start_on))` | 開始日。`epics.start_on` と同じ（0050） |
 | link_url | TEXT | | |
+| sprint_id | TEXT | FK sprints | 入っているスプリント（#1931 で足した。#1930）。空ならバックログ。配下のサブタスクの `tasks.sprint_id` は、同じ `batch()` で書く写しにし、ボード、今日やること、ガント、列の削除は `tasks.sprint_id` を読んだまま動く。入れる操作はストーリー #1932 で作り、それまでは空のまま |
+| points | INTEGER | `NULL` か 0、1、2、3、5、8、13 | ポイント（#1931 で足した）。空は未見積もり。ポイントの持ち先をストーリーと親のないサブタスクへ移すのは #1933 で、それまでは書かない |
+| estimate_minutes | INTEGER | `CHECK (estimate_minutes >= 0)` | 見積もり時間（分。#1931 で足した）。配下にサブタスクがあれば、読む側がサブタスクの見積もり時間の合計を使う（#1930 の決定）。書く操作は #1936 |
+| plan_position | TEXT | | バックログとスプリントの塊の中の並び（#1931 で足した）。親のないサブタスクの `tasks.plan_position` と同じ尺度（分数の並び）で比べ、ストーリーと親のないサブタスクを1つの塊の中で自由に並べる。`position`（エピックの中の並び）とは別。空の行の扱いと書く操作は #1934 で決める |
 | created_by | TEXT | NOT NULL、FK users | |
 | completed_at | TEXT | | |
 | completed_by | TEXT | FK users | |
@@ -1007,6 +1011,7 @@ Price の対応（プランと支払いの周期から Stripe の Price の ID�
 - 索引: `(workspace_id, epic_id, position) WHERE deleted_at IS NULL`。
 - 索引（外部キーの検査）: `(created_by)`、`(completed_by) WHERE completed_by IS NOT NULL`。
 - 索引（外部キーの検査）: `(workspace_id, epic_id, deleted_at, position)`、`(epic_id) WHERE epic_id IS NOT NULL`、`(category_id) WHERE category_id IS NOT NULL`。
+- 索引（外部キーの検査）: `(sprint_id) WHERE sprint_id IS NOT NULL`（`stories_sprint_fk`。#1931）。塊の読み取りに使う索引は、読む操作を作るストーリー（#1932、#1934）で足す。
 - 親を変えたら、新しい親の末尾の `position` を振る。
 - 並べ替えと親の移動（`story-move`）は、`tasks` の「並べ替えと親の移動」と同じ決まりで、親は `epic_id`（null は親なし）、直前の行は `after_story_id`。違うのは次のとおり。移す先のエピックが無ければ（別の組織を含む）404、親を変えるとき、移す先のエピックも、今の親のエピックも、完了していれば（`epics.completed_at` が空でない）409（`conflict`、理由は `parent_completed`。親なしへ出す場合も同じ。完了済みのストーリーを出すと、クリア済みのエピックが空になり、同じストーリーで別のエピックをもう一度クリアできるため。書く文も今の親が終わっていないことを条件にする）。同じエピックの中の並べ替えは、エピックが完了していてもできる。完了したストーリーも動かせる。エピックの下へ移したら `category_id` を空にし、空にした区分は `tasks` と同じく履歴の `category` に残す。親が変わったときの履歴は `{"epic": [前, 後]}`（値は `{id, title}` か null）。
 - `title` は `tasks.title` と同じ決まり（前後の空白を除いて 1〜200 字）。`acceptance_criteria_md` と `body_md` はそれぞれ 1 万字まで（コードポイントで数え、改行とタブ以外の制御文字と見えない文字は断る）。改行は `\n` にそろえ、前後の空行と末尾の空白だけを落とし、先頭の行の字下げは残す。空は `NULL`。列の CHECK（10 万字）は、決まりを超えた書き込みを止める保険。`link_url` は http と https の URL だけで 2048 字まで。ユーザー名とパスワードを含む URL は断り、保存する値は解釈した URL（`new URL(...).href`）にそろえる。`due_on` と `start_on` は暦に存在する日付で、空は `NULL`（開始日の決まりは `epics` の「開始日の決まり」）。
@@ -1043,6 +1048,8 @@ Price の対応（プランと支払いの周期から Stripe の Price の ID�
 | due_on | TEXT | | Banmen で振った期日 |
 | start_on | TEXT | `CHECK (start_on IS date(start_on))` | 開始日（0050）。`epics.start_on` と同じ。取り込んだタスクにも振れる（期日と同じ扱い）。取り込み元の開始日は取り込まず、取り込み元の期限（`task_sources.source_due_on`）とも比べない |
 | today_on | TEXT | | 「今日やる」の印を付けた日付 |
+| estimate_minutes | INTEGER | `CHECK (estimate_minutes >= 0)` | 見積もり時間（分。#1931 で足した）。空は未見積もり。書く操作は #1936 |
+| plan_position | TEXT | | 親のないサブタスクの、バックログとスプリントの塊の中の並び（#1931 で足した）。`stories.plan_position` と同じ尺度。配下のサブタスクは使わない |
 | completed_at | TEXT | | |
 | completed_by | TEXT | FK users | |
 | position | TEXT | NOT NULL | バックログでの並び（親の中、親なしなら最上段） |
@@ -1416,14 +1423,15 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 
 ### sprint_entries
 
-タスクとスプリントの所属の履歴。
+タスクとスプリントの所属の履歴。#1931 で、ストーリーか親のないサブタスクのどちらか一方を指す形にした（#1930）。配下のサブタスクは行を持たない（ストーリーの行が配下の分も表す）。ストーリーを指す行を書くのはストーリー #1932 からで、それまでの行はどれもタスクを指す。
 
 | 列 | 型 | 制約 | 説明 |
 | --- | --- | --- | --- |
 | id | TEXT | PK | |
 | workspace_id | TEXT | NOT NULL、FK workspaces | |
 | sprint_id | TEXT | NOT NULL、FK sprints | |
-| task_id | TEXT | NOT NULL、FK tasks | |
+| task_id | TEXT | FK tasks | 親のないサブタスク（#1932 の前はすべてのタスク）。`story_id` とどちらか一方 |
+| story_id | TEXT | FK stories | ストーリー（#1931 で足した）。`task_id` とどちらか一方 |
 | added_at | TEXT | NOT NULL | |
 | added_by | TEXT | NOT NULL、FK users | |
 | ended_at | TEXT | | 出た日時。外したとき、スプリントの削除とタスクの削除で戻ったとき、始まっていないスプリントの中で完了にしたときはその日時。スプリントの終了で閉じる行（`completed` と `carried_over`）は、終了の日時 |
@@ -1431,7 +1439,10 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 
 - 作ったのは `migrations/0008_add_sprint_entries.sql`（#238）。ほかのワークスペースの中の表と同じく `workspace_id` を持ち、読み書きする文はどれも `workspace_id` でも絞る（同じスプリントの ID を指す別の組織の行があっても触らない）。
 - `CHECK ((ended_at IS NULL) = (outcome IS NULL))`。出た日時と出方は同時に書く。
+- `CHECK ((task_id IS NULL) <> (story_id IS NULL))`。タスクかストーリーのどちらか一方だけを指す。
 - 一意: `(task_id) WHERE ended_at IS NULL`。1つのタスクが入っている行は1つ。
+- 一意: `(story_id) WHERE ended_at IS NULL AND story_id IS NOT NULL`（`sprint_entries_story_open`）。1つのストーリーが入っている行は1つ。
+- 索引（外部キーの検査）: `(story_id) WHERE story_id IS NOT NULL`（`sprint_entries_story`）。
 - 索引: `(workspace_id, sprint_id)`（スプリントの行を引く。スプリントの削除と終了）、`(task_id)`、`(added_by)`（外部キーの検査）。
 - 索引（外部キーの検査）: `(sprint_id)`。
 - タスクの `sprint_id` があることと、そのタスクの入っている行（`ended_at` が空）が1つあることを常に一致させる（行の `sprint_id` はタスクの `sprint_id` と同じ）。入れる、外す、移す、スプリントの列の末尾の空の行で作る（`task-create` の `sprint`）、スプリントの削除、タスクの削除、始まっていないスプリントの中の完了は、タスクと行を同じ `batch()` で書く。
@@ -1507,6 +1518,27 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 - 索引: `(workspace_id, to_kind, to_id)`（先から元を引く。読む文はワークスペースでも絞る。今の操作は元から先だけを引き、この索引を使う読み取りは画面のタスクで足す）、`(converted_by)`（外部キーの検査）。
 - 広げる変更（表を足す）。前の版のコードはこの表を読み書きしない。コードだけを前の版に戻すと、前の版の `task-restore` は種類を変えたタスクを戻せてしまう（元と先で二重になる）。`task-convert` を含む版を本番に出した後は、戻すときにこの点を人が確かめる（`docs/operations.md` の「戻し方」）。
 - 読む使い道は3つ。`task-restore` が、元として残っているタスクを 409（`converted`）で断る。`task-detail`、`story-get`、`epic-get`、`epic-detail` と、3つの変える操作が、変えた元の項目の 404 に、先の種類と ID（`details.converted_to`）を添える（変える操作の再送）。同時に届いて負けた側の 409（`changed`）にも同じ `converted_to` を添える。読む文はどれもワークスペースで絞るので、別のワークスペースの人には載らない。
+
+### work_logs
+
+作業ログ（実績時間。#1931 で足した。#1930）。課題（ストーリー・バグ・タスクの `stories` の行か、サブタスクの `tasks` の行のどちらか一方）に、作業した人が作業した日ごとに時間を足す。組織の中の表で、ほかのワークスペースの中の表と同じく `workspace_id` を持ち、読み書きする文はどれも `workspace_id` で絞り、ワークスペースは組織で確かめる。記録と読む操作、画面はストーリー #1936 で作る。積載量の計算に使うのは #66。
+
+| 列 | 型 | 制約 | 説明 |
+| --- | --- | --- | --- |
+| id | TEXT | PK | |
+| workspace_id | TEXT | NOT NULL、FK workspaces | |
+| story_id | TEXT | FK stories | ストーリー・バグ・タスク。`task_id` とどちらか一方 |
+| task_id | TEXT | FK tasks | サブタスク。`story_id` とどちらか一方 |
+| user_id | TEXT | NOT NULL、FK users | 作業した人 |
+| worked_on | TEXT | NOT NULL、`CHECK (worked_on IS date(worked_on))` | 作業した日 |
+| minutes | INTEGER | NOT NULL、`CHECK (minutes BETWEEN 1 AND 1440)` | 作業した時間（分）。1日の分を超えない |
+| note | TEXT | `CHECK (length(note) <= 100000)` | メモ。字数の決まりは書く操作（#1936）で決め、列の CHECK は保険 |
+| created_at、updated_at | TEXT | NOT NULL | |
+
+- `CHECK ((story_id IS NULL) <> (task_id IS NULL))`。課題のどちらか一方だけを指す。
+- 索引（課題ごとの実績と外部キーの検査）: `(story_id, worked_on) WHERE story_id IS NOT NULL`、`(task_id, worked_on) WHERE task_id IS NOT NULL`。
+- 索引（人ごと・ワークスペースごとの実績と外部キーの検査）: `(user_id, worked_on)`、`(workspace_id, worked_on)`。
+- 実績時間は保存せず、読むたびにこの表の `minutes` を足す（「決まりごと」の集計）。
 
 ## Wiki
 
@@ -1636,13 +1668,13 @@ Wiki のページ。組織の Wiki とワークスペースの Wiki で共有す
 
 ### completions
 
-タスクの完了の記録。振り返りと請求に使う。
+タスクの完了の記録。振り返りと請求に使う。#1931 で、ストーリーか親のないサブタスクのどちらか一方を指す形にした（#1930）。配下のサブタスクは行を持たない形にし、ベロシティの文（完了の記録のポイントの合計）を変えずに済ませる。ストーリーの完了を記録するのはストーリー #1933 からで、それまでの行はどれもタスクを指す。
 
 | 列 | 型 | 制約 | 説明 |
 | --- | --- | --- | --- |
 | id | TEXT | PK | |
 | workspace_id | TEXT | NOT NULL、FK workspaces | |
-| task_id | TEXT | NOT NULL、FK tasks | |
+| task_id | TEXT | FK tasks | 親のないサブタスク（#1933 の前はすべてのタスク）。`story_id` とどちらか一方 |
 | completed_at | TEXT | NOT NULL | リーダーが直せる |
 | completed_by | TEXT | NOT NULL、FK users | |
 | points | INTEGER | | 完了した時点。リーダーが直せる |
@@ -1652,8 +1684,11 @@ Wiki のページ。組織の Wiki とワークスペースの Wiki で共有す
 | billing_month | TEXT | | 計上月。月ごとに計上する区分のときだけ入る。リーダーが直せる |
 | created_at、updated_at | TEXT | NOT NULL | |
 | previous_column_id | TEXT | FK board_columns | 進行中のスプリントの中で完了したときに、完了の前にいた列。スプリントの外の完了では空。完了を戻す（`task-reopen`）ときにこの列の末尾へ戻す（空か、削除されているか、完了の列なら先頭の完了でない列） |
+| story_id | TEXT | FK stories | ストーリー（#1931 で足した）。`task_id` とどちらか一方 |
 
+- `CHECK ((task_id IS NULL) <> (story_id IS NULL))`。タスクかストーリーのどちらか一方だけを指す。
 - 索引: `(workspace_id, completed_at)`、`(workspace_id, billing_month)`、`(sprint_id)`、`(task_id)`。
+- 索引（外部キーの検査）: `(story_id) WHERE story_id IS NOT NULL`（`completions_story`）。
 - 索引（外部キーの検査）: `(completed_by)`、`(assignee_user_id) WHERE assignee_user_id IS NOT NULL`、`(previous_column_id) WHERE previous_column_id IS NOT NULL`。
 - 索引（外部キーの検査）: `(category_id) WHERE category_id IS NOT NULL`。
 - `previous_column_id` は `migrations/0008_add_sprint_entries.sql`（#238）で足した。足す前の行は空。

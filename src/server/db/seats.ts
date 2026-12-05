@@ -158,7 +158,7 @@ export async function seatHoldersOfWorkspaceInvitations(
 // 数えるのは seatInvitationsStatement と同じ条件（承諾待ち、開いたワークスペース）に、無効にした日時（disabledAt）以後に作った
 // 招待という条件を足したもの。無効にする前に作った招待は、有効に戻す同じ batch で取り消されて人数に加わらないので数えない
 // （取り消す側の revokeInvitationStatements の createdBefore と境界をそろえた補集合）。
-// 期限（claim_expires_at）は見ない。login_subject の入った行は claim の列が空（migrations/0001 の CHECK）で、期限の過ぎた Google の招待は
+// 期限（claim_expires_at）は見ない。login_subject の入った行は claim の列が空（migrations/0001_create_tables.sql の CHECK）で、期限の過ぎた Google の招待は
 // login_subject が空のメールアドレスで待つ行にしか無く、この検索（login_subject の一致）に当たらない。
 // 同じ人への招待が複数でも、あるかどうかだけを返す。組織の ID は入口の organizationId から取り、ほかの組織の招待は見ない
 export async function hasSeatInvitationOfLogin(
