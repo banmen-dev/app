@@ -561,8 +561,10 @@ Stripe とつなぐ土台（#1901）は、請求のフラグ `STRIPE_BILLING_ENA
 - Stripe に送る引数を変える PR（`src/server/billing/stripe-checkout.ts`、`stripe-portal.ts`、`stripe-client.ts`）がマージされた後
 - アカウントの既定の API の版を上げる前と、Stripe のアカウントを新しく作った後（`docs/operations.md` の「Stripe」の「API の版」）
 
-1. `.dev.vars` に上のテストモードの値と `STRIPE_BILLING_ENABLED=true`、組織の管理者のポータルを通すなら `STRIPE_PORTAL_ADMIN_CONFIGURATION` を入れ、`pnpm db:seed` で入れ直してから `pnpm dev` で立てる
-2. 別の端末で、`.dev.vars` のキーを渡して `stripe listen` を立てる。出た `whsec_` が `.dev.vars` の `STRIPE_WEBHOOK_SECRET` と違えば入れ替え、`pnpm dev` を立て直す
+先に、テストモードのダッシュボードで、8つの Price（`STRIPE_PRICES` のキーの数）と、ポータルの設定2つ（既定の設定と組織の管理者用の設定）を作っておく（作り方は `docs/operations.md` の「Stripe」と、その中の「ポータルの設定」）。Checkout とポータルは、フラグ、キー2つ、8つの Price が揃うまで開かない（`stripeCheckoutEnabled`）。
+
+1. `.dev.vars` に、上のテストモードのキー2つ、`STRIPE_BILLING_ENABLED=true`、`STRIPE_PRICES='{"small:monthly":"price_…", …8つ}'`（`wrangler.jsonc` の vars の空の値を上書きする）、`STRIPE_PORTAL_ADMIN_CONFIGURATION=bpc_…` を入れ、`pnpm db:seed` で入れ直してから `pnpm dev` で立てる
+2. 別の端末で、`pnpm dev` と同じ作業コピーのルートから、`.dev.vars` のキーを渡して `stripe listen` を立てる（キーは引用符で囲まずに書いておく。`cut` は引用符ごと渡すため）。出た `whsec_` が `.dev.vars` の `STRIPE_WEBHOOK_SECRET` と違えば入れ替え、`pnpm dev` を立て直す
 
    ```bash
    stripe listen \
@@ -572,8 +574,8 @@ Stripe とつなぐ土台（#1901）は、請求のフラグ `STRIPE_BILLING_ENA
    ```
 
    今の Stripe CLI は、`--events`（か `--all-snapshot`、`--all-thin`）が無いと「must specify events to forward」で止まる。選ぶのは受け口が処理する4つ（`docs/operations.md` の「Stripe」の webhook の登録）。`--api-key` を渡すのは、`stripe login` で同じ名前のサンドボックスを2つ許可すると、`stripe listen` が別のサンドボックスで認証して 403 になるため。`.dev.vars` のキーを渡せば、アプリと同じアカウントにつながる
-3. 請求管理者（seed の `billingAdmin`）で `/auth/billing?organization=kaze` を開き（`pnpm dev:open billingAdmin '/auth/billing?organization=kaze'`）、Checkout へ進む。テスト用のカード `4242 4242 4242 4242`（期限は先の月日、CVC は任意の3桁）で払う
-4. 請求の画面に戻り、`stripe listen` に4つのイベントの受け渡しが 200 で出て、かぜラボの契約が選んだプランに変わっていることを確かめる
+3. 請求管理者（seed の `billingAdmin`）で `/auth/billing?organization=kaze` を開き（`pnpm dev:open billingAdmin '/auth/billing?organization=kaze'`）、「プランを変える」でプランと周期を選んで Checkout へ進む。テスト用のカード `4242 4242 4242 4242`（期限は先の月日、CVC は任意の3桁）で払う
+4. 請求の画面（`/auth/billing`。組織は選ばれていないので、かぜラボを選び直す）に戻り、`stripe listen` に `checkout.session.completed` と `customer.subscription.created` の受け渡しが 200 で出て（`updated` が続くこともある）、かぜラボの契約が選んだプランに変わっていることを確かめる
 5. 同じ画面の「支払いを管理する」で、請求管理者のポータル（アカウントの既定の設定）が開くことを確かめる
 6. 組織の管理者（seed の `trialAdmin`）で `/kaze/admin` を開き（`pnpm dev:open trialAdmin /kaze/admin`）、プランの節の「プランを変える」で組織の管理者用の設定のポータルが開くことを確かめる。ポータルでプランを変え、戻った画面で契約が変わっていることを確かめる（`customer.subscription.updated`）
 7. Stripe のダッシュボード（テストモード）で、そのサブスクリプションを即時に解約し、かぜラボが止まることを確かめる（`customer.subscription.deleted`）
