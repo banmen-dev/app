@@ -11,6 +11,7 @@
   import Setting from './Setting.svelte';
 
   type List = OutputOf<typeof userTimeOffList>;
+  type Section = 'list' | 'form';
   let { slug, initial }: { slug: string; initial: List | null } = $props();
 
   const id = $props.id();
@@ -19,6 +20,8 @@
   let date = $state('');
   let kind = $state<keyof typeof kinds>('full');
   let dateInput = $state<HTMLInputElement>();
+  let listElement = $state<HTMLUListElement>();
+  let feedbackSection = $state<Section>('list');
   let busy = $state(false);
   let error = $state<DictionaryKey | null>(untrack(() => (initial === null ? 'meTimeOffReadFailed' : null)));
   let status = $state<DictionaryKey | null>(null);
@@ -31,6 +34,7 @@
   }
 
   async function run<T>(
+    section: Section,
     request: () => Promise<ApiResult<T>>,
     onSuccess: (data: T) => void,
     failure: DictionaryKey,
@@ -38,6 +42,7 @@
   ): Promise<void> {
     if (busy) return;
     busy = true;
+    feedbackSection = section;
     error = null;
     status = pending;
     const result = await request();
@@ -53,16 +58,20 @@
     }
   }
 
-  async function restoreFocus(trigger: EventTarget | null): Promise<void> {
+  async function restoreFocus(trigger: EventTarget | null, rowIndex?: number): Promise<void> {
     if (document.activeElement !== trigger) return;
     await tick();
-    if (active && document.activeElement === document.body) dateInput?.focus();
+    if (!active || document.activeElement !== document.body) return;
+    const buttons = listElement?.querySelectorAll('button');
+    const next = rowIndex === undefined || !buttons ? undefined : buttons[Math.min(rowIndex, buttons.length - 1)];
+    (next ?? dateInput)?.focus();
   }
 
   function read(event: MouseEvent): void {
     const trigger = event.currentTarget;
     const before = list?.next_before;
     void run(
+      'list',
       () => callOperation(userTimeOffList, { before }, { slug }),
       (data) => {
         list = { ...data, time_off: merge(data.time_off) };
@@ -77,6 +86,7 @@
     event.preventDefault();
     if (!date) return;
     void run(
+      'form',
       () => callOperation(userTimeOffSet, { off_on: date, kind }, { slug }),
       (row) => {
         list = { ...list, time_off: merge([row]) };
@@ -88,15 +98,16 @@
     );
   }
 
-  function remove(off_on: string, event: MouseEvent): void {
+  function remove(off_on: string, index: number, event: MouseEvent): void {
     const trigger = event.currentTarget;
     void run(
+      'list',
       () => callOperation(userTimeOffDelete, { off_on }, { slug }),
       () => {
         if (list === null) return;
         list.time_off = list.time_off.filter((row) => row.off_on !== off_on);
         status = 'meTimeOffRemoved';
-        void restoreFocus(trigger);
+        void restoreFocus(trigger, index);
       },
       'meTimeOffRemoveFailed',
       'meTimeOffRemoving',
@@ -104,50 +115,55 @@
   }
 </script>
 
-{#snippet feedback()}
+{#snippet feedback(section: Section)}
   <div>
     <div role="alert">
-      {#if error}<p class="field-error">{t(error)}</p>{/if}
+      {#if feedbackSection === section && error}<p class="field-error">{t(error)}</p>{/if}
     </div>
     <div role="status">
-      {#if status}{t(status)}{/if}
+      {#if feedbackSection === section && status}{t(status)}{/if}
     </div>
   </div>
 {/snippet}
 
 <Setting title={t('meTimeOffTitle')} description={t('meTimeOffDesc')}>
   {#if list === null}
-    <div class="form-actions">
-      <button class="btn" type="button" aria-disabled={busy} onclick={read}>{t('retry')}</button>
-      {@render feedback()}
+    <div class="callout is-danger">
+      <div>
+        {@render feedback('list')}
+        <button class="btn" type="button" aria-disabled={busy} onclick={read}>{t('retry')}</button>
+      </div>
     </div>
   {:else}
-    {#if list.time_off.length > 0}
-      <ul class="party-list" role="list" aria-label={t('meTimeOffList')}>
-        {#each list.time_off as row (row.off_on)}
-          <li>
-            <time class="mono" datetime={row.off_on}>{row.off_on}</time>
-            <span class="tag">{t(kinds[row.kind])}</span>
-            <button
-              class="icon-btn is-danger party-list-end"
-              type="button"
-              aria-disabled={busy}
-              aria-label={t('meTimeOffRemove', { date: row.off_on })}
-              onclick={(event) => remove(row.off_on, event)}
-            >
-              <Icon name="trash" />
-            </button>
-          </li>
-        {/each}
-      </ul>
-    {:else if list.next_before === undefined}
-      <p class="action-note">{t('meTimeOffEmpty')}</p>
-    {/if}
-    {#if list.next_before !== undefined}
+    <div>
+      {#if list.time_off.length > 0}
+        <ul class="party-list" role="list" aria-label={t('meTimeOffList')} bind:this={listElement}>
+          {#each list.time_off as row, index (row.off_on)}
+            <li>
+              <time class="mono" datetime={row.off_on}>{row.off_on}</time>
+              <span class="tag">{t(kinds[row.kind])}</span>
+              <button
+                class="icon-btn is-danger party-list-end"
+                type="button"
+                aria-disabled={busy}
+                aria-label={t('meTimeOffRemove', { date: row.off_on })}
+                onclick={(event) => remove(row.off_on, index, event)}
+              >
+                <Icon name="trash" />
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {:else if list.next_before === undefined}
+        <p class="action-note">{t('meTimeOffEmpty')}</p>
+      {/if}
       <div class="form-actions">
-        <button class="btn" type="button" aria-disabled={busy} onclick={read}>{t('meTimeOffReadMore')}</button>
+        {#if list.next_before !== undefined}
+          <button class="btn" type="button" aria-disabled={busy} onclick={read}>{t('meTimeOffReadMore')}</button>
+        {/if}
+        {@render feedback('list')}
       </div>
-    {/if}
+    </div>
     <form class="form" aria-label={t('meTimeOffTitle')} onsubmit={save}>
       <div class="form-row">
         <label class="field">
@@ -179,7 +195,7 @@
       </div>
       <div class="form-actions">
         <button class="btn is-primary" type="submit" aria-disabled={busy}>{t('meTimeOffAdd')}</button>
-        {@render feedback()}
+        {@render feedback('form')}
       </div>
     </form>
   {/if}
