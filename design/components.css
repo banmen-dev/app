@@ -1081,7 +1081,8 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   }
   .mobile-tab .ico { width: var(--text-xl); height: var(--text-xl); flex: none; }
-  /* 行の高さは、アイコン、名前、現在地の点を 56px（--mobile-tab-height）に収めるため、本文の段より詰める */
+  /* 行の高さは、アイコン、名前、現在地の点を 56px（--mobile-tab-height）に収めるため、本文の段より詰める。
+     1.2 は --mobile-tab-height の計算にも使うので、変えるときは両方を直す */
   .mobile-tab-label { font-size: var(--text-xs); line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   /* 既定の文字の大きさで 359px 以下（22.4375rem）は、名前を付けた帯（4つで 264px）が起票のボタンと並ばないので、アイコンだけの
      48px のタブに戻す。rem で書くので、ブラウザの文字の大きさを上げると、広い画面でも先に名前を隠す。名前は各タブの aria-label で読み上げに残る */
