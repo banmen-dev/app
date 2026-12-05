@@ -1678,17 +1678,19 @@ describe('ストーリーと親のないサブタスクを指す行', () => {
     await expect(update('sprint_id', id())).rejects.toThrow(/FOREIGN KEY/);
     for (const points of [0, 1, 2, 3, 5, 8, 13, null]) await expect(update('points', points)).resolves.toBeTruthy();
     for (const points of [4, -1, 21]) await expect(update('points', points)).rejects.toThrow(/CHECK/);
-    await expect(update('estimate_minutes', 0)).resolves.toBeTruthy();
-    await expect(update('estimate_minutes', -1)).rejects.toThrow(/CHECK/);
+    for (const minutes of [0, 100000, null]) await expect(update('estimate_minutes', minutes)).resolves.toBeTruthy();
+    for (const minutes of [-1, 100001, 1.5, 'abc']) {
+      await expect(update('estimate_minutes', minutes)).rejects.toThrow(/CHECK/);
+    }
     await expect(update('plan_position', 'a0')).resolves.toBeTruthy();
   });
 
-  test('サブタスクの見積もり時間は 0 以上', async () => {
+  test('サブタスクの見積もり時間は 0〜100000 の整数', async () => {
     const { taskId } = await fixture();
     const update = (value: unknown) => run(`UPDATE tasks SET estimate_minutes = ? WHERE id = ?`, value, taskId);
     await expect(update(90)).resolves.toBeTruthy();
     await expect(update(null)).resolves.toBeTruthy();
-    await expect(update(-1)).rejects.toThrow(/CHECK/);
+    for (const value of [-1, 100001, 1.5, 'abc']) await expect(update(value)).rejects.toThrow(/CHECK/);
   });
 
   test('作業ログは課題のどちらか一方を指し、日付と 1〜1440 分の時間を持つ', async () => {
@@ -1701,6 +1703,7 @@ describe('ストーリーと親のないサブタスクを指す行', () => {
     await expect(workLog({ taskId }, { minutes: 0 })).rejects.toThrow(/CHECK/);
     await expect(workLog({ taskId }, { minutes: 1440 })).resolves.toBeTruthy();
     await expect(workLog({ taskId }, { minutes: 1441 })).rejects.toThrow(/CHECK/);
+    await expect(workLog({ taskId }, { minutes: 1.5 })).rejects.toThrow(/CHECK/);
     await expect(workLog({ taskId: id() })).rejects.toThrow(/FOREIGN KEY/);
   });
 });

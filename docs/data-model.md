@@ -999,7 +999,7 @@ Price の対応（プランと支払いの周期から Stripe の Price の ID�
 | link_url | TEXT | | |
 | sprint_id | TEXT | FK sprints | 入っているスプリント（#1931 で足した。#1930）。空ならバックログ。配下のサブタスクの `tasks.sprint_id` は、同じ `batch()` で書く写しにし、ボード、今日やること、ガント、列の削除は `tasks.sprint_id` を読んだまま動く。入れる操作はストーリー #1932 で作り、それまでは空のまま |
 | points | INTEGER | `NULL` か 0、1、2、3、5、8、13 | ポイント（#1931 で足した）。空は未見積もり。ポイントの持ち先をストーリーと親のないサブタスクへ移すのは #1933 で、それまでは書かない |
-| estimate_minutes | INTEGER | `CHECK (estimate_minutes >= 0)` | 見積もり時間（分。#1931 で足した）。配下にサブタスクがあれば、読む側がサブタスクの見積もり時間の合計を使う（#1930 の決定）。書く操作は #1936 |
+| estimate_minutes | INTEGER | `CHECK (estimate_minutes IS NULL OR (typeof(estimate_minutes) = 'integer' AND estimate_minutes BETWEEN 0 AND 100000))` | 見積もり時間（分。#1931 で足した）。上限の 100000 分は約 1,667 時間で、合計で桁あふれしないための保険。配下にサブタスクがあれば、読む側がサブタスクの見積もり時間の合計を使う（#1930 の決定）。書く操作は #1936 |
 | plan_position | TEXT | | バックログとスプリントの塊の中の並び（#1931 で足した）。親のないサブタスクの `tasks.plan_position` と同じ尺度（分数の並び）で比べ、ストーリーと親のないサブタスクを1つの塊の中で自由に並べる。`position`（エピックの中の並び）とは別。空の行の扱いと書く操作は #1934 で決める |
 | created_by | TEXT | NOT NULL、FK users | |
 | completed_at | TEXT | | |
@@ -1048,7 +1048,7 @@ Price の対応（プランと支払いの周期から Stripe の Price の ID�
 | due_on | TEXT | | Banmen で振った期日 |
 | start_on | TEXT | `CHECK (start_on IS date(start_on))` | 開始日（0050）。`epics.start_on` と同じ。取り込んだタスクにも振れる（期日と同じ扱い）。取り込み元の開始日は取り込まず、取り込み元の期限（`task_sources.source_due_on`）とも比べない |
 | today_on | TEXT | | 「今日やる」の印を付けた日付 |
-| estimate_minutes | INTEGER | `CHECK (estimate_minutes >= 0)` | 見積もり時間（分。#1931 で足した）。空は未見積もり。書く操作は #1936 |
+| estimate_minutes | INTEGER | `stories.estimate_minutes` と同じ CHECK | 見積もり時間（分。#1931 で足した）。空は未見積もり。書く操作は #1936 |
 | plan_position | TEXT | | 親のないサブタスクの、バックログとスプリントの塊の中の並び（#1931 で足した）。`stories.plan_position` と同じ尺度。配下のサブタスクは使わない |
 | completed_at | TEXT | | |
 | completed_by | TEXT | FK users | |
@@ -1531,7 +1531,7 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 | task_id | TEXT | FK tasks | サブタスク。`story_id` とどちらか一方 |
 | user_id | TEXT | NOT NULL、FK users | 作業した人 |
 | worked_on | TEXT | NOT NULL、`CHECK (worked_on IS date(worked_on))` | 作業した日 |
-| minutes | INTEGER | NOT NULL、`CHECK (minutes BETWEEN 1 AND 1440)` | 作業した時間（分）。1日の分を超えない |
+| minutes | INTEGER | NOT NULL、`CHECK (typeof(minutes) = 'integer' AND minutes BETWEEN 1 AND 1440)` | 作業した時間（分）。1日の分を超えない |
 | note | TEXT | `CHECK (length(note) <= 100000)` | メモ。字数の決まりは書く操作（#1936）で決め、列の CHECK は保険 |
 | created_at、updated_at | TEXT | NOT NULL | |
 
@@ -1539,7 +1539,7 @@ UTF-8 で 512 KiB に単独でも収まらないトップレベルの項目を�
 - 索引（課題ごとの実績と外部キーの検査）: `(story_id, worked_on) WHERE story_id IS NOT NULL`、`(task_id, worked_on) WHERE task_id IS NOT NULL`。
 - 索引（人ごと・ワークスペースごとの実績と外部キーの検査）: `(user_id, worked_on)`、`(workspace_id, worked_on)`。
 - 実績時間は保存せず、読むたびにこの表の `minutes` を足す（「決まりごと」の集計）。
-- 同じ人が同じ日に同じ課題へ複数の行を持てる（一意は置かない）。1日の合計の上限を設けるかと、見積もり時間（`estimate_minutes`）の上限は、書く操作（#1936）で決める。
+- 同じ人が同じ日に同じ課題へ複数の行を持てる（一意は置かない）。1日の合計の上限を設けるかと、画面で受ける見積もり時間の範囲は、書く操作（#1936）で決める。
 
 ## Wiki
 

@@ -559,8 +559,8 @@ CREATE TABLE stories (
   -- 入っているスプリント。配下のサブタスクの tasks.sprint_id は、同じ batch() で書く写し（#1930）
   sprint_id TEXT REFERENCES sprints (id),
   points INTEGER CHECK (points IN (0, 1, 2, 3, 5, 8, 13)),
-  -- 見積もり時間（分）。配下にサブタスクがあれば、読む側がサブタスクの合計を使う
-  estimate_minutes INTEGER CHECK (estimate_minutes >= 0),
+  -- 見積もり時間（分。0〜100000 の整数）。配下にサブタスクがあれば、読む側がサブタスクの合計を使う
+  estimate_minutes INTEGER CHECK (estimate_minutes IS NULL OR (typeof(estimate_minutes) = 'integer' AND estimate_minutes BETWEEN 0 AND 100000)),
   -- バックログとスプリントの塊の中の並び。親のないサブタスクの tasks.plan_position と同じ尺度で比べる
   plan_position TEXT
 );
@@ -626,8 +626,8 @@ CREATE TABLE tasks (
   delegatee_id TEXT REFERENCES delegatees (id),
   start_on TEXT CHECK (start_on IS date(start_on)),
   issue_number INTEGER CHECK (issue_number > 0),
-  -- 見積もり時間（分）
-  estimate_minutes INTEGER CHECK (estimate_minutes >= 0),
+  -- 見積もり時間（分。0〜100000 の整数）
+  estimate_minutes INTEGER CHECK (estimate_minutes IS NULL OR (typeof(estimate_minutes) = 'integer' AND estimate_minutes BETWEEN 0 AND 100000)),
   -- 親のないサブタスクの、バックログとスプリントの塊の中の並び（stories.plan_position と同じ尺度）
   plan_position TEXT,
   CHECK (is_imported = 1 OR tray = 'backlog'),
@@ -815,7 +815,7 @@ CREATE TABLE work_logs (
   task_id TEXT REFERENCES tasks (id),
   user_id TEXT NOT NULL REFERENCES users (id),
   worked_on TEXT NOT NULL CHECK (worked_on IS date(worked_on)),
-  minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
+  minutes INTEGER NOT NULL CHECK (typeof(minutes) = 'integer' AND minutes BETWEEN 1 AND 1440),
   note TEXT CHECK (length(note) <= 100000),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
