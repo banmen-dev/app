@@ -2536,6 +2536,8 @@ export const dictionary = defineDictionary({
   attrSearchEmpty: '当たる候補はありません',
   // 担当の選択の窓の先頭の項目。押すと自分を担当にする
   assignToMe: '自分に割り当てる',
+  // ガントの担当の一覧で、担当なしの次に置く自分の行
+  assigneeMe: '{name}（自分）',
   // ボードのカードの題の横の鉛筆（押すと題をその場で書き換える）。完了したカードは押せない
   cardTitleEditLabel: 'タイトルを直す: {title}',
   cardTitleDone: 'この{task}は{done}になっているため、タイトルは直せません。',

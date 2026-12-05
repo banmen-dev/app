@@ -23,6 +23,8 @@ export type GanttEditing = {
   loadedAt: number;
   canMove: boolean;
   stale: boolean;
+  // ログインしている人の ID。担当の一覧で、未割り当ての次に「<名前>（自分）」として置く
+  meId: string | null;
   reload: (notifyOnError?: boolean) => Promise<boolean>;
   onstale: () => void;
 };

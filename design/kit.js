@@ -951,9 +951,16 @@
     if (isWho && member?.left) options.push([x.who, `${opts.text || member.name}${t("leftMember")}`]);
     const shown = set ? (name === "who" ? `${opts.text || member.name}${member.left ? t("leftMember") : ""}` : options.find(([value]) => value === current)?.[1] || current) : label;
     const locked = x.doneAt && (isPts || isWho) ? t(isPts ? "taskSaveConflict" : "taskAssigneeDone").replace("{task}", t("task")).replace("{done}", t("done")).replace(isPts ? "{points}" : "{assignee}", label) : name === "cat" && cat?.inherited ? "親から引き継いだ区分" : name === "due" && dueOf(x)?.fromSource ? "取り込み元の期日" : null;
-    const search = Boolean(opts.search && isWho);
-    const items = (search ? `<li role="none" data-chip-action><button class="menu-item" type="button" role="menuitem" data-chip-set="${x.id}:${name}:${D.me}"><span>${t("assignToMe")}</span></button></li>` : "") +
-      options.map(([value, text]) => `<li role="none"><button class="menu-item" type="button" role="menuitemradio" aria-checked="${value === current}" data-chip-set="${x.id}:${name}:${value}">${value === current ? icon("check") : ""}<span>${esc(text)}</span></button></li>`).join("");
+    // icon はガントの担当（本番の AttrChip の iconOnly）。ボタンはアバターだけで、一覧は担当なし、自分（「<名前>（自分）」）、ほかの人の順に、
+    // 行の頭にアバターを付け、選んでいる印は右端に置く
+    const iconOnly = Boolean(opts.icon && isWho);
+    if (iconOnly) {
+      const me = options.findIndex(([value]) => value === D.me);
+      if (me > 0) options.splice(1, 0, [D.me, `${options.splice(me, 1)[0][1]}（自分）`]);
+    }
+    const search = Boolean((opts.search || iconOnly) && isWho);
+    const items = (search && !iconOnly ? `<li role="none" data-chip-action><button class="menu-item" type="button" role="menuitem" data-chip-set="${x.id}:${name}:${D.me}"><span>${t("assignToMe")}</span></button></li>` : "") +
+      options.map(([value, text]) => `<li role="none"><button class="menu-item" type="button" role="menuitemradio" aria-checked="${value === current}" data-chip-set="${x.id}:${name}:${value}">${iconOnly ? `${avatarOf(value)}<span>${esc(text)}</span>${value === current ? `<span class="menu-item-end">${icon("check")}</span>` : ""}` : `${value === current ? icon("check") : ""}<span>${esc(text)}</span>`}</button></li>`).join("");
     const state = opts.state || "ready";
     const pending = state === "loading" ? `<li role="none"><button class="menu-item" type="button" role="menuitem" aria-disabled="true">${t("loading")}</button></li>` : `<li role="none"><button class="menu-item" type="button" role="menuitem" data-chip-retry>${t("assigneeCandidatesFailed").replace("{assignee}", t("assignee"))}。${t("retry")}</button></li>`;
     const reasonId = `chip-reason-${x.id}-${name}-${++attrChipSequence}`;
@@ -961,7 +968,11 @@
     const popup = search
       ? `<div class="account-menu-list row-menu-list attr-panel attr-search" role="dialog" aria-label="${label}を選ぶ" hidden><input class="input" type="search" autocomplete="off" data-chip-search aria-label="${t("attrSearchLabel").replace("{attr}", label)}" placeholder="${t("attrSearchLabel").replace("{attr}", label)}"><p class="action-note" data-chip-search-empty hidden>${t("attrSearchEmpty")}</p>${menu}</div>`
       : menu;
-    return `<span class="row-menu attr-chip${isPts ? " is-points" : ""}">${isWho && set ? avatarOf(x.who) : ""}<button class="chip chip-btn${set ? "" : " is-unset"}" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="${search ? "dialog" : "menu"}" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${shown} — ${locked}` : shown)}"><span class="chip-text">${esc(shown)}</span>${locked ? "" : icon("chevron")}</button>` +
+    const iconShown = set ? shown : `${t("assignee")}なし`;
+    const button = iconOnly
+      ? `<button class="attr-icon-btn" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="dialog" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${iconShown} — ${locked}` : iconShown)}">${avatarOf(set ? x.who : null)}</button>`
+      : `${isWho && set ? avatarOf(x.who) : ""}<button class="chip chip-btn${set ? "" : " is-unset"}" type="button" data-chip-for="${x.id}:${name}" ${locked ? `aria-disabled="true" aria-describedby="${reasonId}"` : `data-row-menu aria-haspopup="${search ? "dialog" : "menu"}" aria-expanded="false"`} aria-label="${label}: ${set ? esc(shown) : "未設定"}" title="${esc(locked ? `${shown} — ${locked}` : shown)}"><span class="chip-text">${esc(shown)}</span>${locked ? "" : icon("chevron")}</button>`;
+    return `<span class="row-menu attr-chip${isPts ? " is-points" : ""}">${button}` +
       (locked ? `<span class="visually-hidden" id="${reasonId}">${locked}</span>` : popup) + `</span>`;
   }
 
@@ -2023,7 +2034,7 @@
       const caret = personal ? "" : x.hasKids ? `<button class="tree-caret" type="button" data-gantt-fold="${row.id}" aria-expanded="${!collapsed.has(row.id)}" aria-label="${esc(ref.title)}の配下を${collapsed.has(row.id) ? "開く" : "閉じる"}">${icon("chevron")}</button>` : `<span class="gantt-caret-gap" aria-hidden="true"></span>`;
       const kind = issueTypeIcon(row.kind === "task" ? "subtask" : row.kind === "story" ? storyIconType(ref) : "epic");
       const who = () => row.kind === "task"
-        ? editing && !x.done ? attrChip({ ...ref, id: row.id }, "who") : avatarOf(ref.who)
+        ? editing ? attrChip({ ...ref, id: row.id, doneAt: x.done ? ref.doneAt || D.today : ref.doneAt }, "who", { icon: true }) : avatarOf(ref.who)
         : `<span class="visually-hidden">${t("assignee")}なし</span>`;
       const status = !weekly || x.overdue ? ganttRowState(x) : x.done ? `${icon("check")} ${t("done")}` : t("ganttOpen");
       const moves = [

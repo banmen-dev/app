@@ -24,6 +24,8 @@
   // 打った後の Enter で先頭の候補を選ぶ（空の欄の Enter では選ばない）。
   // actions は候補の前に置く操作（「自分に割り当てる」。role="menuitem"）で、選ぶと onselect に値を渡す。絞り込んでいる間は隠す。
   // 窓の中は Tab で欄と候補の間を移れ、外へ出たら閉じる（panel と同じ）
+  // iconOnly を真にすると（ガントの担当）、ボタンの中身を lead（アバター）だけにし、値の名前は title と読み上げの名前で伝える。
+  // optionLead を渡すと、一覧の各行の文字の前に描く（担当のアバター）。値を受け取る
   type Option = { value: string; text: string };
   let {
     attr,
@@ -44,6 +46,8 @@
     points = false,
     searchable = false,
     actions = [],
+    iconOnly = false,
+    optionLead,
   }: {
     attr: string;
     text: string;
@@ -66,6 +70,8 @@
     points?: boolean;
     searchable?: boolean;
     actions?: readonly Option[];
+    iconOnly?: boolean;
+    optionLead?: Snippet<[string]>;
   } = $props();
 
   const ids = $props.id();
@@ -324,11 +330,12 @@
   onkeydown={onKeydown}
   onfocusout={onFocusOut}
 >
-  <!-- アバター（lead）はボタンの外に置く。頭文字が文字として数えられ、見える名前が aria-label を含まなくなるため -->
-  {@render lead?.()}
+  <!-- アバター（lead）はボタンの外に置く。頭文字が文字として数えられ、見える名前が aria-label を含まなくなるため。
+       iconOnly は見える名前が無いので、アバター（decorative）をボタンの中に置く -->
+  {#if !iconOnly}{@render lead?.()}{/if}
   <button
-    class="chip chip-btn"
-    class:is-unset={unset}
+    class={iconOnly ? 'attr-icon-btn' : 'chip chip-btn'}
+    class:is-unset={unset && !iconOnly}
     class:is-danger={tone === 'danger'}
     class:is-warn={tone === 'warn'}
     type="button"
@@ -342,8 +349,12 @@
     onfocus={() => root?.scrollIntoView({ block: 'nearest', inline: 'nearest' })}
     onclick={toggle}
   >
-    <span class="chip-text">{text}</span>
-    {#if locked === undefined}<Icon name="chevron" />{/if}
+    {#if iconOnly}
+      {@render lead?.()}
+    {:else}
+      <span class="chip-text">{text}</span>
+      {#if locked === undefined}<Icon name="chevron" />{/if}
+    {/if}
   </button>
   {#if locked !== undefined}
     <span class="visually-hidden" id={reasonId}>{locked}</span>
@@ -416,7 +427,13 @@
         aria-checked={option.value === current}
         onclick={() => pick(option.value)}
       >
-        {#if option.value === current}<Icon name="check" />{/if}<span>{option.text}</span>
+        {#if optionLead}
+          <!-- 行の頭のアバターをそろえるため、選んでいる印は右端に置く -->
+          {@render optionLead(option.value)}<span>{option.text}</span>
+          {#if option.value === current}<span class="menu-item-end"><Icon name="check" /></span>{/if}
+        {:else}
+          {#if option.value === current}<Icon name="check" />{/if}<span>{option.text}</span>
+        {/if}
       </button>
     </li>
   {/each}
