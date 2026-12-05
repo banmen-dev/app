@@ -3263,7 +3263,12 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-calendar-details summary { width: fit-content; }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
 .gantt.is-weekly .gantt-cell { overflow: clip; }
-.gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); }
+/* 見出しの月、帯、目盛りの文字は、送っても見えている左端に留めて頭から出す。負の余白は sticky の動く余地で、
+   文字が枠の残りより長くても枠の右端へ寄せず（寄せると「…11月」の尻だけが残る）、はみ出た尻を枠の clip で切る */
+.gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); margin-inline-end: calc(-3 * var(--space-10)); }
+/* 休日のひし形は、目盛りの文字の段でなく、その下の「今日」の札の段の中ほどに置く（週と月の見出しの日付に重なるため）。
+   その段は見出しの ::after が地の色で塗るので、印をその上に出す */
+.gantt.has-calendar:not(.is-personal) .gantt-col .gantt-holiday-mark { position: relative; z-index: 1; translate: 0 calc(var(--gantt-axis) + (var(--gantt-axis) - var(--space-1)) / 2); }
 /* バーの外の日付と、片方だけの日付の印の文字は、今日の線と依存の線より前に出し、地の色の縁取りで線の上でも読めるようにする。
    四角い地は敷かない（線が札の所で途切れて見えるため） */
 .gantt-short-label, .gantt-mark { paint-order: stroke fill; -webkit-text-stroke: 4px var(--color-surface); }

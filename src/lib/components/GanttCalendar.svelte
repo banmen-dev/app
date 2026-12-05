@@ -87,7 +87,7 @@
         {#if scale === 'day'}
           <b>{Number(tick.date.slice(8))}</b>{t(weekdays[tick.weekday]!)}
         {:else}
-          {scale === 'week' ? shortDate(tick.date) : Number(tick.date.slice(8))}
+          <span>{scale === 'week' ? shortDate(tick.date) : Number(tick.date.slice(8))}</span>
         {/if}
       </span>
     {/each}

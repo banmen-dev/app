@@ -5,6 +5,7 @@
   import { taskAttributes } from '../task-attributes.svelte.ts';
   import { t } from '../vocabulary.svelte.ts';
   import AttrChip from './AttrChip.svelte';
+  import Avatar from './Avatar.svelte';
 
   let { row, edit }: { row: GanttRow; edit: GanttEditing } = $props();
   const session = $derived(taskAttributes(edit.slug, edit.workspaceId, row.id));
@@ -68,4 +69,8 @@
     : row.completed_at === null
       ? undefined
       : t('taskAssigneeDone', { task: t('task'), done: t('done'), assignee: t('assignee') })}
-/>
+>
+  {#snippet lead()}
+    {#if selected !== ''}<Avatar userId={selected} name={text} decorative />{/if}
+  {/snippet}
+</AttrChip>
