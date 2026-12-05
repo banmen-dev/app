@@ -10,7 +10,7 @@ import { previousStatementChanged, tailPosition, unindexed, type OrganizationDb 
 import { ApiError } from '../errors.ts';
 import { uuidv7 } from '../uuid.ts';
 import { implement } from './implement.ts';
-import { doneColumn, firstColumn } from './sprint.ts';
+import { doneColumn, firstColumn, openSprint } from './sprint.ts';
 import {
   activeMemberName,
   actorUserIdOf,
@@ -339,6 +339,10 @@ export const taskRestoreOperation = implement(taskRestore, async ({ db, actor, w
                         .where('parent.deleted_at', 'is', null)
                         // 読んだ親のスプリントのまま（戻した配下を親と食い違わせない）
                         .where('parent.sprint_id', parentSprintId === null ? 'is' : '=', parentSprintId)
+                        // 未完了のタスクを戻すスプリントは、読んでから書くまでに終了も削除もされていない
+                        .$if(parentSprintId !== null && !completed, (pq) =>
+                          pq.where((pb) => pb.exists(openSprint(q, workspaceId, parentSprintId!))),
+                        )
                         .where((pb) =>
                           pb.or([pb('parent.completed_at', 'is', null), pb('tasks.completed_at', 'is not', null)]),
                         ),

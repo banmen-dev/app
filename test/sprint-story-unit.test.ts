@@ -607,6 +607,11 @@ describe('配下のサブタスクのスプリントを親にそろえる操作'
     const rows = await rowsOf(target);
     expect(rows.taskOf(open.id)).toMatchObject({ story_id: null, sprint_id: next.id, column_id: board.first });
     expect(rows.taskOf(done.id)).toMatchObject({ story_id: null, sprint_id: null, column_id: null });
+    // 外れた完了した配下には、スプリントを出た履歴が残る
+    const left = rows.logs.filter(
+      (log) => log.entity_id === done.id && JSON.parse(log.changes_json).sprint?.[1] === null,
+    );
+    expect(left).toHaveLength(1);
   });
 
   test('スプリントに入っているストーリーはエピックへ作り直せない（同じ階層の種類の変更はできる）', async () => {

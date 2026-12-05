@@ -14,6 +14,7 @@ import { epicDelete } from '../../shared/operations/epic/index.ts';
 import { storyDelete } from '../../shared/operations/story/index.ts';
 import {
   previousStatementChanged,
+  sprintLeftLogSql,
   tailPosition,
   uuidv7Sql,
   type OrganizationDb,
@@ -717,32 +718,70 @@ function storySprintLeaveStatements(
   ];
 }
 
-// keep（ストーリー）: 配下が親のないタスクになってスプリントに残るので、単位として入った行を足す（#1932 の「親の付け替え」）。
-// 配下の親を外す文より前に置く
+// 始まっていないスプリントの ID
+function plannedSprintIds(from: From, workspaceId: string) {
+  return from
+    .selectFrom('sprints as planned_sprint')
+    .select('planned_sprint.id')
+    .where('planned_sprint.workspace_id', '=', workspaceId)
+    .where('planned_sprint.status', '=', 'planned');
+}
+
 // 配下を残すとき、始まっていないスプリントにいる完了した配下はスプリントから外す（親のないタスクになると、先のスプリントには
 // 完了したものが入らない決まりに従う。残すと外す操作も完了を戻す操作も通らず取り残される。#1932）
-function keptCompletedLeaveStatement(db: OrganizationDb, context: DeleteContext, storyId: string) {
-  const { workspaceId, deletedAt } = context;
+function keptCompletedLeaveStatements(
+  db: OrganizationDb,
+  context: DeleteContext,
+  storyId: string,
+): Statement<'organization'>[] {
+  const { organizationId, workspaceId, actorUserId, at, deletedAt } = context;
   const root: Root = { kind: 'story', id: storyId };
-  return db.statement((q) =>
+  // 外れる配下ごとの変更の履歴（{"sprint": [前, null]}）。スプリントを空にする文より前に置く
+  const log = db.statement((q) =>
+    q
+      .insertInto('change_logs')
+      .columns(changeLogColumns)
+      .expression(
+        q
+          .selectFrom('tasks as t')
+          .innerJoin('sprints as sp', (join) =>
+            join.onRef('sp.id', '=', 't.sprint_id').on('sp.workspace_id', '=', workspaceId),
+          )
+          .select((eb) => [
+            uuidv7Sql(at).as('id'),
+            eb.val(organizationId).as('organization_id'),
+            eb.val(workspaceId).as('workspace_id'),
+            eb.val(actorUserId).as('actor_user_id'),
+            eb.val('task').as('entity_type'),
+            eb.ref('t.id').as('entity_id'),
+            eb.val('update').as('action'),
+            sprintLeftLogSql('sp').as('changes_json'),
+            eb.val(deletedAt).as('created_at'),
+          ])
+          .where(unindexed('t.workspace_id'), '=', workspaceId)
+          .where('t.story_id', '=', storyId)
+          .where('t.deleted_at', 'is', null)
+          .where('t.completed_at', 'is not', null)
+          .where('sp.status', '=', 'planned')
+          .where((eb) => eb.exists(guardRow(q, context, root))),
+      ),
+  );
+  const update = db.statement((q) =>
     q
       .updateTable('tasks')
       .set({ sprint_id: null, column_id: null, column_position: null, updated_at: deletedAt })
-      .where('tasks.workspace_id', '=', workspaceId)
+      .where(unindexed('tasks.workspace_id'), '=', workspaceId)
       .where('tasks.story_id', '=', storyId)
       .where('tasks.deleted_at', 'is', null)
       .where('tasks.completed_at', 'is not', null)
-      .where('tasks.sprint_id', 'in', (eb) =>
-        eb
-          .selectFrom('sprints as planned_sprint')
-          .select('planned_sprint.id')
-          .where('planned_sprint.workspace_id', '=', workspaceId)
-          .where('planned_sprint.status', '=', 'planned'),
-      )
+      .where('tasks.sprint_id', 'in', plannedSprintIds(q, workspaceId))
       .where((eb) => eb.exists(guardRow(q, context, root))),
   );
+  return [log, update];
 }
 
+// keep（ストーリー）: 配下が親のないタスクになってスプリントに残るので、単位として入った行を足す（#1932 の「親の付け替え」）。
+// 配下の親を外す文より前に置く
 function keptTaskEntryStatement(db: OrganizationDb, context: DeleteContext, storyId: string) {
   const { workspaceId, actorUserId, at, deletedAt } = context;
   const root: Root = { kind: 'story', id: storyId };
@@ -793,7 +832,7 @@ export function deleteStatements(
         ? keepStoryStatements(db, context, root.id)
         : [
             ...storySprintLeaveStatements(db, context, root),
-            keptCompletedLeaveStatement(db, context, root.id),
+            ...keptCompletedLeaveStatements(db, context, root.id),
             keptTaskEntryStatement(db, context, root.id),
             ...keepTaskStatements(db, context, root.id),
           ]
