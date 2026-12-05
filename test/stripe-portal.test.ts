@@ -268,7 +268,7 @@ describe('完了条件: 請求管理者がポータルを開く（billing-portal
   });
 });
 
-describe('完了条件: 組織の管理者がプランの変更のポータルを開く（organization-portal-start）', () => {
+describe('完了条件: 組織の管理者が専用の設定でポータルを開く（organization-portal-start）', () => {
   test('サブスクリプションのある組織の管理者は、組織の管理者用の設定でポータルを作り、戻り先は組織の管理の画面', async () => {
     const { organization, admin } = await subscribedTeam('admin');
     const stripe = fakeStripe();

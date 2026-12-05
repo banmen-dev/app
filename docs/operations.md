@@ -335,7 +335,7 @@ Worker のシークレットは、ダッシュボードの Worker の Settings �
 - API の版。client は `Stripe-Version` を送らず、Stripe のアカウントの既定の版に従う（`src/server/billing/stripe-client.ts`）。既定の版は、ダッシュボード（Developers → Overview の API version）で上げるまで変わらない。上げるときは、先にテストモードで上げ、Checkout とポータルの流れと webhook の処理を通して、応答とイベントの形が変わっていないかを確かめてから、本番（ライブモード）を上げる。webhook のイベントの形も、登録の Endpoint の API version で決まるので、同じ順で上げる
 - Price の対応は vars の `STRIPE_PRICES`（JSON の文字列）。キーは自分で選べる定額プランと周期の8つ（`small:monthly`、`small:yearly`、`team:monthly`、`team:yearly`、`business:monthly`、`business:yearly`、`pro:monthly`、`pro:yearly`）、値は Stripe の Price の ID（`price_` で始まる）。Price の ID は秘密でないので vars に置く。形が合わないキーは対応なしとして扱い、例外にしない
 - 画面がプランの変更を Checkout で行う（`checkout_enabled`）のは、フラグがオンで、`STRIPE_SECRET_KEY` と `STRIPE_WEBHOOK_SECRET` があり、8つの Price が揃うときだけ（`stripeCheckoutEnabled`。署名の鍵が無いと払った結果を受けられないため）。フラグがオンなのにどれかが欠けると、契約の直接の変更は 409 の `checkout_required` で断られ、画面は「今はプランを変えられません」を出す。**フラグを `"true"` にする前に、シークレット2つと8つの Price を入れる**
-- **フラグを `"true"` にしてよい条件**: カスタマーポータル（#1903）は入った（下の「カスタマーポータル」）。フラグを `"true"` にする版を出す前に、次を本番（ライブモード）で済ませる。(1) シークレット2つと8つの Price を入れる。(2) ポータルの既定の設定を保存する（下の「カスタマーポータル」）。(3) 組織の管理者に開くなら、プランの変更だけの設定を作り、ID を `STRIPE_PORTAL_ADMIN_CONFIGURATION` に入れる。(4) Stripe の「再試行がすべて失敗したら解約する」を設定する（下の「解約で止まる、買い直しで戻る」）。(5) webhook の Endpoint に4つのイベントを選ぶ。解約の反映（サブスクリプションが終わったら組織を止め、買い直しで戻す）は #1907 で入った
+- **フラグを `"true"` にしてよい条件**: カスタマーポータル（#1903）は入った（下の「カスタマーポータル」）。フラグを `"true"` にする版を出す前に、次を本番（ライブモード）で済ませる。(1) シークレット2つと8つの Price を入れる。(2) ポータルの既定の設定を保存する（下の「カスタマーポータル」）。(3) 組織の管理者に開くなら、プランと支払いの周期の変更、支払い方法の更新を有効にした設定を作り、ID を `STRIPE_PORTAL_ADMIN_CONFIGURATION` に入れる。(4) Stripe の「再試行がすべて失敗したら解約する」を設定する（下の「解約で止まる、買い直しで戻る」）。(5) webhook の Endpoint に4つのイベントを選ぶ。解約の反映（サブスクリプションが終わったら組織を止め、買い直しで戻す）は #1907 で入った
 
 webhook の登録（Stripe のダッシュボード → Developers → Webhooks → Add endpoint。本番とテストモードは別に登録する）。
 
@@ -353,16 +353,16 @@ Checkout の戻り先（#1902）。`organization-checkout-start` と `billing-ch
 
 戻った画面は、`?checkout=` を見てトーストを1回出し、URL から除く。支払いが済んだ直後は webhook が着く前のことがあるので、契約の反映は少し遅れる（トーストでも伝える）。
 
-カスタマーポータル（#1903。人の決定、2026-12-03 と 2026-12-04）。
+カスタマーポータル（#1903、#1917。人の決定、2026-12-03、2026-12-04、2026-12-05）。
 
 支払い方法、請求書と領収書、解約、プランと周期の変更は、Stripe のカスタマーポータルで行う（#1903）。画面の「支払いを管理する」（請求の画面）と「プランを変える」（組織の管理のプランの節）が、ポータルのセッションを作り、Stripe の画面へ移す。ポータルで変えたプランと解約は、webhook の `customer.subscription.updated` と `deleted` が契約と停止へ反映する（ポータルのための新しい処理は無い）。
 
 | 呼ぶ人 | 操作 | 開く設定 | 戻り先 |
 | --- | --- | --- | --- |
 | 承諾済みの請求管理者 | `billing-portal-start` | アカウントの既定の設定（`configuration` を送らない）。支払い方法、請求書、期間の終わりの解約、プランの変更、顧客のメールアドレスの更新 | `<PUBLIC_ORIGIN>/auth/billing` |
-| 組織の管理者 | `organization-portal-start` | プランの変更だけを有効にした設定（`STRIPE_PORTAL_ADMIN_CONFIGURATION`） | `<PUBLIC_ORIGIN>/<組織の slug>/admin` |
+| 組織の管理者 | `organization-portal-start` | プランと支払いの周期の変更、支払い方法の更新を有効にした設定（`STRIPE_PORTAL_ADMIN_CONFIGURATION`） | `<PUBLIC_ORIGIN>/<組織の slug>/admin` |
 
-組織の管理者に開くのは、プランと支払いの周期の変更だけ（人の決定、2026-12-04）。支払い方法、請求書、解約は請求管理者が扱う（`docs/business.md`）。
+組織の管理者は、プランと支払いの周期を変え、支払い方法を更新できる（人の決定、2026-12-05。#1917）。請求書と領収書の閲覧、解約、顧客の情報の更新は請求管理者が扱う（`docs/business.md`）。
 
 ポータルの設定（Stripe のダッシュボード → Settings → Billing → Customer portal。本番とテストモードは別に作る）。
 
@@ -372,16 +372,16 @@ Checkout の戻り先（#1902）。`organization-checkout-start` と `billing-ch
    - サブスクリプションの解約。解約の時期は「期間の終わり」にする（即時の解約は選ばない）。画面は、解約を期間の終わりで止める前提で書いている
    - サブスクリプションの更新（プランの変更）。対象の商品は、`STRIPE_PRICES` の8つの Price（スモール、チーム、ビジネス、プロの月払いと年払い）を全部入れる。ここに無い Price へは、ポータルから変えられない
    - 顧客の情報の更新のうち、メールアドレス（請求書と通知の送り先）。アプリはアカウントのメールアドレスを持たないので、請求管理者が交代したら、新しい担当者がここで自分のメールアドレスに変える（人の決定、2026-12-04。#1904）。アプリは Stripe の顧客のメールを書き換えない
-2. 組織の管理者用の設定。ダッシュボードで「Create configuration」し、プランの変更（サブスクリプションの更新）だけを有効にする。対象の商品は、既定の設定と同じ8つの Price。支払い方法、請求書の履歴、解約は有効にしない。保存した設定の ID（`bpc_` で始まる）を、`wrangler.jsonc` の vars の `STRIPE_PORTAL_ADMIN_CONFIGURATION` に入れる（秘密でないので vars に置く）。
+2. 組織の管理者用の設定。ダッシュボードで「Create configuration」し、支払い方法の更新（Payment methods）とプランの変更（Let customers switch plans）をオンにする。Stripe でプランの変更を有効にするには、支払い方法の更新をオンにする必要がある。対象の商品は、既定の設定と同じ8つの Price。請求書の履歴、解約、顧客の情報の更新はオフにする。保存した設定の ID（`bpc_` で始まる）を、`wrangler.jsonc` の vars の `STRIPE_PORTAL_ADMIN_CONFIGURATION` に入れる（秘密でないので vars に置く）。
    - 空のままか、`bpc_` に英数字が続く形でなければ、組織の管理者の入口は無い（`organization-portal-start` は 404、画面は「プランを変える」を出さず、請求管理者に頼む案内を出す）。請求管理者の入口は影響を受けない
    - 本番とテストモードで ID が違う。本番の vars にはライブモードの ID を入れる。手元でテストモードとつなぐときは、本体の作業コピーの `.dev.vars` に `STRIPE_PORTAL_ADMIN_CONFIGURATION=<テストモードの ID>` を足す（`docs/development.md` の「Stripe のテストモード」）
 
 入口の出し分け（`checkout_enabled` と同じく、フラグがオフなら Stripe を一切呼ばない）。
 
 - 請求管理者（`billing-portal-start`、`billing-organization-summary` の `portal`）: Checkout が使える（`stripeCheckoutEnabled`）ことと、Stripe の顧客が組織に結ばれていること。サブスクリプションの記録が無くても（顧客だけが結ばれた）開ける。停止中の組織でも開ける（請求書を見る、解約で止まった後の支払いの確かめ）。顧客が無い組織は 409 の `conflict`（`details.reason` が `no_customer`。自分用の組織は顧客が結ばれないので同じ）
-- 組織の管理者（`organization-portal-start`、`organization-info` の `plan.portal`）: Checkout が使える、`STRIPE_PORTAL_ADMIN_CONFIGURATION` が合う、サブスクリプションの記録がある。顧客が無ければ 409（`no_customer`）、記録が無ければ 409（`no_subscription`。プランの変更しか開かないので、変えるものが無い）。自分用の組織は 409（`personal_organization`）、個別の契約の組織は 409（`custom_contract`）で、`plan.portal` も偽（ポータルでプランを変えても webhook が契約に反映しないため）。読む間に停止された組織は 403（`organization_suspended`）。請求管理者は、個別の契約の組織でも支払い方法と請求書のためにポータルを開ける。個別の契約にするときは、先に Stripe でサブスクリプションを解約する（上の「契約への反映」）
+- 組織の管理者（`organization-portal-start`、`organization-info` の `plan.portal`）: Checkout が使える、`STRIPE_PORTAL_ADMIN_CONFIGURATION` が合う、サブスクリプションの記録がある。顧客が無ければ 409（`no_customer`）、記録が無ければ 409（`no_subscription`。組織の管理者用の入口は、契約済みのプランを変更できる組織に限る）。自分用の組織は 409（`personal_organization`）、個別の契約の組織は 409（`custom_contract`）で、`plan.portal` も偽（ポータルでプランを変えても webhook が契約に反映しないため）。読む間に停止された組織は 403（`organization_suspended`）。請求管理者は、個別の契約の組織でも支払い方法と請求書のためにポータルを開ける。個別の契約にするときは、先に Stripe でサブスクリプションを解約する（上の「契約への反映」）
 - サブスクリプションの記録がある組織（`subscribed`）の「プランを変える」は、Checkout を作らない（作っても 409 の `subscription_exists`）。請求管理者の画面は「支払いを管理する」だけを出し、組織の管理者はポータルが開ければ同じ「プランを変える」でポータルへ移り、開けなければ請求管理者に頼む案内を出す
-- ポータルの URL は `https://billing.stripe.com/` で始まるものだけを返す。形が違う応答、Stripe の失敗、キーの欠けは 503 の `unavailable`。戻り先は `PUBLIC_ORIGIN` から作り、入力から受け取らない。API トークンでは `billing-portal-start` を呼べない（Cookie のセッションだけ）。`organization-portal-start` は組織の中の操作なので、管理者の書き込みの権限を持つ API トークン（CLI と MCP）からも呼べる（`organization-checkout-start` と同じ。開けるのはプランの変更だけの設定）。回数は操作ごとにアカウントあたり10分に10回
+- ポータルの URL は `https://billing.stripe.com/` で始まるものだけを返す。形が違う応答、Stripe の失敗、キーの欠けは 503 の `unavailable`。戻り先は `PUBLIC_ORIGIN` から作り、入力から受け取らない。API トークンでは `billing-portal-start` を呼べない（Cookie のセッションだけ）。`organization-portal-start` は組織の中の操作なので、管理者の書き込みの権限を持つ API トークン（CLI と MCP）からも呼べる（`organization-checkout-start` と同じ。API トークンでも、上の組織の管理者用の設定でプランと支払いの周期の変更、支払い方法の更新ができるポータルを開く）。回数は操作ごとにアカウントあたり10分に10回
 - ログは1行の JSON（`source: "stripe_portal"`、`organizationId`、`result`（`stripe_failed`、`invalid_url`）、`status`、`type`、`code`）。本文、キー、顧客のメール、ポータルの URL は出さない。ポータルが開かないという連絡では、まずこのログの `status` と `code` を見る（`resource_missing` は結んだ顧客が Stripe に無い、`invalid_request_error` で configuration を指すときは設定の ID がそのモードに無い、など）
 
 契約へ反映する処理の決まり（`src/server/billing/stripe-handlers.ts`）。
@@ -395,7 +395,7 @@ Checkout の戻り先（#1902）。`organization-checkout-start` と `billing-ch
 - ログは1行の JSON（`source: "stripe_handler"`、`eventId`、`type`、`result`、`organizationId`）。`result` は `plan_applied`（反映した）、`unchanged`（今と同じ）、`ignored_stale`（古いイベント）、`ignored_livemode`、`ignored_status`、`unknown_price`、`customer_taken`、`organization_linked_elsewhere`、`organization_not_found`、`organization_suspended`、`other_subscription`、`no_secret_key`、`organization_mismatch`、`custom_contract`、`personal_organization`、`history_failed`（契約か停止は書けたが履歴を書けなかった。ログの `changes` で補う）、`resumed`（買い直しで再開した。続けて `plan_applied`）、解約の `suspended`（止めた）、`subscription_ended`（記録を空にしただけで、止めなかった。運用者が先に止めていた組織などで、warn に出る）、`subscription_expired`（支払いが一度も済まずに終わった `incomplete_expired` のサブスクリプション。記録を空にするだけで止めない）、`not_linked`（解約のイベントの顧客が、組織に結ばれていない）など。反映されない組織があるときは、まず Stripe のダッシュボードの Webhooks の配信の履歴で応答を見て、この `result` を探す
 - 処理が投げるのは D1 の一時的な失敗など、再送で直りうるときだけ（500 を返して Stripe の再送に任せる）。再送しても直らない入力（形の崩れ、組織が無い、個別の契約、自分用、古いイベント）は投げずに 200 で返し、処理済みにする
 - **保留**。運用者が直せば反映できるものは、200 を返し、イベントを記録だけして（`stripe_events.is_handled = 0`）保留にする: `STRIPE_SECRET_KEY` が無い（`no_secret_key`）、Price を引けない（`unknown_price`）、組織が自動で再開しない停止（運用者の停止、理由の無い停止、消す予定日のある停止。`organization_suspended`。解約かお試しの期限切れで止まった組織は、買い直すと再開するので保留にしない）、顧客が別の組織に結ばれている（`customer_taken`）、組織が別の顧客に結ばれている（`organization_linked_elsewhere`）、別のサブスクリプションを記録済み（`other_subscription`）。保留のイベントは、D1 の `SELECT id, type, received_at FROM stripe_events WHERE is_handled = 0 AND type IN ('checkout.session.completed', 'customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted')` で見つけ、ログの `result` で理由を見る。設定を直す、組織を再開するなどで原因を除いてから、Stripe のダッシュボードの Events でそのイベントを Resend すると処理し直す（反映したら `is_handled = 1`）。新しいイベントが先に反映されていれば、古い保留は順序の印で飛ばされる。`customer_taken`、`organization_linked_elsewhere`、`other_subscription` は二重の購入のことが多いので、Stripe で余分なサブスクリプションを解約・返金する
-- Checkout は支払い方法をカードに限る（`payment_method_types[0]=card`）。銀行振込などの後払いの方法は、支払いが済む前に Checkout の完了が届き、払われないままサブスクリプションの ID が残るので出さない。Checkout の期限は1時間（`expires_at`。開いたまま残したタブから後で2つ目を払わないため）
+- Checkout は支払い方法をカードに限る（`allowed_payment_method_types[0]=card`。Stripe の API の版 `2026-09-30.endive` 以降は、前の `payment_method_types` を 400 で断る）。銀行振込などの後払いの方法は、支払いが済む前に Checkout の完了が届き、払われないままサブスクリプションの ID が残るので出さない。Checkout の期限は1時間（`expires_at`。開いたまま残したタブから後で2つ目を払わないため）
 
 解約で止まる、買い直しで戻る（#1907。人の決定、2026-12-04）。
 

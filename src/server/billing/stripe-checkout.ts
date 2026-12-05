@@ -37,8 +37,9 @@ export async function createCheckoutSessionUrl(
     mode: 'subscription',
     'line_items[0][price]': price,
     'line_items[0][quantity]': '1',
-    // 支払いが済む前に完了の通知が来る後払いの方法（銀行振込など）を出さない。反映は支払いが済んだ active で行うため
-    'payment_method_types[0]': 'card',
+    // 支払いが済む前に完了の通知が来る後払いの方法（銀行振込など）を出さない。反映は支払いが済んだ active で行うため。
+    // API の版 2026-09-30.endive 以降は payment_method_types を 400 で断るので、allowed_payment_method_types で絞る
+    'allowed_payment_method_types[0]': 'card',
     client_reference_id: request.organizationId,
     'subscription_data[metadata][organization_id]': request.organizationId,
     'metadata[organization_id]': request.organizationId,
