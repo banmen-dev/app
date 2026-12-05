@@ -1947,6 +1947,19 @@ dialog.dialog::backdrop { background: none; }
 /* 読み取り専用（完了したタスクのポイントなど）は薄めず、選んだ値の色を保つ。読み取り専用であることは、鍵のアイコンと理由の文で示す */
 .segmented.is-readonly input:disabled { cursor: default; }
 .segmented.is-readonly input:disabled + span { opacity: 1; }
+/* 前後へ送るボタンと「今日」を1つの塊にする（ガントの表示期間）。隣に置く .segmented と同じ枠、文字、高さにそろえる。
+   前後は矢印だけを見せ、名前（前の週へ など）は aria-label と title で伝える。矢印だけのボタンは、文字のある「今日」の高さに伸ばす */
+.step-nav { display: inline-flex; border: 1px solid var(--color-line); border-radius: var(--radius-1); background: var(--color-surface); overflow: hidden; }
+.step-nav-btn {
+  display: inline-flex; align-items: center; justify-content: center; padding: var(--space-1) var(--space-3);
+  border: 0; background: transparent; color: var(--color-fg); font: inherit; font-size: var(--text-sm); text-decoration: none; cursor: pointer;
+}
+.step-nav-btn + .step-nav-btn { box-shadow: -1px 0 0 var(--color-line); }
+@media (hover: hover) { .step-nav-btn:not(:disabled):hover { background: var(--color-rule); } }
+.step-nav-btn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
+.step-nav-btn:disabled { color: var(--color-muted); opacity: .5; cursor: not-allowed; }
+.step-nav-btn .ico { width: var(--text-lg); height: var(--text-lg); }
+.step-nav-btn.is-previous .ico { transform: rotate(180deg); }
 /* 狭い幅と、指で押す画面では、押す所を 44px 四方以上にする。完了の操作の丸は見た目の大きさのまま、押せる範囲だけを広げる */
 @media (max-width: 760px), (pointer: coarse) {
   /* 小さくない .btn と、入力欄と選択欄は、見た目ごと 44px の高さにする */
@@ -3178,6 +3191,7 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
   .gantt-bar { top: 0; bottom: 0; }
   .gantt-mark { min-height: var(--gantt-row); }
   .gantt-toolbar .btn { min-height: 44px; }
+  .gantt-toolbar .step-nav-btn { min-width: 44px; min-height: 44px; }
 }
 
 /* 週の表示。目盛りを二段にし、狭い幅では題の下に担当と状態を残す。
@@ -3256,11 +3270,12 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 }
 
 /* ガントの左表の操作。空の行はエラーや文字の拡大に合わせて伸び、時間軸の対応する行も同じ高さにする。 */
+/* 担当（選択欄）と状態（期日切れの札）は中身が収まる幅に決め、残りを題に回す。左の表は 576px までで、時間軸に 40% 以上を残す */
 .gantt.has-edit {
-  --gantt-w-title: 53%;
-  --gantt-w-who: 27%;
-  --gantt-w-state: 20%;
-  grid-template-columns: minmax(0, min(60%, calc(15 * var(--space-8)))) minmax(0, 1fr);
+  --gantt-w-title: auto;
+  --gantt-w-who: calc(3 * var(--space-8));
+  --gantt-w-state: calc(3 * var(--space-8) + var(--space-2));
+  grid-template-columns: minmax(0, min(60%, calc(18 * var(--space-8)))) minmax(0, 1fr);
 }
 .gantt.has-edit .gantt-table { width: 100%; }
 .gantt-table tr[data-row-id] { position: relative; }

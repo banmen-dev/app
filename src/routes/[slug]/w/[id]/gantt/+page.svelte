@@ -7,6 +7,7 @@
   import { callOperation } from '../../../../../lib/api.ts';
   import BoardFilterBar from '../../../../../lib/components/BoardFilterBar.svelte';
   import GanttChart from '../../../../../lib/components/GanttChart.svelte';
+  import Icon from '../../../../../lib/components/Icon.svelte';
   import LoadFailed from '../../../../../lib/components/LoadFailed.svelte';
   import PageHead from '../../../../../lib/components/PageHead.svelte';
   import { focusIsFree, focusPageHeading } from '../../../../../lib/focus-heading.ts';
@@ -269,13 +270,34 @@
     {/key}
     <div class="gantt-toolbar" data-sveltekit-reset="false">
       <!-- eslint-disable svelte/no-navigation-without-resolve -- 各リンクは resolve した経路に表示週のクエリだけを足す -->
-      {#if previous}<a class="btn is-sm" href={previous}>{previousLabel}</a>{:else}
-        <button class="btn is-sm" type="button" disabled>{previousLabel}</button>
-      {/if}
-      <button class="btn is-sm" type="button" onclick={showToday}>{t('ganttToday')}</button>
-      {#if next}<a class="btn is-sm" href={next}>{nextLabel}</a>{:else}
-        <button class="btn is-sm" type="button" disabled>{nextLabel}</button>
-      {/if}
+      <div class="step-nav" role="group" aria-label={t('ganttPeriod')}>
+        {#if previous}<a
+            class="step-nav-btn is-previous"
+            href={previous}
+            aria-label={previousLabel}
+            title={previousLabel}
+          >
+            <Icon name="chevron" />
+          </a>{:else}
+          <button
+            class="step-nav-btn is-previous"
+            type="button"
+            disabled
+            aria-label={previousLabel}
+            title={previousLabel}
+          >
+            <Icon name="chevron" />
+          </button>
+        {/if}
+        <button class="step-nav-btn" type="button" onclick={showToday}>{t('ganttToday')}</button>
+        {#if next}<a class="step-nav-btn" href={next} aria-label={nextLabel} title={nextLabel}>
+            <Icon name="chevron" />
+          </a>{:else}
+          <button class="step-nav-btn" type="button" disabled aria-label={nextLabel} title={nextLabel}>
+            <Icon name="chevron" />
+          </button>
+        {/if}
+      </div>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
       <div class="segmented" role="radiogroup" aria-label={t('ganttScale')}>
         {#each GANTT_SCALES as option (option)}
