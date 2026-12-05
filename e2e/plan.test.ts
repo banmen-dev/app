@@ -96,18 +96,20 @@ test('一般のメンバーには、スプリントと入っているタスク�
   const firstPlanned = seedSprintLabel(14, 27);
   await expect(page.locator('.lane-title')).toHaveText([firstPlanned, '年末の仕上げ']);
   await expect(page.locator('.lane-sub').first()).toContainText('14 日');
-  // seed の先のスプリントには、ストーリーの下のタスクが1件ずつ入っている
+  // seed の名前の無いスプリントにはストーリーが1件入っていて、配下のタスクが並ぶ。「年末の仕上げ」は空
   await expect(page.locator('.lane').first().locator('.lane-row a')).toHaveText([
-    '失効予定のポイントを知らせる文面を決める',
+    '一次回答のテンプレートを10件書く',
+    '回答までにかかる時間を測る',
   ]);
-  await expect(page.locator('.lane').nth(1).locator('.lane-row a')).toHaveText(['回答までにかかる時間を測る']);
-  await expect(page.locator('.lane-sub').first()).toContainText('1 件・2 pt');
-  await expect(page.getByRole('button', { name: '外す: 回答までにかかる時間を測る' })).toBeVisible();
+  await expect(page.locator('.lane').nth(1).locator('.lane-row')).toHaveCount(0);
+  await expect(page.locator('.lane-sub').first()).toContainText('2 件・3 pt');
+  // ストーリーの下のタスクの行からは、ストーリーごと外す
+  await expect(page.getByRole('button', { name: 'ストーリーごと外す: 問い合わせの一次回答を早くする' })).toHaveCount(2);
   await expect(page.getByRole('button', { name: 'バックログから入れる: スプリント「年末の仕上げ」' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'スプリントを作る' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^直す/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^削除する/ })).toHaveCount(0);
-  await page.getByRole('link', { name: '失効予定のポイントを知らせる文面を決める', exact: true }).click();
+  await page.getByRole('link', { name: '一次回答のテンプレートを10件書く', exact: true }).click();
   const drawer = page.getByRole('dialog');
   await expect(drawer.locator('.props dd').filter({ hasText: firstPlanned })).toHaveText(
     new RegExp(`^${firstPlanned}\\s*計画の画面で出し入れします$`),
@@ -316,7 +318,7 @@ test('スクラムの言葉: スプリントが無いときは空の状態を出
 });
 
 // seed の受託開発チームには、終了したスプリントが4つある（夏の仕上げ 6 pt、延長した 9月の追い込み 13 pt、秋の準備 8 pt、秋の立ち上げ 7 pt）。
-// 延長した回を除いた新しい3つの平均は 7 pt。先のスプリントは名前の無いもの（2 pt）と「年末の仕上げ」（未見積もり 1 件）
+// 延長した回を除いた新しい3つの平均は 7 pt。先のスプリントは名前の無いもの（3 pt、未見積もり 1 件）と空の「年末の仕上げ」
 test('ベロシティは延長した回を除いた直近3回の平均で、先のスプリントの棒と未見積もりの件数、エピックごとの残りが並ぶ', async ({
   page,
   context,
@@ -348,9 +350,9 @@ test('ベロシティは延長した回を除いた直近3回の平均で、先�
 
   // 先のスプリントごとの棒。入れたポイントがベロシティ以下なら、赤の棒も超過の印も出ない。未見積もりは件数で出す
   const first = page.locator('.lane').first();
-  await expect(first.locator('.lane-fill-text')).toContainText('入れた 2 pt');
+  await expect(first.locator('.lane-fill-text')).toContainText('入れた 3 pt');
   await expect(first.locator('.lane-fill-text')).toContainText('ベロシティ 7');
-  await expect(first.locator('.lane-fill-bar')).toHaveAttribute('aria-label', '入れた 2 pt、ベロシティ 7 pt');
+  await expect(first.locator('.lane-fill-bar')).toHaveAttribute('aria-label', '入れた 3 pt、ベロシティ 7 pt');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(first.locator('.lane-fill-bar > span')).toHaveCSS('transition-property', 'transform, background-color');
   await expect(first.locator('.lane-fill-bar > span')).toHaveCSS('transition-duration', '0.12s, 0.12s');
@@ -359,10 +361,10 @@ test('ベロシティは延長した回を除いた直近3回の平均で、先�
       const track = element.getBoundingClientRect();
       return element.querySelector('span')!.getBoundingClientRect().width / track.width;
     }),
-  ).toBeCloseTo(2 / (7 * 1.15), 3);
+  ).toBeCloseTo(3 / (7 * 1.15), 3);
   await expect(first.locator('.lane-fill-bar.is-over, [data-lane-over]')).toHaveCount(0);
-  await expect(first.locator('[data-lane-unestimated]')).toHaveCount(0);
-  await expect(page.locator('.lane').nth(1).locator('[data-lane-unestimated]')).toHaveText('未見積もり 1 件');
+  await expect(first.locator('[data-lane-unestimated]')).toHaveText('未見積もり 1 件');
+  await expect(page.locator('.lane').nth(1).locator('[data-lane-unestimated]')).toHaveCount(0);
 
   // エピックごとの残り。完了していないエピックが、題（エピックの画面へのリンク）、残り、進み、期日で並ぶ
   const row = page.locator('[data-plan-epic]');
@@ -407,7 +409,7 @@ test('入れたポイントがベロシティを上回るスプリントは、�
   );
   await expect(page.locator('.velocity, .bars')).toHaveCount(0);
   await expect(page.locator('.lane').first().locator('.lane-fill-bar')).toHaveCount(0);
-  await expect(page.locator('.lane').first().locator('.lane-fill-text')).toContainText('入れた 2 pt');
+  await expect(page.locator('.lane').first().locator('.lane-fill-text')).toContainText('入れた 3 pt');
   await expect(page.locator('.page-head .tally').getByText('ベロシティ（pt）')).toHaveCount(0);
 });
 

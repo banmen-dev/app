@@ -7,8 +7,9 @@ import { conflictReasonOf } from '../conflict-reason.ts';
 import { backlogTaskSchema } from './backlog-tree.ts';
 
 // 入れ先を付けた作成を 409 の conflict で断った理由（details.reason）。closed は終了したスプリントへ入れようとした、
-// done_column は完了の列へ入れようとした。親のストーリーが完了していたときの conflict は理由を持たない
-export const taskCreateConflictReasons = ['closed', 'done_column', 'subtask_cannot_have_children'] as const;
+// done_column は完了の列へ入れようとした、in_story は親のストーリーと違うスプリント（親がスプリントの外なら、どのスプリントでも）へ
+// 入れようとした（配下のサブタスクのスプリントは親のストーリーに従う。#1932）。親のストーリーが完了していたときの conflict は理由を持たない
+export const taskCreateConflictReasons = ['closed', 'done_column', 'subtask_cannot_have_children', 'in_story'] as const;
 export type TaskCreateConflictReason = (typeof taskCreateConflictReasons)[number];
 
 export function taskCreateConflictReasonOf(details: unknown): TaskCreateConflictReason | undefined {
@@ -28,7 +29,9 @@ export function taskCreateConflictReasonOf(details: unknown): TaskCreateConflict
 // 作成、スプリントへの入れ込み（sprint_entries）、変更の履歴は同じ batch() で書き、入れ込みが断られたときはタスクも作られない。
 // スプリントは同じワークスペースの削除していない、始まっていないか進行中のものでなければ 404（別の組織も 404）、終了したものなら
 // 409 の conflict（reason は closed）。列は同じワークスペースの削除していないものでなければ 404、完了の列なら 409 の conflict
-// （reason は done_column。完了にするのは task-complete）。位置はその列の中の末尾。置き場所は入れ先に関わらず、バックログ（tray = 'backlog'）
+// （reason は done_column。完了にするのは task-complete）。位置はその列の中の末尾。置き場所は入れ先に関わらず、バックログ（tray = 'backlog'）。
+// 親のストーリーがスプリントに入っていれば、作ったサブタスクも同じスプリントに入る（入れ先を送らなければ先頭の列の末尾）。
+// 親と違うスプリントを入れ先に送ると 409 の conflict（in_story）。配下のサブタスクは sprint_entries の行を持たない（#1932）
 export const taskCreate = defineOperation({
   name: 'task-create',
   description:

@@ -45,6 +45,7 @@ async function readSource(db: OrganizationDb, workspaceId: string, storyId: stri
           'stories.category_id',
           'stories.epic_id',
           'stories.completed_at',
+          'stories.sprint_id',
           'epics.id as parent_epic_id',
           'epics.category_id as epic_category_id',
           'epics.completed_at as epic_completed_at',
@@ -76,9 +77,11 @@ export function convertedBodyOf(source: Pick<Source, 'body_md' | 'acceptance_cri
 }
 
 // 変えられない理由。変えられるなら null。親のエピックの完了は行き先によらず見る
-export function convertBlockOf(source: Source): StoryConvertConflictReason | null {
+// recreates は、エピックかサブタスクへ作り直す変更（同じ階層の変更は ID もスプリントも保つので、スプリントに入っていても断らない）
+export function convertBlockOf(source: Source, recreates = false): StoryConvertConflictReason | null {
   if (source.completed_at !== null) return 'completed';
   if (source.has_children) return 'has_children';
+  if (recreates && source.sprint_id !== null) return 'in_sprint';
   if (source.parent_epic_id !== null && source.epic_completed_at !== null) return 'parent_completed';
   const body = convertedBodyOf(source);
   if (body !== null && [...body].length > STORY_TEXT_MAX_LENGTH) return 'too_long';
@@ -110,7 +113,7 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
     await throwIfClosed(db, workspaceId);
     throw new ApiError(409, 'conflict', { reason: 'changed' });
   }
-  const blocked = convertBlockOf(source);
+  const blocked = convertBlockOf(source, targetType === undefined);
   if (blocked !== null) throw new ApiError(409, 'conflict', { reason: blocked });
 
   // 区分は、親のエピックから引き継いでいた値、無ければストーリー自身の値。削除された区分は引き継がない
@@ -148,6 +151,8 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
           sameValue('stories.created_by', source.created_by),
           sameValue('stories.category_id', source.category_id),
           sameValue('stories.epic_id', source.epic_id),
+          // 作り直すときは、スプリントに入っていない（読んでから書くまでに入れられたら書かない）
+          targetType === undefined ? eb('stories.sprint_id', 'is', null) : eb.val(true),
           eb.exists(openWorkspace(q, organizationId, workspaceId)),
           eb.not(
             eb.exists(
@@ -272,5 +277,5 @@ export const storyConvertOperation = implement(storyConvert, async ({ db, actor,
   if (targetType !== undefined && current.issue_type === targetType) {
     return { story_id: storyId, kind: input.kind, id: storyId };
   }
-  throw new ApiError(409, 'conflict', { reason: convertBlockOf(current) ?? 'changed' });
+  throw new ApiError(409, 'conflict', { reason: convertBlockOf(current, targetType === undefined) ?? 'changed' });
 });

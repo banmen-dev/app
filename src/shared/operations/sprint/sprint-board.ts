@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { idSchema } from '../../id.ts';
 import { defineOperation } from '../define.ts';
-import { sprintBoardColumnSchema, sprintSummarySchema } from './sprint.ts';
+import { sprintBoardColumnSchema, sprintBoardStorySchema, sprintSummarySchema } from './sprint.ts';
 
 // スプリントの画面が並べる、進行中のスプリントと、列とカード。進行中のスプリントが無ければ sprint は null で columns は空。
 // 列は削除していないもので、ORDER BY is_done, position, id の順（完了の列は最後）。カードは、その列に入っている削除していない
@@ -19,6 +19,8 @@ export const sprintBoard = defineOperation({
   output: z.object({
     sprint: sprintSummarySchema.nullable(),
     columns: z.array(sprintBoardColumnSchema),
+    // スプリントに入っているストーリー（配下が0件でも出る。進行中が無ければ空）
+    stories: z.array(sprintBoardStorySchema),
     today: z.string(),
     // 週の始まり（0 が日曜）。カードの期日の印を決める
     week_start: z.number().int(),

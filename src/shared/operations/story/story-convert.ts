@@ -12,10 +12,12 @@ export type StoryConvertKind = (typeof storyConvertKinds)[number];
 // completed は完了している、has_children は配下に削除していないタスクがある（完了したものも数える）、
 // parent_completed は親のエピックが完了している（完了したエピックの下のストーリーは親を変えられない）、
 // too_long は受け入れ条件を本文の末尾に写すと本文の上限（1 万字）を超える、
+// in_sprint はスプリントに入っている（エピックとサブタスクへは作り直すので、先にスプリントから外す。同じ階層への変更は断らない）、
 // changed は読んでから書くまでに別の要求がストーリーか親を変えた（先に変えた要求があったことを含む）
 export const storyConvertConflictReasons = [
   'completed',
   'has_children',
+  'in_sprint',
   'parent_completed',
   'too_long',
   'changed',

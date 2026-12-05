@@ -6,7 +6,7 @@ import {
   jsonList,
   jsonPairRows,
   previousStatementChanged,
-  sprintLogRefSql,
+  sprintMovedLogSql,
   uuidv7Sql,
   type OrganizationDb,
   type OrganizationTables,
@@ -42,65 +42,95 @@ type ClosingSprint = {
 // 末尾の位置は、読んでから書くまでに別の要求が同じ列の末尾へ入れると重なる。重なった行は id の順に並び、次に間へ入れるときに振り直す
 // （sprint-task-add と同じ）
 async function readClosing(db: OrganizationDb, workspaceId: string, sprintId: string, carryId: string | null) {
-  const [sprintResult, tasksResult, carryResult, columnResult, settingsResult, tailResult] = await db.batch([
-    db.statement((q) =>
-      q
-        .selectFrom('sprints')
-        .select(['sprints.id', 'sprints.name', 'sprints.goal', 'sprints.start_on', 'sprints.end_on', 'sprints.status'])
-        .where('sprints.id', '=', sprintId)
-        .where('sprints.workspace_id', '=', workspaceId)
-        .where('sprints.deleted_at', 'is', null),
-    ),
-    // 未完了のタスク。列の順（ORDER BY is_done, position, id）、その中の column_position、id の順（sprint-list と同じ）。
-    // 持ち越し先の列でもこの順に並べる
-    db.statement((q) =>
-      q
-        .selectFrom('tasks')
-        .leftJoin('board_columns', (join) =>
-          join.onRef('board_columns.id', '=', 'tasks.column_id').on('board_columns.workspace_id', '=', workspaceId),
-        )
-        .select('tasks.id')
-        .where('tasks.sprint_id', '=', sprintId)
-        .where('tasks.workspace_id', '=', workspaceId)
-        .where('tasks.deleted_at', 'is', null)
-        .where('tasks.completed_at', 'is', null)
-        .orderBy('board_columns.is_done')
-        .orderBy('board_columns.position')
-        .orderBy('board_columns.id')
-        .orderBy('tasks.column_position')
-        .orderBy('tasks.id'),
-    ),
-    db.statement((q) =>
-      q
-        .selectFrom('sprints')
-        .select(['sprints.id', 'sprints.name', 'sprints.goal', 'sprints.start_on', 'sprints.end_on', 'sprints.status'])
-        .where('sprints.id', carryId === null ? 'is' : '=', carryId)
-        .where('sprints.workspace_id', '=', workspaceId)
-        .where('sprints.deleted_at', 'is', null),
-    ),
-    db.statement((q) => firstColumn(q, workspaceId)),
-    db.statement((q) =>
-      q
-        .selectFrom('workspaces')
-        .select('workspaces.timezone')
-        .where('workspaces.id', '=', workspaceId)
-        .where('workspaces.organization_id', '=', db.organizationId),
-    ),
-    db.statement((q) =>
-      q
-        .selectFrom('tasks')
-        .select('tasks.column_position')
-        .where('tasks.workspace_id', '=', workspaceId)
-        .where('tasks.sprint_id', '=', carryId ?? '')
-        .where('tasks.column_id', '=', firstColumn(q, workspaceId))
-        .where('tasks.deleted_at', 'is', null)
-        .orderBy('tasks.column_position', 'desc')
-        .limit(1),
-    ),
-  ] as const);
+  const [sprintResult, tasksResult, carryResult, columnResult, settingsResult, tailResult, storiesResult] =
+    await db.batch([
+      db.statement((q) =>
+        q
+          .selectFrom('sprints')
+          .select([
+            'sprints.id',
+            'sprints.name',
+            'sprints.goal',
+            'sprints.start_on',
+            'sprints.end_on',
+            'sprints.status',
+          ])
+          .where('sprints.id', '=', sprintId)
+          .where('sprints.workspace_id', '=', workspaceId)
+          .where('sprints.deleted_at', 'is', null),
+      ),
+      // 未完了のタスク。列の順（ORDER BY is_done, position, id）、その中の column_position、id の順（sprint-list と同じ）。
+      // 持ち越し先の列でもこの順に並べる
+      db.statement((q) =>
+        q
+          .selectFrom('tasks')
+          .leftJoin('board_columns', (join) =>
+            join.onRef('board_columns.id', '=', 'tasks.column_id').on('board_columns.workspace_id', '=', workspaceId),
+          )
+          .select(['tasks.id', 'tasks.story_id'])
+          .where('tasks.sprint_id', '=', sprintId)
+          .where('tasks.workspace_id', '=', workspaceId)
+          .where('tasks.deleted_at', 'is', null)
+          .where('tasks.completed_at', 'is', null)
+          .orderBy('board_columns.is_done')
+          .orderBy('board_columns.position')
+          .orderBy('board_columns.id')
+          .orderBy('tasks.column_position')
+          .orderBy('tasks.id'),
+      ),
+      db.statement((q) =>
+        q
+          .selectFrom('sprints')
+          .select([
+            'sprints.id',
+            'sprints.name',
+            'sprints.goal',
+            'sprints.start_on',
+            'sprints.end_on',
+            'sprints.status',
+          ])
+          .where('sprints.id', carryId === null ? 'is' : '=', carryId)
+          .where('sprints.workspace_id', '=', workspaceId)
+          .where('sprints.deleted_at', 'is', null),
+      ),
+      db.statement((q) => firstColumn(q, workspaceId)),
+      db.statement((q) =>
+        q
+          .selectFrom('workspaces')
+          .select('workspaces.timezone')
+          .where('workspaces.id', '=', workspaceId)
+          .where('workspaces.organization_id', '=', db.organizationId),
+      ),
+      db.statement((q) =>
+        q
+          .selectFrom('tasks')
+          .select('tasks.column_position')
+          .where('tasks.workspace_id', '=', workspaceId)
+          .where('tasks.sprint_id', '=', carryId ?? '')
+          .where('tasks.column_id', '=', firstColumn(q, workspaceId))
+          .where('tasks.deleted_at', 'is', null)
+          .orderBy('tasks.column_position', 'desc')
+          .limit(1),
+      ),
+      // 未完了のストーリー（配下ごと持ち越す。#1932）
+      db.statement((q) =>
+        q
+          .selectFrom('stories')
+          .select('stories.id')
+          .where('stories.sprint_id', '=', sprintId)
+          .where('stories.workspace_id', '=', workspaceId)
+          .where('stories.deleted_at', 'is', null)
+          .where('stories.completed_at', 'is', null)
+          .orderBy('stories.position')
+          .orderBy('stories.id'),
+      ),
+    ] as const);
   return {
+    storyIds: storiesResult.rows.map((row) => row.id),
     sprint: sprintResult.rows[0] as ClosingSprint | undefined,
     taskIds: tasksResult.rows.map((row) => row.id),
+    // 未完了のタスクのうち、ストーリーの配下のもの（持ち越した単位の数から除く）
+    childIds: new Set(tasksResult.rows.filter((row) => row.story_id !== null).map((row) => row.id)),
     carry: carryResult.rows[0] as ClosingSprint | undefined,
     columnId: columnResult.rows[0]?.id,
     timezone: settingsResult.rows[0]?.timezone,
@@ -130,7 +160,12 @@ export const sprintCloseOperation = implement(sprintClose, async ({ db, actor, w
   const carryId = input.carry_sprint_id;
 
   for (let attempt = 0; attempt < MAX_CLOSE_ATTEMPTS; attempt++) {
-    const { sprint, taskIds, carry, columnId, timezone, tail } = await readClosing(db, workspaceId, sprintId, carryId);
+    const { sprint, taskIds, childIds, storyIds, carry, columnId, timezone, tail } = await readClosing(
+      db,
+      workspaceId,
+      sprintId,
+      carryId,
+    );
     const at = now();
     if (sprint === undefined || timezone === undefined) {
       await throwIfClosed(db, workspaceId);
@@ -180,6 +215,17 @@ export const sprintCloseOperation = implement(sprintClose, async ({ db, actor, w
         .where('own.id', '=', logId)
         .where('own.workspace_id', '=', workspaceId);
 
+    // 持ち越すストーリー。終えるスプリントに入っている、削除していない未完了のもの（ストーリーを書く最後の文まで当たる）
+    const carriedStories = (from: From) =>
+      from
+        .selectFrom('stories as cst')
+        .select('cst.id')
+        .where('cst.sprint_id', '=', sprintId)
+        .where('cst.workspace_id', '=', workspaceId)
+        .where('cst.deleted_at', 'is', null)
+        .where('cst.completed_at', 'is', null);
+    const unparentedCount = taskIds.filter((id) => !childIds.has(id)).length;
+
     const results = await db.batch([
       db.statement((q) =>
         q
@@ -225,6 +271,31 @@ export const sprintCloseOperation = implement(sprintClose, async ({ db, actor, w
                   .where('k.completed_at', 'is', null),
                 '=',
                 taskIds.length,
+              ),
+              // 未完了のストーリーの集合も読んだものと同じ
+              eb.not(
+                eb.exists(
+                  q
+                    .selectFrom('stories as us')
+                    .select('us.id')
+                    .where('us.sprint_id', '=', sprintId)
+                    .where('us.workspace_id', '=', workspaceId)
+                    .where('us.deleted_at', 'is', null)
+                    .where('us.completed_at', 'is', null)
+                    .where('us.id', 'not in', jsonList(storyIds)),
+                ),
+              ),
+              eb(
+                q
+                  .selectFrom('stories as ks')
+                  .select((s) => s.fn.countAll<number>().as('n'))
+                  .where('ks.id', 'in', jsonList(storyIds))
+                  .where('ks.sprint_id', '=', sprintId)
+                  .where('ks.workspace_id', '=', workspaceId)
+                  .where('ks.deleted_at', 'is', null)
+                  .where('ks.completed_at', 'is', null),
+                '=',
+                storyIds.length,
               ),
               ...(carryId === null
                 ? []
@@ -306,22 +377,46 @@ export const sprintCloseOperation = implement(sprintClose, async ({ db, actor, w
                 eb.val('task').as('entity_type'),
                 eb.ref('t.id').as('entity_id'),
                 eb.val('update').as('action'),
-                eb
-                  .fn<string>('json_object', [
-                    eb.val('sprint'),
-                    eb.fn('json_array', [sprintLogRefSql('cur'), sprintLogRefSql('next')]),
-                  ])
-                  .as('changes_json'),
+                sprintMovedLogSql('cur', 'next').as('changes_json'),
                 eb.val(closedAt).as('created_at'),
               ])
               .where('t.sprint_id', '=', sprintId)
               .where('t.workspace_id', '=', workspaceId)
               .where('t.deleted_at', 'is', null)
-              .where('t.completed_at', 'is', null)
+              .where((eb) => eb.or([eb('t.completed_at', 'is', null), eb('t.story_id', 'in', carriedStories(q))]))
               .where((eb) => eb.exists(ownLog(q))),
           ),
       ),
-      // 入っている行を閉じる。完了したタスクは completed、未完了のタスクは carried_over
+      // 持ち越すストーリーごとの履歴（{"sprint": [前, 後]}）
+      db.statement((q) =>
+        q
+          .insertInto('change_logs')
+          .columns(changeLogColumns)
+          .expression(
+            q
+              .selectFrom('stories as s')
+              .innerJoin('sprints as cur', (join) =>
+                join.onRef('cur.id', '=', 's.sprint_id').on('cur.workspace_id', '=', workspaceId),
+              )
+              .leftJoin('sprints as next', (join) =>
+                join.on('next.id', carryId === null ? 'is' : '=', carryId).on('next.workspace_id', '=', workspaceId),
+              )
+              .select((eb) => [
+                uuidv7Sql(at).as('id'),
+                eb.val(organizationId).as('organization_id'),
+                eb.val(workspaceId).as('workspace_id'),
+                eb.val(actorUserId).as('actor_user_id'),
+                eb.val('story').as('entity_type'),
+                eb.ref('s.id').as('entity_id'),
+                eb.val('update').as('action'),
+                sprintMovedLogSql('cur', 'next').as('changes_json'),
+                eb.val(closedAt).as('created_at'),
+              ])
+              .where('s.id', 'in', carriedStories(q))
+              .where((eb) => eb.exists(ownLog(q))),
+          ),
+      ),
+      // 入っている行を閉じる。完了したタスクとストーリーは completed、未完了のものは carried_over
       db.statement((q) =>
         q
           .updateTable('sprint_entries')
@@ -330,14 +425,24 @@ export const sprintCloseOperation = implement(sprintClose, async ({ db, actor, w
             outcome: eb
               .case()
               .when(
-                eb.exists(
-                  q
-                    .selectFrom('tasks as c')
-                    .select('c.id')
-                    .where('c.id', '=', eb.ref('sprint_entries.task_id'))
-                    .where('c.workspace_id', '=', workspaceId)
-                    .where('c.completed_at', 'is not', null),
-                ),
+                eb.or([
+                  eb.exists(
+                    q
+                      .selectFrom('tasks as c')
+                      .select('c.id')
+                      .where('c.id', '=', eb.ref('sprint_entries.task_id'))
+                      .where('c.workspace_id', '=', workspaceId)
+                      .where('c.completed_at', 'is not', null),
+                  ),
+                  eb.exists(
+                    q
+                      .selectFrom('stories as cs')
+                      .select('cs.id')
+                      .where('cs.id', '=', eb.ref('sprint_entries.story_id'))
+                      .where('cs.workspace_id', '=', workspaceId)
+                      .where('cs.completed_at', 'is not', null),
+                  ),
+                ]),
               )
               .then('completed')
               .else('carried_over')
@@ -371,10 +476,53 @@ export const sprintCloseOperation = implement(sprintClose, async ({ db, actor, w
                     ])
                     .where('t.sprint_id', '=', sprintId)
                     .where('t.workspace_id', '=', workspaceId)
+                    .where('t.story_id', 'is', null)
                     .where('t.deleted_at', 'is', null)
                     .where('t.completed_at', 'is', null)
                     .where((eb) => eb.exists(ownLog(q))),
                 ),
+            ),
+            db.statement((q) =>
+              q
+                .insertInto('sprint_entries')
+                .columns(['id', 'workspace_id', 'sprint_id', 'story_id', 'added_at', 'added_by', 'ended_at', 'outcome'])
+                .expression(
+                  q
+                    .selectFrom('stories as s')
+                    .select((eb) => [
+                      uuidv7Sql(at).as('id'),
+                      eb.val(workspaceId).as('workspace_id'),
+                      eb.val(carryId).as('sprint_id'),
+                      eb.ref('s.id').as('story_id'),
+                      eb.val(closedAt).as('added_at'),
+                      eb.val(actorUserId).as('added_by'),
+                      eb.val(null).as('ended_at'),
+                      eb.val(null).as('outcome'),
+                    ])
+                    .where('s.id', 'in', carriedStories(q))
+                    .where((eb) => eb.exists(ownLog(q))),
+                ),
+            ),
+          ]),
+      // 持ち越すストーリーの完了した配下は、列と位置をそのままにスプリントだけを移す（バックログへなら列と位置も空にする）。
+      // 持ち越すストーリーが無ければ置かない
+      ...(storyIds.length === 0
+        ? []
+        : [
+            db.statement((q) =>
+              q
+                .updateTable('tasks')
+                .set(
+                  carryId === null
+                    ? { sprint_id: null, column_id: null, column_position: null, updated_at: closedAt }
+                    : { sprint_id: carryId, updated_at: closedAt },
+                )
+                .where('sprint_id', '=', sprintId)
+                .where('workspace_id', '=', workspaceId)
+                .where('deleted_at', 'is', null)
+                .where('completed_at', 'is not', null)
+                .where('story_id', 'in', carriedStories(q))
+                .where((eb) => eb.exists(ownLog(q))),
             ),
           ]),
       // 持ち越すタスクを書く。バックログへなら、スプリント、列、列の中の位置を空にする
@@ -406,13 +554,22 @@ export const sprintCloseOperation = implement(sprintClose, async ({ db, actor, w
               .where('completed_at', 'is', null)
               .where((eb) => eb.exists(ownLog(q))),
           ),
+      // 持ち越すストーリーのスプリントを書く。配下の写しを書いた後に置く（配下の文は、ストーリーが終えるスプリントにあることで絞るため）
+      db.statement((q) =>
+        q
+          .updateTable('stories')
+          .set({ sprint_id: carryId, updated_at: closedAt })
+          .where('id', 'in', carriedStories(q))
+          .where('workspace_id', '=', workspaceId)
+          .where((eb) => eb.exists(ownLog(q))),
+      ),
     ]);
 
     if ((results[0]?.changes ?? 0) > 0) {
       return {
         sprint_id: sprintId,
-        // 最後の文（持ち越すタスクを書く文）が書いた件数
-        carried_count: results.at(-1)?.changes ?? 0,
+        // 持ち越した単位（ストーリーと親のないタスク）の数。書いた文は読んだ集合のままであることを条件にしたので、読んだ数と同じ
+        carried_count: storyIds.length + unparentedCount,
         carry_to: carry === undefined ? null : refOf(carry),
       };
     }

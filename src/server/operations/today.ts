@@ -224,6 +224,8 @@ export async function readToday(
           completedAt: row.completed_at,
           sprintId: row.task_sprint_id,
           sprintActive: row.sprint_status === 'active',
+          sprintPlanned: row.sprint_status === 'planned',
+          inStory: row.story_id !== null,
           parentCompleted: row.story_completed_at !== null,
         }) === null,
     });
