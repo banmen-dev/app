@@ -817,14 +817,14 @@
                   <span>{row.title}</span>
                 </a>
                 <!-- eslint-enable svelte/no-navigation-without-resolve -->
-                {#if !compact}{@render menu(row)}{/if}
+                <!-- 狭い幅でも「⋯」は題の段の右端に置き、題の下の段を担当と状態に空ける（期日切れの札を切らないため） -->
+                {@render menu(row)}
               </span>
               {#if compact}
                 <span class="gantt-compact-meta">
                   {#if edit}
                     <span class="gantt-compact-assignee">{@render assignee(row)}</span>
                     <span class="gantt-compact-state">{@render state(row.done, row.overdue)}</span>
-                    <span class="gantt-compact-menu">{@render menu(row)}</span>
                   {:else}
                     {@render assignee(row)}{@render state(row.done, row.overdue)}
                   {/if}

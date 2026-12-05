@@ -6,6 +6,7 @@
   import { SvelteURLSearchParams } from 'svelte/reactivity';
   import MyGanttChart from '../../../lib/components/MyGanttChart.svelte';
   import { callOperation, type ApiResult } from '../../../lib/api.ts';
+  import GanttStepNav from '../../../lib/components/GanttStepNav.svelte';
   import Icon from '../../../lib/components/Icon.svelte';
   import EmptyState from '../../../lib/components/EmptyState.svelte';
   import TaskDrawer from '../../../lib/components/TaskDrawer.svelte';
@@ -223,36 +224,7 @@
   {:else}
     <div>
       <div class="gantt-toolbar" data-sveltekit-reset="false">
-        <!-- eslint-disable svelte/no-navigation-without-resolve -- 各リンクは resolve した経路に表示週のクエリだけを足す -->
-        <div class="step-nav" role="group" aria-label={t('ganttPeriod')}>
-          {#if previous}<a
-              class="step-nav-btn is-previous"
-              href={previous}
-              aria-label={previousLabel}
-              title={previousLabel}
-            >
-              <Icon name="chevron" />
-            </a>{:else}
-            <button
-              class="step-nav-btn is-previous"
-              type="button"
-              disabled
-              aria-label={previousLabel}
-              title={previousLabel}
-            >
-              <Icon name="chevron" />
-            </button>
-          {/if}
-          <button class="step-nav-btn" type="button" onclick={showToday}>{t('ganttToday')}</button>
-          {#if next}<a class="step-nav-btn" href={next} aria-label={nextLabel} title={nextLabel}>
-              <Icon name="chevron" />
-            </a>{:else}
-            <button class="step-nav-btn" type="button" disabled aria-label={nextLabel} title={nextLabel}>
-              <Icon name="chevron" />
-            </button>
-          {/if}
-        </div>
-        <!-- eslint-enable svelte/no-navigation-without-resolve -->
+        <GanttStepNav {previous} {next} {previousLabel} {nextLabel} onToday={showToday} />
         <div class="segmented" role="radiogroup" aria-label={t('ganttScale')}>
           {#each GANTT_SCALES as option (option)}
             <label>

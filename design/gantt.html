@@ -69,11 +69,7 @@ SQ.mount(personal ? "my-gantt" : "gantt", () => {
       ${editing ? `<p class="field-hint">編集できる左表の配置の見本です。</p>` : ""}
       ${filtered ? SQ.ganttFilterToolbar(gantt, { group, hideDone }) : ""}
       ${weekly ? `<div class="gantt-toolbar">
-        <div class="step-nav" role="group" aria-label="${t("ganttPeriod")}">
-          <button class="step-nav-btn is-previous" type="button" data-gantt-shift="-1" aria-label="${t("ganttPrevious")}" title="${t("ganttPrevious")}">${icon("chevron")}</button>
-          <button class="step-nav-btn" type="button" data-gantt-today>${t("ganttToday")}</button>
-          <button class="step-nav-btn" type="button" data-gantt-shift="1" aria-label="${t("ganttNext")}" title="${t("ganttNext")}">${icon("chevron")}</button>
-        </div>
+        ${SQ.ganttStepNav()}
         <span class="field-hint">${D.gantt.start}から${D.gantt.end}</span>
       </div>` : SQ.ganttToolbar(state.scale)}
       ${SQ.gantt(gantt, { scale: state.scale, collapsed: state.collapsed, mark, weekly, editing, personal, group, hideDone, dependencies, insertBefore: state.rootOpen ? null : state.insertBefore, insertKind: state.insertKind, rootOpen: state.rootOpen })}

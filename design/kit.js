@@ -2033,7 +2033,7 @@
       ];
       const menu = () => editing ? rowMenu(ref.title, moves) : "";
       const compact = editing
-        ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span><span class="gantt-compact-menu">${menu()}</span></span>`
+        ? `<span class="gantt-compact-meta"><span class="gantt-compact-assignee">${who()}</span><span class="gantt-compact-state">${status}</span></span>`
         : weekly ? `<span class="gantt-compact-meta">${personal ? "" : who()}${status}</span>` : "";
       const grip = editing && (row.kind !== "task" || !x.done) ? `<span class="grip" aria-hidden="true">${icon("grip")}</span>` : "";
       body.push(`<tr data-row-id="${row.id}"><th scope="row" class="gantt-title">${gap}<span class="gantt-title-in" style="--row-indent:calc(${personal ? 1 : opts.group ? 0 : x.depth} * var(--space-4))">${grip}${caret}${kind}<a ${ganttHref(row)} title="${esc(ref.title)}"><span>${esc(ref.title)}</span></a>${menu()}</span>${compact}</th>${personal ? "" : `<td class="gantt-who">${who()}</td>`}<td class="gantt-state">${status}</td></tr>`);
@@ -2060,8 +2060,13 @@
     </div>
     ${filteredExample ? `<details class="table-details gantt-calendar-details"><summary>日付なし ${undatedRows.length} 件${opts.hideDone ? "（絞り込み後）" : ""}</summary><ul class="wrap-anywhere">${undatedRows.map((ref) => `<li><span class="issue-type-title">${issueTypeIcon("subtask")}<a ${ganttHref({ id: ref.id, kind: "task" })}>${esc(ref.title)}</a></span></li>`).join("")}</ul></details>` : `<p class="gantt-undated">${undated ? `<span class="chip">${icon("calendar")}日付のない${t("task")} ${undated} 件</span><span class="field-hint">開始日も${t("due")}も${t("sprint")}も無いため、バーには出ません。</span>` : `<span class="field-hint">日付のない${t("task")}はありません。</span>`}</p>`}`;
   }
+  // 表示期間の前後と「今日」の塊（本番の GanttStepNav.svelte）。前後は矢印だけを見せ、名前は aria-label と title で伝える
+  function ganttStepNav({ previous = true } = {}) {
+    const arrow = (shift, label, cls) => `<button class="step-nav-btn${cls}" type="button" data-gantt-shift="${shift}" aria-label="${label}" title="${label}"${shift < 0 && !previous ? " disabled" : ""}>${icon("chevron")}</button>`;
+    return `<div class="step-nav" role="group" aria-label="${t("ganttPeriod")}">${arrow(-1, t("ganttPrevious"), " is-previous")}<button class="step-nav-btn" type="button" data-gantt-today>${t("ganttToday")}</button>${arrow(1, t("ganttNext"), "")}</div>`;
+  }
   function ganttToolbar(scale = "week") {
-    return `<div class="gantt-toolbar"><div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div><button class="btn is-sm" type="button" data-gantt-today>${icon("clock")}今日</button></div>`;
+    return `<div class="gantt-toolbar">${ganttStepNav()}<div class="segmented" role="radiogroup" aria-label="目盛り">${GANTT_SCALES.map(([v, l]) => `<label><input type="radio" name="gantt-scale" value="${v}" ${v === scale ? "checked" : ""}><span>${l}</span></label>`).join("")}</div></div>`;
   }
   // 凡例。バーの形と同じ部品を小さく並べ、色だけに頼らず形と文字で読めるようにする
   function ganttLegend(barEditing = false) {
@@ -6173,7 +6178,7 @@ const looooooooooooooooooooooooooooooooooongLine = "コードの長い1行は、
     onRedraw: (fn) => extraRedraws.push(fn), openDrawer, drawerHtml, drawerState: drawer, flashRow,
     user, task, tasksWhere, repoTag, categoryTag, sprintTag, repoPicker, sprintLabel, colName, categoryOf, storyPts, epicPts, dueOf,
     attrChipExamples, avatar, avatarOf, SAMPLE_PHOTO, BROKEN_PHOTO, pts, dueChip, taskDue, sourceKey, issueKey, entry, rowMenu, orderItems, draftRow, draftKindRow, draftAttrs, attrChip, book, section, foldedSection, pane, paneList, newsList, dashboard, activity, activityLoading, activityFailed, activityEmptyNoWorkspace, wikiTree, wikiCrumbs, wikiHit, pageHead, mobilePageHead,
-    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttToolbar, ganttFilterToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
+    narrowDisclosure, popover, card, board, boardToolbar, treeStory, treeEpic, gantt, ganttStepNav, ganttToolbar, ganttFilterToolbar, ganttLegend, ganttBar, ganttResolve, completedTasks, sprintNotice, progress, load, capacityRows,
     openDialog, closeDialog, toast, miniCap, redraw: () => redrawAll(), DIALOGS, loginTarget, orgMenuHtml, workspaceListHtml, accountMenuHtml, breadcrumbHtml,
     filesOf, fileThumb, fileRow, dropzone, attachments, markdownEditor, markdownToolbarHtml, mdBody, markdownSample, meter, storageBytes,
     PROVIDER, ASSIST_KEY, assistMsg, assistBlocked, assistSuggest, openAssist,
