@@ -719,6 +719,30 @@ function storySprintLeaveStatements(
 
 // keep（ストーリー）: 配下が親のないタスクになってスプリントに残るので、単位として入った行を足す（#1932 の「親の付け替え」）。
 // 配下の親を外す文より前に置く
+// 配下を残すとき、始まっていないスプリントにいる完了した配下はスプリントから外す（親のないタスクになると、先のスプリントには
+// 完了したものが入らない決まりに従う。残すと外す操作も完了を戻す操作も通らず取り残される。#1932）
+function keptCompletedLeaveStatement(db: OrganizationDb, context: DeleteContext, storyId: string) {
+  const { workspaceId, deletedAt } = context;
+  const root: Root = { kind: 'story', id: storyId };
+  return db.statement((q) =>
+    q
+      .updateTable('tasks')
+      .set({ sprint_id: null, column_id: null, column_position: null, updated_at: deletedAt })
+      .where('tasks.workspace_id', '=', workspaceId)
+      .where('tasks.story_id', '=', storyId)
+      .where('tasks.deleted_at', 'is', null)
+      .where('tasks.completed_at', 'is not', null)
+      .where('tasks.sprint_id', 'in', (eb) =>
+        eb
+          .selectFrom('sprints as planned_sprint')
+          .select('planned_sprint.id')
+          .where('planned_sprint.workspace_id', '=', workspaceId)
+          .where('planned_sprint.status', '=', 'planned'),
+      )
+      .where((eb) => eb.exists(guardRow(q, context, root))),
+  );
+}
+
 function keptTaskEntryStatement(db: OrganizationDb, context: DeleteContext, storyId: string) {
   const { workspaceId, actorUserId, at, deletedAt } = context;
   const root: Root = { kind: 'story', id: storyId };
@@ -769,6 +793,7 @@ export function deleteStatements(
         ? keepStoryStatements(db, context, root.id)
         : [
             ...storySprintLeaveStatements(db, context, root),
+            keptCompletedLeaveStatement(db, context, root.id),
             keptTaskEntryStatement(db, context, root.id),
             ...keepTaskStatements(db, context, root.id),
           ]

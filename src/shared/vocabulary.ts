@@ -1214,6 +1214,7 @@ export const dictionary = defineDictionary({
   moveFailed: '移せませんでした。一覧を読み直します',
   moveConflict: 'ほかの画面で変わったため、移せませんでした。一覧を読み直します',
   moveParentDone: '{done}した{story}の下へは移せません。一覧を読み直します',
+  moveParentSprintClosed: '終了したか削除した{sprint}に入っている{story}の下へは移せません。一覧を読み直します',
   // 動かした行か、直前の行か、親が見つからなかった（404）。どれが消えたかは分からない
   moveGone: '一覧が変わったため移せませんでした。一覧を読み直します',
   subtaskCannotHaveChildren: '{task}の下には{task}を置けません。',
@@ -2607,6 +2608,7 @@ export const dictionary = defineDictionary({
   taskRestoreForbidden: '削除した人と、作った人と{leader}だけが取り消せます',
   taskRestoreGone: '取り消せませんでした。ほかの画面で変わったため、一覧を読み直します',
   taskRestoreParentCompleted: '親の{story}が{done}しているため、戻せませんでした',
+  taskRestoreSprintClosed: '親の{story}が終了したか削除した{sprint}に入っているため、戻せませんでした',
   // エピックとストーリーの削除（ダイアログの下のボタンと、配下の扱いを選ぶ確認。TreeDeleteDialog）。
   // 削除できる人、確認の本文と結び、送っている間、失敗の文はタスクの削除と同じ言葉を使う
   epicDelete: 'この{epic}を削除する',
