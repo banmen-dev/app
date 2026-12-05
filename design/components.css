@@ -1237,6 +1237,13 @@ a.brand { color: inherit; text-decoration: none; }
 /* 列の数は --board-cols で渡す（既定は 4）。列は 232px を下限にし、足りない幅では .board-wrap の中で横にスクロールする */
 /* 列は角の丸い面（地は沈んだ色、枠は持たない）で、カードの間を詰めて一画面に多く出す（#1498。手本は Jira のボード） */
 .board { --board-cols: 4; display: grid; grid-template-columns: repeat(var(--board-cols), minmax(232px, 1fr)); gap: var(--space-2); min-width: calc(var(--board-cols) * 232px + (var(--board-cols) - 1) * var(--space-2)); align-items: start; }
+/* 760px 以下では、列を盤面の幅から次の列がのぞく分（--space-8）を引いた幅にし、横に送ると列の頭で止まりやすくする
+   （232px のままだと 375px で 1.5 列になり、カードの題が細く折り返す）。ドラッグの自動スクロールと争わないよう、止め方は proximity */
+@media (max-width: 760px) {
+  .board-wrap { container-type: inline-size; scroll-snap-type: x proximity; }
+  .board { grid-template-columns: repeat(var(--board-cols), calc(100cqi - var(--space-8))); min-width: 0; width: max-content; }
+  .board-col { scroll-snap-align: start; }
+}
 .board-lane, .board-lane-columns:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: var(--space-2); min-width: 0; }
 .board-lane-head { grid-column: 1 / -1; margin: 0; }
 .board-lane-toggle { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-2); background: var(--color-sunken); color: var(--color-fg); border: 1px solid var(--color-control-edge); border-radius: var(--radius-1); font: inherit; font-size: var(--text-sm); text-align: start; cursor: pointer; }

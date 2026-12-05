@@ -1371,6 +1371,8 @@
       ["assignee", t("boardGroupAssignee")],
       ...(ganttRows ? [["category", t("category")]] : [["story", t("issue")], ["epic", t("epic")]]),
     ];
+    // グループは絞り込みでなく見せ方の切り替えなので、絞り込み（role="search"）の外の右端に、スプリントのボタンと並べる（本番の BoardFilterBar）
+    const groupSelect = opts.group !== undefined ? `<label class="board-group">${t("boardGroup")} <select class="select" data-board-group>${groupOptions.map(([key, name]) => `<option value="${key}"${opts.group === key ? " selected" : ""}>${name}</option>`).join("")}</select></label>` : "";
     const filtering = Boolean(opts.story || assignees.length || opts.q || opts.hideDone);
     const conditions = [
       ...(opts.hideDone ? [hideDoneLabel] : []),
@@ -1383,11 +1385,10 @@
         <label class="search">${icon("search")}<input type="search" placeholder="${t(ganttRows ? "titleSearchPlaceholder" : "boardSearchPlaceholder")}" aria-label="${subject}を検索" value="${esc(opts.q || "")}"></label>
         <div class="avatar-filter" role="group" aria-label="${t("assignee")}で絞り込む">${avatars}</div>
         ${filters}
-        ${opts.group !== undefined ? `<label class="board-group">${t("boardGroup")} <select class="select" data-board-group>${groupOptions.map(([key, name]) => `<option value="${key}"${opts.group === key ? " selected" : ""}>${name}</option>`).join("")}</select></label>` : ""}
         ${ganttRows ? `<label class="filter-option"><input type="checkbox" data-gantt-hide-done${opts.hideDone ? " checked" : ""}><span>${hideDoneLabel}</span></label>` : ""}
         ${filtering ? `<button class="btn is-sm is-quiet" type="button" ${ganttRows ? "data-gantt-clear" : "data-story-clear"}>${icon("x")}すべてクリア</button>` : ""}
       </div>
-      ${ganttRows ? "" : `<div class="toolbar-end">${opts.end || ""}</div>`}
+      ${groupSelect || !ganttRows ? `<div class="toolbar-end">${groupSelect}${ganttRows ? "" : opts.end || ""}</div>` : ""}
       ${filtering ? `<p class="toolbar-note board-filter-summary">${conditions.map((c) => `<b>${c}</b>`).join("")}${ganttRows
         ? `<span>${all.length} 行中 ${shown} 行を表示</span>`
         : `<span>${all.length} 件中 ${shown} 件を表示</span><span>${storyFilterText("sprintStoryTotalsNote")}</span>`}</p>` : ""}
