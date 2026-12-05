@@ -6,17 +6,32 @@ import {
   userTimeOffList,
   userTimeOffSet,
 } from '../../shared/operations/organization/user-time-off.ts';
-import type { OrganizationTables, QueryCreator } from '../db/index.ts';
+import type { OrganizationActor, OrganizationTables, QueryCreator } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { capacityUser } from './capacity-settings.ts';
 import { implement } from './implement.ts';
+import { cannotEnterOrganization } from './organization-departure.ts';
+import { actorUserIdOf } from './write-guards.ts';
 
 type TimeOffKind = OutputOf<typeof userTimeOffSet>['kind'];
 const columns = ['off_on', 'kind'] as const;
 
+function timeOffUser(
+  query: QueryCreator<OrganizationTables>,
+  organizationId: string,
+  actor: OrganizationActor,
+  requestedId?: string,
+) {
+  const user = capacityUser(query, organizationId, actor, requestedId);
+  const actorId = actorUserIdOf(actor);
+  if (requestedId !== undefined && requestedId !== actorId) return user;
+  // 入口を通った後で最後の所属がなくなった場合も、本人の読み書きを止める。
+  return user.where((eb) => eb.not(eb.exists(cannotEnterOrganization(query, organizationId, actorId))));
+}
+
 export const userTimeOffListOperation = implement(userTimeOffList, async ({ db, actor, input }) => {
   const user = (q: QueryCreator<OrganizationTables>) =>
-    capacityUser(q, db.organizationId, actor, input.user_id).select('users.id');
+    timeOffUser(q, db.organizationId, actor, input.user_id).select('users.id');
   const { before } = input;
   const [target, result] = await db.batch([
     db.statement(user),
@@ -48,7 +63,7 @@ export const userTimeOffSetOperation = implement(userTimeOffSet, async ({ db, ac
         .insertInto('user_time_off')
         .columns(['user_id', ...columns, 'created_at'])
         .expression(
-          capacityUser(q, db.organizationId, actor, user_id).select((eb) => [
+          timeOffUser(q, db.organizationId, actor, user_id).select((eb) => [
             'users.id as user_id',
             eb.val(off_on).as('off_on'),
             eb.val(kind).as('kind'),
@@ -67,7 +82,7 @@ export const userTimeOffSetOperation = implement(userTimeOffSet, async ({ db, ac
 export const userTimeOffDeleteOperation = implement(userTimeOffDelete, async ({ db, actor, input }) => {
   const { user_id, off_on } = input;
   const user = (q: QueryCreator<OrganizationTables>) =>
-    capacityUser(q, db.organizationId, actor, user_id).select('users.id');
+    timeOffUser(q, db.organizationId, actor, user_id).select('users.id');
   const [target] = await db.batch([
     db.statement(user),
     db.statement((q) => q.deleteFrom('user_time_off').where('user_id', 'in', user(q)).where('off_on', '=', off_on)),

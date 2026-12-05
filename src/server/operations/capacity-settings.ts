@@ -11,7 +11,6 @@ import {
 import type { OrganizationActor, OrganizationDb, OrganizationTables, QueryCreator } from '../db/index.ts';
 import { ApiError } from '../errors.ts';
 import { implement } from './implement.ts';
-import { cannotEnterOrganization } from './organization-departure.ts';
 import { actorUserIdOf } from './write-guards.ts';
 
 type Settings = OutputOf<typeof capacitySettings>['current'];
@@ -43,13 +42,9 @@ export function capacityUser(
     .where('users.id', '=', userId)
     .where('users.organization_id', '=', organizationId)
     .where('users.account_id', 'is not', null);
-  if (userId === actorId) {
-    return candidate
-      .where('users.disabled_at', 'is', null)
-      .where((eb) => eb.not(eb.exists(cannotEnterOrganization(query, organizationId, actorId))));
-  }
+  if (userId === actorId) return candidate.where('users.disabled_at', 'is', null);
   if (!actor.isAdmin) throw new ApiError(404, 'not_found');
-  // 操作を開始してから管理者の権限が外れた場合も、他人の基準や休みの読み書きは行わない。
+  // 操作を開始してから管理者の権限が外れた場合も、他人の基準の読み書きは行わない。
   return candidate.where((eb) =>
     eb.exists(
       eb
