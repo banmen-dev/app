@@ -18,8 +18,8 @@
   import Popover from './Popover.svelte';
 
   // ボードの道具の帯（design/sprint.html の .board-toolbar。#1502）。左に絞り込み（role="search"）として、検索の欄、
-  // 担当のアバター、フィルターの小窓（ストーリー、エピック、担当、区分のチェック）と「すべてクリア」を並べ、右端（end）に
-  // スプリントのボタンを置く。絞っている間は、帯の下に条件と表示している件数を出す。
+  // 担当のアバター、フィルターの小窓（ストーリー、エピック、担当、区分のチェック）と「すべてクリア」を並べ、右端に
+  // グループの選択と、end（スプリントのボタン）を置く。絞っている間は、帯の下に条件と表示している件数を出す。
   // filter は URL から読んだ絞り込み。値を変えると onchange に次の絞り込みを渡し、画面が URL を書き換える。
   // アバターとチェックはすぐ、検索は入力が 300ms 止まってから（Enter ならすぐ）渡す。IME で変換している間は渡さない。
   // アバターは名前の順に先頭の MAX_AVATARS 人と「担当なし」を出し、残りの人はフィルターの小窓から選ぶ。
@@ -263,6 +263,20 @@
         </div>
       {/if}
     </Popover>
+    {#if extraFilter}
+      <label class="filter-option">
+        <input type="checkbox" checked={extraFilter.checked} onchange={extraFilter.toggle} />
+        <span>{extraFilter.label}</span>
+      </label>
+    {/if}
+    {#if filtering}
+      <button class="btn is-sm is-quiet" type="button" onclick={clear}>
+        <Icon name="x" />{t('boardFilterClearAll')}
+      </button>
+    {/if}
+  </div>
+  <!-- グループは絞り込みでなく見せ方の切り替えなので、右端にスプリントのボタンと並べる（狭い幅では1段にまとまる） -->
+  <div class="toolbar-end">
     <label class="board-group">
       {t('boardGroup')}
       <select
@@ -279,19 +293,8 @@
         {/each}
       </select>
     </label>
-    {#if extraFilter}
-      <label class="filter-option">
-        <input type="checkbox" checked={extraFilter.checked} onchange={extraFilter.toggle} />
-        <span>{extraFilter.label}</span>
-      </label>
-    {/if}
-    {#if filtering}
-      <button class="btn is-sm is-quiet" type="button" onclick={clear}>
-        <Icon name="x" />{t('boardFilterClearAll')}
-      </button>
-    {/if}
+    {#if end}{@render end()}{/if}
   </div>
-  {#if end}<div class="toolbar-end">{@render end()}</div>{/if}
   {#if activeFilters}
     <p class="toolbar-note board-filter-summary">
       {#each conditions as condition, index (index)}<b>{condition}</b>{/each}

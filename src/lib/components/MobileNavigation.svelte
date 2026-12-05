@@ -33,7 +33,7 @@
   let pressedOutside = false;
   let releasedOutside = false;
   const tabs = $derived([
-    { key: 'pageToday', icon: 'sun', href: resolve('/[slug]', { slug }) },
+    { key: 'pageToday', icon: 'house', href: resolve('/[slug]', { slug }) },
     { key: 'favorites', icon: 'star', href: resolve('/[slug]/favorites', { slug }) },
     ...(isWorkspaceId(workspaceId)
       ? [
@@ -98,6 +98,7 @@
         data-selected={selectedHref === tab.href ? '' : undefined}
       >
         <Icon name={tab.icon} />
+        <span class="mobile-tab-label">{t(tab.key)}</span>
       </a>
     {/each}
     <button
@@ -111,6 +112,8 @@
       onclick={show}
     >
       <span class="mobile-menu-arrows" aria-hidden="true"><Icon name="chevron" /><Icon name="chevron" /></span>
+      <!-- 見える名前は短くし、読み上げの名前（すべてのメニュー）がこの語を含むようにする（WCAG 2.5.3） -->
+      <span class="mobile-tab-label">{t('menu')}</span>
     </button>
   </nav>
   <div class="mobile-create-slot">

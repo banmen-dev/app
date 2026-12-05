@@ -220,61 +220,66 @@
         {story.title}
       </a>
       <!-- eslint-enable svelte/no-navigation-without-resolve -->
-      <!-- 区分は親のないストーリーにだけ出す（エピックの下では、エピックの行に出ている区分を引き継ぐ） -->
-      {#if !nested && story.category !== null}
-        <DefinitionChip kind="category" name={story.category.name} />
-      {/if}
-      {#if story.due_on !== null}
-        <DueChip dueOn={story.due_on} today={clock.today} weekStart={clock.weekStart} done={finished} />
-      {/if}
-    </span>
-    <span class="tree-end">
-      <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
-        {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
-      </span>
-      {#if finished}
-        <!-- tabindex="-1" は、取り消せないとき（閉じたワークスペース）に、完了にした後のフォーカスを置くため -->
-        <span
-          class="hanko"
-          role="img"
-          aria-label={t('doneMarkLabel', { title: story.title, done: t('done') })}
-          tabindex="-1"
-          bind:this={mark}
-        >
-          <Icon name="check" />
-        </span>
-        {#if onReopen !== undefined}
-          {#if parentFinished}
-            <span class="tree-note" id={blockedId}>
-              {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
-            </span>
-          {/if}
-          <button
-            class="btn is-sm is-quiet"
-            type="button"
-            aria-label={t('storyReopenLabel', { done: t('done'), title: story.title })}
-            aria-describedby={parentFinished ? blockedId : undefined}
-            aria-disabled={pending || parentFinished}
-            bind:this={reopenButton}
-            onclick={() => {
-              if (!pending && !parentFinished) onReopen(story);
-            }}
-          >
-            {t('storyReopen')}
-          </button>
+      <!-- チップと右端は1つの段（components.css の .tree-meta）。狭い幅では題の下に、行の幅いっぱいに並べる -->
+      <span class="tree-meta">
+        <!-- 区分は親のないストーリーにだけ出す（エピックの下では、エピックの行に出ている区分を引き継ぐ） -->
+        {#if !nested && story.category !== null}
+          <DefinitionChip kind="category" name={story.category.name} />
         {/if}
-      {:else if onComplete !== undefined}
-        {#if parentFinished}
-          <span class="tree-note" id={blockedId}>
-            {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
+        {#if story.due_on !== null}
+          <DueChip dueOn={story.due_on} today={clock.today} weekStart={clock.weekStart} done={finished} />
+        {/if}
+        <span class="tree-end">
+          <span class="tree-ratio" title={t('treeRatioTitle', { done: t('done') })}>
+            {t('treeRatio', { done: t('done'), value: pointsDone, all: pointsAll })}
           </span>
-        {:else if remaining > 0}
-          <span class="tree-note" id={remainingId}>{t('storyRemaining', { count: remaining, task: t('task') })}</span>
-        {/if}
-      {/if}
-      {#if menuItems.length > 0}
-        <RowMenu title={story.title} items={menuItems} bind:this={menu} />
-      {/if}
+          {#if finished}
+            <!-- tabindex="-1" は、取り消せないとき（閉じたワークスペース）に、完了にした後のフォーカスを置くため -->
+            <span
+              class="hanko"
+              role="img"
+              aria-label={t('doneMarkLabel', { title: story.title, done: t('done') })}
+              tabindex="-1"
+              bind:this={mark}
+            >
+              <Icon name="check" />
+            </span>
+            {#if onReopen !== undefined}
+              {#if parentFinished}
+                <span class="tree-note" id={blockedId}>
+                  {t('storyReopenBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
+                </span>
+              {/if}
+              <button
+                class="btn is-sm is-quiet"
+                type="button"
+                aria-label={t('storyReopenLabel', { done: t('done'), title: story.title })}
+                aria-describedby={parentFinished ? blockedId : undefined}
+                aria-disabled={pending || parentFinished}
+                bind:this={reopenButton}
+                onclick={() => {
+                  if (!pending && !parentFinished) onReopen(story);
+                }}
+              >
+                {t('storyReopen')}
+              </button>
+            {/if}
+          {:else if onComplete !== undefined}
+            {#if parentFinished}
+              <span class="tree-note" id={blockedId}>
+                {t('storyCompleteBlocked', { done: t('done'), epic: t('epic'), story: issueLabel })}
+              </span>
+            {:else if remaining > 0}
+              <span class="tree-note" id={remainingId}>
+                {t('storyRemaining', { count: remaining, task: t('task') })}
+              </span>
+            {/if}
+          {/if}
+          {#if menuItems.length > 0}
+            <RowMenu title={story.title} items={menuItems} bind:this={menu} />
+          {/if}
+        </span>
+      </span>
     </span>
   </div>
   <div class="tree-children" id={bodyId} hidden={!expanded}>

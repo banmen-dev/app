@@ -1028,14 +1028,19 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
     pointer-events: none;
   }
   .mobile-tabs {
-    display: flex; align-items: center; gap: var(--space-1); padding: var(--space-2);
+    /* タブは名前の幅に左右の内側を足して並べ、間は空けない（375px の画面で起票のボタンと並べて収めるため） */
+    display: flex; align-items: center; gap: 0; padding: var(--space-2); min-width: 0;
     border: 1px solid var(--color-line); border-radius: var(--radius-full);
     background: var(--color-surface); box-shadow: var(--shadow-float); pointer-events: auto;
   }
   .mobile-tab {
     position: relative;
-    display: inline-flex; align-items: center; justify-content: center; flex: none;
-    width: var(--mobile-tab-size); height: var(--mobile-tab-size); padding: 0; border: 1px solid transparent; border-radius: var(--radius-full);
+    /* アイコンの下に名前を置く。幅は名前に合わせ、押せる範囲は 48px より狭くしない。下の現在地の点の分を下に空ける。
+       文字を大きくして帯が画面に収まらないときは、48px まで縮めて名前を「…」で省く（帯が画面の外へ出ると起票のボタンを押せない）。
+       高さは最小の値にし、文字が大きくても名前を切らない */
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: var(--space-half); flex: 0 1 auto;
+    min-width: var(--mobile-tab-size); min-height: var(--mobile-tab-height); padding: var(--space-2) var(--space-1) var(--space-2);
+    border: 1px solid transparent; border-radius: var(--radius-full);
     color: var(--color-muted); background: transparent; text-decoration: none;
     -webkit-tap-highlight-color: transparent;
     transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out),
@@ -1075,8 +1080,19 @@ button.entry-title { text-align: left; background: transparent; border: 0; paddi
   @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
   }
-  .mobile-tab .ico { width: var(--text-xl); height: var(--text-xl); }
-  .mobile-menu-arrows { display: grid; grid-template-rows: repeat(2, var(--space-3)); }
+  .mobile-tab .ico { width: var(--text-xl); height: var(--text-xl); flex: none; }
+  /* 行の高さは、アイコン、名前、現在地の点を 56px（--mobile-tab-height）に収めるため、本文の段より詰める。
+     1.2 は --mobile-tab-height の計算にも使うので、変えるときは両方を直す */
+  .mobile-tab-label { font-size: var(--text-xs); line-height: 1.2; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* 既定の文字の大きさで 359px 以下（22.4375rem）は、名前を付けた帯（4つで 264px）が起票のボタンと並ばないので、アイコンだけの
+     48px のタブに戻す。rem で書くので、ブラウザの文字の大きさを上げると、広い画面でも先に名前を隠す。名前は各タブの aria-label で読み上げに残る */
+  @media (max-width: 22.4375rem) {
+    :root { --mobile-tab-height: var(--mobile-tab-size); }
+    .mobile-tab { justify-content: center; padding: 0; }
+    .mobile-tab-label { display: none; }
+  }
+  /* 2つの矢印をほかのタブのアイコンと同じ高さに収め、名前の行をそろえる */
+  .mobile-menu-arrows { display: grid; grid-template-rows: repeat(2, calc(var(--text-xl) / 2)); }
   .mobile-menu-arrows .ico { width: var(--text-lg); height: var(--text-lg); }
   .mobile-menu-arrows .ico:first-child { transform: rotate(-90deg); }
   .mobile-menu-arrows .ico:last-child { transform: rotate(90deg); }
@@ -1225,6 +1241,15 @@ a.brand { color: inherit; text-decoration: none; }
 /* 列の数は --board-cols で渡す（既定は 4）。列は 232px を下限にし、足りない幅では .board-wrap の中で横にスクロールする */
 /* 列は角の丸い面（地は沈んだ色、枠は持たない）で、カードの間を詰めて一画面に多く出す（#1498。手本は Jira のボード） */
 .board { --board-cols: 4; display: grid; grid-template-columns: repeat(var(--board-cols), minmax(232px, 1fr)); gap: var(--space-2); min-width: calc(var(--board-cols) * 232px + (var(--board-cols) - 1) * var(--space-2)); align-items: start; }
+/* 760px 以下では、列を盤面の幅から次の列がのぞく分（--space-8）を引いた幅にし、横に送ると列の頭で止まりやすくする
+   （232px のままだと 375px で 1.5 列になり、カードの題が細く折り返す）。ドラッグの自動スクロールと争わないよう、止め方は proximity。
+   幅は列の側に持たせ、畳んだ列（見出しだけ）は 232px のままにする */
+@media (max-width: 760px) {
+  .board-wrap { container-type: inline-size; scroll-snap-type: x proximity; }
+  .board { grid-template-columns: repeat(var(--board-cols), auto); min-width: 0; width: max-content; }
+  .board-col { width: calc(100cqi - var(--space-8)); scroll-snap-align: start; }
+  .board-col.is-collapsed { width: 232px; }
+}
 .board-lane, .board-lane-columns:not([hidden]) { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: var(--space-2); min-width: 0; }
 .board-lane-head { grid-column: 1 / -1; margin: 0; }
 .board-lane-toggle { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 44px; padding: var(--space-2); background: var(--color-sunken); color: var(--color-fg); border: 1px solid var(--color-control-edge); border-radius: var(--radius-1); font: inherit; font-size: var(--text-sm); text-align: start; cursor: pointer; }
@@ -1393,12 +1418,13 @@ a.brand { color: inherit; text-decoration: none; }
 .tree > * + * { border-top: 1px solid var(--color-line); }
 /* 絞り込みを変えて読み直している間は、前の木を残したまま少し薄くする（操作はできる） */
 .tree[aria-busy="true"] { opacity: 0.6; transition: opacity var(--duration-fast) var(--ease-out); }
-/* 右端が横に並ぶ幅では、題の列に 12rem を先に取り、右端は残りの幅に収まらなければ中で折り返す（指で押す画面の 44px のボタンでも、
-   題の列を押しのけない） */
+/* 行の右端（.tree-end）は題の並び（.tree-title）の最後に置く。題とチップの後ろに入りきらなければ、チップの段か次の段の右端へ折り返す */
 .tree-row {
   font-size: var(--text-md);
   --row-indent: var(--space-2);
-  display: grid; grid-template-columns: var(--grip-col, ) 20px 24px minmax(12rem, 1fr) minmax(0, max-content); gap: var(--space-2); align-items: center;
+  /* 開閉と種類のアイコンの列の幅は、狭い幅の .tree-meta を開閉の位置まで寄せる量（--tree-lead）にも使う */
+  --tree-caret-col: 20px; --tree-icon-col: 24px;
+  display: grid; grid-template-columns: var(--grip-col, ) var(--tree-caret-col) var(--tree-icon-col) minmax(0, 1fr); gap: var(--space-2); align-items: center;
   padding: var(--space-3) var(--space-4) var(--space-3) var(--row-indent); position: relative;
 }
 .tree-row:hover { background: color-mix(in srgb, var(--color-accent-soft) 45%, transparent); }
@@ -1419,8 +1445,13 @@ a.brand { color: inherit; text-decoration: none; }
 .tree-link { color: inherit; text-decoration: none; }
 .tree-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* 木の行の題はリンク（a.tree-link）。エピックの題はエピックの画面へ、ストーリーの題は ?story=<ID> でタスクと同じ引き出しをストーリーの形で開く */
-/* 行の右端。「完了 / 全体」と、行の操作を並べる。狭い幅では折り返す */
-.tree-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-1) var(--space-3); }
+/* 行の右端。「完了 / 全体」と、行の操作を並べる。題の文字の書体と太さを引き継がない。狭い幅では折り返す */
+.tree-end {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-1) var(--space-3); margin-left: auto;
+  font-family: var(--font-body); font-size: var(--text-md); font-weight: 400; letter-spacing: normal; overflow-wrap: normal;
+}
+/* チップと右端の段。広い幅では題の後ろにそのまま流す（狭い幅は下の 760px 以下の規則） */
+.tree-meta { display: contents; }
 .tree-ratio { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--color-muted); white-space: nowrap; }
 /* 行の操作に添える短い説明（ストーリーの「完了にする」が押せない理由の「残り N 件」など） */
 .tree-note { font-size: var(--text-xs); color: var(--color-muted); min-width: 0; overflow-wrap: anywhere; }
@@ -1463,12 +1494,6 @@ button.tree-folded[aria-expanded="true"] .ico { transform: rotate(90deg); }
   /* 印の行（.entry-meta、押せない）が題とチップの段の間にあれば、段の間は詰める（題と段の押せる範囲は印の行が分ける）。
      印の行が無いときだけ、題の下へ広げた範囲（約 11px）がチップの段に重ならない間を残す */
   .entry:has(.entry-meta) { row-gap: var(--space-half); }
-}
-/* ストーリーの行の右端（「完了 / 全体」、残りの件数、完了にする、並べ替えと親を移す）は、タスクの行より長い（450px 前後）。
-   一覧の幅が 800px 以下なら、題の下へ折り返す */
-@container (max-width: 800px) {
-  .tree-row { grid-template-columns: var(--grip-col, ) 20px 24px minmax(0, 1fr); }
-  .tree-ratio, .tree-end { grid-column: -2; }
 }
 
 /* ===== 計画: 横に並ぶスプリント（レーン） ===== */
@@ -1875,8 +1900,17 @@ a.notice-title.notice-link:hover { text-decoration: underline; text-underline-of
   .tree-children .tree-row.is-story, .tree-children .tree-group { --row-indent: var(--space-4); }
   .tree-folded, .tree-children .tree-children .tree-folded { --row-indent: var(--space-4); }
   .tree-children .completed-list, .tree-children .tree-children .completed-list { --row-indent: var(--space-4); }
-  .tree-row { grid-template-columns: var(--grip-col, ) 20px 24px minmax(0, 1fr); }
-  .tree-ratio, .tree-end { grid-column: -2; }
+  /* 題の列は開閉と種類のアイコンの分だけ狭いので、チップと右端の段は題の下に置き、開閉の位置から行の幅いっぱいを使う
+     （--tree-lead は開閉とアイコンの列の幅と、その間の2つの --space-2。狭い幅ではつまみの列を空けない）。
+     段は題の列の中に置いたまま、left で開閉の位置まで寄せる（余白の刻みは --space-* だけで書くため、margin では寄せない）。
+     題とこの段の間は --space-3（題の広げた押せる範囲が下へ約 11px 出ても、右端のボタンに重ならない）。キーと題の間は詰めたままにする */
+  .tree-row { --tree-lead: calc(var(--tree-caret-col) + var(--tree-icon-col) + 2 * var(--space-2)); align-items: start; }
+  .tree-row .tree-title { row-gap: var(--space-1); }
+  .tree-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2);
+    flex: none; position: relative; left: calc(-1 * var(--tree-lead)); width: calc(100% + var(--tree-lead));
+    margin-top: calc(var(--space-3) - var(--space-1));
+  }
   .story-head .progress { margin-left: 0; max-width: none; }
 }
 
@@ -1970,9 +2004,10 @@ dialog.dialog::backdrop { background: none; }
   .tree-row .tree-end .btn.is-sm { margin-block: var(--space-2); }
   /* 右端の段は、どの段も 44px 以上の高さにする（「完了 / 全体」と残りの件数の文字を 44px の箱に入れ、ボタンは段の中央に置く）。
      小ボタンは上下4pxの内側と8pxの外側で約46pxになり、段が 44px 以上なので、段の間に余白が要らず、ボタンの広げた範囲も隣の段に重ならない。題の広げた範囲（下へ約 11px）は、
-     段の上の余白（約 8px）と題の下の間（--space-3。ボタンの広げた範囲も上へ約 8px 出るので、11.5 + 8 を 8 + 12 が超える）に収まる（e2e/layout-narrow-workspace.test.ts で確かめる） */
+     題の並び（.tree-title）の段の間（--space-3。760px 以下は .tree-meta の上の余白で取る）に収まる。右端の段の箱は 44px あり、
+     ボタンの広げた範囲は段の外へ出ない（e2e/layout-narrow-workspace.test.ts で確かめる） */
   .tree-ratio, .tree-note { display: inline-flex; align-items: center; min-height: 44px; }
-  .tree-row { row-gap: var(--space-3); }
+  .tree-title { row-gap: var(--space-3); }
   /* 表の名前の列のリンク（組織の管理のワークスペースの名前）は、2行に折り返しても 44px の高さの1つの箱にする */
   .table .is-name a { display: inline-flex; align-items: center; min-height: 44px; }
   /* コメントの見出しの「編集」「削除」は、広げた分（上下に約 9px）が本文の1行目のリンクに重ならないよう、見出しの下を空ける */

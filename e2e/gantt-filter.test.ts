@@ -89,7 +89,8 @@ test('ガントを絞ってまとめ、共有 URL で復元し、日付なしの
     .check();
   await expect.poll(() => new URL(page.url()).searchParams.get('category')).toBe(category.id);
   await page.keyboard.press('Escape');
-  const grouping = toolbar.getByRole('combobox', { name: 'グループ' });
+  // グループは絞り込みの外（帯の右端）にある
+  const grouping = page.locator('.board-toolbar').getByRole('combobox', { name: 'グループ' });
   await grouping.selectOption('category');
   await expect(table.getByRole('rowgroup', { name: '提供準備' }).getByRole('link', { name: target })).toBeVisible();
   await expect(link(epic.title)).toHaveCount(0);
