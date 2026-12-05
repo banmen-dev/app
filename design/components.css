@@ -3262,7 +3262,8 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 .gantt-calendar-details { margin-block-end: var(--space-2); font-size: var(--text-sm); }
 .gantt-calendar-details summary { width: fit-content; }
 .gantt-calendar-details > ul { margin: 0 0 var(--space-2); padding-inline-start: var(--space-5); }
-.gantt.is-weekly .gantt-cell { overflow: clip; }
+/* 見出しの文字は枠の内側の余白の端で切り、隣の枠の文字との間を空ける（「2026年11」と「2026年12月」が詰まらないように） */
+.gantt.is-weekly .gantt-cell { overflow: clip; overflow-clip-margin: content-box; }
 /* 見出しの月、帯、目盛りの文字は、送っても見えている左端に留めて頭から出す。負の余白は sticky の動く余地で、
    文字が枠の残りより長くても枠の右端へ寄せず（寄せると「…11月」の尻だけが残る）、はみ出た尻を枠の clip で切る */
 .gantt.is-weekly .gantt-cell > span { display: inline-block; position: sticky; inset-inline-start: var(--space-1); margin-inline-end: calc(-3 * var(--space-10)); }
