@@ -3270,13 +3270,14 @@ body.has-assist .toasts { right: calc(400px + var(--space-4)); }
 /* 月と目盛りの見出しは、見えている幅が文字（--gantt-label。左の寄せと右の余白を含む）より短いと隠す。
    頭だけ残すと「2026年11月」が「2026年1」、「11/30」が「11/3」と別の日付に読めるため。
    枠そのものが狭い（範囲の端の数日だけの月）ときは container query で、送りで出入りする途中は view timeline で隠す。
-   view timeline の無いブラウザは送りの途中の切れ端が残る */
+   view timeline の無いブラウザは送りの途中の切れ端が残る。
+   隠すのは動きでないので、動きを減らす設定の `animation: none !important`（* に当てる）より強く当てる */
 .gantt.is-weekly .gantt-axis-row:is(:first-child, :last-child) .gantt-cell { --gantt-label: 2.5rem; container-type: inline-size; view-timeline: --gantt-cell inline; }
 .gantt.is-weekly .gantt-axis-row:first-child .gantt-cell { --gantt-label: 4.5rem; }
 .gantt.is-weekly .gantt-axis-row:is(:first-child, :last-child) .gantt-cell > span {
-  animation: gantt-label-hide linear, gantt-label-hide linear;
-  animation-timeline: --gantt-cell, --gantt-cell;
-  animation-range: entry 0% entry var(--gantt-label), exit calc(100% - var(--gantt-label)) exit 100%;
+  animation: gantt-label-hide linear, gantt-label-hide linear !important;
+  animation-timeline: --gantt-cell, --gantt-cell !important;
+  animation-range: entry 0% entry var(--gantt-label), exit calc(100% - var(--gantt-label)) exit 100% !important;
 }
 @keyframes gantt-label-hide { from, to { visibility: hidden; } }
 @container (width < 4.5rem) { .gantt.is-weekly .gantt-axis-row:first-child .gantt-cell > span { visibility: hidden; } }
